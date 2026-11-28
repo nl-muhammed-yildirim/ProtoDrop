@@ -2,7 +2,7 @@
 
 **Purpose:** Architect reads this instead of exploring from scratch. Coder cites it. Reviewer checks against it.
 **Rule:** any API shape below that changes MUST change here in the same commit; `verify_plan.py` fails on drift between plans and these facts.
-**Last updated:** 2026-11-28 (US-025-01 create collection: +2 endpoints, +collection_created; 2026-11-19: F-PRF-001 branding close-out; 2026-11-17: Phase 0 gap sweep: endpoint table, telemetry count, token location; T-014-05 accountLocale key)
+**Last updated:** 2026-11-28 (US-026-01 guest submission: +2 endpoints, +collection_submitted, +collection.entry.created, +2 PII columns, +collections container; US-025-01 create collection: +2 endpoints, +collection_created; 2026-11-19: F-PRF-001 branding close-out; 2026-11-17: Phase 0 gap sweep: endpoint table, telemetry count, token location; T-014-05 accountLocale key)
 
 ## 1. Closed sets (counts are load-bearing — cite them, don't re-enumerate in plans)
 
@@ -14,18 +14,21 @@
 `ACTIVE_TRANSFERS_EXCEEDED`, `FLAG_INVALID`, `FLAG_UNKNOWN`, `FEATURE_DISABLED`, `EXPORT_IN_FLIGHT`,
 `LOGO_TOO_LARGE`, `LOGO_TYPE_INVALID`, `SCHEDULE_OUT_OF_WINDOW`, `Q_TOO_LONG`, `INTERNAL`.
 
-### Telemetry (`src/wa.domain/Telemetry/TelemetryEvents.cs`) — **27 events + 7 metrics = 34 names** (TA-10.2, "names are code")
+### Telemetry (`src/wa.domain/Telemetry/TelemetryEvents.cs`) — **28 events + 7 metrics = 35 names** (TA-10.2, "names are code")
 Events: `upload_started`, `upload_completed`, `upload_failed`, `transfer_page_viewed`,
 `transfer_not_found`, `password_correct`, `password_wrong`, `download_started`,
 `download_completed`, `zip_generated`, `zip_failed`, `email_sent`, `email_failed`,
 `user_created`, `login_success`, `login_failed`, `account_deleted`, `plan_changed`,
 `translation_missing`, `admin_action`, `dlq_count`, `email.template_fallback`, `template_render_error`,
-`branding_logo_missing`, `ad_impression`, `ad_error` (client-only, F-PRF-004), `collection_created` (server-only, property-free, US-025-01).
+`branding_logo_missing`, `ad_impression`, `ad_error` (client-only, F-PRF-004), `collection_created` (server-only, property-free, US-025-01), `collection_submitted` (server-only; sizeBytes, durationMs, retries; US-026-01).
 Metrics: `upload.success_rate`, `link_to_download_seconds`, `expiry_job_lag_seconds`,
 `email_failures_1h`, `active_transfers`, `storage_bytes_active`, `api.requests{status}`.
 
-### PII closed list (`src/wa.domain/Privacy/ErasureScope.cs`) — **15 columns** (T-069)
-`ErasureScope.AllColumns` = every `[Pii]` column (3 AccountSoftDelete, 2 TransferHardDelete, 10 Retained); `[NotPii]` only on `DownloadEvent.IpHash` and `Plan.Name`. Tests in `tests/wa.application.unit/Privacy/` pin the count and the two-way sync. Event payload keys allowed to carry a raw address (R8, `scripts/check-telemetry-pii.mjs`): **5** — `emails`, `senderEmail`, `email`, `to`, `actor`.
+### Event types (`src/wa.domain/EventType.cs`) — **15 members** (TA-5.3 wire names)
+transfer.created, transfer.expired, transfer.deleted, email.sent, email.failed, download.completed, zip.generated, user.created, account.deleted, plan.changed, admin.action, auth.magic_link_requested, billing.email_requested, collection.created, collection.entry.created (US-026-01). Unbackticked on purpose: verify_plan.py checks backticked dotted names against TelemetryEvents.
+
+### PII closed list (`src/wa.domain/Privacy/ErasureScope.cs`) — **17 columns** (T-069; +2 `CollectionEntry.SenderName/SenderEmail`, US-026-01)
+`ErasureScope.AllColumns` = every `[Pii]` column (3 AccountSoftDelete, 2 TransferHardDelete, 12 Retained); `[NotPii]` only on `DownloadEvent.IpHash` and `Plan.Name`. Tests in `tests/wa.application.unit/Privacy/` pin the count and the two-way sync. Event payload keys allowed to carry a raw address (R8, `scripts/check-telemetry-pii.mjs`): **5** — `emails`, `senderEmail`, `email`, `to`, `actor`.
 
 ### CSS custom properties — **22 tokens** (14 color + 8 typography/shape)
 **Colors live in `src/wa.web/src/styles/tokens.css`** (T-015-01): all 14 defined in each of `:root` (light default), `html[data-theme='dark']` and `html[data-theme='light']`; gated by `scripts/check-theme-tokens.mjs` + `check-contrast.mjs`. Typography/shape stay in `src/wa.web/src/index.css` `:root`. Light values:
@@ -36,11 +39,12 @@ Colors: `--bg #FFFFFF`, `--bg-subtle #F5F6F8`, `--bg-elevated #FFFFFF`, `--fg #1
 Typography/shape: `--fs-display 40px`, `--fs-h1 28px`, `--fs-body 16px`, `--fs-small 14px`,
 `--fs-tiny 12px`, `--radius-sm 6px`, `--radius-md 10px`, `--radius-lg 16px`.
 
-## 2. API surface (`src/wa.api/Endpoints/*Endpoints.cs`, mapped from `Program.cs` since CHORE-code-style-2; DI in `ApiServices.cs`) — **45 route+method mappings** (end of Phase 0 = 36; +3 F-BIL-002: checkout, portal, Stripe webhook; +1 F-BIL-003 US-020-03: `GET /billing/plan`; 39 always-on + 1 Development-only; +3 F-PRF-001 US-021-04: `GET/PUT/DELETE /auth/me/logo` = 42 always-on + 1 Development-only; +2 F-COL-001 US-025-01: `POST /collections`, `GET /public/collections/{linkId}`)
+## 2. API surface (`src/wa.api/Endpoints/*Endpoints.cs`, mapped from `Program.cs` since CHORE-code-style-2; DI in `ApiServices.cs`) — **51 route+method mappings** (50 always-on + 1 Development-only; recounted from `Map*` calls 2026-11-28 — the earlier 45 had drifted and the table lacked `GET /features`, `GET /transfers/{id}/analytics`, `GET`+`POST /auth/me/export`, `GET /admin/erasures`. History: end of Phase 0 = 36; +3 F-BIL-002: checkout, portal, Stripe webhook; +1 F-BIL-003 US-020-03: `GET /billing/plan`; 39 always-on + 1 Development-only; +3 F-PRF-001 US-021-04: `GET/PUT/DELETE /auth/me/logo` = 42 always-on + 1 Development-only; +2 F-COL-001 US-025-01: `POST /collections`, `GET /public/collections/{linkId}`; +2 F-COL-002 US-026-01: submission draft + finalize)
 
 | Area | Route | Method |
 |---|---|---|
 | Infra | `/` · `/health` | GET · GET |
+| Features | `/api/v1/features` | GET |
 | Infra (Development only) | `/api/v1/dev/chaos?kind=internal\|rate_limited` | GET |
 | Upload/send | `/api/v1/transfers/draft` | POST |
 | | `/api/v1/transfers/draft/{draftId}/finalize` | POST |
@@ -48,17 +52,21 @@ Typography/shape: `--fs-display 40px`, `--fs-h1 28px`, `--fs-body 16px`, `--fs-s
 | | `/api/v1/transfers/{id}/resend` | POST |
 | My Files (owner) | `/api/v1/transfers` | GET |
 | | `/api/v1/transfers/{id}` | GET / DELETE |
+| | `/api/v1/transfers/{id}/analytics` | GET |
 | Public (recipient) | `/api/v1/public/transfers/{linkId}` | GET |
 | | `/api/v1/public/transfers/{linkId}/unlock` | POST |
 | | `/api/v1/public/transfers/{linkId}/files/{fileId}/download-url` | GET |
 | | `/api/v1/public/transfers/{linkId}/download-all-url` | GET |
 | Collections | `/api/v1/collections` (Pro+, `feature.collect` gate) | POST |
-| | `/api/v1/public/collections/{linkId}` (`feature.collect` gate) | GET |
+| | `/api/v1/public/collections/{linkId}` (`feature.collect` gate; returns owner-plan `limits`) | GET |
+| | `/api/v1/public/collections/{linkId}/submissions/draft` (anonymous, `feature.collect` gate) | POST |
+| | `/api/v1/public/collections/{linkId}/submissions/draft/{draftId}/finalize` (anonymous, `feature.collect` gate, `Idempotency-Key`) | POST |
 | Email | `/unsubscribe/{token}` | GET |
 | Auth | `/api/v1/auth/signup` · `/magic-link` · `/magic-link/redeem` · `/forgot-password` · `/login` · `/logout` | POST (each) |
 | | `/api/v1/auth/me` | GET / PATCH / DELETE |
 | | `/api/v1/auth/me/logo` | GET / PUT / DELETE |
-| Admin | `/api/v1/admin/overview` · `/audit-recent` · `/suppressions` · `/transfers` · `/users` · `/flags` | GET (each) |
+| | `/api/v1/auth/me/export` | GET / POST |
+| Admin | `/api/v1/admin/overview` · `/audit-recent` · `/erasures` · `/suppressions` · `/transfers` · `/users` · `/flags` | GET (each) |
 | | `/api/v1/admin/suppressions/{id:guid}` · `/transfers/{id:guid}` · `/users/{id:guid}` | DELETE (each) |
 | | `/api/v1/admin/users/{id:guid}` | PATCH |
 | | `/api/v1/admin/flags/{key}` | PUT |
@@ -67,6 +75,8 @@ Typography/shape: `--fs-display 40px`, `--fs-h1 28px`, `--fs-body 16px`, `--fs-s
 
 - **Session cookie:** name `wa.session`, HttpOnly, set by endpoints (NOT middleware); JS cannot read it. Client mirrors the profile DTO in localStorage under key **`protoDrop.session`** (`src/wa.web/src/core/auth/session.ts:18`).
 - **Middleware order** (`Program.cs:24–33`): Cors → Correlation → IpRateLimiting → Idempotency → Session (reads cookie, sets `HttpContext.Items['wa.session.userId']`, refreshes < 15 d remaining) → GlobalError (business codes keep status; others 500 INTERNAL) → PlanContext → SerilogRequestLogging. `TimeProvider.System` is registered in both composition roots (`ApiServices.cs`, `WorkerServices.cs`); `[LoggerMessage]` log events carry `EventId`/`EventName`.
+- **Idempotency-protected POSTs** (`src/wa.api/Middleware/IdempotencyMiddleware.cs` `IsProtectedPath`) — **3**: transfer finalize, transfer send, collection submission finalize (`/api/v1/public/collections/{linkId}/submissions/draft/{draftId}/finalize`, US-026-01).
+- **Blob containers** (`BlobContainerBootstrap` + `infra/bicep/modules/storage.bicep`) — **5 app containers**: `staging`, `transfers`, `exports`, `avatars`, `collections` (last two: no lifecycle rule); bicep adds `deploy` (Flex package).
 - **CORS** (`src/wa.api/Middleware/CorsAllowListMiddleware.cs`): allowlist from config key `Wa:Cors:AllowedOrigins` (comma-separated); echoes exact origin + `Vary: Origin`, never `*`; preflight answered by middleware with 1 h cache, allowed headers `Authorization, Content-Type, Idempotency-Key`.
 - **Stores:** `IAppUserStore` (`src/wa.application/UseCases/Auth/Interfaces/IAppUserStore.cs`) — `FindByEmailAsync`, `CreateAsync`, `GetByIdAsync` (null when unknown OR soft-deleted), `UpdateProfileAsync` (null arg = leave column alone; empty displayName → email local part), `SoftDeleteWithReHomeAsync` (one transaction, returns false on unknown id).
   `IAuthTokenStore` — `FindByHashAsync(sha256Hex)`, `CreateAsync(AuthToken)`, `MarkRedeemedAsync` (first redeem wins).

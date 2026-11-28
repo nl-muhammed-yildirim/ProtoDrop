@@ -1,6 +1,6 @@
 # US-026-01 — Send my files to a collection without an account
 
-**Feature:** F-COL-002 — Submission | **Status:** pending
+**Feature:** F-COL-002 — Submission | **Status:** done (2026-11-28)
 
 ---
 
