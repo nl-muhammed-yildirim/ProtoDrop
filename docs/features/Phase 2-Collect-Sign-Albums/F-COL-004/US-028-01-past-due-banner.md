@@ -36,7 +36,7 @@ Then the past-due line is shown and the drop zone is active
 
 ## Edge cases
 
-- Grace-end date = due + `DUE_GRACE_DAYS` (config constant, D-21).
+- Grace-end date = due + `DUE_GRACE_DAYS` (config constant, pending (undecided)).
 - The two copies of the state (dashboard / contributor) share the same data, different tone (F-TRF-016: both state the date).
 
 ## UI notes

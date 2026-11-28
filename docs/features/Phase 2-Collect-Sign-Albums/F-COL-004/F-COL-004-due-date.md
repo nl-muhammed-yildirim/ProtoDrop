@@ -8,7 +8,7 @@
 
 ## Description
 
-A collection with a **due date** says "I need these by {date}". Past due, the collector sees a **banner** and the contributor page shows the same state — but submissions are still accepted for a **grace window** (`DUE_GRACE_DAYS`, proposed 7, pending D-21). After the grace window the collection **auto-closes**: no more submissions, banner becomes "Closed". One 15-minute timer sub-step (inside the existing `f-expire` pass — no new function, TA-6.2 inventory unchanged) drives the `Open → PastDue → Closed` transitions.
+A collection with a **due date** says "I need these by {date}". Past due, the collector sees a **banner** and the contributor page shows the same state — but submissions are still accepted for a **grace window** (`DUE_GRACE_DAYS`, proposed 7, pending (undecided)). After the grace window the collection **auto-closes**: no more submissions, banner becomes "Closed". One 15-minute timer sub-step (inside the existing `f-expire` pass — no new function, TA-6.2 inventory unchanged) drives the `Open → PastDue → Closed` transitions.
 
 **Actors:** collector (sees the banner), contributor (sees the state), operator.
 **Value:** deadlines create urgency without a second product — the due date is a state, not a scheduler.
@@ -18,7 +18,7 @@ A collection with a **due date** says "I need these by {date}". Past due, the co
 | ID | Requirement |
 |---|---|
 | FR-028-1 | Past due: dashboard banner (amber, "Past due — accepting late submissions until {date}.") and contributor page line (same state, calmer: "This collection is past due — you can still submit until {date}.") |
-| FR-028-2 | Grace: submissions are still accepted for `DUE_GRACE_DAYS` (proposed 7, pending D-21; constant in config, never a literal) after the due date. Late entries get a `late: true` flag in the dashboard (chip text "late"), no other special treatment. |
+| FR-028-2 | Grace: submissions are still accepted for `DUE_GRACE_DAYS` (proposed 7, pending (undecided); constant in config, never a literal) after the due date. Late entries get a `late: true` flag in the dashboard (chip text "late"), no other special treatment. |
 | FR-028-3 | Auto-close: after the grace window, the timer sets `Status = Closed`, `ClosedAtUtc = now`. Contributor page: "This collection is closed." (no drop zone); dashboard: gray "Closed {date}" chip. |
 | FR-028-4 | Re-open: collector can re-open a closed collection (sets `Status = Open` again, clears `ClosedAtUtc`; new due date optional). Re-opens are finite in practice but unlimited in count (documented). |
 | FR-028-5 | Collections without a due date stay `Open` forever (the normal case); the timer skips them. |
@@ -47,7 +47,7 @@ AC-028-5: The timer runs twice in one period
 
 | ID | Case | Behavior |
 |---|---|---|
-| EC-028-1 | Due date with no grace confirmed yet (D-21 open) | Code reads the constant from config; launch value decided by D-21 (proposed 7 d) |
+| EC-028-1 | Due date with no grace confirmed yet (pending (undecided)) | Code reads the constant from config; launch value still to be decided (proposed 7 d; no D-number yet — D-21 is the search decision) |
 | EC-028-2 | API down when the grace ends | Next timer run closes it (due-time query is stateless) — same semantics as F-PRF-002 |
 | EC-028-3 | Submission in flight when the collection closes | Finalize race: entry created, then immediately Declined `reason: closed` (F-COL-002 EC-026-2) — consistent |
 | EC-028-4 | Collector sets a new due date on a PastDue collection | Extends grace accordingly (due date is the single source; grace = due + DUE_GRACE_DAYS) |

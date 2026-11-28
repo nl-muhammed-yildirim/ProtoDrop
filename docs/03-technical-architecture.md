@@ -285,7 +285,7 @@ CREATE INDEX IX_Transfer_Expiry  ON dbo.Transfer (Status, ExpiresAtUtc) INCLUDE 
 CREATE INDEX IX_Transfer_Owner   ON dbo.Transfer (OwnerAppUserId, CreatedAtUtc DESC);
 CREATE INDEX IX_Transfer_Sched   ON dbo.Transfer (Status, ScheduledSendAtUtc);
 
--- ============ COLLECT (F-COL-001, US-025-01, FR-025-3) — built as migrations AddCollection + AddCollectionFieldSetup ============
+-- ============ COLLECT (F-COL-001, US-025-01, FR-025-3) — built as migrations AddCollection + AddCollectionFieldSetup + AddCollectionDueIndex ============
 CREATE TABLE dbo.Collection (
     Id             UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_Collection PRIMARY KEY,
     OwnerAppUserId UNIQUEIDENTIFIER NOT NULL CONSTRAINT FK_Collection_Owner REFERENCES dbo.AppUser(Id),
@@ -301,6 +301,7 @@ CREATE TABLE dbo.Collection (
     RequireFiles   BIT           NOT NULL    -- default 1; a later setup edit applies to new submissions only
 );
 CREATE INDEX IX_Collection_Owner ON dbo.Collection (OwnerAppUserId, CreatedAtUtc);
+CREATE INDEX IX_Collection_Due   ON dbo.Collection (Status, DueAtUtc);   -- US-025-04: F-COL-004 timer query (Status=0/1 AND DueAtUtc <= now)
 
 -- ============ STORAGE (ref-counted) ============
 CREATE TABLE dbo.BlobRef (
