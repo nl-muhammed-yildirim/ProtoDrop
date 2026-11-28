@@ -244,9 +244,13 @@ public class CreateCollectionEndpointTests : IAsyncLifetime
         await StartAsync(gateOn: true);
 
         using var a = await _client!.SendAsync(Post(_proUserId, "{\"title\":\"A\"}"));
-        var linkA = (await JsonOf(a)).GetProperty("linkId").GetString()!;
+        var bodyA = await JsonOf(a);
+        Assert.Equal((true, false, true), (bodyA.GetProperty("requireName").GetBoolean(), bodyA.GetProperty("requireEmail").GetBoolean(), bodyA.GetProperty("requireFiles").GetBoolean()));
+        var linkA = bodyA.GetProperty("linkId").GetString()!;
         using var b = await _client.SendAsync(Post(_proUserId, "{\"title\":\"B\",\"requireName\":false,\"requireEmail\":false,\"requireFiles\":false}"));
-        var linkB = (await JsonOf(b)).GetProperty("linkId").GetString()!;
+        var bodyB = await JsonOf(b);
+        Assert.Equal((false, false, false), (bodyB.GetProperty("requireName").GetBoolean(), bodyB.GetProperty("requireEmail").GetBoolean(), bodyB.GetProperty("requireFiles").GetBoolean()));
+        var linkB = bodyB.GetProperty("linkId").GetString()!;
 
         var rowA = await _db.Set<Collection>().AsNoTracking().SingleAsync(c => c.LinkId == linkA);
         var rowB = await _db.Set<Collection>().AsNoTracking().SingleAsync(c => c.LinkId == linkB);
