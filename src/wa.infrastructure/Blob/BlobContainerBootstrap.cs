@@ -8,7 +8,7 @@ namespace wa.infrastructure.Blob;
 
 /// <summary>
 /// TA-3.5 — one-time-at-startup blob bootstrap: creates the containers
-/// (<c>staging</c>, <c>transfers</c>, <c>exports</c>, <c>avatars</c> — the last has no lifecycle rule, deleted with the account) on ONE storage account, then applies the
+/// (<c>staging</c>, <c>transfers</c>, <c>exports</c>, <c>avatars</c>, <c>collections</c> — the last two have no lifecycle rule: avatars are deleted with the account, collection files are kept until the collection lifecycle (F-COL-003/004) removes them) on ONE storage account, then applies the
 /// lifecycle/retention bits the frozen <c>Azure.Storage.Blobs</c> 12.29.2 SDK
 /// can express and logs the rest ("apply what the backend supports; don't
 /// stall" — AGENT.md, T-055-02 "create them if missing in local setup").
@@ -40,7 +40,7 @@ public sealed partial class BlobContainerBootstrap(BlobServiceClient serviceClie
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         // Ensure both TA-3.5 containers exist (idempotent).
-        foreach (var name in new[] { BlobPaths.StagingContainer, BlobPaths.TransfersContainer, BlobPaths.ExportsContainer, BlobPaths.AvatarsContainer })
+        foreach (var name in new[] { BlobPaths.StagingContainer, BlobPaths.TransfersContainer, BlobPaths.ExportsContainer, BlobPaths.AvatarsContainer, BlobPaths.CollectionsContainer })
         {
             try
             {

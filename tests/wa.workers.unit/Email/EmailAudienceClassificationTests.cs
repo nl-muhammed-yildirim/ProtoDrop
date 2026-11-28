@@ -55,6 +55,7 @@ public class EmailAudienceClassificationTests
         [EventType.MagicLinkRequested] = Auth,
         [EventType.BillingEmailRequested] = Billing,
         [EventType.CollectionCreated] = None,
+        [EventType.CollectionEntryCreated] = None, // US-026-01: the collector email ships with T-046 (F-COL-005)
     };
 
     [Fact]

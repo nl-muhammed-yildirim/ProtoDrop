@@ -35,11 +35,12 @@ public class EnvelopeShapeTests
             (EventType.AdminAction, "admin.action"),
             (EventType.MagicLinkRequested, "auth.magic_link_requested"),
             (EventType.BillingEmailRequested, "billing.email_requested"),
-            (EventType.CollectionCreated, "collection.created")
+            (EventType.CollectionCreated, "collection.created"),
+            (EventType.CollectionEntryCreated, "collection.entry.created")
         };
 
-        // The closed TA-5.3 list is exactly the 14 members of the closed list — 12th (MagicLinkRequested) added for T-008-04 (D-6), 13th (BillingEmailRequested) for US-019-04 (FR-019-7), 14th (CollectionCreated) for US-025-01.
-        Assert.Equal(14, ta53Types.Length);
+        // The closed TA-5.3 list is exactly the 15 members of the closed list — 12th (MagicLinkRequested) added for T-008-04 (D-6), 13th (BillingEmailRequested) for US-019-04 (FR-019-7), 14th (CollectionCreated) for US-025-01, 15th (CollectionEntryCreated) for US-026-01.
+        Assert.Equal(15, ta53Types.Length);
         Assert.Equal(ta53Types.Select(t => t.Type), Enum.GetValues<EventType>());
 
         foreach (var (type, wireName) in ta53Types)

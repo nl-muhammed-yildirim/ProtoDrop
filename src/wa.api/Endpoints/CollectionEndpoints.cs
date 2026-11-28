@@ -1,6 +1,8 @@
 using MediatR;
+using System.Text.Json;
 using wa.application.Limits;
 using wa.application.UseCases.Collections;
+using wa.application.UseCases.Transfers;
 using wa.domain;
 using wa.domain.Errors;
 using wa.api.Middleware;
@@ -9,7 +11,7 @@ namespace wa.api.Endpoints;
 
 /// <summary>
 /// US-025-01 (F-COL-001): the collection routes — create (TA-4.2 #25, session user, Pro+) and the anonymous public read (TA-4.2 #27).
-/// Both sit behind the <c>feature.collect</c> phase gate (404 FEATURE_DISABLED while it is off).
+/// US-026-01 (F-COL-002): the anonymous submission draft (TA-4.2 #28) and finalize (TA-4.2 #29). All sit behind the <c>feature.collect</c> phase gate (404 FEATURE_DISABLED while it is off).
 /// </summary>
 internal static class CollectionEndpoints
 {
@@ -60,8 +62,73 @@ internal static class CollectionEndpoints
                 requireEmail = r.RequireEmail,
                 requireFiles = r.RequireFiles,
                 status = StatusWire(r.Status),
-                dueAt = r.DueAtUtc is { } due ? EndpointFormatting.AsUtc(due) : (DateTime?)null
+                dueAt = r.DueAtUtc is { } due ? EndpointFormatting.AsUtc(due) : (DateTime?)null,
+                limits = new { maxTransferSize = r.MaxTransferSize, maxSingleFile = r.MaxSingleFile } // FR-026-4: the owner plan size limits, for the client pre-check (AC-026-3).
             }, statusCode: 200);
+        }).RequireFeature(FeatureGates.Collect);
+
+        // TA-4.2 #28 (FR-026-1/4): POST /api/v1/public/collections/{linkId}/submissions/draft — anonymous; stateless like the transfer draft (EC-026-4).
+        endpoints.MapPost("/api/v1/public/collections/{linkId}/submissions/draft", async (string linkId, CreateSubmissionDraftRequest? req, ISender sender, CancellationToken ct) =>
+        {
+            CreateDraftResult? result;
+            try
+            {
+                result = await sender.Send(new CreateSubmissionDraftCommand(linkId, req?.Files ?? []), ct);
+            }
+            catch (TransferSizeExceededException ex) { throw new BusinessException(ProblemCodes.TransferSizeExceeded, ex.Message); }
+            catch (CollectionClosedException ex) { throw new BusinessException(ProblemCodes.Forbidden, ex.Message, ex); }
+
+            if (result is null) throw new BusinessException(ProblemCodes.NotFound, ProblemCodes.TitleOf(ProblemCodes.NotFound));
+            return Results.Json(new { draftId = result.DraftId.ToString("n"), expiresInSec = result.ExpiresInSec, files = result.Files.Select(f => new { fileId = f.FileId.ToString("n"), uploadUrl = f.UploadUrl.ToString() }) }, statusCode: 201);
+        }).RequireFeature(FeatureGates.Collect);
+
+        // TA-4.2 #29 (FR-026-1/2/5/6): POST /api/v1/public/collections/{linkId}/submissions/draft/{draftId}/finalize — anonymous; idempotent through the Idempotency-Key middleware.
+        endpoints.MapPost("/api/v1/public/collections/{linkId}/submissions/draft/{draftId}/finalize", async (string linkId, Guid draftId, HttpRequest request, ISender sender, CancellationToken ct) =>
+        {
+            FinalizeSubmissionCommand command;
+            try
+            {
+                using var ms = new MemoryStream();
+                await request.Body.CopyToAsync(ms, CancellationToken.None);
+                ms.Position = 0;
+                using var bodyDoc = JsonDocument.Parse(ms);
+                var root = bodyDoc.RootElement;
+                var files = root.GetProperty("files").EnumerateArray().Select(e => new FinalizeFile
+                {
+                    FileId = Guid.Parse(e.GetProperty("fileId").GetString()!),
+                    Name = e.GetProperty("name").GetString()!,
+                    SizeBytes = e.GetProperty("sizeBytes").GetInt64(),
+                    ContentType = e.TryGetProperty("contentType", out var contentType) ? contentType.GetString() : null,
+                    Retries = e.TryGetProperty("retries", out var retries) ? retries.GetInt32() : 0
+                }).ToList();
+                var senderName = root.TryGetProperty("senderName", out var sn) && sn.ValueKind == JsonValueKind.String ? sn.GetString() : null;
+                var senderEmail = root.TryGetProperty("senderEmail", out var se) && se.ValueKind == JsonValueKind.String ? se.GetString() : null;
+                command = new FinalizeSubmissionCommand(linkId, draftId, senderName, senderEmail, files);
+            }
+            catch (Exception ex) when (ex is JsonException or KeyNotFoundException or FormatException or InvalidOperationException)
+            {
+                throw new BusinessException(ProblemCodes.Validation, "Request body is not a valid submission.", ex);
+            }
+
+            try
+            {
+                var r = await sender.Send(command, ct);
+                if (r is null) throw new BusinessException(ProblemCodes.NotFound, ProblemCodes.TitleOf(ProblemCodes.NotFound));
+                return Results.Json(new
+                {
+                    entryId = r.EntryId.ToString("n"),
+                    status = EntryStatusWire(r.Status),
+                    fileCount = r.FileCount,
+                    sizeBytes = r.SizeBytes,
+                    collectorName = r.CollectorName
+                }, statusCode: 201);
+            }
+            catch (TransferSizeExceededException ex) { throw new BusinessException(ProblemCodes.TransferSizeExceeded, ex.Message); }
+            catch (BlobSizeMismatchException ex) { throw new BusinessException(ProblemCodes.Validation, ex.Message, ex); }
+            catch (CollectionValidationException ex)
+            {
+                throw new BusinessException(ProblemCodes.Validation, ex.Message, ex) { Errors = [new ProblemFieldError(ex.Field, ex.Message)] };
+            }
         }).RequireFeature(FeatureGates.Collect);
 
         return endpoints;
@@ -72,4 +139,15 @@ internal static class CollectionEndpoints
     /// <returns><c>open</c>, <c>pastDue</c> or <c>closed</c>.</returns>
     private static string StatusWire(byte status) =>
         status == CollectionStatus.Open ? "open" : status == CollectionStatus.PastDue ? "pastDue" : "closed";
+
+    /// <summary>Maps the stored entry status byte to its wire name.</summary>
+    /// <param name="status">The <see cref="CollectionEntryStatus"/> byte.</param>
+    /// <returns><c>received</c>, <c>accepted</c>, <c>declined</c> or <c>done</c>.</returns>
+    private static string EntryStatusWire(byte status) => status switch
+    {
+        CollectionEntryStatus.Received => "received",
+        CollectionEntryStatus.Accepted => "accepted",
+        CollectionEntryStatus.Declined => "declined",
+        _ => "done"
+    };
 }

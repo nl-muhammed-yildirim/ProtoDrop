@@ -213,7 +213,7 @@ public class CreateCollectionEndpointTests : IAsyncLifetime
         using var get = await _client.GetAsync($"/api/v1/public/collections/{linkId}"); // no cookie
         Assert.Equal(HttpStatusCode.OK, get.StatusCode);
         var pub = await JsonOf(get);
-        Assert.Equal(["description", "dueAt", "requireEmail", "requireFiles", "requireName", "status", "title"], pub.EnumerateObject().Select(p => p.Name).Order().ToArray());
+        Assert.Equal(["description", "dueAt", "limits", "requireEmail", "requireFiles", "requireName", "status", "title"], pub.EnumerateObject().Select(p => p.Name).Order().ToArray());
         Assert.Equal("Line one\nLine two", pub.GetProperty("description").GetString());
     }
 

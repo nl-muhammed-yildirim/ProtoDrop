@@ -88,9 +88,9 @@ public sealed class DataExportJobStore : IDataExportJobStore
         var files = ids.Count == 0
             ? []
             : await db.Set<FileItem>().AsNoTracking()
-                .Where(f => ids.Contains(f.TransferId))
+                .Where(f => f.TransferId != null && ids.Contains(f.TransferId.Value))
                 .OrderBy(f => f.SortOrder).ThenBy(f => f.Id)
-                .Select(f => new { f.TransferId, f.OriginalName, f.SizeBytes })
+                .Select(f => new { TransferId = f.TransferId!.Value, f.OriginalName, f.SizeBytes })
                 .ToListAsync(ct);
         var recipients = ids.Count == 0
             ? []

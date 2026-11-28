@@ -19,6 +19,9 @@ public static class BlobPaths
     /// <summary>Avatars container name (US-021-04, TA-3.5 avatars row).</summary>
     public const string AvatarsContainer = "avatars";
 
+    /// <summary>Collections container name (US-026-01, TA-3.5 collections row); no lifecycle rule.</summary>
+    public const string CollectionsContainer = "collections";
+
     /// <summary>
     /// TA-3.5 avatars row (US-021-04): the org logo of one user. Lifetime: with the user (deleted with the account); no lifecycle rule.
     /// </summary>
@@ -44,6 +47,16 @@ public static class BlobPaths
     /// <returns>The blob path <c>transfers/{transferId}/files/{fileId}</c> (GUIDs in compact "N" form).</returns>
     public static string TransferFile(Guid transferId, Guid fileId)
         => $"transfers/{transferId:N}/files/{fileId:N}";
+
+    /// <summary>
+    /// TA-3.5 collections row (US-026-01): a file copied from staging into a collection entry by the server-side blob copy on submission finalize. Lifetime: until the collection lifecycle removes it (no lifecycle rule).
+    /// </summary>
+    /// <param name="collectionId">The collection that received the entry.</param>
+    /// <param name="entryId">The submitted entry.</param>
+    /// <param name="fileId">Id of the file within the entry.</param>
+    /// <returns>The blob path <c>collections/{collectionId}/entries/{entryId}/files/{fileId}</c> (GUIDs in compact "N" form).</returns>
+    public static string CollectionEntryFile(Guid collectionId, Guid entryId, Guid fileId)
+        => $"collections/{collectionId:N}/entries/{entryId:N}/files/{fileId:N}";
 
     /// <summary>
     /// TA-3.5 transfer-zip row: the whole-transfer zip produced by the zip function (T-017). Lifetime: with the transfer (job).

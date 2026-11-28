@@ -1,4 +1,4 @@
-// One storage account, four app containers (TA-3.5 + `exports` for F-XCT-004) + `deploy` (Flex package).
+// One storage account, six app containers (TA-3.5 + `exports` for F-XCT-004 + `avatars` + `collections` for F-COL-002; the last two have no lifecycle rule) + `deploy` (Flex package).
 // Browser uploads/downloads go straight to blob via SAS (ADR-002), so public network access stays on and
 // shared-key signing stays on (SAS is signed with the account key from Key Vault, TA-9.3).
 // Lifecycle: staging 24 h, transfers 30 d safety net, exports 7 d (D-22). Soft delete 14 d (TA-11.2).
@@ -44,7 +44,7 @@ resource blob 'Microsoft.Storage/storageAccounts/blobServices@2023-01-01' = {
   }
 }
 
-resource containers 'Microsoft.Storage/storageAccounts/blobServices/containers@2023-01-01' = [for c in ['staging', 'transfers', 'exports', 'avatars', 'deploy']: {
+resource containers 'Microsoft.Storage/storageAccounts/blobServices/containers@2023-01-01' = [for c in ['staging', 'transfers', 'exports', 'avatars', 'collections', 'deploy']: {
   parent: blob
   name: c
   properties: { publicAccess: 'None' }

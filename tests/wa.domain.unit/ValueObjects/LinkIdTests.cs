@@ -48,4 +48,15 @@ public class LinkIdTests
         var b = LinkId.Mint();
         Assert.NotEqual(a.Value, b.Value);
     }
+
+    [Theory]
+    [InlineData("abcd2345", true)]
+    [InlineData("abc", false)]
+    [InlineData("ABCDEFGH", false)]
+    [InlineData("abcdefgi", false)] // 'i' is outside the charset
+    [InlineData("abcdefghj", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void IsWellFormed_ChecksLengthAndCharset(string? value, bool expected) =>
+        Assert.Equal(expected, LinkId.IsWellFormed(value));
 }

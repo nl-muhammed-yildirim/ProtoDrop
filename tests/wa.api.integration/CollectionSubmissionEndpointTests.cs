@@ -1,0 +1,374 @@
+using System.Net;
+using System.Text;
+using System.Text.Json;
+using Azure.Storage;
+using Azure.Storage.Blobs;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Testcontainers.Azurite;
+using Testcontainers.MsSql;
+using wa.application.Blob;
+using wa.application.Limits;
+using wa.application.Ports;
+using wa.domain;
+using wa.infrastructure.Persistence;
+
+namespace wa.api.integration;
+
+/// <summary>
+/// US-026-01 (AC-026-1/2/3/5, EC-026-4, FR-026-4/6): the anonymous submission draft and finalize over a real host, SQL 2022 and Azurite.
+/// Fresh containers per fact (cold FlagsCache); the host starts after the feature.collect gate row is set.
+/// </summary>
+public class CollectionSubmissionEndpointTests : IAsyncLifetime
+{
+    private const string TestSecret = "test-jwt-secret";
+    private const long Gb = 1_073_741_824L;
+
+    private AzuriteContainer _azurite = null!;
+    private MsSqlContainer _sql = null!;
+    private WaDbContext _db = null!;
+    private BlobServiceClient _svc = null!;
+    private TestFactory? _factory;
+    private HttpClient? _client;
+    private Collection _collection = null!;
+
+    public async Task InitializeAsync()
+    {
+        _azurite = new AzuriteBuilder("mcr.microsoft.com/azure-storage/azurite:3.37.0").Build();
+        await _azurite.StartAsync();
+        var port = _azurite.GetMappedPublicPort(AzuriteBuilder.BlobPort);
+        var accountUrl = new Uri($"http://127.0.0.1:{port}/{AzuriteBuilder.AccountName}");
+        Environment.SetEnvironmentVariable("Wa__Blob__AccountUrl", accountUrl.ToString());
+        Environment.SetEnvironmentVariable("Wa__Blob__AccountKey", AzuriteBuilder.AccountKey);
+        Environment.SetEnvironmentVariable("Wa__Jwt__Secret", TestSecret);
+        Environment.SetEnvironmentVariable("Wa__Url__Public", "http://localhost:5173");
+
+        _svc = new BlobServiceClient(accountUrl, new StorageSharedKeyCredential(AzuriteBuilder.AccountName, AzuriteBuilder.AccountKey));
+        await _svc.GetBlobContainerClient(BlobPaths.StagingContainer).CreateIfNotExistsAsync();
+        await _svc.GetBlobContainerClient(BlobPaths.CollectionsContainer).CreateIfNotExistsAsync();
+
+        _sql = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest").Build();
+        await _sql.StartAsync();
+        var connString = _sql.GetConnectionString();
+        Environment.SetEnvironmentVariable("ConnectionStrings__WaDb", connString);
+
+        _db = new WaDbContext(new DbContextOptionsBuilder<WaDbContext>().UseSqlServer(connString).Options);
+        await _db.Database.MigrateAsync();
+
+        var planId = await _db.Set<Plan>().Where(p => p.Code == "pro").Select(p => p.Id).FirstAsync();
+        var ownerId = Guid.NewGuid();
+        _db.Set<AppUser>().Add(new AppUser { Id = ownerId, Email = "collector@x.com", DisplayName = "Ana", PlanId = planId, Theme = "system", CreatedAtUtc = DateTime.UtcNow });
+        _collection = new Collection
+        {
+            Id = Guid.NewGuid(),
+            OwnerAppUserId = ownerId,
+            Title = "Client onboarding",
+            LinkId = "abcd2345",
+            Status = CollectionStatus.Open,
+            CreatedAtUtc = DateTime.UtcNow,
+            RequireName = true,
+            RequireEmail = false,
+            RequireFiles = true
+        };
+        _db.Set<Collection>().Add(_collection);
+        await _db.SaveChangesAsync();
+    }
+
+    public async Task DisposeAsync()
+    {
+        _client?.Dispose();
+        if (_factory is not null) await _factory.DisposeAsync();
+        await _db.DisposeAsync();
+        await _sql.DisposeAsync();
+        await _azurite.DisposeAsync();
+    }
+
+    /// <summary>Starts the host AFTER the gate row is set (the FlagsCache is cold per fact).</summary>
+    private async Task StartAsync(bool gateOn = true)
+    {
+        var flag = await _db.Set<FeatureFlag>().FirstAsync(f => f.Key == FeatureGates.Collect);
+        flag.Value = gateOn ? "true" : "false";
+        await _db.SaveChangesAsync();
+        _factory = new TestFactory();
+        _client = _factory.CreateClient();
+    }
+
+    private static async Task<JsonElement> JsonOf(HttpResponseMessage r) => JsonDocument.Parse(await r.Content.ReadAsStringAsync()).RootElement.Clone();
+
+    private Task<HttpResponseMessage> PostAsync(string path, string json, string? idempotencyKey = null)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
+        if (idempotencyKey is not null) request.Headers.Add("Idempotency-Key", idempotencyKey);
+        return _client!.SendAsync(request);
+    }
+
+    private Task<HttpResponseMessage> DraftAsync(params (string Name, long Size)[] files) =>
+        PostAsync($"/api/v1/public/collections/{_collection.LinkId}/submissions/draft",
+            JsonSerializer.Serialize(new { files = files.Select(f => new { name = f.Name, sizeBytes = f.Size, contentType = "text/plain" }) }));
+
+    private Task<HttpResponseMessage> FinalizeAsync(string draftId, string? name, string? email, IEnumerable<(string FileId, string Name, long Size)> files, string? key = null) =>
+        PostAsync($"/api/v1/public/collections/{_collection.LinkId}/submissions/draft/{draftId}/finalize",
+            JsonSerializer.Serialize(new { senderName = name, senderEmail = email, files = files.Select(f => new { fileId = f.FileId, name = f.Name, sizeBytes = f.Size, contentType = "text/plain", retries = 0 }) }),
+            key);
+
+    /// <summary>Stages bytes at the canonical staging row; the blob name inside the container is everything after the first path segment.</summary>
+    private async Task StageAsync(string draftId, string fileId, byte[] bytes)
+    {
+        var path = BlobPaths.StagingFile(Guid.Parse(draftId), Guid.Parse(fileId));
+        var cut = path.IndexOf('/');
+        using var ms = new MemoryStream(bytes);
+        await _svc.GetBlobContainerClient(path[..cut]).GetBlobClient(path[(cut + 1)..]).UploadAsync(ms, true, default);
+    }
+
+    /// <summary>Drafts, stages and finalizes one submission of <paramref name="payloads"/>; returns the finalize response.</summary>
+    private async Task<HttpResponseMessage> SubmitAsync(string? name, string? email, params byte[][] payloads)
+    {
+        using var draft = await DraftAsync(payloads.Select((p, i) => ($"f{i}.txt", (long)p.Length)).ToArray());
+        Assert.Equal(HttpStatusCode.Created, draft.StatusCode);
+        var body = await JsonOf(draft);
+        var draftId = body.GetProperty("draftId").GetString()!;
+        var files = new List<(string, string, long)>();
+        for (var i = 0; i < payloads.Length; i++)
+        {
+            var fileId = body.GetProperty("files")[i].GetProperty("fileId").GetString()!;
+            await StageAsync(draftId, fileId, payloads[i]);
+            files.Add((fileId, $"f{i}.txt", payloads[i].Length));
+        }
+        return await FinalizeAsync(draftId, name, email, files, $"submission-{draftId}");
+    }
+
+    private Task<int> EntryCountAsync() => _db.Set<CollectionEntry>().AsNoTracking().CountAsync();
+
+    [Fact]
+    public async Task GuestSubmitsTwoFiles_EntryReceived_FilesUnderCollectionsPath() // AC-026-1
+    {
+        await StartAsync();
+
+        using var response = await SubmitAsync("Bo", "Bo@Example.com", [1, 2, 3], [4, 5]);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var body = await JsonOf(response);
+        Assert.Equal("received", body.GetProperty("status").GetString());
+        Assert.Equal(2, body.GetProperty("fileCount").GetInt32());
+        Assert.Equal(5, body.GetProperty("sizeBytes").GetInt64());
+        Assert.Equal("Ana", body.GetProperty("collectorName").GetString());
+
+        var entry = await _db.Set<CollectionEntry>().AsNoTracking().SingleAsync();
+        Assert.Equal(_collection.Id, entry.CollectionId);
+        Assert.Equal(CollectionEntryStatus.Received, entry.Status);
+        Assert.Equal("Bo", entry.SenderName);
+        Assert.Equal("bo@example.com", entry.SenderEmail);
+        Assert.Equal(body.GetProperty("entryId").GetString(), entry.Id.ToString("n"));
+
+        var files = await _db.Set<FileItem>().AsNoTracking().Where(f => f.CollectionEntryId == entry.Id).OrderBy(f => f.SortOrder).ToListAsync();
+        Assert.Equal(2, files.Count);
+        Assert.All(files, f => Assert.Null(f.TransferId));
+        foreach (var file in files)
+        {
+            var blobRef = await _db.Set<BlobRef>().AsNoTracking().SingleAsync(b => b.Id == file.BlobRefId);
+            Assert.Equal(BlobPaths.CollectionEntryFile(_collection.Id, entry.Id, file.Id), blobRef.BlobPath);
+            Assert.Equal(1, blobRef.RefCount);
+            var cut = blobRef.BlobPath.IndexOf('/');
+            var blob = _svc.GetBlobContainerClient(blobRef.BlobPath[..cut]).GetBlobClient(blobRef.BlobPath[(cut + 1)..]);
+            Assert.Equal(file.SizeBytes, (await blob.GetPropertiesAsync()).Value.ContentLength);
+        }
+
+        var envelope = Assert.Single(_factory!.Publisher.Published);
+        Assert.Equal(EventType.CollectionEntryCreated, envelope.Type);
+        Assert.Equal(entry.Id.ToString("n"), envelope.PartitionKey);
+    }
+
+    [Fact]
+    public async Task SamePersonTwice_TwoEntries() // AC-026-2
+    {
+        await StartAsync();
+
+        using var first = await SubmitAsync("Bo", "bo@example.com", [1]);
+        using var second = await SubmitAsync("Bo", "bo@example.com", [2]);
+
+        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, second.StatusCode);
+        Assert.NotEqual((await JsonOf(first)).GetProperty("entryId").GetString(), (await JsonOf(second)).GetProperty("entryId").GetString());
+        Assert.Equal(2, await EntryCountAsync());
+    }
+
+    [Fact]
+    public async Task OverOwnerLimit_Draft422_NamesLimit_NoEntry() // AC-026-3
+    {
+        await StartAsync();
+        using var get = await _client!.GetAsync($"/api/v1/public/collections/{_collection.LinkId}");
+        var max = (await JsonOf(get)).GetProperty("limits").GetProperty("maxTransferSize").GetInt64();
+
+        using var response = await DraftAsync(("big.bin", max + 1));
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        var body = await JsonOf(response);
+        Assert.Equal("TRANSFER_SIZE_EXCEEDED", body.GetProperty("code").GetString());
+        var formatted = (max / (double)Gb).ToString("F1", System.Globalization.CultureInfo.InvariantCulture);
+        Assert.Contains($"{formatted} GB", body.GetProperty("details").GetString());
+        Assert.Equal(0, await EntryCountAsync());
+    }
+
+    [Fact]
+    public async Task GuestBelowOwnerButAboveFree_DraftAccepted() // FR-026-4: the owner plan, not the guest plan, is the limit
+    {
+        await StartAsync();
+
+        using var response = await DraftAsync(("six.bin", 6 * Gb));
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task PastDue_Accepted() // AC-026-5
+    {
+        _collection.Status = CollectionStatus.PastDue;
+        _db.Set<Collection>().Update(_collection);
+        await _db.SaveChangesAsync();
+        await StartAsync();
+
+        using var response = await SubmitAsync("Bo", null, [1, 2]);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.Equal("received", (await JsonOf(response)).GetProperty("status").GetString());
+    }
+
+    [Fact]
+    public async Task Closed_Draft403()
+    {
+        _collection.Status = CollectionStatus.Closed;
+        _db.Set<Collection>().Update(_collection);
+        await _db.SaveChangesAsync();
+        await StartAsync();
+
+        using var response = await DraftAsync(("a.txt", 1));
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Equal("FORBIDDEN", (await JsonOf(response)).GetProperty("code").GetString());
+        Assert.Equal(0, await EntryCountAsync());
+    }
+
+    [Fact]
+    public async Task DraftOnly_NoEntryRow() // EC-026-4
+    {
+        await StartAsync();
+
+        using var response = await DraftAsync(("a.txt", 1), ("b.txt", 2));
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.Equal(2, (await JsonOf(response)).GetProperty("files").GetArrayLength());
+        Assert.Equal(0, await EntryCountAsync());
+        Assert.Equal(0, await _db.Set<FileItem>().CountAsync(f => f.CollectionEntryId != null));
+    }
+
+    [Fact]
+    public async Task GateOff_404FeatureDisabled()
+    {
+        await StartAsync(gateOn: false);
+
+        using var response = await DraftAsync(("a.txt", 1));
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal("FEATURE_DISABLED", (await JsonOf(response)).GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task UnknownLink_Draft404()
+    {
+        await StartAsync();
+
+        using var response = await PostAsync("/api/v1/public/collections/zzzzzzzz/submissions/draft", "{\"files\":[]}");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal("NOT_FOUND", (await JsonOf(response)).GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task FinalizeReplay_SameKey_OneEntry()
+    {
+        await StartAsync();
+        using var draft = await DraftAsync(("a.txt", 2));
+        var body = await JsonOf(draft);
+        var draftId = body.GetProperty("draftId").GetString()!;
+        var fileId = body.GetProperty("files")[0].GetProperty("fileId").GetString()!;
+        await StageAsync(draftId, fileId, [1, 2]);
+
+        using var first = await FinalizeAsync(draftId, "Bo", null, [(fileId, "a.txt", 2)], $"submission-{draftId}");
+        using var replay = await FinalizeAsync(draftId, "Bo", null, [(fileId, "a.txt", 2)], $"submission-{draftId}");
+
+        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, replay.StatusCode);
+        Assert.Equal((await JsonOf(first)).GetProperty("entryId").GetString(), (await JsonOf(replay)).GetProperty("entryId").GetString());
+        Assert.Equal(1, await EntryCountAsync());
+    }
+
+    [Fact]
+    public async Task FinalizeWithNoFiles_FilesRequired_400OnFilesField()
+    {
+        await StartAsync();
+
+        using var response = await FinalizeAsync(Guid.NewGuid().ToString("n"), "Bo", null, []);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var body = await JsonOf(response);
+        Assert.Equal("VALIDATION", body.GetProperty("code").GetString());
+        Assert.Equal("files", body.GetProperty("errors")[0].GetProperty("field").GetString());
+        Assert.Equal(0, await EntryCountAsync());
+    }
+
+    [Fact]
+    public async Task Schema_FileItemParentCheck() // FR-026-6: a file with no parent, or with two, is refused by the database
+    {
+        await StartAsync();
+        var blobRefId = Guid.NewGuid();
+        await _db.Database.ExecuteSqlRawAsync(
+            "INSERT INTO BlobRef (Id, BlobPath, SizeBytes, RefCount, CreatedAtUtc) VALUES ({0}, 'collections/x', 1, 1, SYSUTCDATETIME())", blobRefId);
+
+        var ex = await Assert.ThrowsAnyAsync<Exception>(() => _db.Database.ExecuteSqlRawAsync(
+            "INSERT INTO FileItem (Id, TransferId, CollectionEntryId, BlobRefId, OriginalName, SizeBytes, SortOrder) VALUES ({0}, NULL, NULL, {1}, 'x', 1, 0)",
+            Guid.NewGuid(), blobRefId));
+
+        Assert.Contains("CK_FileItem_Parent", ex.ToString());
+    }
+
+    [Fact]
+    public async Task PublicGet_ExposesOwnerLimits() // FR-026-4
+    {
+        await StartAsync();
+
+        using var response = await _client!.GetAsync($"/api/v1/public/collections/{_collection.LinkId}");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var limits = (await JsonOf(response)).GetProperty("limits");
+        Assert.True(limits.GetProperty("maxTransferSize").GetInt64() > 5 * Gb); // a Pro owner, not the Free guest plan
+        Assert.True(limits.GetProperty("maxSingleFile").GetInt64() > 0);
+    }
+
+    private sealed class TestFactory : WebApplicationFactory<Program>
+    {
+        public RecordingPublisher Publisher { get; } = new();
+
+        protected override void ConfigureWebHost(IWebHostBuilder builder)
+        {
+            builder.ConfigureServices(services =>
+            {
+                services.RemoveAll<IEventPublisher>();
+                services.AddSingleton<IEventPublisher>(Publisher);
+            });
+        }
+    }
+
+    private sealed class RecordingPublisher : IEventPublisher
+    {
+        public List<EventEnvelope> Published { get; } = [];
+
+        public Task<DomainEventRecord> PublishAsync(EventEnvelope envelope, CancellationToken cancellationToken)
+        {
+            lock (Published) Published.Add(envelope);
+            return Task.FromResult(new DomainEventRecord { EventId = envelope.EventId, IsPublished = true });
+        }
+    }
+}

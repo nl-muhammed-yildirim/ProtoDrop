@@ -8,4 +8,8 @@ namespace wa.application.UseCases.Collections;
 /// <param name="RequireFiles">Contributors must add files.</param>
 /// <param name="Status">The status byte; see <see cref="wa.domain.CollectionStatus"/>.</param>
 /// <param name="DueAtUtc">The due instant (UTC); null when none.</param>
-public sealed record GetPublicCollectionResult(string Title, string? Description, bool RequireName, bool RequireEmail, bool RequireFiles, byte Status, DateTime? DueAtUtc);
+/// <param name="MaxTransferSize">The owner plan's MAX_TRANSFER_SIZE in bytes: what one submission may total.</param>
+/// <param name="MaxSingleFile">The owner plan's MAX_SINGLE_FILE in bytes.</param>
+public sealed record GetPublicCollectionResult(
+    string Title, string? Description, bool RequireName, bool RequireEmail, bool RequireFiles, byte Status, DateTime? DueAtUtc,
+    long MaxTransferSize, long MaxSingleFile);

@@ -55,7 +55,7 @@ public sealed class ExpiryDeletionStore(IDbContextFactory<WaDbContext> factory, 
 
         // 1. Load FileItems for the affected transfers (need BlobRefId to decrement RefCount).
         var fileItemBlobRefs = await db.Set<FileItem>()
-            .Where(f => transferIds.Contains(f.TransferId))
+            .Where(f => f.TransferId != null && transferIds.Contains(f.TransferId.Value))
             .Select(f => f.BlobRefId)
             .ToListAsync(ct);
 
@@ -100,7 +100,7 @@ public sealed class ExpiryDeletionStore(IDbContextFactory<WaDbContext> factory, 
 
         // 5. Delete FileItem rows for the affected transfers.
         var fileItems = await db.Set<FileItem>()
-            .Where(f => transferIds.Contains(f.TransferId))
+            .Where(f => f.TransferId != null && transferIds.Contains(f.TransferId.Value))
             .ToListAsync(ct);
         db.Set<FileItem>().RemoveRange(fileItems);
         await db.SaveChangesAsync(ct);

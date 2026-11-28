@@ -39,6 +39,13 @@ public sealed class WaTelemetryReporter(ILogger<WaTelemetryReporter> logger, byt
     public void UploadCompleted(long bytes, long durationMs, int retries) =>
         _logger.LogInformation("upload_completed {bytes} bytes in {durationMs} ms after {retries} retries", bytes, durationMs, retries);
 
+    /// <summary>Emit collection_submitted with its three properties — sizeBytes, durationMs and retries (US-026-01).</summary>
+    /// <param name="sizeBytes">Total bytes of the submitted entry.</param>
+    /// <param name="durationMs">Elapsed blob-copy time in milliseconds.</param>
+    /// <param name="retries">Number of chunk retries the client needed.</param>
+    public void CollectionSubmitted(long sizeBytes, long durationMs, int retries) =>
+        _logger.LogInformation("collection_submitted {sizeBytes} bytes in {durationMs} ms after {retries} retries", sizeBytes, durationMs, retries);
+
     /// <summary>Emit zip_generated with its two properties — sizeBytes and durationMs (T-004-01).</summary>
     /// <param name="sizeBytes">Size of the produced zip in bytes.</param>
     /// <param name="durationMs">Time taken to build the zip in milliseconds.</param>
