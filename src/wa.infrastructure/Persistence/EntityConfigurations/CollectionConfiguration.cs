@@ -4,7 +4,7 @@ using wa.domain;
 
 namespace wa.infrastructure.Persistence.EntityConfigurations;
 
-/// <summary>TA-3.2 addition (FR-025-3): dbo.Collection + UQ_Collection_LinkId / IX_Collection_Owner.</summary>
+/// <summary>TA-3.2 addition (FR-025-3): dbo.Collection + UQ_Collection_LinkId / IX_Collection_Owner / IX_Collection_Due (US-025-04).</summary>
 public sealed class CollectionConfiguration : IEntityTypeConfiguration<Collection>
 {
     /// <inheritdoc />
@@ -39,5 +39,8 @@ public sealed class CollectionConfiguration : IEntityTypeConfiguration<Collectio
 
         // The automatic FK index is suppressed (WaDbContext.ConfigureConventions); this composite covers the FK and serves the owner's list.
         b.HasIndex(c => new { c.OwnerAppUserId, c.CreatedAtUtc }).HasDatabaseName("IX_Collection_Owner");
+
+        // US-025-04: F-COL-004 timer query (TA-3.2 addition).
+        b.HasIndex(c => new { c.Status, c.DueAtUtc }).HasDatabaseName("IX_Collection_Due");
     }
 }

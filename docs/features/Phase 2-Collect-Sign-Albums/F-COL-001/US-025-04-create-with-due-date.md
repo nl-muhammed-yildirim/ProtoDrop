@@ -1,6 +1,6 @@
 # US-025-04 — Set a due date when creating
 
-**Feature:** F-COL-001 — Create Collection | **Status:** pending
+**Feature:** F-COL-001 — Create Collection | **Status:** done (2026-11-28)
 
 ---
 
@@ -15,12 +15,12 @@
 ## Happy path
 
 1. Pick a due date (optional; leave empty for no deadline).
-2. Stored as `DueAtUtc` (FR-025-1, TA-3.2).
+2. Stored as `DueAtUtc` (FR-025-1, TA-3.2): the picked date means the **end of that day (23:59:59.999) in the collector's browser time zone**; the SPA converts it to a UTC instant and sends `dueAt` as ISO-8601 (D-24, US-022-01 `scheduledSendAt` convention).
 3. F-COL-004 takes over: past-due banner, grace window, auto-close.
 
 ## Alternative flows
 
-- **Due date in the past**: accepted, immediately `PastDue` (EC-025-4) — a "collecting late right now" case.
+- **Due date in the past**: accepted, immediately `PastDue` (EC-025-4) — a "collecting late right now" case. Today is not past due (its end has not passed); yesterday or earlier is (D-24).
 - **No due date**: `Open` forever (the normal case, F-COL-004-5).
 
 ## Acceptance criteria

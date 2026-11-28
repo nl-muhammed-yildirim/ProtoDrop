@@ -294,6 +294,8 @@
   "collect.create.heading": "Nuova raccolta",
   "collect.create.titleLabel": "Titolo",
   "collect.create.descriptionLabel": "Descrizione (facoltativa)",
+  "collect.create.dueLabel": "Scadenza (facoltativa)",
+  "collect.create.dueHelper": "I contributori possono ancora inviare durante il periodo di tolleranza dopo questa data.",
   "collect.create.submit": "Crea",
   "collect.create.titleRequired": "Aggiungi un titolo.",
   "collect.create.titleTooLong": "Usa al massimo {{max}} caratteri.",

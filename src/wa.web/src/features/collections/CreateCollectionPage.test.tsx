@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { resetFeatureGates } from '../../core/features/featureGates'
 import CreateCollectionPage from './CreateCollectionPage'
+import { dueDateToIso } from './dueDate'
 
 ;(globalThis as unknown as Record<string, boolean>).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -118,6 +119,41 @@ describe('CreateCollectionPage (US-025-01)', () => {
       await submit(host)
       expect(JSON.parse(posts[0].body)).toEqual({ title: 'T', description: null, requireName: false, requireEmail: true, requireFiles: true })
     } finally { cleanup() }
+  })
+
+  it('due date input is optional with the grace helper (US-025-04)', async () => {
+    stubFetch({})
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      const due = host.querySelector('#cc-due') as HTMLInputElement
+      expect(due.type).toBe('date')
+      expect(due.required).toBe(false)
+      const helper = host.querySelector(`#${due.getAttribute('aria-describedby')}`)
+      expect(helper?.textContent).toBe('Contributors can still submit during the grace window after this date.')
+    } finally { cleanup() }
+  })
+
+  it('picked due date reaches the POST as end of local day; empty sends no dueAt (US-025-04, D-24)', async () => {
+    const created = () => new Response(JSON.stringify({ id: 'x', linkId: 'abcd2345', title: 'T', description: null }), { status: 201 })
+    const withDate = stubFetch({ post: created })
+    const first = render()
+    try {
+      await flush()
+      setValue(first.host.querySelector('#cc-title') as HTMLInputElement, 'T')
+      setValue(first.host.querySelector('#cc-due') as HTMLInputElement, '2026-12-05')
+      await submit(first.host)
+      expect((JSON.parse(withDate.posts[0].body) as { dueAt?: string }).dueAt).toBe(dueDateToIso('2026-12-05'))
+    } finally { first.cleanup() }
+
+    const without = stubFetch({ post: created })
+    const second = render()
+    try {
+      await flush()
+      setValue(second.host.querySelector('#cc-title') as HTMLInputElement, 'T')
+      await submit(second.host)
+      expect('dueAt' in (JSON.parse(without.posts[0].body) as object)).toBe(false)
+    } finally { second.cleanup() }
   })
 
   it('201 -> created view shows the title and origin + /collect/ + linkId', async () => {

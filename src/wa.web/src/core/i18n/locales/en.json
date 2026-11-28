@@ -294,6 +294,8 @@
   "collect.create.heading": "New collection",
   "collect.create.titleLabel": "Title",
   "collect.create.descriptionLabel": "Description (optional)",
+  "collect.create.dueLabel": "Due date (optional)",
+  "collect.create.dueHelper": "Contributors can still submit during the grace window after this date.",
   "collect.create.submit": "Create",
   "collect.create.titleRequired": "Add a title.",
   "collect.create.titleTooLong": "Use at most {{max}} characters.",

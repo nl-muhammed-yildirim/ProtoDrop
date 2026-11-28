@@ -17,7 +17,7 @@ Collect is the **inverted transfer**: the collector creates a URL that others up
 
 | ID | Requirement |
 |---|---|
-| FR-025-1 | Create a collection: **title** (≤ 80 chars, required), **description** (≤ 500, optional), **due date** (optional, F-COL-004), **per-field setup**: name required / email required / files required (defaults: name required, email optional, files required). |
+| FR-025-1 | Create a collection: **title** (≤ 80 chars, required), **description** (≤ 500, optional), **due date** (optional, F-COL-004; end of the picked day in the collector's browser time zone, sent as an ISO-8601 instant `dueAt`, stored as UTC — D-24), **per-field setup**: name required / email required / files required (defaults: name required, email optional, files required). |
 | FR-025-2 | URL: `{origin}/collect/{linkId}` — 8-char Crockford base32, no ambiguous chars (same generator + collision rule as F-TRF-002-1). |
 | FR-025-3 | **Different entity from Transfer**: `Collection` table (TA-3.2 addition, migration) — `Id, OwnerAppUserId, Title, Description, DueAtUtc?, Status (Open|PastDue|Closed), LinkId (unique), CreatedAtUtc, ClosedAtUtc?`. No FK to `Transfer`; no reuse of `Transfer` fields. |
 | FR-025-4 | Owner must be a signed-in account user; plan-gated via `PlanContext.Features.collect` (D-23 confirmed 2026-11-28: Free false / Pro true / Business true; global gate `feature.collect` seeded false until launch; Free sees "Collect requires Pro"). |
@@ -49,7 +49,7 @@ AC-025-4: A Free user (default plan) tries to create a collection
 | EC-025-1 | linkId collision (astronomically unlikely) | Same rule as F-TRF-002: regenerate once, then 500 + telemetry |
 | EC-025-2 | Owner deletes their account while a collection is open | Collection is **re-homed as guest-owned** (owner link removed, collection kept open for its life; entries kept) — same spirit as F-TRF-008-6, documented |
 | EC-025-3 | Title with line breaks / emojis | Trimmed, line breaks stripped; emojis allowed |
-| EC-025-4 | Due date in the past at creation | Accepted but immediately `PastDue` (F-COL-004) |
+| EC-025-4 | Due date in the past at creation | Accepted but immediately `PastDue` (F-COL-004); a due date of today is not past (D-24: end of the local day) |
 
 ## UI notes (UI-Reference §5.4 extension)
 

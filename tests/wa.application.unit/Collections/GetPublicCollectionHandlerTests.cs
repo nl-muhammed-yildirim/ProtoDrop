@@ -22,6 +22,19 @@ public class GetPublicCollectionHandlerTests
     }
 
     [Fact]
+    public async Task KnownLink_ReturnsStatusAndDue() // US-025-04
+    {
+        var due = new DateTime(2026, 12, 5, 22, 59, 59, 999, DateTimeKind.Utc);
+        var store = new StubStore(new Collection { Title = "T", LinkId = "abcd2345", Status = CollectionStatus.PastDue, DueAtUtc = due });
+
+        var r = await new GetPublicCollectionHandler(store).Handle(new GetPublicCollectionQuery("abcd2345"), CancellationToken.None);
+
+        Assert.NotNull(r);
+        Assert.Equal(CollectionStatus.PastDue, r.Status);
+        Assert.Equal(due, r.DueAtUtc);
+    }
+
+    [Fact]
     public async Task UnknownWellFormedLink_ReturnsNull()
     {
         var store = new StubStore(null);

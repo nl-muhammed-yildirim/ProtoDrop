@@ -294,6 +294,8 @@
   "collect.create.heading": "Nieuwe verzameling",
   "collect.create.titleLabel": "Titel",
   "collect.create.descriptionLabel": "Beschrijving (optioneel)",
+  "collect.create.dueLabel": "Uiterste datum (optioneel)",
+  "collect.create.dueHelper": "Inzenders kunnen na deze datum nog insturen tijdens de respijtperiode.",
   "collect.create.submit": "Aanmaken",
   "collect.create.titleRequired": "Voeg een titel toe.",
   "collect.create.titleTooLong": "Gebruik maximaal {{max}} tekens.",

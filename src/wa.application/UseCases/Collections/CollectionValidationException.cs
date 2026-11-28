@@ -7,7 +7,7 @@ public sealed class CollectionValidationException : Exception
 {
     private CollectionValidationException(string field, string message) : base(message) => Field = field;
 
-    /// <summary>The request field that failed: <c>title</c> or <c>description</c>.</summary>
+    /// <summary>The request field that failed: <c>title</c>, <c>description</c> or <c>dueAt</c>.</summary>
     public string Field { get; }
 
     /// <summary>The title is empty after normalization.</summary>
@@ -21,4 +21,8 @@ public sealed class CollectionValidationException : Exception
     /// <summary>The description is longer than <see cref="Collection.DescriptionMaxLength"/>.</summary>
     /// <returns>A new exception for the <c>description</c> field.</returns>
     public static CollectionValidationException ForDescriptionTooLong() => new("description", $"Description must be at most {Collection.DescriptionMaxLength} characters.");
+
+    /// <summary>The due date is not a parseable ISO-8601 date-time.</summary>
+    /// <returns>A new exception for the <c>dueAt</c> field.</returns>
+    public static CollectionValidationException ForDueAtInvalid() => new("dueAt", "Due date must be an ISO 8601 date-time.");
 }

@@ -9,4 +9,5 @@ namespace wa.application.UseCases.Collections;
 /// <param name="RequireName">Name toggle from the request body; null applies the default.</param>
 /// <param name="RequireEmail">Email toggle from the request body; null applies the default.</param>
 /// <param name="RequireFiles">Files toggle from the request body; null applies the default.</param>
-public sealed record CreateCollectionCommand(Guid OwnerAppUserId, string? Title, string? Description, bool? RequireName, bool? RequireEmail, bool? RequireFiles) : IRequest<CreateCollectionResult>;
+/// <param name="DueAt">Raw ISO-8601 due instant from the request body; null means no due date.</param>
+public sealed record CreateCollectionCommand(Guid OwnerAppUserId, string? Title, string? Description, bool? RequireName, bool? RequireEmail, bool? RequireFiles, string? DueAt = null) : IRequest<CreateCollectionResult>;

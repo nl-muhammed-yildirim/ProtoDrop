@@ -294,6 +294,8 @@
   "collect.create.heading": "Neue Sammlung",
   "collect.create.titleLabel": "Titel",
   "collect.create.descriptionLabel": "Beschreibung (optional)",
+  "collect.create.dueLabel": "Fälligkeitsdatum (optional)",
+  "collect.create.dueHelper": "Beitragende können nach diesem Datum während der Kulanzfrist weiterhin einreichen.",
   "collect.create.submit": "Erstellen",
   "collect.create.titleRequired": "Füge einen Titel hinzu.",
   "collect.create.titleTooLong": "Verwende höchstens {{max}} Zeichen.",
