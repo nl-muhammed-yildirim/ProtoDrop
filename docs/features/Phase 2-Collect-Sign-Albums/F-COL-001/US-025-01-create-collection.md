@@ -1,6 +1,6 @@
 # US-025-01 — Create a collection for incoming files
 
-**Feature:** F-COL-001 — Create Collection | **Status:** pending
+**Feature:** F-COL-001 — Create Collection | **Status:** done (2026-11-28)
 
 ---
 
