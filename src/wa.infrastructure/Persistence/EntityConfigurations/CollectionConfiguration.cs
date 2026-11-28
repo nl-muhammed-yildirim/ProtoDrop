@@ -32,6 +32,11 @@ public sealed class CollectionConfiguration : IEntityTypeConfiguration<Collectio
         b.Property(c => c.CreatedAtUtc).HasColumnType("datetime2");
         b.Property(c => c.ClosedAtUtc).HasColumnType("datetime2");
 
+        // FR-025-1 field setup. No HasDefaultValue: a bool store default makes EF skip false on insert (US-025-03); the handler applies the defaults.
+        b.Property(c => c.RequireName).HasColumnType("BIT").IsRequired();
+        b.Property(c => c.RequireEmail).HasColumnType("BIT").IsRequired();
+        b.Property(c => c.RequireFiles).HasColumnType("BIT").IsRequired();
+
         // The automatic FK index is suppressed (WaDbContext.ConfigureConventions); this composite covers the FK and serves the owner's list.
         b.HasIndex(c => new { c.OwnerAppUserId, c.CreatedAtUtc }).HasDatabaseName("IX_Collection_Owner");
     }

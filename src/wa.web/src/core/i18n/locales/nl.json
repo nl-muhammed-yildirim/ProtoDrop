@@ -305,5 +305,15 @@
   "collect.created.linkLabel": "Link om te versturen",
   "collect.created.backToFiles": "Terug naar Mijn bestanden",
   "collect.guest.heading": "Bestanden voor {{title}}",
-  "collect.guest.loading": "Laden…"
+  "collect.guest.loading": "Laden…",
+  "collect.fields.legend": "Wat inzenders opgeven",
+  "collect.fields.helper": "Inzenders vullen alleen in wat je verplicht maakt.",
+  "collect.fields.requireName": "Naam verplicht",
+  "collect.fields.requireEmail": "E-mail verplicht",
+  "collect.fields.requireFiles": "Bestanden verplicht",
+  "collect.guest.nameLabel": "Je naam",
+  "collect.guest.emailLabel": "Je e-mail",
+  "collect.guest.filesLabel": "Bestanden",
+  "collect.guest.required": "Verplicht",
+  "collect.guest.optional": "Optioneel"
 }

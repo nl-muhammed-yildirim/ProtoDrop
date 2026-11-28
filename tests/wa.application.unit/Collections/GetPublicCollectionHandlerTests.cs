@@ -9,13 +9,16 @@ public class GetPublicCollectionHandlerTests
     [Fact]
     public async Task KnownLink_ReturnsTitleAndDescription()
     {
-        var store = new StubStore(new Collection { Title = "Client onboarding", Description = "Send your ID.", LinkId = "abcd2345" });
+        var store = new StubStore(new Collection { Title = "Client onboarding", Description = "Send your ID.", LinkId = "abcd2345", RequireName = false, RequireEmail = true, RequireFiles = true });
 
         var r = await new GetPublicCollectionHandler(store).Handle(new GetPublicCollectionQuery("abcd2345"), CancellationToken.None);
 
         Assert.NotNull(r);
         Assert.Equal("Client onboarding", r.Title);
         Assert.Equal("Send your ID.", r.Description);
+        Assert.False(r.RequireName);
+        Assert.True(r.RequireEmail);
+        Assert.True(r.RequireFiles);
     }
 
     [Fact]

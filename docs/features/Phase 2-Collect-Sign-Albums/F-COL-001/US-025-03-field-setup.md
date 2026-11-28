@@ -46,7 +46,7 @@ Then the submission succeeds
 
 ## Technical notes
 
-- Field setup stored on `Collection` (JSON column or three booleans — D-21; proposed: `RequireName BIT, RequireEmail BIT, RequireFiles BIT` — simpler than JSON, migration note).
+- Field setup stored on `Collection` (decided in plan US-025-03: three BITs, not JSON; was: `RequireName BIT, RequireEmail BIT, RequireFiles BIT` — simpler than JSON, migration note).
 - Rendering logic is a pure function (unit-tested, F-COL-002-2).
 
 ## Links

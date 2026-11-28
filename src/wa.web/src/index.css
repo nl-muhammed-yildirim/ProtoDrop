@@ -1256,6 +1256,29 @@ main:has(.sl) .dz {
   color: var(--fg);
 }
 
+/* US-025-03: field-setup switches on the create card. */
+.cc-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.cc-fields legend {
+  padding: 0;
+  margin-bottom: 4px;
+}
+
+.cc-helper {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--fg-muted);
+}
+
 /* US-025-02 (F-COL-001): guest collection page; mirrors .cc-card. */
 .cp {
   width: 100%;
@@ -1287,6 +1310,27 @@ main:has(.sl) .dz {
   color: var(--fg-muted);
   white-space: pre-line; /* EC-025-3: the description keeps its LF line breaks */
   overflow-wrap: anywhere;
+}
+
+/* US-025-03: guest fields (name / email / files) with a Required / Optional mark. */
+.cp-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+}
+
+.cp-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+}
+
+.cp-field-mode {
+  font-size: var(--fs-small);
+  font-weight: 400;
+  color: var(--fg-muted);
 }
 
 .mf-pills {

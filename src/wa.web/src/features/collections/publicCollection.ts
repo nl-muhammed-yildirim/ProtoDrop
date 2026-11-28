@@ -1,6 +1,8 @@
 import { API_BASE } from '../../core/config/apiBase'
 import { parseProblem } from '../../core/api/errorMap'
 import { getTraceParent } from '../../core/traceparent'
+import { readFieldSetup } from './fieldSetup'
+import type { FieldSetup } from './fieldSetup'
 
 /**
  * US-025-02 (F-COL-001, AC-025-2): anonymous read of a collection by its link id. No credentials are sent —
@@ -9,7 +11,7 @@ import { getTraceParent } from '../../core/traceparent'
  */
 
 export type PublicCollectionOutcome =
-  | { kind: 'found'; title: string; description: string | null }
+  | { kind: 'found'; title: string; description: string | null; fieldSetup: FieldSetup }
   | { kind: 'notFound' }
   | { kind: 'error'; correlationId?: string }
 
@@ -17,8 +19,8 @@ export async function fetchPublicCollection(linkId: string): Promise<PublicColle
   try {
     const res = await fetch(`${API_BASE}/public/collections/${linkId}`, { headers: { traceparent: getTraceParent() } })
     if (res.ok) {
-      const dto = (await res.json()) as { title: string; description?: string | null }
-      return { kind: 'found', title: dto.title, description: dto.description ?? null }
+      const dto = (await res.json()) as { title: string; description?: string | null; requireName?: unknown; requireEmail?: unknown; requireFiles?: unknown }
+      return { kind: 'found', title: dto.title, description: dto.description ?? null, fieldSetup: readFieldSetup(dto) }
     }
     if (res.status === 404) return { kind: 'notFound' }
     const problem = parseProblem(await res.json().catch(() => null))

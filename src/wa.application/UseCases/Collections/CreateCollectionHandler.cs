@@ -13,7 +13,7 @@ namespace wa.application.UseCases.Collections;
 /// <summary>
 /// US-025-01 (FR-025-1/2/4/5): creates a collection. Order: plan gate, validation, LinkId mint (one retry on collision),
 /// save, <c>collection.created</c> event, <c>collection_created</c> telemetry. The plan check runs before validation so a
-/// Free user never sees field errors.
+/// Free user never sees field errors. A field-setup toggle the request omits takes its FR-025-1 default here (US-025-03), the single place defaults live.
 /// </summary>
 /// <param name="store">Persistence port for collections.</param>
 /// <param name="plan">Plan context of the current request.</param>
@@ -65,7 +65,10 @@ public sealed class CreateCollectionHandler(ICollectionStore store, IPlanContext
             DueAtUtc = null,
             Status = CollectionStatus.Open,
             LinkId = linkId.Value,
-            CreatedAtUtc = now
+            CreatedAtUtc = now,
+            RequireName = request.RequireName ?? Collection.DefaultRequireName,
+            RequireEmail = request.RequireEmail ?? Collection.DefaultRequireEmail,
+            RequireFiles = request.RequireFiles ?? Collection.DefaultRequireFiles
         };
         await _store.AddAsync(collection, cancellationToken);
 
@@ -82,7 +85,8 @@ public sealed class CreateCollectionHandler(ICollectionStore store, IPlanContext
 
         _telemetry.LogEvent(TelemetryEvents.CollectionCreated);
 
-        return new CreateCollectionResult(collection.Id, collection.LinkId, collection.Title, collection.Description, collection.Status, collection.CreatedAtUtc);
+        return new CreateCollectionResult(collection.Id, collection.LinkId, collection.Title, collection.Description, collection.Status, collection.CreatedAtUtc,
+            collection.RequireName, collection.RequireEmail, collection.RequireFiles);
     }
 
     /// <summary>Derives the correlation Guid from the W3C trace-id; falls back to a fresh Guid outside a request (same as DeleteTransferHandler).</summary>

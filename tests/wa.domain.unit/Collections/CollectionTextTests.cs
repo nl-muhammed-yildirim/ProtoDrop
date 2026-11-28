@@ -59,6 +59,14 @@ public class CollectionTextTests
     }
 
     [Fact]
+    public void FieldSetupDefaults_NameOnEmailOffFilesOn() // FR-025-1
+    {
+        Assert.True(Collection.DefaultRequireName);
+        Assert.False(Collection.DefaultRequireEmail);
+        Assert.True(Collection.DefaultRequireFiles);
+    }
+
+    [Fact]
     public void CollectionStatus_ValuesAreZeroOneTwo()
     {
         Assert.Equal(0, CollectionStatus.Open);

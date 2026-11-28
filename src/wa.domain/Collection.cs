@@ -9,6 +9,15 @@ public class Collection
     /// <summary>Maximum description length in UTF-16 code units; matches the NVARCHAR column width (D-23).</summary>
     public const int DescriptionMaxLength = 500;
 
+    /// <summary>Default for <see cref="RequireName"/> when the owner leaves the toggle untouched (FR-025-1): contributors must give a name.</summary>
+    public const bool DefaultRequireName = true;
+
+    /// <summary>Default for <see cref="RequireEmail"/> when the owner leaves the toggle untouched (FR-025-1): an email is optional.</summary>
+    public const bool DefaultRequireEmail = false;
+
+    /// <summary>Default for <see cref="RequireFiles"/> when the owner leaves the toggle untouched (FR-025-1): contributors must add files.</summary>
+    public const bool DefaultRequireFiles = true;
+
     /// <summary>Primary key of the collection.</summary>
     public Guid Id { get; set; }
 
@@ -35,4 +44,13 @@ public class Collection
 
     /// <summary>UTC instant the collection was closed; null while open.</summary>
     public DateTime? ClosedAtUtc { get; set; }
+
+    /// <summary>Contributors must provide a name (FR-025-1); see <see cref="DefaultRequireName"/>. Applied by the create handler, not by an initializer.</summary>
+    public bool RequireName { get; set; }
+
+    /// <summary>Contributors must provide an email (FR-025-1); see <see cref="DefaultRequireEmail"/>.</summary>
+    public bool RequireEmail { get; set; }
+
+    /// <summary>Contributors must provide at least one file (FR-025-1); see <see cref="DefaultRequireFiles"/>.</summary>
+    public bool RequireFiles { get; set; }
 }

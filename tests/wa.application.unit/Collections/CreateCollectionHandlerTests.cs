@@ -16,6 +16,37 @@ public class CreateCollectionHandlerTests
     private static readonly DateTimeOffset Now = new(2026, 11, 28, 12, 0, 0, TimeSpan.Zero);
     private static readonly Guid Owner = Guid.NewGuid();
 
+    [Fact]
+    public async Task NoToggles_AppliesDefaults_NameEmailFiles_TrueFalseTrue() // US-025-03 edge case
+    {
+        var f = new Fixture(collect: true, false);
+
+        var result = await Run(f, "T");
+
+        var row = Assert.Single(f.Store.Added);
+        Assert.True(row.RequireName);
+        Assert.False(row.RequireEmail);
+        Assert.True(row.RequireFiles);
+        Assert.True(result.RequireName);
+        Assert.False(result.RequireEmail);
+        Assert.True(result.RequireFiles);
+    }
+
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(true, true, true)]
+    [InlineData(false, true, false)]
+    public async Task ExplicitToggles_StoredVerbatim(bool n, bool e, bool fl)
+    {
+        var f = new Fixture(collect: true, false);
+
+        var result = await Run(f, "T", null, n, e, fl);
+
+        var row = Assert.Single(f.Store.Added);
+        Assert.Equal((n, e, fl), (row.RequireName, row.RequireEmail, row.RequireFiles));
+        Assert.Equal((n, e, fl), (result.RequireName, result.RequireEmail, result.RequireFiles));
+    }
+
     private sealed class Fixture(bool collect, params bool[] existsAnswers)
     {
         public StubStore Store { get; } = new(existsAnswers);
@@ -26,8 +57,8 @@ public class CreateCollectionHandlerTests
             new(Store, new StubPlanContext(collect), Events, new WaTelemetryReporter(Logger, Key), new ManualTimeProvider(Now));
     }
 
-    private static Task<CreateCollectionResult> Run(Fixture f, string? title, string? description = null) =>
-        f.Build().Handle(new CreateCollectionCommand(Owner, title, description), CancellationToken.None);
+    private static Task<CreateCollectionResult> Run(Fixture f, string? title, string? description = null, bool? requireName = null, bool? requireEmail = null, bool? requireFiles = null) =>
+        f.Build().Handle(new CreateCollectionCommand(Owner, title, description, requireName, requireEmail, requireFiles), CancellationToken.None);
 
     [Fact]
     public async Task Free_ThrowsForbidden_NoStoreNoEventNoTelemetry() // AC-025-4
