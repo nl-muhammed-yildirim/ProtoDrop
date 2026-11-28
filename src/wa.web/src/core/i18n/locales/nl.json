@@ -303,5 +303,7 @@
   "collect.gate.seePlans": "Bekijk abonnementen",
   "collect.created.heading": "Verzameling aangemaakt",
   "collect.created.linkLabel": "Link om te versturen",
-  "collect.created.backToFiles": "Terug naar Mijn bestanden"
+  "collect.created.backToFiles": "Terug naar Mijn bestanden",
+  "collect.guest.heading": "Bestanden voor {{title}}",
+  "collect.guest.loading": "Laden…"
 }

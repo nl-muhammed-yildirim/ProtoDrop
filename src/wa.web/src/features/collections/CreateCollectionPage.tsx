@@ -6,6 +6,7 @@ import { loadFeatureGates, useFeatureGateStore } from '../../core/features/featu
 import { PLAN_PATH } from '../billing/planRoute'
 import ErrorScreen from '../errors/ErrorScreen'
 import { FILES_PATH } from '../files/filesRoute'
+import CollectLinkField from './CollectLinkField'
 import { COLLECTION_DESCRIPTION_MAX, COLLECTION_TITLE_MAX, normalizeDescription, normalizeTitle } from './collectionText'
 import { collectUrl, createCollection, fetchCollectEntitlement } from './createCollection'
 import type { CreatedCollection } from './createCollection'
@@ -102,7 +103,7 @@ export default function CreateCollectionPage(): ReactElement | null {
           <h1 className="cc-heading">{i18n.t('collect.created.heading')}</h1>
           <p className="cc-created-title">{created.title}</p>
           <span className="pf-label">{i18n.t('collect.created.linkLabel')}</span>
-          <p className="cc-link">{collectUrl(created.linkId)}</p>
+          <CollectLinkField url={collectUrl(created.linkId)} autoFocus />
           <button type="button" className="mf-new-btn" onClick={() => navigate(FILES_PATH)}>{i18n.t('collect.created.backToFiles')}</button>
         </div>
       </div>

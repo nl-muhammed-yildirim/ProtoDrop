@@ -303,5 +303,7 @@
   "collect.gate.seePlans": "See plans",
   "collect.created.heading": "Collection created",
   "collect.created.linkLabel": "Link to send",
-  "collect.created.backToFiles": "Back to My Files"
+  "collect.created.backToFiles": "Back to My Files",
+  "collect.guest.heading": "Files for {{title}}",
+  "collect.guest.loading": "Loading…"
 }

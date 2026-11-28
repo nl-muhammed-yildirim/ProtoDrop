@@ -303,5 +303,7 @@
   "collect.gate.seePlans": "Tarife ansehen",
   "collect.created.heading": "Sammlung erstellt",
   "collect.created.linkLabel": "Link zum Versenden",
-  "collect.created.backToFiles": "Zurück zu Meine Dateien"
+  "collect.created.backToFiles": "Zurück zu Meine Dateien",
+  "collect.guest.heading": "Dateien für {{title}}",
+  "collect.guest.loading": "Wird geladen…"
 }

@@ -11,6 +11,7 @@ using Testcontainers.Azurite;
 using Testcontainers.MsSql;
 using wa.application.Limits;
 using wa.application.Ports;
+using wa.application.UseCases.Collections;
 using wa.domain;
 using wa.infrastructure.Persistence;
 
@@ -73,12 +74,12 @@ public class CreateCollectionEndpointTests : IAsyncLifetime
     }
 
     /// <summary>Starts the host AFTER the gate row is set (the FlagsCache is cold per fact).</summary>
-    private async Task StartAsync(bool gateOn)
+    private async Task StartAsync(bool gateOn, bool collideAlways = false)
     {
         var flag = await _db.Set<FeatureFlag>().FirstAsync(f => f.Key == FeatureGates.Collect);
         flag.Value = gateOn ? "true" : "false";
         await _db.SaveChangesAsync();
-        _factory = new TestFactory();
+        _factory = new TestFactory(collideAlways);
         _client = _factory.CreateClient();
     }
 
@@ -202,6 +203,36 @@ public class CreateCollectionEndpointTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task PublicGet_NoCookie_ExposesOnlyTitleAndDescription() // AC-025-2 (server half)
+    {
+        await StartAsync(gateOn: true);
+
+        using var created = await _client!.SendAsync(Post(_proUserId, "{\"title\":\"Client onboarding\",\"description\":\"Line one\\nLine two\"}"));
+        var linkId = (await JsonOf(created)).GetProperty("linkId").GetString()!;
+
+        using var get = await _client.GetAsync($"/api/v1/public/collections/{linkId}"); // no cookie
+        Assert.Equal(HttpStatusCode.OK, get.StatusCode);
+        var pub = await JsonOf(get);
+        Assert.Equal(["description", "title"], pub.EnumerateObject().Select(p => p.Name).Order().ToArray());
+        Assert.Equal("Line one\nLine two", pub.GetProperty("description").GetString());
+    }
+
+    [Fact]
+    public async Task DoubleCollision_Returns500Internal_NoRowNoEvent() // EC-025-1
+    {
+        await StartAsync(gateOn: true, collideAlways: true);
+
+        using var response = await _client!.SendAsync(Post(_proUserId, "{\"title\":\"T\"}"));
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        var body = await JsonOf(response);
+        Assert.Equal("INTERNAL", body.GetProperty("code").GetString());
+        Assert.False(string.IsNullOrEmpty(body.GetProperty("correlationId").GetString()));
+        Assert.Equal(0, await RowCountAsync());
+        Assert.Empty(_factory!.Publisher.Published);
+    }
+
+    [Fact]
     public async Task Schema_ColumnTypesMatchTheDdl() // FR-025-3
     {
         Assert.Equal("nvarchar(80)", await ColumnTypeAsync("Title"));
@@ -215,7 +246,7 @@ public class CreateCollectionEndpointTests : IAsyncLifetime
         return Assert.Single(await _db.Database.SqlQueryRaw<string>(sql).ToListAsync());
     }
 
-    private sealed class TestFactory : WebApplicationFactory<Program>
+    private sealed class TestFactory(bool collideAlways = false) : WebApplicationFactory<Program>
     {
         public RecordingPublisher Publisher { get; } = new();
 
@@ -225,8 +256,24 @@ public class CreateCollectionEndpointTests : IAsyncLifetime
             {
                 services.RemoveAll<IEventPublisher>();
                 services.AddSingleton<IEventPublisher>(Publisher);
+                if (collideAlways)
+                {
+                    services.RemoveAll<ICollectionStore>();
+                    services.AddSingleton<ICollectionStore>(new AlwaysCollidingStore());
+                }
             });
         }
+    }
+
+    /// <summary>EC-025-1: every minted link id "already exists", so the handler's retry-once also collides.</summary>
+    private sealed class AlwaysCollidingStore : ICollectionStore
+    {
+        public Task<bool> LinkIdExistsAsync(string linkId, CancellationToken ct) => Task.FromResult(true);
+
+        public Task AddAsync(Collection collection, CancellationToken ct) =>
+            throw new InvalidOperationException("AddAsync must not run after a double collision");
+
+        public Task<Collection?> FindByLinkIdAsync(string linkId, CancellationToken ct) => Task.FromResult<Collection?>(null);
     }
 
     private sealed class RecordingPublisher : IEventPublisher

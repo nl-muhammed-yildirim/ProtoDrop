@@ -303,5 +303,7 @@
   "collect.gate.seePlans": "Planlara bak",
   "collect.created.heading": "Koleksiyon oluşturuldu",
   "collect.created.linkLabel": "Gönderilecek bağlantı",
-  "collect.created.backToFiles": "Dosyalarıma dön"
+  "collect.created.backToFiles": "Dosyalarıma dön",
+  "collect.guest.heading": "{{title}} için dosyalar",
+  "collect.guest.loading": "Yükleniyor…"
 }

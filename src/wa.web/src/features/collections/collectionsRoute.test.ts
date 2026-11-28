@@ -1,6 +1,16 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+
 import { describe, expect, it } from 'vitest'
 
-import { matchNewCollectionPath, NEW_COLLECTION_PATH } from './collectionsRoute'
+import { matchCollectPath, matchNewCollectionPath, NEW_COLLECTION_PATH } from './collectionsRoute'
+
+const LINK_ID_CS = fileURLToPath(new URL('../../../../wa.domain/ValueObjects/LinkId.cs', import.meta.url))
+
+function linkIdCsCharset(): string {
+  const m = readFileSync(LINK_ID_CS, 'utf8').match(/public const string Charset = "([^"]+)"/)
+  return m?.[1] ?? ''
+}
 
 describe('collectionsRoute (US-025-01)', () => {
   it('matches exactly /collections/new', () => {
@@ -10,5 +20,26 @@ describe('collectionsRoute (US-025-01)', () => {
 
   it.each(['/', '/collections', '/collections/new/', '/collections/new/x', '/files', '/collections/NEW'])('rejects %s', (p) => {
     expect(matchNewCollectionPath(p)).toBe(false)
+  })
+})
+
+describe('matchCollectPath (US-025-02)', () => {
+  it('routes every character LinkId.cs mints (drift guard)', () => {
+    const charset = linkIdCsCharset()
+    expect(charset).not.toBe('')
+    for (const c of charset) {
+      const id = `${c}${'a'.repeat(7)}`
+      expect(matchCollectPath(`/collect/${id}`), id).toBe(id)
+    }
+  })
+
+  it('rejects characters outside the charset (i/l/o/u + uppercase)', () => {
+    for (const c of 'ilouABCDEFGHIJKLMNOPQRSTUVWXYZ') {
+      expect(matchCollectPath(`/collect/${c}${'a'.repeat(7)}`), c).toBeNull()
+    }
+  })
+
+  it.each(['/collect/abcd234', '/collect/abcd23456', '/collect/abcd2345/x', '/collect/', '/collect', '/collect/abcd2345/', '/t/abcd2345', '/collections/new'])('rejects %s', (p) => {
+    expect(matchCollectPath(p)).toBeNull()
   })
 })

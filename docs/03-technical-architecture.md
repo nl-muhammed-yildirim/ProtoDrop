@@ -573,6 +573,7 @@ Every endpoint maps to exactly **one MediatR request** in `wa.application/UseCas
 | `/files` | My Files | 14 |
 | `/account/plan` | plan usage meters + upgrade CTA (F-BIL-003 US-020-03) | — |
 | `/collections/new` | create a collection (F-COL-001 US-025-01); signed-out visitors get the sign-in card | 25 |
+| `/collect/{linkId}` | guest collection page (F-COL-001 US-025-02; no account; the contributor upload is F-COL-002) | public GET collections |
 | `/account/*` | auth + profile | 8–13 |
 | `/admin/*` | Admin screens | 20–23 |
 | `/404`, `/500` | Error pages | — |

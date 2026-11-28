@@ -1256,11 +1256,37 @@ main:has(.sl) .dz {
   color: var(--fg);
 }
 
-.cc-link {
+/* US-025-02 (F-COL-001): guest collection page; mirrors .cc-card. */
+.cp {
+  width: 100%;
+  max-width: 560px;
+}
+
+.cp-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 32px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+.cp-heading {
   margin: 0;
-  font-size: var(--fs-small);
+  font-size: var(--fs-h1);
+  line-height: 1.3;
   color: var(--fg);
-  word-break: break-all;
+  overflow-wrap: anywhere;
+}
+
+.cp-description {
+  margin: 0;
+  font-size: var(--fs-body);
+  color: var(--fg-muted);
+  white-space: pre-line; /* EC-025-3: the description keeps its LF line breaks */
+  overflow-wrap: anywhere;
 }
 
 .mf-pills {

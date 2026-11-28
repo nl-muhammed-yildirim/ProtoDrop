@@ -24,7 +24,8 @@ import { matchPlanPath } from './features/billing/planRoute'
 import FilesPage from './features/files/FilesPage'
 import { matchFilesPath } from './features/files/filesRoute'
 import CreateCollectionPage from './features/collections/CreateCollectionPage'
-import { matchNewCollectionPath } from './features/collections/collectionsRoute'
+import CollectPage from './features/collections/CollectPage'
+import { matchCollectPath, matchNewCollectionPath } from './features/collections/collectionsRoute'
 import RecipientPage from './features/recipient/RecipientPage'
 import UnsubscribePage from './features/unsubscribe/UnsubscribePage'
 import ReSendScreen from './features/sender/ReSendScreen'
@@ -75,6 +76,7 @@ export default function App() {
   }, [])
 
   const linkId = matchLinkPath(pathname)
+  const collectLinkId = matchCollectPath(pathname)
   const unsubscribeToken = matchUnsubscribePath(pathname)
   const magicLinkToken = matchMagicLinkRedeem(pathname, search)
   // T-010-03 (FR-010-4): re-send route — /resend/{originalTransferId}; requires a signed-in user (T-010-01 owner scope).
@@ -178,6 +180,9 @@ export default function App() {
             // Signed-out guest keeps the sign-in card; /account/profile with no session falls
             // through here too (it still matches ACCOUNT_PATH_RE — order above is what wins).
             <AuthPage onSignedIn={handleSignedIn} />
+          ) : collectLinkId !== null ? (
+            // US-025-02 (AC-025-2): guest collection page — no session needed.
+            <CollectPage linkId={collectLinkId} />
           ) : linkId !== null ? (
             <RecipientPage linkId={linkId} />
           ) : pathname === '/' ? (
