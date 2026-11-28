@@ -94,6 +94,40 @@ public class FinalizeSubmissionHandlerTests
     }
 
     [Fact]
+    public async Task SizeMismatchOnSecondFile_DeletesTheFirstCopy_AndTheMismatchedOne()
+    {
+        var f = new Fixture();
+        var draft = Guid.NewGuid();
+        var a = F("a.txt", 3);
+        var b = F("b.txt", 3);
+        f.Blobs.Seed(draft, a, 3);
+        f.Blobs.Seed(draft, b, 9);
+
+        await Assert.ThrowsAsync<BlobSizeMismatchException>(() => f.Run(draft, null, null, a, b));
+
+        Assert.Equal(2, f.Blobs.Copies.Count);
+        Assert.Equal(f.Blobs.Copies.Select(c => c.Destination).Order(), f.Blobs.Deleted.Order());
+        Assert.Empty(f.Store.Entries);
+    }
+
+    [Fact]
+    public async Task SaveFails_AllCopiedPathsDeleted_ErrorRethrown()
+    {
+        var f = new Fixture();
+        f.Store.ThrowOnSave = true;
+        var draft = Guid.NewGuid();
+        var a = F("a.txt", 1);
+        var b = F("b.txt", 1);
+        f.Blobs.Seed(draft, a, 1);
+        f.Blobs.Seed(draft, b, 1);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => f.Run(draft, null, null, a, b));
+
+        Assert.Equal(f.Blobs.Copies.Select(c => c.Destination).Order(), f.Blobs.Deleted.Order());
+        Assert.Empty(f.Events.Published);
+    }
+
+    [Fact]
     public async Task TotalOverOwnerLimit_Throws_NothingCopied()
     {
         var f = new Fixture(new LimitsRecord { MaxTransferSize = 5, MaxSingleFile = 5 });
@@ -257,7 +291,8 @@ public class FinalizeSubmissionHandlerTests
             Logger = new RecordingLogger();
             Handler = new FinalizeSubmissionHandler(
                 Store, new StubOwnerLimits(limits ?? new LimitsRecord { MaxTransferSize = 1000, MaxSingleFile = 1000 }), Blobs, Events,
-                new WaTelemetryReporter(Logger, System.Text.Encoding.UTF8.GetBytes("unit-test-key")), new ManualTimeProvider(Now));
+                new WaTelemetryReporter(Logger, System.Text.Encoding.UTF8.GetBytes("unit-test-key")), new ManualTimeProvider(Now),
+                Microsoft.Extensions.Logging.Abstractions.NullLogger<FinalizeSubmissionHandler>.Instance);
         }
 
         public Collection Collection { get; }
@@ -274,6 +309,7 @@ public class FinalizeSubmissionHandlerTests
     private sealed class StubStore : ISubmissionStore
     {
         public SubmissionTarget? Target { get; set; }
+        public bool ThrowOnSave { get; set; }
         public List<CollectionEntry> Entries { get; } = [];
         public List<BlobRef> BlobRefs { get; } = [];
         public List<FileItem> FileItems { get; } = [];
@@ -282,6 +318,7 @@ public class FinalizeSubmissionHandlerTests
 
         public Task SaveEntryAsync(CollectionEntry entry, IReadOnlyList<BlobRef> blobRefs, IReadOnlyList<FileItem> fileItems, CancellationToken ct)
         {
+            if (ThrowOnSave) throw new InvalidOperationException("save failed");
             Entries.Add(entry);
             BlobRefs.AddRange(blobRefs);
             FileItems.AddRange(fileItems);
@@ -299,6 +336,7 @@ public class FinalizeSubmissionHandlerTests
         private readonly Dictionary<string, long> _sizes = [];
 
         public List<(string Source, string Destination)> Copies { get; } = [];
+        public List<string> Deleted { get; } = [];
 
         public void Seed(Guid draftId, FinalizeFile file, long actualSize) => _sizes[BlobPaths.StagingFile(draftId, file.FileId)] = actualSize;
 
@@ -318,7 +356,11 @@ public class FinalizeSubmissionHandlerTests
 
         public Task<bool> ExistsAsync(string path, CancellationToken cancellationToken = default) => Task.FromResult(_sizes.ContainsKey(path));
 
-        public Task DeleteAsync(string path, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task DeleteAsync(string path, CancellationToken cancellationToken = default)
+        {
+            Deleted.Add(path);
+            return Task.CompletedTask;
+        }
     }
 
     private sealed class RecordingPublisher : IEventPublisher

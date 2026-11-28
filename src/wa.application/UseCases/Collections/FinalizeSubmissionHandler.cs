@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using MediatR;
+using Microsoft.Extensions.Logging;
 using wa.application.Blob;
 using wa.application.Ports;
 using wa.application.Telemetry;
@@ -23,13 +24,15 @@ namespace wa.application.UseCases.Collections;
 /// <param name="events">Publishes the <c>collection.entry.created</c> event.</param>
 /// <param name="telemetry">Closed-set telemetry exit.</param>
 /// <param name="time">Clock source.</param>
-public sealed class FinalizeSubmissionHandler(
+/// <param name="logger">Logger for the best-effort cleanup of copied blobs when a finalize fails.</param>
+public sealed partial class FinalizeSubmissionHandler(
     ISubmissionStore store,
     IOwnerPlanLimits ownerLimits,
     IBlobStore blobStore,
     IEventPublisher events,
     WaTelemetryReporter telemetry,
-    TimeProvider time) : IRequestHandler<FinalizeSubmissionCommand, FinalizeSubmissionResult?>
+    TimeProvider time,
+    ILogger<FinalizeSubmissionHandler> logger) : IRequestHandler<FinalizeSubmissionCommand, FinalizeSubmissionResult?>
 {
     private readonly ISubmissionStore _store = store;
     private readonly IOwnerPlanLimits _ownerLimits = ownerLimits;
@@ -37,6 +40,7 @@ public sealed class FinalizeSubmissionHandler(
     private readonly IEventPublisher _events = events;
     private readonly WaTelemetryReporter _telemetry = telemetry;
     private readonly TimeProvider _time = time;
+    private readonly ILogger<FinalizeSubmissionHandler> _logger = logger;
 
     /// <inheritdoc />
     /// <exception cref="CollectionValidationException">The collection requires files and none were sent, or a sender field is too long.</exception>
@@ -69,16 +73,28 @@ public sealed class FinalizeSubmissionHandler(
         var totalRetries = request.Files.Sum(f => f.Retries);
 
         // Blob copy FIRST (before any DB writes): staging -> collections. A missing blob fails the finalize with no DB side effects.
+        // The collections container has no lifecycle rule, so copies of a failed finalize would stay forever: any failure from the first
+        // copy up to the save deletes what was copied (best effort), then rethrows.
         var stopwatch = Stopwatch.StartNew();
-        foreach (var file in request.Files)
+        var copiedPaths = new List<string>();
+        try
         {
-            var entryPath = BlobPaths.CollectionEntryFile(collection.Id, entryId, file.FileId);
+            foreach (var file in request.Files)
+            {
+                var entryPath = BlobPaths.CollectionEntryFile(collection.Id, entryId, file.FileId);
+                copiedPaths.Add(entryPath); // tracked before the copy: a half-finished copy is cleaned up too
 
-            // Server-side copy — no bytes pass through this process; the size check reads metadata only (±0 tolerance, as for transfers).
-            await _blobStore.CopyAsync(BlobPaths.StagingFile(request.DraftId, file.FileId), entryPath, cancellationToken);
-            var actualSize = await _blobStore.GetSizeAsync(entryPath, cancellationToken);
-            if (actualSize != file.SizeBytes)
-                throw new BlobSizeMismatchException(file.Name, file.SizeBytes, actualSize);
+                // Server-side copy — no bytes pass through this process; the size check reads metadata only (±0 tolerance, as for transfers).
+                await _blobStore.CopyAsync(BlobPaths.StagingFile(request.DraftId, file.FileId), entryPath, cancellationToken);
+                var actualSize = await _blobStore.GetSizeAsync(entryPath, cancellationToken);
+                if (actualSize != file.SizeBytes)
+                    throw new BlobSizeMismatchException(file.Name, file.SizeBytes, actualSize);
+            }
+        }
+        catch
+        {
+            await DeleteCopiedAsync(copiedPaths);
+            throw;
         }
         stopwatch.Stop();
 
@@ -123,7 +139,15 @@ public sealed class FinalizeSubmissionHandler(
             });
         }
 
-        await _store.SaveEntryAsync(entry, blobRefs, fileItems, cancellationToken);
+        try
+        {
+            await _store.SaveEntryAsync(entry, blobRefs, fileItems, cancellationToken);
+        }
+        catch
+        {
+            await DeleteCopiedAsync(copiedPaths);
+            throw;
+        }
 
         await _events.PublishAsync(new EventEnvelope
         {
@@ -140,6 +164,27 @@ public sealed class FinalizeSubmissionHandler(
 
         return new FinalizeSubmissionResult(entry.Id, entry.Status, entry.FileCount, entry.SizeBytes, target.OwnerDisplayName);
     }
+
+    /// <summary>Best-effort delete of blobs copied by a finalize that failed; a delete failure is logged and swallowed so the original error surfaces.</summary>
+    /// <param name="paths">Entry blob paths copied so far.</param>
+    /// <returns>A task that completes when every delete was attempted.</returns>
+    private async Task DeleteCopiedAsync(IReadOnlyList<string> paths)
+    {
+        foreach (var path in paths)
+        {
+            try
+            {
+                await _blobStore.DeleteAsync(path, CancellationToken.None);
+            }
+            catch (Exception ex)
+            {
+                LogCleanupFailed(_logger, ex);
+            }
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not delete a copied collection blob after a failed finalize")]
+    private static partial void LogCleanupFailed(ILogger logger, Exception exception);
 
     /// <summary>Trims a contributor-typed value; a blank value becomes null.</summary>
     /// <param name="raw">The value as typed; may be null.</param>

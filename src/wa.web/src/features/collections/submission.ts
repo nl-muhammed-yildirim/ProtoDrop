@@ -30,6 +30,16 @@ export type SubmissionOutcome =
   | { kind: 'uploadIncomplete' }
   | { kind: 'error'; correlationId?: string }
 
+/** The draft of a submission whose upload or finalize did not finish, kept so a re-send continues it instead of minting a second draft (Retry uploads to the first draft's URLs). */
+interface PendingDraft { linkId: string; draftId: string; stagedIds: string[]; minted: MintedFile[] }
+
+let pending: PendingDraft | null = null
+
+/** Forgets the kept draft (page mount/unmount, Send something else). */
+export function resetPendingSubmission(): void {
+  pending = null
+}
+
 /** EC-002-1 precedent (finalize.ts): derived from the draft id, so a retried finalize replays instead of creating a second entry. */
 export function submissionKey(draftId: string): string {
   return `submission-${draftId}`
@@ -63,28 +73,45 @@ async function failureOutcome(res: Response): Promise<SubmissionOutcome> {
 export async function submitToCollection(linkId: string, fields: SubmissionFields): Promise<SubmissionOutcome> {
   try {
     const files = useUploadEngine.getState().files
-    const rows = files.map((f) => ({ name: f.name, sizeBytes: f.size, contentType: stagedHandles.get(f.id)?.type || null }))
-    const draftRes = await fetch(draftPath(linkId), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', traceparent: getTraceParent() },
-      body: JSON.stringify({ files: rows }),
-    })
-    if (!draftRes.ok) return await failureOutcome(draftRes)
-    const draft = (await draftRes.json()) as Draft
-
-    const minted: MintedFile[] = files.map((f, i) => ({ stagedId: f.id, name: f.name, sizeBytes: f.size, fileId: draft.files[i]?.fileId ?? '' }))
-    if (files.length > 0) {
-      await useUploadEngine.getState().start(await reSign(draft))
-      // start() never rejects — per-file failures surface as 'failed' rows; finalize only when every file is done.
-      if (!useUploadEngine.getState().files.every((f) => f.status === 'done')) return { kind: 'uploadIncomplete' }
+    const kept = pending
+    let draftId: string
+    let minted: MintedFile[]
+    if (kept !== null && kept.linkId === linkId && kept.stagedIds.length === files.length && files.every((f, i) => f.id === kept.stagedIds[i])) {
+      // Same staged files as the unfinished attempt: its rows were retried against that draft, so finalize that one once every row is done.
+      draftId = kept.draftId
+      minted = kept.minted
+      if (!files.every((f) => f.status === 'done')) return { kind: 'uploadIncomplete' }
+    } else {
+      pending = null
+      const rows = files.map((f) => ({ name: f.name, sizeBytes: f.size, contentType: stagedHandles.get(f.id)?.type || null }))
+      const draftRes = await fetch(draftPath(linkId), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', traceparent: getTraceParent() },
+        body: JSON.stringify({ files: rows }),
+      })
+      if (!draftRes.ok) return await failureOutcome(draftRes)
+      const draft = (await draftRes.json()) as Draft
+      draftId = draft.draftId
+      minted = files.map((f, i) => ({ stagedId: f.id, name: f.name, sizeBytes: f.size, fileId: draft.files[i]?.fileId ?? '' }))
+      pending = { linkId, draftId, stagedIds: files.map((f) => f.id), minted }
+      if (files.length > 0) {
+        await useUploadEngine.getState().start(await reSign(draft))
+        // start() never rejects — per-file failures surface as 'failed' rows; finalize only when every file is done.
+        if (!useUploadEngine.getState().files.every((f) => f.status === 'done')) return { kind: 'uploadIncomplete' }
+      }
     }
 
-    const finRes = await fetch(finalizePath(linkId, draft.draftId), {
+    const finRes = await fetch(finalizePath(linkId, draftId), {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Idempotency-Key': submissionKey(draft.draftId), traceparent: getTraceParent() },
+      headers: { 'Content-Type': 'application/json', 'Idempotency-Key': submissionKey(draftId), traceparent: getTraceParent() },
       body: JSON.stringify(buildSubmissionPayload(minted, fields)),
     })
-    if (!finRes.ok) return await failureOutcome(finRes)
+    if (!finRes.ok) {
+      const failure = await failureOutcome(finRes)
+      if (failure.kind !== 'error') pending = null // the draft cannot succeed any more (limit, closed, gone); a plain error keeps it for a retry
+      return failure
+    }
+    pending = null
     const result = (await finRes.json()) as { collectorName?: string }
     return { kind: 'submitted', collectorName: result.collectorName ?? '' }
   } catch {

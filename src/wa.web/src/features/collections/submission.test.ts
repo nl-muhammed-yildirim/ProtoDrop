@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { API_BASE } from '../../core/config/apiBase'
 import { useUploadEngine } from '../../core/upload/UploadEngine'
 import type { Draft } from '../../core/upload/UploadEngine'
-import { buildSubmissionPayload, submissionKey, submitToCollection } from './submission'
+import { buildSubmissionPayload, resetPendingSubmission, submissionKey, submitToCollection } from './submission'
 
 const LINK = 'abcd2345'
 const DRAFT = 'd'.repeat(32)
@@ -39,6 +39,7 @@ function fakeStart(outcome: 'done' | 'failed'): ReturnType<typeof vi.fn> {
 
 beforeEach(() => {
   useUploadEngine.getState().reset()
+  resetPendingSubmission()
 })
 
 afterEach(() => {
@@ -82,6 +83,40 @@ describe('submitToCollection (US-026-01)', () => {
       senderEmail: 'bo@example.com',
       files: [{ fileId: FILE_A, name: 'a.txt', sizeBytes: 3, contentType: null, retries: 0 }],
     })
+  })
+
+  it('after uploadIncomplete, a re-send finalizes the SAME draft once the retried rows are done (no second draft)', async () => {
+    useUploadEngine.getState().addFiles([{ name: 'a.txt', size: 3 }])
+    const start = fakeStart('failed')
+    const fetchFn = stubFetch(json(201, draftBody(1)), json(201, { collectorName: 'Ana' }))
+
+    expect(await submitToCollection(LINK, { name: 'Bo', email: '' })).toEqual({ kind: 'uploadIncomplete' })
+    // still failed: a re-send must not mint another draft or restart the upload
+    expect(await submitToCollection(LINK, { name: 'Bo', email: '' })).toEqual({ kind: 'uploadIncomplete' })
+    expect(fetchFn).toHaveBeenCalledTimes(1)
+
+    // the contributor's Retry finishes the row (against draft 1's URL)
+    useUploadEngine.setState((s) => ({ files: s.files.map((f) => ({ ...f, status: 'done' as const })) }))
+    expect(await submitToCollection(LINK, { name: 'Bo', email: '' })).toEqual({ kind: 'submitted', collectorName: 'Ana' })
+
+    expect(start).toHaveBeenCalledOnce()
+    expect(fetchFn).toHaveBeenCalledTimes(2)
+    const [finUrl, finInit] = fetchFn.mock.calls[1] as [string, RequestInit]
+    expect(finUrl).toBe(`${API_BASE}/public/collections/${LINK}/submissions/draft/${DRAFT}/finalize`)
+    expect(JSON.parse(finInit.body as string).files[0].fileId).toBe(FILE_A)
+  })
+
+  it('a changed file selection after uploadIncomplete starts a fresh draft', async () => {
+    useUploadEngine.getState().addFiles([{ name: 'a.txt', size: 3 }])
+    fakeStart('failed')
+    const fetchFn = stubFetch(json(201, draftBody(1)))
+    await submitToCollection(LINK, { name: '', email: '' })
+
+    useUploadEngine.getState().addFiles([{ name: 'b.txt', size: 4 }])
+    fetchFn.mockResolvedValueOnce(json(201, draftBody(2)))
+    await submitToCollection(LINK, { name: '', email: '' })
+
+    expect(fetchFn).toHaveBeenCalledTimes(2) // a second draft POST
   })
 
   it('zero files skips start() and still finalizes', async () => {

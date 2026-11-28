@@ -12,12 +12,9 @@ import { contributorFields } from './fieldSetup'
 import { fetchPublicCollection } from './publicCollection'
 import type { PublicCollectionOutcome } from './publicCollection'
 import SubmissionConfirmation from './SubmissionConfirmation'
-import { submitToCollection } from './submission'
+import { resetPendingSubmission, submitToCollection } from './submission'
 
 type Phase = { kind: 'loading' } | PublicCollectionOutcome
-
-/** The inline line under the files after a refused or failed submission; null while nothing is wrong. */
-type SendProblem = 'closed' | 'failed' | null
 
 function navigate(path: string): void {
   window.history.pushState('', '', path)
@@ -38,7 +35,7 @@ export default function CollectPage({ linkId }: { linkId: string }): ReactElemen
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [sending, setSending] = useState(false)
-  const [problem, setProblem] = useState<SendProblem>(null)
+  const [problem, setProblem] = useState<string | null>(null) // the inline line under the files after a refused or failed submission
   const [collectorName, setCollectorName] = useState<string | null>(null) // set = the confirmation shows
   const sectionRef = useRef<HTMLElement>(null)
   const files = useUploadEngine((s) => s.files)
@@ -46,7 +43,8 @@ export default function CollectPage({ linkId }: { linkId: string }): ReactElemen
 
   useEffect(() => {
     useUploadEngine.getState().reset()
-    return () => { useUploadEngine.getState().reset() }
+    resetPendingSubmission()
+    return () => { useUploadEngine.getState().reset(); resetPendingSubmission() }
   }, [])
 
   useEffect(() => {
@@ -76,6 +74,7 @@ export default function CollectPage({ linkId }: { linkId: string }): ReactElemen
   if (collectorName !== null) {
     const sendAnother = (): void => { // a fresh form, no reload (US-026-03 alt flow)
       useUploadEngine.getState().reset()
+      resetPendingSubmission()
       setName('')
       setEmail('')
       setProblem(null)
@@ -102,8 +101,9 @@ export default function CollectPage({ linkId }: { linkId: string }): ReactElemen
       const outcome = await submitToCollection(linkId, { name, email })
       if (outcome.kind === 'submitted') setCollectorName(outcome.collectorName)
       else if (outcome.kind === 'notFound') setPhase({ kind: 'notFound' })
-      else if (outcome.kind === 'closed') setProblem('closed')
-      else if (outcome.kind !== 'uploadIncomplete') setProblem('failed') // an incomplete upload already shows its failed rows with Retry
+      else if (outcome.kind === 'closed') setProblem(i18n.t('collect.guest.closed'))
+      else if (outcome.kind === 'tooLarge') setProblem(outcome.details ?? i18n.t('collect.guest.sendFailed')) // AC-026-3: the server names the limit
+      else if (outcome.kind !== 'uploadIncomplete') setProblem(i18n.t('collect.guest.sendFailed')) // an incomplete upload already shows its failed rows with Retry
     } finally {
       setSending(false)
     }
@@ -146,7 +146,7 @@ export default function CollectPage({ linkId }: { linkId: string }): ReactElemen
               )
             })}
           </div>
-          {problem && <p className="cp-problem" role="alert">{i18n.t(problem === 'closed' ? 'collect.guest.closed' : 'collect.guest.sendFailed')}</p>}
+          {problem && <p className="cp-problem" role="alert">{problem}</p>}
           <div className="cp-actions">
             {sending && files.length > 0 && (
               <p className="sl-overall" role="status">{i18n.t('landing.staging.uploading', { done: formatBytes(overall.sentBytes), total: formatBytes(overall.totalBytes) })}</p>

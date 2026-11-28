@@ -267,6 +267,19 @@ describe('CollectPage submission (US-026-01)', () => {
     } finally { cleanup() }
   })
 
+  it('422 on the draft -> the server message naming the limit is shown (AC-026-3)', async () => {
+    stubFetch({ ...submitHandlers(), draft: () => new Response(JSON.stringify({ code: 'TRANSFER_SIZE_EXCEEDED', status: 422, details: 'Transfer size 11.0 GB exceeds the 10.0 GB limit.' }), { status: 422 }) })
+    const { host, cleanup } = render('abcd2345')
+    try {
+      await flush()
+      act(() => { useUploadEngine.getState().addFiles([{ name: 'a.txt', size: 3 }]) })
+      typeInto(host.querySelector('#cp-name') as HTMLInputElement, 'Bo')
+      await act(async () => { (host.querySelector('.cp-submit') as HTMLButtonElement).click() })
+      await flush()
+      expect(host.querySelector('.cp-problem')!.textContent).toBe('Transfer size 11.0 GB exceeds the 10.0 GB limit.')
+    } finally { cleanup() }
+  })
+
   it('403 on the draft -> "This collection is closed." inline, form stays', async () => {
     stubFetch({ ...submitHandlers(), draft: () => new Response(JSON.stringify({ code: 'FORBIDDEN', status: 403 }), { status: 403 }) })
     const { host, cleanup } = render('abcd2345')

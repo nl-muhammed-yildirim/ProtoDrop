@@ -335,6 +335,37 @@ public class CollectionSubmissionEndpointTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Schema_FileItemParentCheck_BothParentsSet_Refused() // FR-026-6: exactly one parent
+    {
+        await StartAsync();
+        var transfer = new Transfer
+        {
+            Id = Guid.NewGuid(),
+            LinkId = "zz112233",
+            Status = 0,
+            ExpiresAtUtc = DateTime.UtcNow.AddDays(1),
+            TotalBytes = 1,
+            FileCount = 1,
+            SenderName = "Guest",
+            MaxDownloads = 1,
+            CreatedAtUtc = DateTime.UtcNow
+        };
+        var entry = new CollectionEntry { Id = Guid.NewGuid(), CollectionId = _collection.Id, SizeBytes = 1, FileCount = 1, Status = CollectionEntryStatus.Received, CreatedAtUtc = DateTime.UtcNow };
+        var blobRefId = Guid.NewGuid();
+        _db.Set<Transfer>().Add(transfer);
+        _db.Set<CollectionEntry>().Add(entry);
+        await _db.SaveChangesAsync();
+        await _db.Database.ExecuteSqlRawAsync(
+            "INSERT INTO BlobRef (Id, BlobPath, SizeBytes, RefCount, CreatedAtUtc) VALUES ({0}, 'collections/y', 1, 1, SYSUTCDATETIME())", blobRefId);
+
+        var ex = await Assert.ThrowsAnyAsync<Exception>(() => _db.Database.ExecuteSqlRawAsync(
+            "INSERT INTO FileItem (Id, TransferId, CollectionEntryId, BlobRefId, OriginalName, SizeBytes, SortOrder) VALUES ({0}, {1}, {2}, {3}, 'x', 1, 0)",
+            Guid.NewGuid(), transfer.Id, entry.Id, blobRefId));
+
+        Assert.Contains("CK_FileItem_Parent", ex.ToString());
+    }
+
+    [Fact]
     public async Task PublicGet_ExposesOwnerLimits() // FR-026-4
     {
         await StartAsync();
