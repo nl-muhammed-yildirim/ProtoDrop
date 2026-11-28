@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace wa.domain;
 
-/// <summary>Shape contract for <see cref="Plan.FeaturesJson"/> (F-BIL-001): five boolean feature flags. <see cref="PlanDefinition"/> uses the JsonPropertyName set as the exact key contract.</summary>
+/// <summary>Shape contract for <see cref="Plan.FeaturesJson"/> (F-BIL-001): six boolean feature flags. <see cref="PlanDefinition"/> uses the JsonPropertyName set as the exact key contract.</summary>
 public class PlanFeatures
 {
     /// <summary>True when the plan's downloads show advertising.</summary>
@@ -24,4 +24,8 @@ public class PlanFeatures
     /// <summary>True when the plan includes SSO and SCIM provisioning.</summary>
     [JsonPropertyName("sso_scim")]
     public bool SsoScim { get; set; }
+
+    /// <summary>True when the plan may create collections to receive files from others (F-COL-001, D-23).</summary>
+    [JsonPropertyName("collect")]
+    public bool Collect { get; set; }
 }

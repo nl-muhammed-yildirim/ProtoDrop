@@ -1,11 +1,11 @@
 # US-025-01 — Create a collection for incoming files
 
-**Feature:** F-COL-001 — Create Collection | **Status:** pending
+**Feature:** F-COL-001 — Create Collection | **Status:** done (2026-11-28)
 
 ---
 
 **Story:** As a collector, I want to create a collection with a title and description, so that I can ask many people to send me files in one place.
-**Actor:** Pro/Business account user (plan-gated, D-21).
+**Actor:** Pro/Business account user (plan-gated, D-23).
 **Goal:** a one-screen create flow that stores a `Collection` row and makes the link live.
 
 ## Preconditions

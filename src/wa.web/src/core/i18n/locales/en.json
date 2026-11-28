@@ -287,5 +287,21 @@
   "files.analytics.countColumn": "Downloads",
   "files.analytics.downloadAll": "Download all (zip)",
   "files.analytics.topDownloads": "Top downloads",
-  "files.analytics.privacyNote": "Country is estimated from your download's first IP; we keep no raw IP."
+  "files.analytics.privacyNote": "Country is estimated from your download's first IP; we keep no raw IP.",
+  "files.collections.heading": "Collections",
+  "files.collections.newCollection": "New collection",
+  "files.collections.tagline": "Collect files from many people.",
+  "collect.create.heading": "New collection",
+  "collect.create.titleLabel": "Title",
+  "collect.create.descriptionLabel": "Description (optional)",
+  "collect.create.submit": "Create",
+  "collect.create.titleRequired": "Add a title.",
+  "collect.create.titleTooLong": "Use at most {{max}} characters.",
+  "collect.create.descriptionTooLong": "Use at most {{max}} characters.",
+  "collect.create.failed": "Something went wrong. Try again.",
+  "collect.gate.proRequired": "Collect requires Pro.",
+  "collect.gate.seePlans": "See plans",
+  "collect.created.heading": "Collection created",
+  "collect.created.linkLabel": "Link to send",
+  "collect.created.backToFiles": "Back to My Files"
 }

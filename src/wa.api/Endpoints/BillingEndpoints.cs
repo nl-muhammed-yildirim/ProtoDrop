@@ -109,7 +109,7 @@ internal static class BillingEndpoints
                 storage = new { usedBytes = r.StorageUsedBytes, allowedBytes = r.StorageAllowedBytes },
                 activeTransfers = new { used = r.ActiveTransfersUsed, allowed = r.ActiveTransfersAllowed },
                 limits = new { maxTransferSize = r.MaxTransferSize, maxSingleFile = r.MaxSingleFile },
-                features = new { scheduling = r.Scheduling, analytics = r.Analytics },   // US-022-01 (FR-022-3, D-6)
+                features = new { scheduling = r.Scheduling, analytics = r.Analytics, collect = r.Collect },   // US-022-01 (FR-022-3, D-6)
                 scheduleWindow = new { minMinutes = wa.domain.Transfers.ScheduleWindow.MinMinutes, maxDays = wa.domain.Transfers.ScheduleWindow.MaxDays }   // US-022-03 (FR-022-2)
             });
         });

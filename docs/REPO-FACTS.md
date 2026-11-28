@@ -2,7 +2,7 @@
 
 **Purpose:** Architect reads this instead of exploring from scratch. Coder cites it. Reviewer checks against it.
 **Rule:** any API shape below that changes MUST change here in the same commit; `verify_plan.py` fails on drift between plans and these facts.
-**Last updated:** 2026-11-19 (F-PRF-001 branding close-out; 2026-11-17: Phase 0 gap sweep: endpoint table, telemetry count, token location; T-014-05 accountLocale key)
+**Last updated:** 2026-11-28 (US-025-01 create collection: +2 endpoints, +collection_created; 2026-11-19: F-PRF-001 branding close-out; 2026-11-17: Phase 0 gap sweep: endpoint table, telemetry count, token location; T-014-05 accountLocale key)
 
 ## 1. Closed sets (counts are load-bearing — cite them, don't re-enumerate in plans)
 
@@ -14,13 +14,13 @@
 `ACTIVE_TRANSFERS_EXCEEDED`, `FLAG_INVALID`, `FLAG_UNKNOWN`, `FEATURE_DISABLED`, `EXPORT_IN_FLIGHT`,
 `LOGO_TOO_LARGE`, `LOGO_TYPE_INVALID`, `SCHEDULE_OUT_OF_WINDOW`, `Q_TOO_LONG`, `INTERNAL`.
 
-### Telemetry (`src/wa.domain/Telemetry/TelemetryEvents.cs`) — **26 events + 7 metrics = 33 names** (TA-10.2, "names are code")
+### Telemetry (`src/wa.domain/Telemetry/TelemetryEvents.cs`) — **27 events + 7 metrics = 34 names** (TA-10.2, "names are code")
 Events: `upload_started`, `upload_completed`, `upload_failed`, `transfer_page_viewed`,
 `transfer_not_found`, `password_correct`, `password_wrong`, `download_started`,
 `download_completed`, `zip_generated`, `zip_failed`, `email_sent`, `email_failed`,
 `user_created`, `login_success`, `login_failed`, `account_deleted`, `plan_changed`,
 `translation_missing`, `admin_action`, `dlq_count`, `email.template_fallback`, `template_render_error`,
-`branding_logo_missing`, `ad_impression`, `ad_error` (client-only, F-PRF-004).
+`branding_logo_missing`, `ad_impression`, `ad_error` (client-only, F-PRF-004), `collection_created` (server-only, property-free, US-025-01).
 Metrics: `upload.success_rate`, `link_to_download_seconds`, `expiry_job_lag_seconds`,
 `email_failures_1h`, `active_transfers`, `storage_bytes_active`, `api.requests{status}`.
 
@@ -36,7 +36,7 @@ Colors: `--bg #FFFFFF`, `--bg-subtle #F5F6F8`, `--bg-elevated #FFFFFF`, `--fg #1
 Typography/shape: `--fs-display 40px`, `--fs-h1 28px`, `--fs-body 16px`, `--fs-small 14px`,
 `--fs-tiny 12px`, `--radius-sm 6px`, `--radius-md 10px`, `--radius-lg 16px`.
 
-## 2. API surface (`src/wa.api/Endpoints/*Endpoints.cs`, mapped from `Program.cs` since CHORE-code-style-2; DI in `ApiServices.cs`) — **43 route+method mappings** (end of Phase 0 = 36; +3 F-BIL-002: checkout, portal, Stripe webhook; +1 F-BIL-003 US-020-03: `GET /billing/plan`; 39 always-on + 1 Development-only; +3 F-PRF-001 US-021-04: `GET/PUT/DELETE /auth/me/logo` = 42 always-on + 1 Development-only)
+## 2. API surface (`src/wa.api/Endpoints/*Endpoints.cs`, mapped from `Program.cs` since CHORE-code-style-2; DI in `ApiServices.cs`) — **45 route+method mappings** (end of Phase 0 = 36; +3 F-BIL-002: checkout, portal, Stripe webhook; +1 F-BIL-003 US-020-03: `GET /billing/plan`; 39 always-on + 1 Development-only; +3 F-PRF-001 US-021-04: `GET/PUT/DELETE /auth/me/logo` = 42 always-on + 1 Development-only; +2 F-COL-001 US-025-01: `POST /collections`, `GET /public/collections/{linkId}`)
 
 | Area | Route | Method |
 |---|---|---|
@@ -52,6 +52,8 @@ Typography/shape: `--fs-display 40px`, `--fs-h1 28px`, `--fs-body 16px`, `--fs-s
 | | `/api/v1/public/transfers/{linkId}/unlock` | POST |
 | | `/api/v1/public/transfers/{linkId}/files/{fileId}/download-url` | GET |
 | | `/api/v1/public/transfers/{linkId}/download-all-url` | GET |
+| Collections | `/api/v1/collections` (Pro+, `feature.collect` gate) | POST |
+| | `/api/v1/public/collections/{linkId}` (`feature.collect` gate) | GET |
 | Email | `/unsubscribe/{token}` | GET |
 | Auth | `/api/v1/auth/signup` · `/magic-link` · `/magic-link/redeem` · `/forgot-password` · `/login` · `/logout` | POST (each) |
 | | `/api/v1/auth/me` | GET / PATCH / DELETE |

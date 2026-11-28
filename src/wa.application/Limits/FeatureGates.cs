@@ -19,8 +19,11 @@ public static class FeatureGates
     /// <summary>Phase gate for download analytics (F-PRF-003); the flag key is <c>feature.analytics</c>.</summary>
     public const string Analytics = "feature.analytics";
 
-    /// <summary>All six gates, in the story's order.</summary>
-    public static readonly IReadOnlyList<string> All = [Search, DataExport, EmailSettings, Ads, Scheduling, Analytics];
+    /// <summary>Phase gate for collections (F-COL-001); the flag key is <c>feature.collect</c>.</summary>
+    public const string Collect = "feature.collect";
+
+    /// <summary>All seven gates, in the story's order.</summary>
+    public static readonly IReadOnlyList<string> All = [Search, DataExport, EmailSettings, Ads, Scheduling, Analytics, Collect];
 
     /// <summary>FR-044-3 / EC-044-6: a missing or unreadable gate row means the feature is off.</summary>
     public const bool DefaultWhenAbsent = false;

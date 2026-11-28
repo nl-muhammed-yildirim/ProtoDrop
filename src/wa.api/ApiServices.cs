@@ -59,6 +59,8 @@ public static class ApiServices
         services.AddSingleton<wa.application.UseCases.Transfers.ITransferStore>(sp => new wa.infrastructure.Persistence.TransferStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
         // US-045-01 (FR-045-1/3/7): owner-scoped transfer search port — D-21 option B, literal substring match over FileItem.OriginalName / EmailRecipient.Address / Transfer.SenderName.
         services.AddSingleton<wa.application.UseCases.Transfers.ITransferSearchStore>(sp => new wa.infrastructure.Persistence.TransferSearchStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>())); // US-045-01
+        // US-025-01 (F-COL-001): collection persistence port.
+        services.AddSingleton<wa.application.UseCases.Collections.ICollectionStore>(sp => new wa.infrastructure.Persistence.CollectionStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
         // T-002-04 (TA-4.2#3): send handler's DB surface — thin adapter over a per-call WaDbContext.
         // T-010-02: IBlobStore (the gate primitive, registered as a singleton at L53) — SendStore's FILES_GONE gate checks physical presence via ExistsAsync.
         services.AddSingleton<wa.application.UseCases.Transfers.ISendStore>(sp => new wa.infrastructure.Persistence.SendStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>(), sp.GetRequiredService<wa.application.Ports.IBlobStore>()));

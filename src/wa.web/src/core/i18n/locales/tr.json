@@ -287,5 +287,21 @@
   "files.analytics.countColumn": "İndirmeler",
   "files.analytics.downloadAll": "Tümünü indir (zip)",
   "files.analytics.topDownloads": "En çok indirilenler",
-  "files.analytics.privacyNote": "Ülke, indirmenin ilk IP adresinden tahmin edilir; ham IP adresi saklamıyoruz."
+  "files.analytics.privacyNote": "Ülke, indirmenin ilk IP adresinden tahmin edilir; ham IP adresi saklamıyoruz.",
+  "files.collections.heading": "Koleksiyonlar",
+  "files.collections.newCollection": "Yeni koleksiyon",
+  "files.collections.tagline": "Birçok kişiden dosya toplayın.",
+  "collect.create.heading": "Yeni koleksiyon",
+  "collect.create.titleLabel": "Başlık",
+  "collect.create.descriptionLabel": "Açıklama (isteğe bağlı)",
+  "collect.create.submit": "Oluştur",
+  "collect.create.titleRequired": "Bir başlık ekleyin.",
+  "collect.create.titleTooLong": "En fazla {{max}} karakter kullanın.",
+  "collect.create.descriptionTooLong": "En fazla {{max}} karakter kullanın.",
+  "collect.create.failed": "Bir şeyler ters gitti. Tekrar deneyin.",
+  "collect.gate.proRequired": "Toplama özelliği Pro gerektirir.",
+  "collect.gate.seePlans": "Planlara bak",
+  "collect.created.heading": "Koleksiyon oluşturuldu",
+  "collect.created.linkLabel": "Gönderilecek bağlantı",
+  "collect.created.backToFiles": "Dosyalarıma dön"
 }

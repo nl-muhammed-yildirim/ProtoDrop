@@ -1,0 +1,242 @@
+using System.Net;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Testcontainers.Azurite;
+using Testcontainers.MsSql;
+using wa.application.Limits;
+using wa.application.Ports;
+using wa.domain;
+using wa.infrastructure.Persistence;
+
+namespace wa.api.integration;
+
+/// <summary>
+/// US-025-01 (AC-025-1, AC-025-3 server half, AC-025-4, FR-025-4): POST /api/v1/collections and the public GET over a real host.
+/// Fresh Azurite + SQL 2022 per fact (cold FlagsCache); the host starts after the feature.collect gate row is set.
+/// </summary>
+public class CreateCollectionEndpointTests : IAsyncLifetime
+{
+    private const string TestSecret = "test-jwt-secret";
+
+    private AzuriteContainer _azurite = null!;
+    private MsSqlContainer _sql = null!;
+    private WaDbContext _db = null!;
+    private TestFactory? _factory;
+    private HttpClient? _client;
+    private Guid _proUserId;
+    private Guid _freeUserId;
+
+    public async Task InitializeAsync()
+    {
+        _azurite = new AzuriteBuilder("mcr.microsoft.com/azure-storage/azurite:3.37.0").Build();
+        await _azurite.StartAsync();
+        var port = _azurite.GetMappedPublicPort(AzuriteBuilder.BlobPort);
+        Environment.SetEnvironmentVariable("Wa__Blob__AccountUrl", new Uri($"http://127.0.0.1:{port}/{AzuriteBuilder.AccountName}").ToString());
+        Environment.SetEnvironmentVariable("Wa__Blob__AccountKey", AzuriteBuilder.AccountKey);
+        Environment.SetEnvironmentVariable("Wa__Jwt__Secret", TestSecret);
+        Environment.SetEnvironmentVariable("Wa__Url__Public", "http://localhost:5173");
+
+        _sql = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest").Build();
+        await _sql.StartAsync();
+        var connString = _sql.GetConnectionString();
+        Environment.SetEnvironmentVariable("ConnectionStrings__WaDb", connString);
+
+        _db = new WaDbContext(new DbContextOptionsBuilder<WaDbContext>().UseSqlServer(connString).Options);
+        await _db.Database.MigrateAsync();
+
+        _proUserId = await SeedUserAsync("pro", "collect-pro@x.com");
+        _freeUserId = await SeedUserAsync(Plan.DefaultCode, "collect-free@x.com");
+    }
+
+    public async Task DisposeAsync()
+    {
+        _client?.Dispose();
+        if (_factory is not null) await _factory.DisposeAsync();
+        await _db.DisposeAsync();
+        await _sql.DisposeAsync();
+        await _azurite.DisposeAsync();
+    }
+
+    private async Task<Guid> SeedUserAsync(string planCode, string email)
+    {
+        var planId = await _db.Set<Plan>().Where(p => p.Code == planCode).Select(p => p.Id).FirstAsync();
+        var id = Guid.NewGuid();
+        _db.Set<AppUser>().Add(new AppUser { Id = id, Email = email, DisplayName = "Collect User", PlanId = planId, Theme = "system", CreatedAtUtc = DateTime.UtcNow });
+        await _db.SaveChangesAsync();
+        return id;
+    }
+
+    /// <summary>Starts the host AFTER the gate row is set (the FlagsCache is cold per fact).</summary>
+    private async Task StartAsync(bool gateOn)
+    {
+        var flag = await _db.Set<FeatureFlag>().FirstAsync(f => f.Key == FeatureGates.Collect);
+        flag.Value = gateOn ? "true" : "false";
+        await _db.SaveChangesAsync();
+        _factory = new TestFactory();
+        _client = _factory.CreateClient();
+    }
+
+    private HttpRequestMessage Post(Guid? userId, string body)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/collections")
+        {
+            Content = new StringContent(body, Encoding.UTF8, "application/json")
+        };
+        if (userId is { } id)
+        {
+            // Forged wa.session cookie — same idiom as EmailNotificationsSettingTests.Req.
+            var exp = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 300;
+            using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(TestSecret));
+            var unsigned = $"{id:N}|{exp}";
+            var sig = Convert.ToBase64String(hmac.ComputeHash(Encoding.UTF8.GetBytes(unsigned)));
+            request.Headers.Add("Cookie", $"wa.session={Convert.ToBase64String(Encoding.UTF8.GetBytes($"{unsigned}|{sig}"))}");
+        }
+        return request;
+    }
+
+    private static async Task<JsonElement> JsonOf(HttpResponseMessage r) => JsonDocument.Parse(await r.Content.ReadAsStringAsync()).RootElement.Clone();
+
+    private Task<int> RowCountAsync() => _db.Set<Collection>().AsNoTracking().CountAsync();
+
+    [Fact]
+    public async Task Pro_Creates_PublicGetAnswers200_EventRecorded() // AC-025-1
+    {
+        await StartAsync(gateOn: true);
+
+        using var created = await _client!.SendAsync(Post(_proUserId, "{\"title\":\"Client onboarding\",\"description\":\"Send your ID and contract.\"}"));
+
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var body = await JsonOf(created);
+        var linkId = body.GetProperty("linkId").GetString()!;
+        Assert.Equal(8, linkId.Length);
+
+        var row = await _db.Set<Collection>().AsNoTracking().SingleAsync();
+        Assert.Equal(_proUserId, row.OwnerAppUserId);
+        Assert.Equal(CollectionStatus.Open, row.Status);
+        Assert.Equal(linkId, row.LinkId);
+
+        using var get = await _client.GetAsync($"/api/v1/public/collections/{linkId}"); // no cookie
+        Assert.Equal(HttpStatusCode.OK, get.StatusCode);
+        var pub = await JsonOf(get);
+        Assert.Equal("Client onboarding", pub.GetProperty("title").GetString());
+        Assert.Equal("Send your ID and contract.", pub.GetProperty("description").GetString());
+
+        var envelope = Assert.Single(_factory!.Publisher.Published);
+        Assert.Equal(EventType.CollectionCreated, envelope.Type);
+    }
+
+    [Fact]
+    public async Task TwoCreates_GetDifferentLinks_EachResolvesToItsOwnTitle() // AC-025-3 (server half)
+    {
+        await StartAsync(gateOn: true);
+
+        using var a = await _client!.SendAsync(Post(_proUserId, "{\"title\":\"Alpha\"}"));
+        using var b = await _client.SendAsync(Post(_proUserId, "{\"title\":\"Beta\"}"));
+        var linkA = (await JsonOf(a)).GetProperty("linkId").GetString()!;
+        var linkB = (await JsonOf(b)).GetProperty("linkId").GetString()!;
+
+        Assert.NotEqual(linkA, linkB);
+        Assert.Equal("Alpha", (await JsonOf(await _client.GetAsync($"/api/v1/public/collections/{linkA}"))).GetProperty("title").GetString());
+        Assert.Equal("Beta", (await JsonOf(await _client.GetAsync($"/api/v1/public/collections/{linkB}"))).GetProperty("title").GetString());
+    }
+
+    [Fact]
+    public async Task Free_Forbidden_NoRow() // AC-025-4
+    {
+        await StartAsync(gateOn: true);
+
+        using var response = await _client!.SendAsync(Post(_freeUserId, "{\"title\":\"Nope\"}"));
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Equal("FORBIDDEN", (await JsonOf(response)).GetProperty("code").GetString());
+        Assert.Equal(0, await RowCountAsync());
+    }
+
+    [Fact]
+    public async Task NoCookie_Unauthenticated() // FR-025-4
+    {
+        await StartAsync(gateOn: true);
+
+        using var response = await _client!.SendAsync(Post(null, "{\"title\":\"Nope\"}"));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal("UNAUTHENTICATED", (await JsonOf(response)).GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task GateOff_PostAndPublicGet_FeatureDisabled()
+    {
+        await StartAsync(gateOn: false);
+
+        using var post = await _client!.SendAsync(Post(_proUserId, "{\"title\":\"Nope\"}"));
+        using var get = await _client.GetAsync("/api/v1/public/collections/abcd2345");
+
+        Assert.Equal(HttpStatusCode.NotFound, post.StatusCode);
+        Assert.Equal("FEATURE_DISABLED", (await JsonOf(post)).GetProperty("code").GetString());
+        Assert.Equal(HttpStatusCode.NotFound, get.StatusCode);
+        Assert.Equal("FEATURE_DISABLED", (await JsonOf(get)).GetProperty("code").GetString());
+        Assert.Equal(0, await RowCountAsync());
+    }
+
+    [Fact]
+    public async Task TitleTooLong_Validation_AndUnknownLink_NotFound()
+    {
+        await StartAsync(gateOn: true);
+
+        using var post = await _client!.SendAsync(Post(_proUserId, $"{{\"title\":\"{new string('a', Collection.TitleMaxLength + 1)}\"}}"));
+        Assert.Equal(HttpStatusCode.BadRequest, post.StatusCode);
+        var body = await JsonOf(post);
+        Assert.Equal("VALIDATION", body.GetProperty("code").GetString());
+        Assert.Equal("title", body.GetProperty("errors")[0].GetProperty("field").GetString());
+        Assert.Equal(0, await RowCountAsync());
+
+        using var get = await _client.GetAsync("/api/v1/public/collections/abcd2345");
+        Assert.Equal(HttpStatusCode.NotFound, get.StatusCode);
+        Assert.Equal("NOT_FOUND", (await JsonOf(get)).GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task Schema_ColumnTypesMatchTheDdl() // FR-025-3
+    {
+        Assert.Equal("nvarchar(80)", await ColumnTypeAsync("Title"));
+        Assert.Equal("nvarchar(500)", await ColumnTypeAsync("Description"));
+        Assert.Equal("char(8)", await ColumnTypeAsync("LinkId"));
+    }
+
+    private async Task<string> ColumnTypeAsync(string column)
+    {
+        var sql = $"SELECT DATA_TYPE + '(' + CAST(CHARACTER_MAXIMUM_LENGTH AS VARCHAR(10)) + ')' AS [Value] FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'Collection' AND COLUMN_NAME = '{column}'";
+        return Assert.Single(await _db.Database.SqlQueryRaw<string>(sql).ToListAsync());
+    }
+
+    private sealed class TestFactory : WebApplicationFactory<Program>
+    {
+        public RecordingPublisher Publisher { get; } = new();
+
+        protected override void ConfigureWebHost(IWebHostBuilder builder)
+        {
+            builder.ConfigureServices(services =>
+            {
+                services.RemoveAll<IEventPublisher>();
+                services.AddSingleton<IEventPublisher>(Publisher);
+            });
+        }
+    }
+
+    private sealed class RecordingPublisher : IEventPublisher
+    {
+        public List<EventEnvelope> Published { get; } = [];
+
+        public Task<DomainEventRecord> PublishAsync(EventEnvelope envelope, CancellationToken cancellationToken)
+        {
+            lock (Published) Published.Add(envelope);
+            return Task.FromResult(new DomainEventRecord { EventId = envelope.EventId, IsPublished = true });
+        }
+    }
+}

@@ -10,7 +10,7 @@ export interface PlanUsageDto {
   /** Per-upload caps from PlanContext.Limits (bytes); the upload pre-check source. */
   limits?: { maxTransferSize: number; maxSingleFile: number }
   /** US-022-01 (FR-022-3): plan features the SPA gates on; absent on older servers. */
-  features?: { scheduling: boolean; analytics?: boolean }
+  features?: { scheduling: boolean; analytics?: boolean; collect?: boolean }
 }
 
 export interface MeterState {

@@ -1,0 +1,199 @@
+using System.Text.Json;
+using wa.application.Limits;
+using wa.application.Ports;
+using wa.application.Telemetry;
+using wa.application.UseCases.Collections;
+using wa.application.unit.Telemetry;
+using wa.domain;
+using wa.domain.ValueObjects;
+
+namespace wa.application.unit.Collections;
+
+/// <summary>US-025-01: AC-025-1 (create + event + telemetry), AC-025-4 (Free gate), EC-025-1 (collision), EC-025-3 (text) and the caps.</summary>
+public class CreateCollectionHandlerTests
+{
+    private static readonly byte[] Key = System.Text.Encoding.UTF8.GetBytes("unit-test-key");
+    private static readonly DateTimeOffset Now = new(2026, 11, 28, 12, 0, 0, TimeSpan.Zero);
+    private static readonly Guid Owner = Guid.NewGuid();
+
+    private sealed class Fixture(bool collect, params bool[] existsAnswers)
+    {
+        public StubStore Store { get; } = new(existsAnswers);
+        public RecordingPublisher Events { get; } = new();
+        public RecordingLogger Logger { get; } = new();
+
+        public CreateCollectionHandler Build() =>
+            new(Store, new StubPlanContext(collect), Events, new WaTelemetryReporter(Logger, Key), new ManualTimeProvider(Now));
+    }
+
+    private static Task<CreateCollectionResult> Run(Fixture f, string? title, string? description = null) =>
+        f.Build().Handle(new CreateCollectionCommand(Owner, title, description), CancellationToken.None);
+
+    [Fact]
+    public async Task Free_ThrowsForbidden_NoStoreNoEventNoTelemetry() // AC-025-4
+    {
+        var f = new Fixture(collect: false);
+
+        await Assert.ThrowsAsync<CollectionForbiddenException>(() => Run(f, "Client onboarding"));
+
+        Assert.Empty(f.Store.Added);
+        Assert.Equal(0, f.Store.ExistsCalls);
+        Assert.Empty(f.Events.Published);
+        Assert.Empty(f.Logger.Entries);
+    }
+
+    [Fact]
+    public async Task Free_WithEmptyTitle_StillForbidden_NotValidation() // order pin: plan check before validation
+    {
+        var f = new Fixture(collect: false);
+
+        await Assert.ThrowsAsync<CollectionForbiddenException>(() => Run(f, ""));
+    }
+
+    [Fact]
+    public async Task Pro_Creates_SavesRow_PublishesEvent_EmitsTelemetry() // AC-025-1
+    {
+        var f = new Fixture(collect: true);
+
+        var result = await Run(f, "Client onboarding", "Send your ID and contract.");
+
+        var row = Assert.Single(f.Store.Added);
+        Assert.Equal(Owner, row.OwnerAppUserId);
+        Assert.Equal("Client onboarding", row.Title);
+        Assert.Equal("Send your ID and contract.", row.Description);
+        Assert.Equal(CollectionStatus.Open, row.Status);
+        Assert.Null(row.DueAtUtc);
+        Assert.Equal(Now.UtcDateTime, row.CreatedAtUtc);
+        Assert.Equal(LinkId.Length, row.LinkId.Length);
+        Assert.All(row.LinkId, c => Assert.Contains(c, LinkId.Charset));
+        Assert.Equal(row.Id, result.CollectionId);
+        Assert.Equal(row.LinkId, result.LinkId);
+
+        var envelope = Assert.Single(f.Events.Published);
+        Assert.Equal(EventType.CollectionCreated, envelope.Type);
+        Assert.Equal(row.Id.ToString("n"), envelope.PartitionKey);
+        Assert.Equal(Now.UtcDateTime, envelope.OccurredAtUtc);
+        using var doc = JsonDocument.Parse(JsonSerializer.Serialize(envelope.Payload));
+        Assert.Equal(["collectionId", "linkId", "ownerId"], doc.RootElement.EnumerateObject().Select(p => p.Name).OrderBy(n => n, StringComparer.Ordinal).ToArray());
+
+        Assert.Equal("collection_created", Assert.Single(f.Logger.Entries).RenderedText);
+    }
+
+    [Fact]
+    public async Task Title_WithCrLfAndEmoji_StoredNormalized() // EC-025-3
+    {
+        var f = new Fixture(collect: true);
+
+        await Run(f, "  Client\r\nonboarding \U0001F680 ");
+
+        Assert.Equal("Client onboarding \U0001F680", Assert.Single(f.Store.Added).Title);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("\r\n ")]
+    public async Task Title_EmptyAfterNormalization_IsValidationOnTitle(string? title)
+    {
+        var f = new Fixture(collect: true);
+
+        var ex = await Assert.ThrowsAsync<CollectionValidationException>(() => Run(f, title));
+
+        Assert.Equal("title", ex.Field);
+        Assert.Empty(f.Store.Added);
+    }
+
+    [Fact]
+    public async Task Title_AtMax_Accepted_AboveMax_Rejected()
+    {
+        var f = new Fixture(collect: true);
+        await Run(f, new string('a', Collection.TitleMaxLength));
+        Assert.Single(f.Store.Added);
+
+        var ex = await Assert.ThrowsAsync<CollectionValidationException>(() => Run(new Fixture(collect: true), new string('a', Collection.TitleMaxLength + 1)));
+        Assert.Equal("title", ex.Field);
+    }
+
+    [Fact]
+    public async Task Description_AtMax_Accepted_AboveMax_Rejected()
+    {
+        var f = new Fixture(collect: true);
+        await Run(f, "T", new string('d', Collection.DescriptionMaxLength));
+        Assert.Single(f.Store.Added);
+
+        var ex = await Assert.ThrowsAsync<CollectionValidationException>(() => Run(new Fixture(collect: true), "T", new string('d', Collection.DescriptionMaxLength + 1)));
+        Assert.Equal("description", ex.Field);
+    }
+
+    [Fact]
+    public async Task Description_Whitespace_StoredAsNull()
+    {
+        var f = new Fixture(collect: true);
+
+        await Run(f, "T", "  \r\n ");
+
+        Assert.Null(Assert.Single(f.Store.Added).Description);
+    }
+
+    [Fact]
+    public async Task OneCollision_MintsASecondLinkId()
+    {
+        var f = new Fixture(collect: true, true, false);
+
+        await Run(f, "T");
+
+        Assert.Equal(2, f.Store.ExistsCalls);
+        Assert.Single(f.Store.Added);
+    }
+
+    [Fact]
+    public async Task TwoCollisions_Throw_NothingAddedOrPublished() // EC-025-1
+    {
+        var f = new Fixture(collect: true, true, true);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Run(f, "T"));
+
+        Assert.Empty(f.Store.Added);
+        Assert.Empty(f.Events.Published);
+    }
+
+    private sealed class StubStore(bool[] existsAnswers) : ICollectionStore
+    {
+        private int _next;
+        public List<Collection> Added { get; } = [];
+        public int ExistsCalls { get; private set; }
+
+        public Task<bool> LinkIdExistsAsync(string linkId, CancellationToken ct)
+        {
+            ExistsCalls++;
+            var answer = _next < existsAnswers.Length && existsAnswers[_next];
+            _next++;
+            return Task.FromResult(answer);
+        }
+
+        public Task AddAsync(Collection collection, CancellationToken ct)
+        {
+            Added.Add(collection);
+            return Task.CompletedTask;
+        }
+
+        public Task<Collection?> FindByLinkIdAsync(string linkId, CancellationToken ct) => Task.FromResult<Collection?>(null);
+    }
+
+    private sealed class StubPlanContext(bool collect) : IPlanContextAccessor
+    {
+        public Task<PlanContext> GetAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(new PlanContext(collect ? "pro" : "free", new LimitsRecord(), new PlanFeatures { Collect = collect }));
+    }
+
+    private sealed class RecordingPublisher : IEventPublisher
+    {
+        public List<EventEnvelope> Published { get; } = [];
+
+        public Task<DomainEventRecord> PublishAsync(EventEnvelope envelope, CancellationToken cancellationToken)
+        {
+            Published.Add(envelope);
+            return Task.FromResult(new DomainEventRecord { EventId = envelope.EventId, IsPublished = true });
+        }
+    }
+}

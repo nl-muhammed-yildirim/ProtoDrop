@@ -189,6 +189,52 @@ namespace wa.infrastructure.Persistence.Migrations
                     b.ToTable("BlobRef", (string)null);
                 });
 
+            modelBuilder.Entity("wa.domain.Collection", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("ClosedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("NVARCHAR(500)");
+
+                    b.Property<DateTime?>("DueAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("LinkId")
+                        .IsRequired()
+                        .HasColumnType("CHAR(8)");
+
+                    b.Property<Guid>("OwnerAppUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte>("Status")
+                        .HasColumnType("TINYINT")
+                        .HasComment("0 Open,1 PastDue,2 Closed");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("NVARCHAR(80)");
+
+                    b.HasKey("Id")
+                        .HasName("PK_Collection");
+
+                    b.HasIndex("LinkId")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_Collection_LinkId");
+
+                    b.HasIndex("OwnerAppUserId", "CreatedAtUtc")
+                        .HasDatabaseName("IX_Collection_Owner");
+
+                    b.ToTable("Collection", (string)null);
+                });
+
             modelBuilder.Entity("wa.domain.DataExport", b =>
                 {
                     b.Property<Guid>("Id")
@@ -931,7 +977,7 @@ namespace wa.infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("11111111-0000-4000-8000-000000000001"),
                             Code = "free",
-                            FeaturesJson = "{\"ads\":true,\"scheduling\":false,\"analytics\":false,\"branding\":false,\"sso_scim\":false}",
+                            FeaturesJson = "{\"ads\":true,\"scheduling\":false,\"analytics\":false,\"branding\":false,\"sso_scim\":false,\"collect\":false}",
                             LimitsJson = "{\"maxTransferSize\":5368709120,\"maxSingleFile\":5368709120,\"maxZipSize\":4294967296,\"retentionDays\":7,\"graceDays\":3,\"maxDownloads\":100,\"maxEmails\":20,\"storageQuota\":5368709120,\"activeTransfersMax\":20,\"maxLogoSize\":1048576}",
                             Name = "Free",
                             PriceJson = "{\"currency\":\"USD\",\"monthly\":{\"amount\":0,\"stripePriceId\":null},\"annual\":{\"amount\":0,\"stripePriceId\":null},\"perSeatMonthly\":null}",
@@ -941,7 +987,7 @@ namespace wa.infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("11111111-0000-4000-8000-000000000002"),
                             Code = "pro",
-                            FeaturesJson = "{\"ads\":false,\"scheduling\":true,\"analytics\":true,\"branding\":true,\"sso_scim\":false}",
+                            FeaturesJson = "{\"ads\":false,\"scheduling\":true,\"analytics\":true,\"branding\":true,\"sso_scim\":false,\"collect\":true}",
                             LimitsJson = "{\"maxTransferSize\":21474836480,\"maxSingleFile\":21474836480,\"maxZipSize\":9223372036854775807,\"retentionDays\":30,\"graceDays\":3,\"maxDownloads\":1000,\"maxEmails\":100,\"storageQuota\":107374182400,\"activeTransfersMax\":200,\"maxLogoSize\":1048576}",
                             Name = "Pro",
                             PriceJson = "{\"currency\":\"USD\",\"monthly\":{\"amount\":900,\"stripePriceId\":null},\"annual\":{\"amount\":9000,\"stripePriceId\":null},\"perSeatMonthly\":null}",
@@ -951,7 +997,7 @@ namespace wa.infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("11111111-0000-4000-8000-000000000003"),
                             Code = "business",
-                            FeaturesJson = "{\"ads\":false,\"scheduling\":true,\"analytics\":true,\"branding\":true,\"sso_scim\":true}",
+                            FeaturesJson = "{\"ads\":false,\"scheduling\":true,\"analytics\":true,\"branding\":true,\"sso_scim\":true,\"collect\":true}",
                             LimitsJson = "{\"maxTransferSize\":107374182400,\"maxSingleFile\":107374182400,\"maxZipSize\":9223372036854775807,\"retentionDays\":90,\"graceDays\":3,\"maxDownloads\":-1,\"maxEmails\":500,\"storageQuota\":1099511627776,\"activeTransfersMax\":-1,\"maxLogoSize\":1048576}",
                             Name = "Business",
                             PriceJson = "{\"currency\":\"USD\",\"monthly\":{\"amount\":1900,\"stripePriceId\":null},\"annual\":{\"amount\":19000,\"stripePriceId\":null},\"perSeatMonthly\":1900}",
@@ -1118,6 +1164,16 @@ namespace wa.infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired()
                         .HasConstraintName("FK_AppUser_Plan");
+                });
+
+            modelBuilder.Entity("wa.domain.Collection", b =>
+                {
+                    b.HasOne("wa.domain.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerAppUserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_Collection_Owner");
                 });
 
             modelBuilder.Entity("wa.domain.EmailRecipient", b =>

@@ -10,4 +10,5 @@ namespace wa.application.UseCases.Billing;
 /// <param name="MaxSingleFile">Plan limit for one file in bytes.</param>
 /// <param name="Scheduling">True when the plan may schedule sends.</param>
 /// <param name="Analytics">True when the plan includes download analytics.</param>
-public sealed record PlanUsageResult(string PlanCode, long StorageUsedBytes, long StorageAllowedBytes, int ActiveTransfersUsed, int? ActiveTransfersAllowed, long MaxTransferSize, long MaxSingleFile, bool Scheduling = false, bool Analytics = false);
+/// <param name="Collect">True when the plan may create collections (and the feature gate is on).</param>
+public sealed record PlanUsageResult(string PlanCode, long StorageUsedBytes, long StorageAllowedBytes, int ActiveTransfersUsed, int? ActiveTransfersAllowed, long MaxTransferSize, long MaxSingleFile, bool Scheduling = false, bool Analytics = false, bool Collect = false);

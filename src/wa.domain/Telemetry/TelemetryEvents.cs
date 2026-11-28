@@ -1,7 +1,7 @@
 namespace wa.domain.Telemetry;
 
 /// <summary>
-/// The closed TA-10.2 telemetry contract — "names are code" (TA-10.2): exactly these 26 event names + 7 metric names, no others in M0.
+/// The closed TA-10.2 telemetry contract — "names are code" (TA-10.2): exactly these 27 event names + 7 metric names, no others in M0.
 /// Adding a member later is an architecture change (EC-056-4: it requires adding the name to TA-10.2 first). No renames — wire values are what App Insights queries by.
 /// </summary>
 public static class TelemetryEvents
@@ -60,6 +60,8 @@ public static class TelemetryEvents
     public const string AdImpression = "ad_impression";
     /// <summary>Event <c>ad_error</c> (US-024-01, F-PRF-004): an ad slot failed to load; emitted by the client only, with the properties slotId and reason.</summary>
     public const string AdError = "ad_error";
+    /// <summary>Event <c>collection_created</c> (US-025-01, F-COL-001): a collection was created; server-emitted, carries no properties.</summary>
+    public const string CollectionCreated = "collection_created";
 
     // ---- Metrics (TA-10.2 line 818) — same pipeline, no separate metrics SDK ----
 
@@ -84,7 +86,7 @@ public static class TelemetryEvents
         DownloadStarted, DownloadCompleted, ZipGenerated, ZipFailed, EmailSent, EmailFailed, UserCreated, LoginSuccess,
         LoginFailed, AccountDeleted, PlanChanged, TranslationMissing, AdminAction, DlqCount,
         EmailTemplateFallback, TemplateRenderError, BrandingLogoMissing,
-        AdImpression, AdError
+        AdImpression, AdError, CollectionCreated
     ];
 
     private static readonly string[] Metrics =
@@ -92,7 +94,7 @@ public static class TelemetryEvents
         UploadSuccessRate, LinkToDownloadSeconds, ExpiryJobLagSeconds, EmailFailures1h, ActiveTransfers, StorageBytesActive, ApiRequestsByStatus
     ];
 
-    /// <summary>Every closed-set name — events then metrics (33 total). Used by the T-056-04 exit-check test to assert a 1:1 map against the TA-10.2 literals.</summary>
+    /// <summary>Every closed-set name — events then metrics (34 total). Used by the T-056-04 exit-check test to assert a 1:1 map against the TA-10.2 literals.</summary>
     /// <returns>All event names followed by all metric names, as a new array.</returns>
     public static IReadOnlyList<string> AllNames() => Events.Concat(Metrics).ToArray();
 

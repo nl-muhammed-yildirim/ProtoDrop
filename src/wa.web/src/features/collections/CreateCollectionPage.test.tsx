@@ -1,0 +1,169 @@
+// @vitest-environment jsdom
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { act } from 'react-dom/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { resetFeatureGates } from '../../core/features/featureGates'
+import CreateCollectionPage from './CreateCollectionPage'
+
+;(globalThis as unknown as Record<string, boolean>).IS_REACT_ACT_ENVIRONMENT = true
+
+interface Routes {
+  gateOn?: boolean
+  collect?: boolean | 'fail'
+  post?: () => Response | Promise<Response>
+}
+
+function stubFetch(routes: Routes): { posts: { body: string }[] } {
+  const posts: { body: string }[] = []
+  vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const url = typeof input === 'string' ? input : String(input)
+    if (url.endsWith('/features')) return new Response(JSON.stringify({ 'feature.collect': routes.gateOn ?? true }), { status: 200 })
+    if (url.endsWith('/billing/plan')) {
+      if (routes.collect === 'fail') return new Response('', { status: 500 })
+      return new Response(JSON.stringify({ features: { collect: routes.collect ?? true } }), { status: 200 })
+    }
+    if (url.endsWith('/collections') && init?.method === 'POST') {
+      posts.push({ body: String(init.body) })
+      return routes.post ? await routes.post() : new Response('{}', { status: 500 })
+    }
+    return new Response('', { status: 404 })
+  })
+  return { posts }
+}
+
+function render(): { host: HTMLElement; cleanup: () => void } {
+  const host = document.createElement('div')
+  document.body.appendChild(host)
+  const root = createRoot(host)
+  act(() => { void root.render(createElement(CreateCollectionPage)) })
+  return { host, cleanup: () => { root.unmount(); host.remove() } }
+}
+
+async function flush(): Promise<void> {
+  for (let i = 0; i < 5; i++) await act(async () => { await Promise.resolve() })
+}
+
+function setValue(el: HTMLInputElement | HTMLTextAreaElement, value: string): void {
+  const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
+  Object.getOwnPropertyDescriptor(proto, 'value')!.set!.call(el, value)
+  el.dispatchEvent(new Event('input', { bubbles: true }))
+}
+
+async function submit(host: HTMLElement): Promise<void> {
+  await act(async () => { host.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })) })
+  await flush()
+}
+
+beforeEach(() => { resetFeatureGates() })
+afterEach(() => { vi.unstubAllGlobals(); resetFeatureGates() })
+
+describe('CreateCollectionPage (US-025-01)', () => {
+  it('Free (collect false) -> gate panel with plan link and no title input (AC-025-4)', async () => {
+    stubFetch({ collect: false })
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      expect(host.textContent).toContain('Collect requires Pro.')
+      expect((host.querySelector('a.pf-plan-link') as HTMLAnchorElement).getAttribute('href')).toBe('/account/plan')
+      expect(host.querySelector('#cc-title')).toBeNull()
+    } finally { cleanup() }
+  })
+
+  it('Pro -> form with maxlength caps', async () => {
+    stubFetch({ collect: true })
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      expect((host.querySelector('#cc-title') as HTMLInputElement).maxLength).toBe(80)
+      expect((host.querySelector('#cc-description') as HTMLTextAreaElement).maxLength).toBe(500)
+    } finally { cleanup() }
+  })
+
+  it('entitlement read failure -> form (the server decides)', async () => {
+    stubFetch({ collect: 'fail' })
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      expect(host.querySelector('#cc-title')).not.toBeNull()
+    } finally { cleanup() }
+  })
+
+  it('empty title -> "Add a title." and no POST', async () => {
+    const { posts } = stubFetch({})
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      setValue(host.querySelector('#cc-title') as HTMLInputElement, '  ')
+      await submit(host)
+      expect(host.textContent).toContain('Add a title.')
+      expect(posts).toHaveLength(0)
+    } finally { cleanup() }
+  })
+
+  it('201 -> created view shows the title and origin + /collect/ + linkId', async () => {
+    const { posts } = stubFetch({ post: () => new Response(JSON.stringify({ id: 'x', linkId: 'abcd2345', title: 'Client onboarding', description: null }), { status: 201 }) })
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      setValue(host.querySelector('#cc-title') as HTMLInputElement, '  Client onboarding  ')
+      await submit(host)
+      expect(JSON.parse(posts[0].body)).toEqual({ title: 'Client onboarding', description: null })
+      expect(host.textContent).toContain('Collection created')
+      expect(host.textContent).toContain(`${window.location.origin}/collect/abcd2345`)
+    } finally { cleanup() }
+  })
+
+  it('POST 403 -> gate panel', async () => {
+    stubFetch({ post: () => new Response('{}', { status: 403 }) })
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      setValue(host.querySelector('#cc-title') as HTMLInputElement, 'T')
+      await submit(host)
+      expect(host.textContent).toContain('Collect requires Pro.')
+    } finally { cleanup() }
+  })
+
+  it('POST 400 on title -> inline title error', async () => {
+    stubFetch({ post: () => new Response(JSON.stringify({ errors: [{ field: 'title', message: 'x' }] }), { status: 400 }) })
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      setValue(host.querySelector('#cc-title') as HTMLInputElement, 'T')
+      await submit(host)
+      expect(host.querySelector('#cc-title-error')!.textContent).toBe('Use at most 80 characters.')
+      expect(host.querySelector('#cc-title')!.getAttribute('aria-describedby')).toBe('cc-title-error')
+    } finally { cleanup() }
+  })
+
+  it('gate off -> not-found screen', async () => {
+    stubFetch({ gateOn: false })
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      expect(host.querySelector('#cc-title')).toBeNull()
+      expect(host.textContent).toContain('Oops')
+    } finally { cleanup() }
+  })
+
+  it('Create is disabled while the POST is pending', async () => {
+    let release: (r: Response) => void = () => {}
+    const pending = new Promise<Response>((resolve) => { release = resolve })
+    const { posts } = stubFetch({ post: () => pending })
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      setValue(host.querySelector('#cc-title') as HTMLInputElement, 'T')
+      await submit(host)
+      expect((host.querySelector('button[type="submit"]') as HTMLButtonElement).disabled).toBe(true)
+      await submit(host) // second submit while pending is ignored
+      expect(posts).toHaveLength(1)
+      release(new Response('{}', { status: 500 }))
+      await flush()
+      expect((host.querySelector('button[type="submit"]') as HTMLButtonElement).disabled).toBe(false)
+      expect(host.textContent).toContain('Something went wrong. Try again.')
+    } finally { cleanup() }
+  })
+})

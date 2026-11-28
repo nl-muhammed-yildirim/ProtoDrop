@@ -23,6 +23,8 @@ import PlanPage from './features/billing/PlanPage'
 import { matchPlanPath } from './features/billing/planRoute'
 import FilesPage from './features/files/FilesPage'
 import { matchFilesPath } from './features/files/filesRoute'
+import CreateCollectionPage from './features/collections/CreateCollectionPage'
+import { matchNewCollectionPath } from './features/collections/collectionsRoute'
 import RecipientPage from './features/recipient/RecipientPage'
 import UnsubscribePage from './features/unsubscribe/UnsubscribePage'
 import ReSendScreen from './features/sender/ReSendScreen'
@@ -169,6 +171,9 @@ export default function App() {
           ) : session && adminScreen !== null ? (
             // T-011-10 (FR-011-2): admin console — gated on session like files/profile; role gating inside AdminShell via /auth/me.
             <AdminShell screen={adminScreen} />
+          ) : matchNewCollectionPath(pathname) ? (
+            // US-025-01 (F-COL-001): create-collection screen; a signed-out visitor gets the sign-in card.
+            session ? <CreateCollectionPage /> : <AuthPage onSignedIn={handleSignedIn} />
           ) : matchAccountPath(pathname) ? (
             // Signed-out guest keeps the sign-in card; /account/profile with no session falls
             // through here too (it still matches ACCOUNT_PATH_RE — order above is what wins).

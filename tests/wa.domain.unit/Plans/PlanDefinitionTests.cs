@@ -6,7 +6,7 @@ namespace wa.domain.unit.Plans;
 public class PlanDefinitionTests
 {
     private const string FreeLimits = "{\"maxTransferSize\":5368709120,\"maxSingleFile\":5368709120,\"maxZipSize\":4294967296,\"retentionDays\":7,\"graceDays\":3,\"maxDownloads\":100,\"maxEmails\":20,\"storageQuota\":5368709120,\"activeTransfersMax\":20,\"maxLogoSize\":1048576}";
-    private const string FreeFeatures = "{\"ads\":false,\"scheduling\":false,\"analytics\":false,\"branding\":false,\"sso_scim\":false}";
+    private const string FreeFeatures = "{\"ads\":false,\"scheduling\":false,\"analytics\":false,\"branding\":false,\"sso_scim\":false,\"collect\":false}";
 
     private const string FreePrice = "{\"currency\":\"USD\",\"monthly\":{\"amount\":0,\"stripePriceId\":null},\"annual\":{\"amount\":0,\"stripePriceId\":null},\"perSeatMonthly\":null}";
     private const string ProPrice = "{\"currency\":\"USD\",\"monthly\":{\"amount\":900,\"stripePriceId\":\"price_test_m\"},\"annual\":{\"amount\":9000,\"stripePriceId\":\"price_test_a\"},\"perSeatMonthly\":null}";
@@ -98,6 +98,14 @@ public class PlanDefinitionTests
         var plan = Valid();
         plan.FeaturesJson = "{\"ads\":false,\"scheduling\":false,\"analytics\":false,\"branding\":false}";
         Assert.Contains(PlanDefinition.Validate(plan), e => e.Contains("sso_scim"));
+    }
+
+    [Fact]
+    public void FeaturesJson_MissingCollect_Errors()
+    {
+        var plan = Valid();
+        plan.FeaturesJson = "{\"ads\":false,\"scheduling\":false,\"analytics\":false,\"branding\":false,\"sso_scim\":false}";
+        Assert.Contains(PlanDefinition.Validate(plan), e => e.Contains("collect"));
     }
 
     [Fact]

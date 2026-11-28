@@ -67,3 +67,6 @@ Harness-specific Hermes material (VRAM/single-model eviction, `delegate_task` pl
 - Local SDK is 11, CI is 10: `AnalysisLevel` is pinned to `10.0-recommended` so both see the same rules; a CI-only diagnostic is still possible.
 - `[LoggerMessage]` must be `private static partial void` with a named `Message =`, or `check-telemetry-pii.mjs` flags it.
 - `PipelineTests` fails when run in isolation (static ctor never sets `Wa__Jwt__Secret`); pre-existing, passes in the full suite.
+
+## EF migrations
+- `20261127074321_AppUserSessionsValidAfter.Designer.cs` holds a stale 10 GB Pro limit. `dotnet ef migrations remove` restores the snapshot from it, so a regenerated migration re-emits ProLimitsTwentyGb's UpdateData (Down then reverts Pro to 10 GB). Always read the generated Up AND Down; strip unrelated UpdateData by hand (US-025-01, 2026-11-28).
