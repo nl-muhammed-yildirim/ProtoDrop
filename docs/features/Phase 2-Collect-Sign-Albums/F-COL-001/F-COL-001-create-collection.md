@@ -20,8 +20,8 @@ Collect is the **inverted transfer**: the collector creates a URL that others up
 | FR-025-1 | Create a collection: **title** (≤ 80 chars, required), **description** (≤ 500, optional), **due date** (optional, F-COL-004), **per-field setup**: name required / email required / files required (defaults: name required, email optional, files required). |
 | FR-025-2 | URL: `{origin}/collect/{linkId}` — 8-char Crockford base32, no ambiguous chars (same generator + collision rule as F-TRF-002-1). |
 | FR-025-3 | **Different entity from Transfer**: `Collection` table (TA-3.2 addition, migration) — `Id, OwnerAppUserId, Title, Description, DueAtUtc?, Status (Open|PastDue|Closed), LinkId (unique), CreatedAtUtc, ClosedAtUtc?`. No FK to `Transfer`; no reuse of `Transfer` fields. |
-| FR-025-4 | Owner must be a signed-in account user; plan-gated via `PlanContext.Features.collect` (D-21 proposed default: Pro + Business; Free sees "Collect requires Pro"). |
-| FR-025-5 | Collection caps (proposed constants, pending D-21 — read from config, never literals): `COLLECTION_MAX_ENTRIES = 200` (submissions), `COLLECTION_TITLE_MAX = 80`, `COLLECTION_DESC_MAX = 500`. |
+| FR-025-4 | Owner must be a signed-in account user; plan-gated via `PlanContext.Features.collect` (D-23 confirmed 2026-11-28: Free false / Pro true / Business true; global gate `feature.collect` seeded false until launch; Free sees "Collect requires Pro"). |
+| FR-025-5 | Collection caps, never literals: `COLLECTION_TITLE_MAX = 80` and `COLLECTION_DESC_MAX = 500` are **domain constants next to the columns** (`Collection.TitleMaxLength` / `Collection.DescriptionMaxLength`, D-23 confirmed 2026-11-28, ORG_NAME_MAX_LENGTH precedent — not Limits Registry keys); `COLLECTION_MAX_ENTRIES = 200` (submissions) stays proposed until F-COL-002. |
 | FR-025-6 | Owner can see the collection in a **My Collections** list (new section of My Files, F-TRF-009 screen extension) with entry count and due state. |
 
 ## Acceptance criteria
@@ -77,7 +77,7 @@ AC-025-4: A Free user (default plan) tries to create a collection
 - MediatR: `CreateCollectionCommand`, `ListMyCollectionsQuery` (TA-4.2a — new `Collections/` area).
 - Events (TA-5.3 extension): `collection.created { collectionId, linkId, ownerId }`.
 - Telemetry (TA-10.2 extension): `collection_created`.
-- Plan gate: `FeaturesJson.collect` (F-BIL-001 shape extended; D-21).
+- Plan gate: `FeaturesJson.collect` (F-BIL-001 shape extended; D-23).
 
 ## Test plan
 
