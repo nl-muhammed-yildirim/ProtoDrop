@@ -902,3 +902,41 @@ describe('FilesPage search (US-045-01)', () => {
     }
   })
 })
+
+// US-025-01 (F-COL-001): the Collections section exists only with feature.collect on.
+describe('FilesPage Collections section (US-025-01)', () => {
+  const listResponder = (): Response => new Response(JSON.stringify({ items: makeRows(2, 1, 3600_000), nextCursor: null }), { status: 200 })
+
+  it('GateOn_ShowsSectionAboveList_NewCollectionNavigates', async () => {
+    stubFetch({ calls: [] }, (req) => {
+      if (req.url.endsWith('/features')) return new Response(JSON.stringify({ 'feature.collect': true }), { status: 200 })
+      return listResponder()
+    })
+    const { host, cleanup } = renderAppAtFiles()
+    try {
+      await flush()
+      const section = host.querySelector('.mf-collections') as HTMLElement
+      expect(section).not.toBeNull()
+      expect(section.textContent).toContain('Collect files from many people.')
+      expect(section.compareDocumentPosition(host.querySelector('.mf-row')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+      const button = Array.from(section.querySelectorAll('button')).find((b) => b.textContent === 'New collection') as HTMLButtonElement
+      await act(async () => { button.click() })
+      expect(window.location.pathname).toBe('/collections/new')
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('GateOff_NoSection', async () => {
+    stubFetch({ calls: [] }, listResponder)
+    const { host, cleanup } = renderAppAtFiles()
+    try {
+      await flush()
+      expect(host.querySelectorAll('.mf-row').length).toBe(2)
+      expect(host.querySelector('.mf-collections')).toBeNull()
+    } finally {
+      cleanup()
+    }
+  })
+})

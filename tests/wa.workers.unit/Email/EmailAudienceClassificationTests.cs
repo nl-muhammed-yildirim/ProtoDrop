@@ -54,6 +54,7 @@ public class EmailAudienceClassificationTests
         [EventType.AdminAction] = None,
         [EventType.MagicLinkRequested] = Auth,
         [EventType.BillingEmailRequested] = Billing,
+        [EventType.CollectionCreated] = None,
     };
 
     [Fact]

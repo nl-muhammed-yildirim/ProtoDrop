@@ -6,6 +6,7 @@ namespace wa.domain;
 /// TA-5.3 closed event-type list — no ad-hoc types at M0. Serialized names are the wire contract (TA-5.2).
 /// 12 members at M0 — the 12th (MagicLinkRequested) added for T-008-04 (D-6: EC-008-3 + TA-9.1 single-use token).
 /// The 13th (BillingEmailRequested) added for US-019-04 (FR-019-7: billing emails flow through f-email).
+/// The 14th (CollectionCreated) added for US-025-01 (F-COL-001).
 /// </summary>
 [JsonConverter(typeof(EventTypeConverter))]
 public enum EventType
@@ -64,5 +65,11 @@ public enum EventType
     /// US-019-04 (FR-019-7, D-3): billing email request — f-email worker sends billing_* emails. 13th member.
     /// </summary>
     [JsonPropertyName("billing.email_requested")]
-    BillingEmailRequested
+    BillingEmailRequested,
+
+    /// <summary>
+    /// US-025-01 (F-COL-001): a collection was created; the wire name is <c>collection.created</c>. 14th member.
+    /// </summary>
+    [JsonPropertyName("collection.created")]
+    CollectionCreated
 }

@@ -8,6 +8,7 @@ import { getTraceParent } from '../../core/traceparent'
 import i18n from '../../core/i18n/init'
 import { useFocusTrap } from '../../core/ui/useFocusTrap'
 import { loadFeatureGates, useFeatureGate } from '../../core/features/featureGates'
+import { NEW_COLLECTION_PATH } from '../collections/collectionsRoute'
 import { SEARCH_DEBOUNCE_MS, SEARCH_MAX_LENGTH, buildListUrl, normalizeQuery } from './search'
 import { DownloadsPanel, downloadsPanelId } from './DownloadsPanel'
 import {
@@ -84,6 +85,8 @@ export function FilesPage({ onNewTransfer }: FilesPageProps) {
   const [deleting, setDeleting] = useState(false)
   // US-023-01 (D-7): one open Downloads panel at a time.
   const analyticsOn = useFeatureGate('feature.analytics')
+  // US-025-01 (F-COL-001): the Collections section exists only when feature.collect is on (absent, never disabled).
+  const collectOn = useFeatureGate('feature.collect')
   const [openAnalyticsId, setOpenAnalyticsId] = useState<string | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
 
@@ -296,6 +299,11 @@ export function FilesPage({ onNewTransfer }: FilesPageProps) {
     window.dispatchEvent(new PopStateEvent('popstate'))
   }
 
+  function newCollection(): void {
+    window.history.pushState('', '', NEW_COLLECTION_PATH)
+    window.dispatchEvent(new PopStateEvent('popstate'))
+  }
+
   const deleteTarget = rows.find((r) => r.id === deleteTargetId)
 
   return (
@@ -304,6 +312,15 @@ export function FilesPage({ onNewTransfer }: FilesPageProps) {
         <h1 className="mf-h1">{i18n.t('files.page.heading')}</h1>
         <button type="button" className="mf-new-btn" ref={newTransferRef} onClick={onNewTransfer}>{i18n.t('files.page.newTransfer')}</button>
       </div>
+
+      {/* US-025-01 (F-COL-001): Collections section; the My Collections rows arrive with T-042. */}
+      {collectOn && (
+        <section className="mf-collections" aria-labelledby="mf-collections-heading">
+          <h2 id="mf-collections-heading" className="mf-collections-heading">{i18n.t('files.collections.heading')}</h2>
+          <p className="mf-collections-tagline">{i18n.t('files.collections.tagline')}</p>
+          <button type="button" className="mf-new-btn" onClick={newCollection}>{i18n.t('files.collections.newCollection')}</button>
+        </section>
+      )}
 
       {/* US-045-01 (FR-045-5): search toolbar — rendered only when feature.search is on. */}
       {searchOn && (

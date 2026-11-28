@@ -88,7 +88,7 @@ public class FeatureGatesEndpointTests : IAsyncLifetime
         var gates = await GetAsync();
 
         Assert.False(gates[FeatureGates.Search]);
-        Assert.Equal(6, gates.Count);
+        Assert.Equal(7, gates.Count);
     }
 
     private async Task<Dictionary<string, bool>> GetAsync()

@@ -287,5 +287,21 @@
   "files.analytics.countColumn": "Downloads",
   "files.analytics.downloadAll": "Alles downloaden (zip)",
   "files.analytics.topDownloads": "Meest gedownload",
-  "files.analytics.privacyNote": "Het land wordt geschat op basis van het eerste IP-adres van de download; we bewaren geen ruwe IP-adressen."
+  "files.analytics.privacyNote": "Het land wordt geschat op basis van het eerste IP-adres van de download; we bewaren geen ruwe IP-adressen.",
+  "files.collections.heading": "Verzamelingen",
+  "files.collections.newCollection": "Nieuwe verzameling",
+  "files.collections.tagline": "Verzamel bestanden van veel mensen.",
+  "collect.create.heading": "Nieuwe verzameling",
+  "collect.create.titleLabel": "Titel",
+  "collect.create.descriptionLabel": "Beschrijving (optioneel)",
+  "collect.create.submit": "Aanmaken",
+  "collect.create.titleRequired": "Voeg een titel toe.",
+  "collect.create.titleTooLong": "Gebruik maximaal {{max}} tekens.",
+  "collect.create.descriptionTooLong": "Gebruik maximaal {{max}} tekens.",
+  "collect.create.failed": "Er ging iets mis. Probeer het opnieuw.",
+  "collect.gate.proRequired": "Verzamelen vereist Pro.",
+  "collect.gate.seePlans": "Bekijk abonnementen",
+  "collect.created.heading": "Verzameling aangemaakt",
+  "collect.created.linkLabel": "Link om te versturen",
+  "collect.created.backToFiles": "Terug naar Mijn bestanden"
 }

@@ -285,6 +285,20 @@ CREATE INDEX IX_Transfer_Expiry  ON dbo.Transfer (Status, ExpiresAtUtc) INCLUDE 
 CREATE INDEX IX_Transfer_Owner   ON dbo.Transfer (OwnerAppUserId, CreatedAtUtc DESC);
 CREATE INDEX IX_Transfer_Sched   ON dbo.Transfer (Status, ScheduledSendAtUtc);
 
+-- ============ COLLECT (F-COL-001, US-025-01, FR-025-3) — built as migration AddCollection ============
+CREATE TABLE dbo.Collection (
+    Id             UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_Collection PRIMARY KEY,
+    OwnerAppUserId UNIQUEIDENTIFIER NOT NULL CONSTRAINT FK_Collection_Owner REFERENCES dbo.AppUser(Id),
+    Title          NVARCHAR(80)  NOT NULL,   -- Collection.TitleMaxLength (D-23, domain constant)
+    Description    NVARCHAR(500) NULL,       -- Collection.DescriptionMaxLength (D-23, domain constant)
+    DueAtUtc       DATETIME2     NULL,
+    Status         TINYINT       NOT NULL,   -- 0 Open, 1 PastDue, 2 Closed
+    LinkId         CHAR(8)       NOT NULL CONSTRAINT UQ_Collection_LinkId UNIQUE,
+    CreatedAtUtc   DATETIME2     NOT NULL,
+    ClosedAtUtc    DATETIME2     NULL
+);
+CREATE INDEX IX_Collection_Owner ON dbo.Collection (OwnerAppUserId, CreatedAtUtc);
+
 -- ============ STORAGE (ref-counted) ============
 CREATE TABLE dbo.BlobRef (
     Id                     UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_BlobRef PRIMARY KEY,
@@ -504,7 +518,9 @@ Machine `code` values (all of them, no others in MVP):
 | 17 | `DELETE /api/v1/transfers/{id}` | owner/admin | hard-delete (de-dup blobs) | `transfer_deleted` |
 | 18 | `POST /api/v1/billing/checkout` · `GET /api/v1/billing/portal` | cookie | Stripe flows | `plan.changed` |
 | 19 | `POST /api/v1/billing/webhooks/stripe` | Stripe sig | idempotent mirror | `plan.changed` |
-| 20 | `GET /api/v1/billing/plan` | cookie | plan usage + limits (`GetPlanUsageQuery`, F-BIL-003 US-020-03) | — |
+| 20 | `GET /api/v1/billing/plan` | cookie | plan usage + limits (`GetPlanUsageQuery`, F-BIL-003 US-020-03); `features.collect` added by US-025-01 | — |
+| 25 | `POST /api/v1/collections` | cookie, Pro+ | create a collection (`CreateCollectionCommand`, F-COL-001 US-025-01); 403 FORBIDDEN on Free, 404 FEATURE_DISABLED while `feature.collect` is off | `collection_created` |
+| 27 | `GET /api/v1/public/collections/{linkId}` | none | public title + description (`GetPublicCollectionQuery`, proposed, US-025-01); malformed and unknown links share one 404 NOT_FOUND | — |
 | 20 | `GET /api/v1/admin/overview` | admin | counts (5-min cached) | — |
 | 21 | `GET /api/v1/admin/transfers?q=&status=&cursor=` · `DELETE .../{id}` | admin | search/kill | `admin.action` |
 | 22 | `GET /api/v1/admin/users?q=&cursor=` · `PATCH .../{id}` | admin | list / set plan | `admin.action` |
@@ -556,6 +572,7 @@ Every endpoint maps to exactly **one MediatR request** in `wa.application/UseCas
 | `/t/{linkId}/sent` | Sender confirmation | in-memory |
 | `/files` | My Files | 14 |
 | `/account/plan` | plan usage meters + upgrade CTA (F-BIL-003 US-020-03) | — |
+| `/collections/new` | create a collection (F-COL-001 US-025-01); signed-out visitors get the sign-in card | 25 |
 | `/account/*` | auth + profile | 8–13 |
 | `/admin/*` | Admin screens | 20–23 |
 | `/404`, `/500` | Error pages | — |
@@ -609,6 +626,7 @@ Producers: `wa-api` via the `IEventPublisher` adapter (in tests: in-memory fake)
 | `user.created` / `account.deleted` | userId | `{ userId }` | API |
 | `plan.changed` | userId | `{ userId, fromPlan, toPlan, reason }` | Stripe webhook handler, f-expire grace step |
 | `billing.email_requested` | userId | `{ userId, email, subscriptionId, kind, step }` | f-expire billing sub-steps (F-BIL-002 US-019-04/05; D-3 option A, approved 2026-11-18) |
+| `collection.created` | collectionId | `{ collectionId, linkId, ownerId }` | `CreateCollectionCommand` (F-COL-001 US-025-01; 14th member) |
 | `admin.action` | actor | `{ actor, action, entityType, entityId, details }` | admin endpoints |
 
 ---
@@ -825,7 +843,7 @@ Admin endpoints reject non-admins with `FORBIDDEN`.
 
 ### TA-10.2 Telemetry contract (only these; names are code)
 
-**Events** (App Insights, custom): `upload_started`, `upload_completed` (bytes, durationMs, retries), `upload_failed`, `growth_cta_shown`, `growth_cta_clicked`, `transfer_page_viewed`, `transfer_not_found`, `password_correct`, `password_wrong`, `download_started`, `download_completed`, `zip_generated`, `zip_failed`, `email_sent`, `email_failed`, `user_created`, `login_success`, `login_failed`, `account_deleted`, `plan_changed`, `translation_missing`, `admin_action`, `dlq_count`, `branding_logo_missing` (F-PRF-001, property-free), `ad_impression`, `ad_error` (F-PRF-004, client-only; props slotId, reason).
+**Events** (App Insights, custom): `upload_started`, `upload_completed` (bytes, durationMs, retries), `upload_failed`, `growth_cta_shown`, `growth_cta_clicked`, `transfer_page_viewed`, `transfer_not_found`, `password_correct`, `password_wrong`, `download_started`, `download_completed`, `zip_generated`, `zip_failed`, `email_sent`, `email_failed`, `user_created`, `login_success`, `login_failed`, `account_deleted`, `plan_changed`, `translation_missing`, `admin_action`, `dlq_count`, `branding_logo_missing` (F-PRF-001, property-free), `ad_impression`, `ad_error` (F-PRF-004, client-only; props slotId, reason), `collection_created` (F-COL-001 US-025-01, server-only, property-free).
 
 **Metrics** (custom): `upload.success_rate` (5-min), `link_to_download_seconds`, `expiry_job_lag_seconds`, `email_failures_1h`, `active_transfers`, `storage_bytes_active`, `api.requests{status}`.
 

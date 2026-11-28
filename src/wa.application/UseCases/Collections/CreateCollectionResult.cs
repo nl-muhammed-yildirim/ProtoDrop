@@ -1,0 +1,10 @@
+namespace wa.application.UseCases.Collections;
+
+/// <summary>The created collection as returned to the owner.</summary>
+/// <param name="CollectionId">Primary key of the new collection.</param>
+/// <param name="LinkId">The minted 8-char public link ID.</param>
+/// <param name="Title">The stored (normalized) title.</param>
+/// <param name="Description">The stored (normalized) description; null when none.</param>
+/// <param name="Status">The status byte; see <see cref="wa.domain.CollectionStatus"/>.</param>
+/// <param name="CreatedAtUtc">UTC creation instant.</param>
+public sealed record CreateCollectionResult(Guid CollectionId, string LinkId, string Title, string? Description, byte Status, DateTime CreatedAtUtc);

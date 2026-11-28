@@ -1178,6 +1178,91 @@ main:has(.sl) .dz {
   background: var(--accent-hover);
 }
 
+.mf-new-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* US-025-01 (F-COL-001): Collections section above the transfer list; the button reuses .mf-new-btn (44 px floor). */
+.mf-collections {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+
+.mf-collections-heading {
+  margin: 0;
+  font-size: var(--fs-body);
+  color: var(--fg);
+}
+
+.mf-collections-tagline {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--fg-muted);
+}
+
+/* US-025-01 (F-COL-001): create-collection card; mirrors .pf / .au-card. */
+.cc {
+  width: 100%;
+  max-width: 560px;
+}
+
+.cc-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 32px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+.cc-card > div {
+  width: 100%;
+}
+
+.cc-heading {
+  margin: 0;
+  font-size: var(--fs-h1);
+  line-height: 1.3;
+  color: var(--fg);
+}
+
+.cc-input {
+  width: 100%;
+  min-height: 44px; /* F-TRF-017-4 touch targets */
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  font-size: var(--fs-body); /* 16 px floor: no iOS focus zoom */
+  font-family: inherit;
+  background: var(--bg-subtle);
+  color: var(--fg);
+}
+
+.cc-textarea {
+  min-height: 96px;
+  resize: vertical;
+}
+
+.cc-gate,
+.cc-created-title {
+  margin: 0;
+  font-size: var(--fs-body);
+  color: var(--fg);
+}
+
+.cc-link {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--fg);
+  word-break: break-all;
+}
+
 .mf-pills {
   display: flex;
   gap: 8px;

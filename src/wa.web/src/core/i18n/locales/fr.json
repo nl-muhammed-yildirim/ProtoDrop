@@ -287,5 +287,21 @@
   "files.analytics.countColumn": "Téléchargements",
   "files.analytics.downloadAll": "Tout télécharger (zip)",
   "files.analytics.topDownloads": "Les plus téléchargés",
-  "files.analytics.privacyNote": "Le pays est estimé à partir de la première IP du téléchargement ; nous ne conservons aucune IP brute."
+  "files.analytics.privacyNote": "Le pays est estimé à partir de la première IP du téléchargement ; nous ne conservons aucune IP brute.",
+  "files.collections.heading": "Collections",
+  "files.collections.newCollection": "Nouvelle collection",
+  "files.collections.tagline": "Recevez des fichiers de plusieurs personnes.",
+  "collect.create.heading": "Nouvelle collection",
+  "collect.create.titleLabel": "Titre",
+  "collect.create.descriptionLabel": "Description (facultatif)",
+  "collect.create.submit": "Créer",
+  "collect.create.titleRequired": "Ajoutez un titre.",
+  "collect.create.titleTooLong": "Utilisez au maximum {{max}} caractères.",
+  "collect.create.descriptionTooLong": "Utilisez au maximum {{max}} caractères.",
+  "collect.create.failed": "Un problème est survenu. Réessayez.",
+  "collect.gate.proRequired": "La collecte nécessite Pro.",
+  "collect.gate.seePlans": "Voir les offres",
+  "collect.created.heading": "Collection créée",
+  "collect.created.linkLabel": "Lien à envoyer",
+  "collect.created.backToFiles": "Retour à Mes fichiers"
 }

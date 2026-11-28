@@ -1,0 +1,62 @@
+using wa.application.UseCases.Collections;
+using wa.domain;
+
+namespace wa.application.unit.Collections;
+
+/// <summary>US-025-01 (AC-025-1 public read): known, unknown and malformed links.</summary>
+public class GetPublicCollectionHandlerTests
+{
+    [Fact]
+    public async Task KnownLink_ReturnsTitleAndDescription()
+    {
+        var store = new StubStore(new Collection { Title = "Client onboarding", Description = "Send your ID.", LinkId = "abcd2345" });
+
+        var r = await new GetPublicCollectionHandler(store).Handle(new GetPublicCollectionQuery("abcd2345"), CancellationToken.None);
+
+        Assert.NotNull(r);
+        Assert.Equal("Client onboarding", r.Title);
+        Assert.Equal("Send your ID.", r.Description);
+    }
+
+    [Fact]
+    public async Task UnknownWellFormedLink_ReturnsNull()
+    {
+        var store = new StubStore(null);
+
+        var r = await new GetPublicCollectionHandler(store).Handle(new GetPublicCollectionQuery("abcd2345"), CancellationToken.None);
+
+        Assert.Null(r);
+        Assert.Equal(1, store.Calls);
+    }
+
+    [Theory]
+    [InlineData("abc")]
+    [InlineData("ABCDEFGH")]
+    [InlineData("abcdefgi")] // 'i' is outside the charset
+    [InlineData("abcdefghj")]
+    [InlineData("")]
+    public async Task MalformedLink_ReturnsNull_WithoutStoreCall(string linkId)
+    {
+        var store = new StubStore(new Collection { Title = "x", LinkId = linkId });
+
+        var r = await new GetPublicCollectionHandler(store).Handle(new GetPublicCollectionQuery(linkId), CancellationToken.None);
+
+        Assert.Null(r);
+        Assert.Equal(0, store.Calls);
+    }
+
+    private sealed class StubStore(Collection? found) : ICollectionStore
+    {
+        public int Calls { get; private set; }
+
+        public Task<bool> LinkIdExistsAsync(string linkId, CancellationToken ct) => Task.FromResult(false);
+
+        public Task AddAsync(Collection collection, CancellationToken ct) => Task.CompletedTask;
+
+        public Task<Collection?> FindByLinkIdAsync(string linkId, CancellationToken ct)
+        {
+            Calls++;
+            return Task.FromResult(found);
+        }
+    }
+}

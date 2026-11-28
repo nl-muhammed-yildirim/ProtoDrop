@@ -2,10 +2,10 @@ using System.Text.RegularExpressions;
 
 namespace wa.domain.unit.Flags;
 
-/// <summary>US-044-02 (D2): the six phase-gate key literals live only in FeatureGates.cs and the seed config — consumers reference the constants, so the gate call is the only difference between phases.</summary>
+/// <summary>US-044-02 (D2): the seven phase-gate key literals live only in FeatureGates.cs and the seed config — consumers reference the constants, so the gate call is the only difference between phases.</summary>
 public class FeatureGateKeyLiteralGuardTests
 {
-    private static readonly Regex GateKey = new("\"feature\\.(search|dataExport|emailSettings|ads|scheduling|analytics)\"", RegexOptions.Compiled);
+    private static readonly Regex GateKey = new("\"feature\\.(search|dataExport|emailSettings|ads|scheduling|analytics|collect)\"", RegexOptions.Compiled);
 
     private static readonly string[] AllowList =
     [
