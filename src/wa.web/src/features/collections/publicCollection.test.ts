@@ -1,0 +1,46 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { API_BASE } from '../../core/config/apiBase'
+import { fetchPublicCollection } from './publicCollection'
+
+function stub(res: Response | Error): ReturnType<typeof vi.fn> {
+  const fn = vi.fn(async () => {
+    if (res instanceof Error) throw res
+    return res
+  })
+  vi.stubGlobal('fetch', fn)
+  return fn
+}
+
+afterEach(() => { vi.unstubAllGlobals() })
+
+describe('fetchPublicCollection (US-025-02)', () => {
+  it('GETs the public URL with no credentials and a traceparent header', async () => {
+    const fn = stub(new Response(JSON.stringify({ title: 'T', description: null }), { status: 200 }))
+    await fetchPublicCollection('abcd2345')
+    const [url, init] = fn.mock.calls[0] as unknown as [string, RequestInit]
+    expect(url).toBe(`${API_BASE}/public/collections/abcd2345`)
+    expect(init.credentials).toBeUndefined()
+    expect((init.headers as Record<string, string>).traceparent).toBeTruthy()
+  })
+
+  it('200 -> found, description null kept', async () => {
+    stub(new Response(JSON.stringify({ title: 'T', description: null }), { status: 200 }))
+    expect(await fetchPublicCollection('abcd2345')).toEqual({ kind: 'found', title: 'T', description: null })
+  })
+
+  it.each(['NOT_FOUND', 'FEATURE_DISABLED'])('404 %s -> notFound', async (code) => {
+    stub(new Response(JSON.stringify({ code, status: 404 }), { status: 404 }))
+    expect(await fetchPublicCollection('abcd2345')).toEqual({ kind: 'notFound' })
+  })
+
+  it('500 -> error carrying the correlationId', async () => {
+    stub(new Response(JSON.stringify({ code: 'INTERNAL', status: 500, correlationId: 'abcd1234' }), { status: 500 }))
+    expect(await fetchPublicCollection('abcd2345')).toEqual({ kind: 'error', correlationId: 'abcd1234' })
+  })
+
+  it('thrown fetch -> error without correlationId', async () => {
+    stub(new Error('offline'))
+    expect(await fetchPublicCollection('abcd2345')).toEqual({ kind: 'error' })
+  })
+})

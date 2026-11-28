@@ -112,6 +112,13 @@ describe('CreateCollectionPage (US-025-01)', () => {
       expect(JSON.parse(posts[0].body)).toEqual({ title: 'Client onboarding', description: null })
       expect(host.textContent).toContain('Collection created')
       expect(host.textContent).toContain(`${window.location.origin}/collect/abcd2345`)
+      const copyBtn = host.querySelector('.ls-copy-btn') as HTMLButtonElement
+      expect(copyBtn).not.toBeNull()
+      expect(document.activeElement).toBe(copyBtn)
+      const writeText = vi.fn().mockResolvedValue(undefined)
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText }, writable: true, configurable: true })
+      await act(async () => { copyBtn.click() })
+      expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/collect/abcd2345`)
     } finally { cleanup() }
   })
 
