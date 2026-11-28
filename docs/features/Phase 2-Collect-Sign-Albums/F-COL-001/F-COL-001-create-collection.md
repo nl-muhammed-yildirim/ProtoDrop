@@ -70,7 +70,10 @@ AC-025-4: A Free user (default plan) tries to create a collection
       Status            TINYINT NOT NULL,  -- 0 Open, 1 PastDue, 2 Closed
       LinkId            CHAR(8) NOT NULL CONSTRAINT UQ_Collection_LinkId UNIQUE,
       CreatedAtUtc      DATETIME2 NOT NULL,
-      ClosedAtUtc       DATETIME2 NULL
+      ClosedAtUtc       DATETIME2 NULL,
+      RequireName       BIT NOT NULL,      -- (US-025-03) default 1
+      RequireEmail      BIT NOT NULL,      -- (US-025-03) default 0
+      RequireFiles      BIT NOT NULL       -- (US-025-03) default 1
   );
   ```
 - Endpoints (TA-4.2 catalog extension, ADR note): `POST /api/v1/collections` (25), `GET /api/v1/collections` (26, My Collections list).

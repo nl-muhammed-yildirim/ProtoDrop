@@ -5,6 +5,7 @@ import { act } from 'react-dom/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import CollectPage from './CollectPage'
+import type { FieldSetup } from './fieldSetup'
 
 ;(globalThis as unknown as Record<string, boolean>).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -37,7 +38,7 @@ async function flush(): Promise<void> {
   for (let i = 0; i < 5; i++) await act(async () => { await Promise.resolve() })
 }
 
-const ok = (title: string, description: string | null): Handler => () => new Response(JSON.stringify({ title, description }), { status: 200 })
+const ok = (title: string, description: string | null, setup?: Partial<FieldSetup>): Handler => () => new Response(JSON.stringify({ title, description, ...setup }), { status: 200 })
 
 afterEach(() => { vi.unstubAllGlobals() })
 
@@ -52,6 +53,52 @@ describe('CollectPage (US-025-02)', () => {
       expect(host.querySelector('.cp-description')!.textContent).toBe('Send your ID.')
       expect(inits[0]?.credentials).toBeUndefined()
       expect(document.activeElement).toBe(host.querySelector('section.cp'))
+    } finally { cleanup() }
+  })
+
+  it('defaults: name required, email optional, files required (US-025-03)', async () => {
+    stubFetch({ abcd2345: ok('T', null) })
+    const { host, cleanup } = render('abcd2345')
+    try {
+      await flush()
+      expect((host.querySelector('#cp-name') as HTMLInputElement).required).toBe(true)
+      expect((host.querySelector('#cp-email') as HTMLInputElement).required).toBe(false)
+      expect(host.querySelector('label[for="cp-email"]')!.textContent).toContain('Optional')
+      expect(host.querySelector('#cp-files')!.textContent).toContain('Required')
+    } finally { cleanup() }
+  })
+
+  it('email required -> the email field is shown and marked required (US-025-03 AC 1)', async () => {
+    stubFetch({ abcd2345: ok('T', null, { requireEmail: true }) })
+    const { host, cleanup } = render('abcd2345')
+    try {
+      await flush()
+      const email = host.querySelector('#cp-email') as HTMLInputElement
+      expect(email.required).toBe(true)
+      expect(email.getAttribute('aria-required')).toBe('true')
+      expect(host.querySelector('label[for="cp-email"]')!.textContent).toContain('Required')
+    } finally { cleanup() }
+  })
+
+  it('email optional -> shown, not required, nothing blocks an empty email (US-025-03 AC 2, client half)', async () => {
+    stubFetch({ abcd2345: ok('T', null, { requireEmail: false }) })
+    const { host, cleanup } = render('abcd2345')
+    try {
+      await flush()
+      const email = host.querySelector('#cp-email') as HTMLInputElement
+      expect(email.required).toBe(false)
+      expect(email.getAttribute('aria-required')).toBe('false')
+    } finally { cleanup() }
+  })
+
+  it('name and files off -> both marked Optional', async () => {
+    stubFetch({ abcd2345: ok('T', null, { requireName: false, requireFiles: false }) })
+    const { host, cleanup } = render('abcd2345')
+    try {
+      await flush()
+      expect((host.querySelector('#cp-name') as HTMLInputElement).required).toBe(false)
+      expect(host.querySelector('label[for="cp-name"]')!.textContent).toContain('Optional')
+      expect(host.querySelector('#cp-files')!.textContent).toContain('Optional')
     } finally { cleanup() }
   })
 

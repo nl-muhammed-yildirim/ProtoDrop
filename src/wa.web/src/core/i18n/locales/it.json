@@ -305,5 +305,15 @@
   "collect.created.linkLabel": "Link da inviare",
   "collect.created.backToFiles": "Torna a I miei file",
   "collect.guest.heading": "File per {{title}}",
-  "collect.guest.loading": "Caricamento…"
+  "collect.guest.loading": "Caricamento…",
+  "collect.fields.legend": "Cosa forniscono i contributori",
+  "collect.fields.helper": "I contributori compilano solo ciò che richiedi.",
+  "collect.fields.requireName": "Nome obbligatorio",
+  "collect.fields.requireEmail": "Email obbligatoria",
+  "collect.fields.requireFiles": "File obbligatori",
+  "collect.guest.nameLabel": "Il tuo nome",
+  "collect.guest.emailLabel": "La tua email",
+  "collect.guest.filesLabel": "File",
+  "collect.guest.required": "Obbligatorio",
+  "collect.guest.optional": "Facoltativo"
 }

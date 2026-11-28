@@ -6,4 +6,7 @@ namespace wa.application.UseCases.Collections;
 /// <param name="OwnerAppUserId">The session user who owns the new collection.</param>
 /// <param name="Title">Raw title from the request body.</param>
 /// <param name="Description">Raw description from the request body.</param>
-public sealed record CreateCollectionCommand(Guid OwnerAppUserId, string? Title, string? Description) : IRequest<CreateCollectionResult>;
+/// <param name="RequireName">Name toggle from the request body; null applies the default.</param>
+/// <param name="RequireEmail">Email toggle from the request body; null applies the default.</param>
+/// <param name="RequireFiles">Files toggle from the request body; null applies the default.</param>
+public sealed record CreateCollectionCommand(Guid OwnerAppUserId, string? Title, string? Description, bool? RequireName, bool? RequireEmail, bool? RequireFiles) : IRequest<CreateCollectionResult>;

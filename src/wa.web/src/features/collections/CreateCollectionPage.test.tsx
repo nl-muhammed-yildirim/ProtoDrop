@@ -102,6 +102,24 @@ describe('CreateCollectionPage (US-025-01)', () => {
     } finally { cleanup() }
   })
 
+  it('field setup defaults name on / email off / files on; toggles reach the POST (US-025-03)', async () => {
+    const { posts } = stubFetch({ post: () => new Response(JSON.stringify({ id: 'x', linkId: 'abcd2345', title: 'T', description: null }), { status: 201 }) })
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      const sw = (id: string): HTMLInputElement => host.querySelector(id) as HTMLInputElement
+      expect(sw('#cc-require-name').checked).toBe(true)
+      expect(sw('#cc-require-email').checked).toBe(false)
+      expect(sw('#cc-require-files').checked).toBe(true)
+      expect(host.textContent).toContain('Contributors will fill in only what you require.')
+      act(() => { sw('#cc-require-email').click() })
+      act(() => { sw('#cc-require-name').click() })
+      setValue(host.querySelector('#cc-title') as HTMLInputElement, 'T')
+      await submit(host)
+      expect(JSON.parse(posts[0].body)).toEqual({ title: 'T', description: null, requireName: false, requireEmail: true, requireFiles: true })
+    } finally { cleanup() }
+  })
+
   it('201 -> created view shows the title and origin + /collect/ + linkId', async () => {
     const { posts } = stubFetch({ post: () => new Response(JSON.stringify({ id: 'x', linkId: 'abcd2345', title: 'Client onboarding', description: null }), { status: 201 }) })
     const { host, cleanup } = render()
@@ -109,7 +127,7 @@ describe('CreateCollectionPage (US-025-01)', () => {
       await flush()
       setValue(host.querySelector('#cc-title') as HTMLInputElement, '  Client onboarding  ')
       await submit(host)
-      expect(JSON.parse(posts[0].body)).toEqual({ title: 'Client onboarding', description: null })
+      expect(JSON.parse(posts[0].body)).toEqual({ title: 'Client onboarding', description: null, requireName: true, requireEmail: false, requireFiles: true })
       expect(host.textContent).toContain('Collection created')
       expect(host.textContent).toContain(`${window.location.origin}/collect/abcd2345`)
       const copyBtn = host.querySelector('.ls-copy-btn') as HTMLButtonElement

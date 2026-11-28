@@ -25,7 +25,7 @@ internal static class CollectionEndpoints
                 return Results.Json(ProblemWriter.Build(401, ProblemCodes.Unauthenticated, ProblemCodes.TitleOf(ProblemCodes.Unauthenticated)), statusCode: 401);
             try
             {
-                var r = await sender.Send(new CreateCollectionCommand(userId, req?.Title, req?.Description), ct);
+                var r = await sender.Send(new CreateCollectionCommand(userId, req?.Title, req?.Description, req?.RequireName, req?.RequireEmail, req?.RequireFiles), ct);
                 return Results.Json(new
                 {
                     id = r.CollectionId.ToString("n"),
@@ -33,7 +33,10 @@ internal static class CollectionEndpoints
                     title = r.Title,
                     description = r.Description,
                     status = r.Status == CollectionStatus.Open ? "open" : r.Status == CollectionStatus.PastDue ? "pastDue" : "closed",
-                    createdAt = EndpointFormatting.AsUtc(r.CreatedAtUtc)
+                    createdAt = EndpointFormatting.AsUtc(r.CreatedAtUtc),
+                    requireName = r.RequireName,
+                    requireEmail = r.RequireEmail,
+                    requireFiles = r.RequireFiles
                 }, statusCode: 201);
             }
             catch (CollectionForbiddenException ex) { throw new BusinessException(ProblemCodes.Forbidden, ex.Message, ex); }
@@ -43,12 +46,12 @@ internal static class CollectionEndpoints
             }
         }).RequireFeature(FeatureGates.Collect);
 
-        // TA-4.2 #27 (proposed): GET /api/v1/public/collections/{linkId} — anonymous, title + description only; malformed and unknown links share one 404.
+        // TA-4.2 #27 (proposed): GET /api/v1/public/collections/{linkId} — anonymous, title + description + field setup; malformed and unknown links share one 404.
         endpoints.MapGet("/api/v1/public/collections/{linkId}", async (string linkId, ISender sender, CancellationToken ct) =>
         {
             var r = await sender.Send(new GetPublicCollectionQuery(linkId), ct);
             if (r is null) throw new BusinessException(ProblemCodes.NotFound, ProblemCodes.TitleOf(ProblemCodes.NotFound));
-            return Results.Json(new { title = r.Title, description = r.Description }, statusCode: 200);
+            return Results.Json(new { title = r.Title, description = r.Description, requireName = r.RequireName, requireEmail = r.RequireEmail, requireFiles = r.RequireFiles }, statusCode: 200);
         }).RequireFeature(FeatureGates.Collect);
 
         return endpoints;

@@ -203,7 +203,7 @@ public class CreateCollectionEndpointTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task PublicGet_NoCookie_ExposesOnlyTitleAndDescription() // AC-025-2 (server half)
+    public async Task PublicGet_NoCookie_ExposesOnlyTitleDescriptionAndFieldSetup() // AC-025-2 (server half)
     {
         await StartAsync(gateOn: true);
 
@@ -213,8 +213,61 @@ public class CreateCollectionEndpointTests : IAsyncLifetime
         using var get = await _client.GetAsync($"/api/v1/public/collections/{linkId}"); // no cookie
         Assert.Equal(HttpStatusCode.OK, get.StatusCode);
         var pub = await JsonOf(get);
-        Assert.Equal(["description", "title"], pub.EnumerateObject().Select(p => p.Name).Order().ToArray());
+        Assert.Equal(["description", "requireEmail", "requireFiles", "requireName", "title"], pub.EnumerateObject().Select(p => p.Name).Order().ToArray());
         Assert.Equal("Line one\nLine two", pub.GetProperty("description").GetString());
+    }
+
+    [Fact]
+    public async Task EmailRequired_StoredAndExposed() // US-025-03 AC 1 (server half)
+    {
+        await StartAsync(gateOn: true);
+
+        using var created = await _client!.SendAsync(Post(_proUserId, "{\"title\":\"T\",\"requireEmail\":true}"));
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var body = await JsonOf(created);
+        Assert.True(body.GetProperty("requireEmail").GetBoolean());
+        var linkId = body.GetProperty("linkId").GetString()!;
+
+        var row = await _db.Set<Collection>().AsNoTracking().SingleAsync();
+        Assert.Equal((true, true, true), (row.RequireName, row.RequireEmail, row.RequireFiles));
+
+        using var get = await _client.GetAsync($"/api/v1/public/collections/{linkId}");
+        var pub = await JsonOf(get);
+        Assert.True(pub.GetProperty("requireName").GetBoolean());
+        Assert.True(pub.GetProperty("requireEmail").GetBoolean());
+        Assert.True(pub.GetProperty("requireFiles").GetBoolean());
+    }
+
+    [Fact]
+    public async Task NoToggles_DefaultsStored_AllFalseStoredAsFalse() // US-025-03 defaults + no store-default trap
+    {
+        await StartAsync(gateOn: true);
+
+        using var a = await _client!.SendAsync(Post(_proUserId, "{\"title\":\"A\"}"));
+        var bodyA = await JsonOf(a);
+        Assert.Equal((true, false, true), (bodyA.GetProperty("requireName").GetBoolean(), bodyA.GetProperty("requireEmail").GetBoolean(), bodyA.GetProperty("requireFiles").GetBoolean()));
+        var linkA = bodyA.GetProperty("linkId").GetString()!;
+        using var b = await _client.SendAsync(Post(_proUserId, "{\"title\":\"B\",\"requireName\":false,\"requireEmail\":false,\"requireFiles\":false}"));
+        var bodyB = await JsonOf(b);
+        Assert.Equal((false, false, false), (bodyB.GetProperty("requireName").GetBoolean(), bodyB.GetProperty("requireEmail").GetBoolean(), bodyB.GetProperty("requireFiles").GetBoolean()));
+        var linkB = bodyB.GetProperty("linkId").GetString()!;
+
+        var rowA = await _db.Set<Collection>().AsNoTracking().SingleAsync(c => c.LinkId == linkA);
+        var rowB = await _db.Set<Collection>().AsNoTracking().SingleAsync(c => c.LinkId == linkB);
+        Assert.Equal((true, false, true), (rowA.RequireName, rowA.RequireEmail, rowA.RequireFiles));
+        Assert.Equal((false, false, false), (rowB.RequireName, rowB.RequireEmail, rowB.RequireFiles));
+
+        using var get = await _client.GetAsync($"/api/v1/public/collections/{linkA}");
+        var pub = await JsonOf(get);
+        Assert.Equal((true, false, true), (pub.GetProperty("requireName").GetBoolean(), pub.GetProperty("requireEmail").GetBoolean(), pub.GetProperty("requireFiles").GetBoolean()));
+    }
+
+    [Fact]
+    public async Task Schema_FieldSetupColumnsAreNotNullBit() // US-025-03
+    {
+        Assert.Equal("bit|NO", await ColumnShapeAsync("RequireName"));
+        Assert.Equal("bit|NO", await ColumnShapeAsync("RequireEmail"));
+        Assert.Equal("bit|NO", await ColumnShapeAsync("RequireFiles"));
     }
 
     [Fact]
@@ -238,6 +291,12 @@ public class CreateCollectionEndpointTests : IAsyncLifetime
         Assert.Equal("nvarchar(80)", await ColumnTypeAsync("Title"));
         Assert.Equal("nvarchar(500)", await ColumnTypeAsync("Description"));
         Assert.Equal("char(8)", await ColumnTypeAsync("LinkId"));
+    }
+
+    private async Task<string> ColumnShapeAsync(string column)
+    {
+        var sql = $"SELECT DATA_TYPE + '|' + IS_NULLABLE AS [Value] FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'Collection' AND COLUMN_NAME = '{column}'";
+        return Assert.Single(await _db.Database.SqlQueryRaw<string>(sql).ToListAsync());
     }
 
     private async Task<string> ColumnTypeAsync(string column)

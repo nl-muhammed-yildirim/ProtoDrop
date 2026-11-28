@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { DEFAULT_FIELD_SETUP } from './fieldSetup'
 import { collectUrl, createCollection, fetchCollectEntitlement } from './createCollection'
 
 afterEach(() => { vi.unstubAllGlobals() })
@@ -15,36 +16,36 @@ describe('createCollection client (US-025-01)', () => {
   it('201 -> created with the mapped collection; request shape is POST /collections with credentials and JSON body', async () => {
     const fetchMock = stub(new Response(JSON.stringify({ id: 'abc', linkId: 'abcd2345', title: 'T', description: null, status: 'open' }), { status: 201 }))
 
-    const outcome = await createCollection('T', null)
+    const outcome = await createCollection('T', null, DEFAULT_FIELD_SETUP)
 
     expect(outcome).toEqual({ kind: 'created', collection: { id: 'abc', linkId: 'abcd2345', title: 'T', description: null } })
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
     expect(url.endsWith('/collections')).toBe(true)
     expect(init.method).toBe('POST')
     expect(init.credentials).toBe('include')
-    expect(JSON.parse(init.body as string)).toEqual({ title: 'T', description: null })
+    expect(JSON.parse(init.body as string)).toEqual({ title: 'T', description: null, requireName: true, requireEmail: false, requireFiles: true })
   })
 
   it('403 -> proRequired', async () => {
     stub(new Response('{}', { status: 403 }))
-    expect(await createCollection('T', null)).toEqual({ kind: 'proRequired' })
+    expect(await createCollection('T', null, DEFAULT_FIELD_SETUP)).toEqual({ kind: 'proRequired' })
   })
 
   it('400 -> invalid with the field from errors[0].field', async () => {
     stub(new Response(JSON.stringify({ code: 'VALIDATION', errors: [{ field: 'title', message: 'x' }] }), { status: 400 }))
-    expect(await createCollection('T', null)).toEqual({ kind: 'invalid', field: 'title' })
+    expect(await createCollection('T', null, DEFAULT_FIELD_SETUP)).toEqual({ kind: 'invalid', field: 'title' })
   })
 
   it('400 with an unknown field -> invalid with null field', async () => {
     stub(new Response(JSON.stringify({ errors: [{ field: 'other' }] }), { status: 400 }))
-    expect(await createCollection('T', null)).toEqual({ kind: 'invalid', field: null })
+    expect(await createCollection('T', null, DEFAULT_FIELD_SETUP)).toEqual({ kind: 'invalid', field: null })
   })
 
   it('500 and network failure -> error', async () => {
     stub(new Response('', { status: 500 }))
-    expect(await createCollection('T', null)).toEqual({ kind: 'error' })
+    expect(await createCollection('T', null, DEFAULT_FIELD_SETUP)).toEqual({ kind: 'error' })
     stub(new Error('offline'))
-    expect(await createCollection('T', null)).toEqual({ kind: 'error' })
+    expect(await createCollection('T', null, DEFAULT_FIELD_SETUP)).toEqual({ kind: 'error' })
   })
 
   it('entitlement: true / false / non-ok -> null', async () => {

@@ -305,5 +305,15 @@
   "collect.created.linkLabel": "Gönderilecek bağlantı",
   "collect.created.backToFiles": "Dosyalarıma dön",
   "collect.guest.heading": "{{title}} için dosyalar",
-  "collect.guest.loading": "Yükleniyor…"
+  "collect.guest.loading": "Yükleniyor…",
+  "collect.fields.legend": "Katkıda bulunanların vereceği bilgiler",
+  "collect.fields.helper": "Katkıda bulunanlar yalnızca zorunlu tuttuğun alanları doldurur.",
+  "collect.fields.requireName": "Ad zorunlu",
+  "collect.fields.requireEmail": "E-posta zorunlu",
+  "collect.fields.requireFiles": "Dosyalar zorunlu",
+  "collect.guest.nameLabel": "Adın",
+  "collect.guest.emailLabel": "E-postan",
+  "collect.guest.filesLabel": "Dosyalar",
+  "collect.guest.required": "Zorunlu",
+  "collect.guest.optional": "İsteğe bağlı"
 }

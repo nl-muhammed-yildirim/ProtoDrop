@@ -10,9 +10,18 @@ import CollectLinkField from './CollectLinkField'
 import { COLLECTION_DESCRIPTION_MAX, COLLECTION_TITLE_MAX, normalizeDescription, normalizeTitle } from './collectionText'
 import { collectUrl, createCollection, fetchCollectEntitlement } from './createCollection'
 import type { CreatedCollection } from './createCollection'
+import { DEFAULT_FIELD_SETUP } from './fieldSetup'
+import type { FieldSetup } from './fieldSetup'
 
 type Phase = 'checking' | 'absent' | 'gated' | 'form' | 'created'
 type FieldName = 'title' | 'description'
+
+/** US-025-03: the three field-setup switches, in render order. */
+const SETUP_SWITCHES: { key: keyof FieldSetup; id: string; labelKey: string }[] = [
+  { key: 'requireName', id: 'cc-require-name', labelKey: 'collect.fields.requireName' },
+  { key: 'requireEmail', id: 'cc-require-email', labelKey: 'collect.fields.requireEmail' },
+  { key: 'requireFiles', id: 'cc-require-files', labelKey: 'collect.fields.requireFiles' },
+]
 
 function navigate(path: string): void {
   window.history.pushState('', '', path)
@@ -28,6 +37,7 @@ export default function CreateCollectionPage(): ReactElement | null {
   const [phase, setPhase] = useState<Phase>('checking')
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
+  const [fieldSetup, setFieldSetup] = useState<FieldSetup>(DEFAULT_FIELD_SETUP)
   const [fieldError, setFieldError] = useState<{ field: FieldName; message: string } | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
@@ -60,7 +70,7 @@ export default function CreateCollectionPage(): ReactElement | null {
 
     pendingRef.current = true
     setPending(true)
-    const outcome = await createCollection(normalizedTitle, normalizeDescription(description))
+    const outcome = await createCollection(normalizedTitle, normalizeDescription(description), fieldSetup)
     pendingRef.current = false
     setPending(false)
 
@@ -133,6 +143,18 @@ export default function CreateCollectionPage(): ReactElement | null {
             onChange={(e) => setDescription(e.target.value)} />
           {descriptionError && <p id="cc-description-error" className="pf-error" role="alert">{descriptionError}</p>}
         </div>
+
+        <fieldset className="cc-fields">
+          <legend className="pf-label">{i18n.t('collect.fields.legend')}</legend>
+          {SETUP_SWITCHES.map(({ key, id, labelKey }) => (
+            <label key={key} className="pf-switch" htmlFor={id}>
+              <input id={id} className="pf-switch-input" type="checkbox" role="switch" checked={fieldSetup[key]}
+                onChange={(e) => setFieldSetup((s) => ({ ...s, [key]: e.target.checked }))} />
+              <span>{i18n.t(labelKey)}</span>
+            </label>
+          ))}
+          <p className="cc-helper">{i18n.t('collect.fields.helper')}</p>
+        </fieldset>
 
         {formError && <p className="pf-error" role="alert">{formError}</p>}
 

@@ -18,7 +18,8 @@ public sealed class GetPublicCollectionHandler(ICollectionStore store) : IReques
         if (!IsWellFormed(request.LinkId)) return null;
 
         var collection = await _store.FindByLinkIdAsync(request.LinkId, cancellationToken);
-        return collection is null ? null : new GetPublicCollectionResult(collection.Title, collection.Description);
+        return collection is null ? null : new GetPublicCollectionResult(
+            collection.Title, collection.Description, collection.RequireName, collection.RequireEmail, collection.RequireFiles);
     }
 
     /// <summary>True when the link is exactly <see cref="LinkId.Length"/> chars from <see cref="LinkId.Charset"/>.</summary>

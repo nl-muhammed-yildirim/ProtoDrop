@@ -214,6 +214,15 @@ namespace wa.infrastructure.Persistence.Migrations
                     b.Property<Guid>("OwnerAppUserId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<bool>("RequireEmail")
+                        .HasColumnType("BIT");
+
+                    b.Property<bool>("RequireFiles")
+                        .HasColumnType("BIT");
+
+                    b.Property<bool>("RequireName")
+                        .HasColumnType("BIT");
+
                     b.Property<byte>("Status")
                         .HasColumnType("TINYINT")
                         .HasComment("0 Open,1 PastDue,2 Closed");

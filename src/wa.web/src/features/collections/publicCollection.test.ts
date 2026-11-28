@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { API_BASE } from '../../core/config/apiBase'
+import { DEFAULT_FIELD_SETUP } from './fieldSetup'
 import { fetchPublicCollection } from './publicCollection'
 
 function stub(res: Response | Error): ReturnType<typeof vi.fn> {
@@ -26,7 +27,14 @@ describe('fetchPublicCollection (US-025-02)', () => {
 
   it('200 -> found, description null kept', async () => {
     stub(new Response(JSON.stringify({ title: 'T', description: null }), { status: 200 }))
-    expect(await fetchPublicCollection('abcd2345')).toEqual({ kind: 'found', title: 'T', description: null })
+    expect(await fetchPublicCollection('abcd2345')).toEqual({ kind: 'found', title: 'T', description: null, fieldSetup: DEFAULT_FIELD_SETUP })
+  })
+
+  it('200 with the field setup -> mapped verbatim (US-025-03)', async () => {
+    stub(new Response(JSON.stringify({ title: 'T', description: null, requireName: false, requireEmail: true, requireFiles: false }), { status: 200 }))
+    expect(await fetchPublicCollection('abcd2345')).toEqual({
+      kind: 'found', title: 'T', description: null, fieldSetup: { requireName: false, requireEmail: true, requireFiles: false },
+    })
   })
 
   it.each(['NOT_FOUND', 'FEATURE_DISABLED'])('404 %s -> notFound', async (code) => {
