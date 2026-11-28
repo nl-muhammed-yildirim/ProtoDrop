@@ -1,6 +1,6 @@
 # US-025-02 — Get a link I can send to people
 
-**Feature:** F-COL-001 — Create Collection | **Status:** pending
+**Feature:** F-COL-001 — Create Collection | **Status:** done (2026-11-28)
 
 ---
 
