@@ -523,8 +523,8 @@ Machine `code` values (all of them, no others in MVP):
 | 18 | `POST /api/v1/billing/checkout` · `GET /api/v1/billing/portal` | cookie | Stripe flows | `plan.changed` |
 | 19 | `POST /api/v1/billing/webhooks/stripe` | Stripe sig | idempotent mirror | `plan.changed` |
 | 20 | `GET /api/v1/billing/plan` | cookie | plan usage + limits (`GetPlanUsageQuery`, F-BIL-003 US-020-03); `features.collect` added by US-025-01 | — |
-| 25 | `POST /api/v1/collections` | cookie, Pro+ | create a collection (`CreateCollectionCommand`, F-COL-001 US-025-01; optional `requireName`/`requireEmail`/`requireFiles` toggles, US-025-03, echoed in the 201); 403 FORBIDDEN on Free, 404 FEATURE_DISABLED while `feature.collect` is off | `collection_created` |
-| 27 | `GET /api/v1/public/collections/{linkId}` | none | public title + description + field setup (`requireName`/`requireEmail`/`requireFiles`, US-025-03) (`GetPublicCollectionQuery`, proposed, US-025-01); malformed and unknown links share one 404 NOT_FOUND | — |
+| 25 | `POST /api/v1/collections` | cookie, Pro+ | create a collection (`CreateCollectionCommand`, F-COL-001 US-025-01; optional `requireName`/`requireEmail`/`requireFiles` toggles, US-025-03, echoed in the 201; optional `dueAt` ISO-8601 instant = end of the picked local day, D-24, US-025-04 — stored as DueAtUtc, initial status PastDue when ≤ now, `dueAt` echoed in the 201; malformed → 400 VALIDATION field `dueAt`); 403 FORBIDDEN on Free, 404 FEATURE_DISABLED while `feature.collect` is off | `collection_created` |
+| 27 | `GET /api/v1/public/collections/{linkId}` | none | public title + description + field setup (`requireName`/`requireEmail`/`requireFiles`, US-025-03) + `status` (open/pastDue/closed) + `dueAt` (US-025-04) (`GetPublicCollectionQuery`, proposed, US-025-01); malformed and unknown links share one 404 NOT_FOUND | — |
 | 20 | `GET /api/v1/admin/overview` | admin | counts (5-min cached) | — |
 | 21 | `GET /api/v1/admin/transfers?q=&status=&cursor=` · `DELETE .../{id}` | admin | search/kill | `admin.action` |
 | 22 | `GET /api/v1/admin/users?q=&cursor=` · `PATCH .../{id}` | admin | list / set plan | `admin.action` |
