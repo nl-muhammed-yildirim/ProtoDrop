@@ -294,6 +294,8 @@
   "collect.create.heading": "Yeni koleksiyon",
   "collect.create.titleLabel": "Başlık",
   "collect.create.descriptionLabel": "Açıklama (isteğe bağlı)",
+  "collect.create.dueLabel": "Son tarih (isteğe bağlı)",
+  "collect.create.dueHelper": "Katkıda bulunanlar bu tarihten sonra ek süre boyunca göndermeye devam edebilir.",
   "collect.create.submit": "Oluştur",
   "collect.create.titleRequired": "Bir başlık ekleyin.",
   "collect.create.titleTooLong": "En fazla {{max}} karakter kullanın.",

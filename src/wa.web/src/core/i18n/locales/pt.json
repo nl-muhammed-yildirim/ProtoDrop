@@ -294,6 +294,8 @@
   "collect.create.heading": "Nova coleção",
   "collect.create.titleLabel": "Título",
   "collect.create.descriptionLabel": "Descrição (opcional)",
+  "collect.create.dueLabel": "Data limite (opcional)",
+  "collect.create.dueHelper": "Os contribuidores ainda podem enviar durante o período de tolerância após esta data.",
   "collect.create.submit": "Criar",
   "collect.create.titleRequired": "Adicione um título.",
   "collect.create.titleTooLong": "Use no máximo {{max}} caracteres.",

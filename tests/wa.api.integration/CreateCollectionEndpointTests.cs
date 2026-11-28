@@ -203,7 +203,7 @@ public class CreateCollectionEndpointTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task PublicGet_NoCookie_ExposesOnlyTitleDescriptionAndFieldSetup() // AC-025-2 (server half)
+    public async Task PublicGet_NoCookie_ExposesOnlyTitleDescriptionFieldSetupAndDueState() // AC-025-2 (server half)
     {
         await StartAsync(gateOn: true);
 
@@ -213,8 +213,82 @@ public class CreateCollectionEndpointTests : IAsyncLifetime
         using var get = await _client.GetAsync($"/api/v1/public/collections/{linkId}"); // no cookie
         Assert.Equal(HttpStatusCode.OK, get.StatusCode);
         var pub = await JsonOf(get);
-        Assert.Equal(["description", "requireEmail", "requireFiles", "requireName", "title"], pub.EnumerateObject().Select(p => p.Name).Order().ToArray());
+        Assert.Equal(["description", "dueAt", "requireEmail", "requireFiles", "requireName", "status", "title"], pub.EnumerateObject().Select(p => p.Name).Order().ToArray());
         Assert.Equal("Line one\nLine two", pub.GetProperty("description").GetString());
+    }
+
+    [Fact]
+    public async Task DueDate_Future_StoredOpen_ExposedOnCreateAndPublicGet() // AC-025-1 with a due date
+    {
+        await StartAsync(gateOn: true);
+        var due = DateTimeOffset.UtcNow.AddDays(30);
+
+        using var created = await _client!.SendAsync(Post(_proUserId, $"{{\"title\":\"T\",\"dueAt\":\"{due:O}\"}}"));
+
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var body = await JsonOf(created);
+        Assert.Equal("open", body.GetProperty("status").GetString());
+        Assert.Equal(due.UtcDateTime, body.GetProperty("dueAt").GetDateTimeOffset().UtcDateTime);
+        var row = await _db.Set<Collection>().AsNoTracking().SingleAsync();
+        Assert.Equal(due.UtcDateTime, row.DueAtUtc);
+        Assert.Equal(CollectionStatus.Open, row.Status);
+
+        using var get = await _client.GetAsync($"/api/v1/public/collections/{body.GetProperty("linkId").GetString()}");
+        var pub = await JsonOf(get);
+        Assert.Equal("open", pub.GetProperty("status").GetString());
+        Assert.Equal(due.UtcDateTime, pub.GetProperty("dueAt").GetDateTimeOffset().UtcDateTime);
+    }
+
+    [Fact]
+    public async Task DueDate_Past_StoredPastDue() // EC-025-4
+    {
+        await StartAsync(gateOn: true);
+        var due = DateTimeOffset.UtcNow.AddDays(-1);
+
+        using var created = await _client!.SendAsync(Post(_proUserId, $"{{\"title\":\"T\",\"dueAt\":\"{due:O}\"}}"));
+
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var body = await JsonOf(created);
+        Assert.Equal("pastDue", body.GetProperty("status").GetString());
+        var row = await _db.Set<Collection>().AsNoTracking().SingleAsync();
+        Assert.Equal(CollectionStatus.PastDue, row.Status);
+
+        using var get = await _client.GetAsync($"/api/v1/public/collections/{body.GetProperty("linkId").GetString()}");
+        Assert.Equal("pastDue", (await JsonOf(get)).GetProperty("status").GetString());
+    }
+
+    [Fact]
+    public async Task NoDueDate_OpenAndNullDueAt()
+    {
+        await StartAsync(gateOn: true);
+
+        using var created = await _client!.SendAsync(Post(_proUserId, "{\"title\":\"T\"}"));
+
+        var body = await JsonOf(created);
+        Assert.Equal("open", body.GetProperty("status").GetString());
+        Assert.Equal(JsonValueKind.Null, body.GetProperty("dueAt").ValueKind);
+        Assert.Null((await _db.Set<Collection>().AsNoTracking().SingleAsync()).DueAtUtc);
+    }
+
+    [Fact]
+    public async Task MalformedDueDate_Validation_FieldDueAt_NoRow()
+    {
+        await StartAsync(gateOn: true);
+
+        using var post = await _client!.SendAsync(Post(_proUserId, "{\"title\":\"T\",\"dueAt\":\"soon\"}"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, post.StatusCode);
+        var body = await JsonOf(post);
+        Assert.Equal("VALIDATION", body.GetProperty("code").GetString());
+        Assert.Equal("dueAt", body.GetProperty("errors")[0].GetProperty("field").GetString());
+        Assert.Equal(0, await RowCountAsync());
+    }
+
+    [Fact]
+    public async Task Schema_DueIndexIsStatusThenDueAt() // US-025-04
+    {
+        const string sql = "SELECT c.name AS [Value] FROM sys.indexes i JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id WHERE i.name = 'IX_Collection_Due' AND i.object_id = OBJECT_ID('dbo.Collection') ORDER BY ic.key_ordinal";
+        Assert.Equal(["Status", "DueAtUtc"], await _db.Database.SqlQueryRaw<string>(sql).ToListAsync());
     }
 
     [Fact]

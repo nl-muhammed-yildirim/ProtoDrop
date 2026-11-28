@@ -6,4 +6,6 @@ namespace wa.application.UseCases.Collections;
 /// <param name="RequireName">Contributors must give a name.</param>
 /// <param name="RequireEmail">Contributors must give an email.</param>
 /// <param name="RequireFiles">Contributors must add files.</param>
-public sealed record GetPublicCollectionResult(string Title, string? Description, bool RequireName, bool RequireEmail, bool RequireFiles);
+/// <param name="Status">The status byte; see <see cref="wa.domain.CollectionStatus"/>.</param>
+/// <param name="DueAtUtc">The due instant (UTC); null when none.</param>
+public sealed record GetPublicCollectionResult(string Title, string? Description, bool RequireName, bool RequireEmail, bool RequireFiles, byte Status, DateTime? DueAtUtc);

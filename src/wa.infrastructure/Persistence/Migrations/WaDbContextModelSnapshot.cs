@@ -241,6 +241,9 @@ namespace wa.infrastructure.Persistence.Migrations
                     b.HasIndex("OwnerAppUserId", "CreatedAtUtc")
                         .HasDatabaseName("IX_Collection_Owner");
 
+                    b.HasIndex("Status", "DueAtUtc")
+                        .HasDatabaseName("IX_Collection_Due");
+
                     b.ToTable("Collection", (string)null);
                 });
 

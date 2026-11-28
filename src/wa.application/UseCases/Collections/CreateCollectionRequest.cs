@@ -6,4 +6,5 @@ namespace wa.application.UseCases.Collections;
 /// <param name="RequireName">Contributors must give a name; null applies the FR-025-1 default.</param>
 /// <param name="RequireEmail">Contributors must give an email; null applies the FR-025-1 default.</param>
 /// <param name="RequireFiles">Contributors must add files; null applies the FR-025-1 default.</param>
-public sealed record CreateCollectionRequest(string? Title, string? Description, bool? RequireName, bool? RequireEmail, bool? RequireFiles);
+/// <param name="DueAt">Optional ISO-8601 due instant (D-24: end of the picked day in the collector's zone); null means no due date.</param>
+public sealed record CreateCollectionRequest(string? Title, string? Description, bool? RequireName, bool? RequireEmail, bool? RequireFiles, string? DueAt);

@@ -1,3 +1,4 @@
+using System.Globalization;
 using MediatR;
 using wa.application.Limits;
 using wa.application.Ports;
@@ -11,7 +12,7 @@ using wa.domain.ValueObjects;
 namespace wa.application.UseCases.Collections;
 
 /// <summary>
-/// US-025-01 (FR-025-1/2/4/5): creates a collection. Order: plan gate, validation, LinkId mint (one retry on collision),
+/// US-025-01 (FR-025-1/2/4/5): creates a collection. US-025-04: optional due date, initial status from <see cref="CollectionLifecycle"/>. Order: plan gate, validation, LinkId mint (one retry on collision),
 /// save, <c>collection.created</c> event, <c>collection_created</c> telemetry. The plan check runs before validation so a
 /// Free user never sees field errors. A field-setup toggle the request omits takes its FR-025-1 default here (US-025-03), the single place defaults live.
 /// </summary>
@@ -31,7 +32,7 @@ public sealed class CreateCollectionHandler(ICollectionStore store, IPlanContext
 
     /// <inheritdoc />
     /// <exception cref="CollectionForbiddenException">The plan (or the global gate) does not include Collect.</exception>
-    /// <exception cref="CollectionValidationException">The title or description is invalid.</exception>
+    /// <exception cref="CollectionValidationException">The title, description or due date is invalid.</exception>
     /// <exception cref="InvalidOperationException">The LinkId collided twice in a row.</exception>
     public async Task<CreateCollectionResult> Handle(CreateCollectionCommand request, CancellationToken cancellationToken)
     {
@@ -45,6 +46,8 @@ public sealed class CreateCollectionHandler(ICollectionStore store, IPlanContext
         var description = CollectionText.NormalizeDescription(request.Description);
         if (description is not null && description.Length > Collection.DescriptionMaxLength)
             throw CollectionValidationException.ForDescriptionTooLong();
+
+        var dueAtUtc = ParseDueAt(request.DueAt);
 
         // FR-025-2 / TA-9.6: mint; on collision mint once more; a second collision is a 500 (same rule as ResendTransferHandler).
         var linkId = LinkId.Mint();
@@ -62,8 +65,8 @@ public sealed class CreateCollectionHandler(ICollectionStore store, IPlanContext
             OwnerAppUserId = request.OwnerAppUserId,
             Title = title,
             Description = description,
-            DueAtUtc = null,
-            Status = CollectionStatus.Open,
+            DueAtUtc = dueAtUtc,
+            Status = CollectionLifecycle.InitialStatus(dueAtUtc, now),
             LinkId = linkId.Value,
             CreatedAtUtc = now,
             RequireName = request.RequireName ?? Collection.DefaultRequireName,
@@ -86,7 +89,19 @@ public sealed class CreateCollectionHandler(ICollectionStore store, IPlanContext
         _telemetry.LogEvent(TelemetryEvents.CollectionCreated);
 
         return new CreateCollectionResult(collection.Id, collection.LinkId, collection.Title, collection.Description, collection.Status, collection.CreatedAtUtc,
-            collection.RequireName, collection.RequireEmail, collection.RequireFiles);
+            collection.RequireName, collection.RequireEmail, collection.RequireFiles, collection.DueAtUtc);
+    }
+
+    /// <summary>Parses the optional ISO-8601 due instant; an offset-less value is read as UTC (D-24: the SPA always sends an instant).</summary>
+    /// <param name="raw">The raw <c>dueAt</c> from the request; null means no due date.</param>
+    /// <returns>The UTC due instant, or null when none was given.</returns>
+    /// <exception cref="CollectionValidationException">The value is not a parseable date-time.</exception>
+    private static DateTime? ParseDueAt(string? raw)
+    {
+        if (raw is null) return null;
+        if (!DateTimeOffset.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var parsed))
+            throw CollectionValidationException.ForDueAtInvalid();
+        return parsed.UtcDateTime;
     }
 
     /// <summary>Derives the correlation Guid from the W3C trace-id; falls back to a fresh Guid outside a request (same as DeleteTransferHandler).</summary>

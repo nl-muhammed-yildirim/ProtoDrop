@@ -19,7 +19,8 @@ public sealed class GetPublicCollectionHandler(ICollectionStore store) : IReques
 
         var collection = await _store.FindByLinkIdAsync(request.LinkId, cancellationToken);
         return collection is null ? null : new GetPublicCollectionResult(
-            collection.Title, collection.Description, collection.RequireName, collection.RequireEmail, collection.RequireFiles);
+            collection.Title, collection.Description, collection.RequireName, collection.RequireEmail, collection.RequireFiles,
+            collection.Status, collection.DueAtUtc);
     }
 
     /// <summary>True when the link is exactly <see cref="LinkId.Length"/> chars from <see cref="LinkId.Charset"/>.</summary>

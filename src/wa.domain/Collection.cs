@@ -30,7 +30,7 @@ public class Collection
     /// <summary>Optional description shown to contributors, at most <see cref="DescriptionMaxLength"/>; null when not given.</summary>
     public string? Description { get; set; }
 
-    /// <summary>Optional due date (UTC); set by a later story.</summary>
+    /// <summary>Optional due date (UTC instant): end of the picked day in the collector's browser time zone (D-24); null = Open forever (FR-028-5).</summary>
     public DateTime? DueAtUtc { get; set; }
 
     /// <summary>0=Open, 1=PastDue, 2=Closed; see <see cref="CollectionStatus"/>.</summary>

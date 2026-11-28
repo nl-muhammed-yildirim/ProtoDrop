@@ -35,14 +35,14 @@ export async function fetchCollectEntitlement(): Promise<boolean | null> {
   }
 }
 
-/** POST /collections: 201 created, 403 proRequired, 400 invalid (field from errors[0].field), anything else error. */
-export async function createCollection(title: string, description: string | null, setup: FieldSetup): Promise<CreateCollectionOutcome> {
+/** POST /collections (dueAt = D-24 ISO instant, sent only when given): 201 created, 403 proRequired, 400 invalid (field from errors[0].field), anything else error. */
+export async function createCollection(title: string, description: string | null, setup: FieldSetup, dueAt: string | null = null): Promise<CreateCollectionOutcome> {
   try {
     const res = await fetch(COLLECTIONS_URL, {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json', traceparent: getTraceParent() },
-      body: JSON.stringify({ title, description, ...setup }),
+      body: JSON.stringify({ title, description, ...setup, ...(dueAt !== null ? { dueAt } : {}) }),
     })
     if (res.status === 403) return { kind: 'proRequired' }
     if (res.status === 400) {

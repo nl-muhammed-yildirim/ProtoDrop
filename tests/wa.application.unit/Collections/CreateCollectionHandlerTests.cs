@@ -47,6 +47,80 @@ public class CreateCollectionHandlerTests
         Assert.Equal((n, e, fl), (result.RequireName, result.RequireEmail, result.RequireFiles));
     }
 
+    [Fact]
+    public async Task FutureDue_StoredOpen_ResultCarriesDue() // AC-025-1 with a due date
+    {
+        var f = new Fixture(collect: true);
+        var due = Now.UtcDateTime.AddDays(7);
+
+        var result = await Run(f, "T", dueAt: due.ToString("O"));
+
+        var row = Assert.Single(f.Store.Added);
+        Assert.Equal(due, row.DueAtUtc);
+        Assert.Equal(CollectionStatus.Open, row.Status);
+        Assert.Equal(due, result.DueAtUtc);
+        Assert.Equal(CollectionStatus.Open, result.Status);
+    }
+
+    [Fact]
+    public async Task PastDue_StoredPastDue() // EC-025-4
+    {
+        var f = new Fixture(collect: true);
+        var due = Now.UtcDateTime.AddDays(-1);
+
+        var result = await Run(f, "T", dueAt: due.ToString("O"));
+
+        var row = Assert.Single(f.Store.Added);
+        Assert.Equal(due, row.DueAtUtc);
+        Assert.Equal(CollectionStatus.PastDue, row.Status);
+        Assert.Equal(CollectionStatus.PastDue, result.Status);
+    }
+
+    [Fact]
+    public async Task OffsetInput_StoredAsUtc() // D-24 wire
+    {
+        var f = new Fixture(collect: true);
+
+        await Run(f, "T", dueAt: "2026-12-05T23:59:59.999+01:00");
+
+        Assert.Equal(new DateTime(2026, 12, 5, 22, 59, 59, 999, DateTimeKind.Utc), Assert.Single(f.Store.Added).DueAtUtc);
+    }
+
+    [Fact]
+    public async Task NoDue_NullAndOpen()
+    {
+        var f = new Fixture(collect: true);
+
+        var result = await Run(f, "T");
+
+        var row = Assert.Single(f.Store.Added);
+        Assert.Null(row.DueAtUtc);
+        Assert.Equal(CollectionStatus.Open, row.Status);
+        Assert.Null(result.DueAtUtc);
+    }
+
+    [Theory]
+    [InlineData("tomorrow")]
+    [InlineData("")]
+    public async Task MalformedDue_ThrowsValidation_FieldDueAt_NoStore(string dueAt)
+    {
+        var f = new Fixture(collect: true);
+
+        var ex = await Assert.ThrowsAsync<CollectionValidationException>(() => Run(f, "T", dueAt: dueAt));
+
+        Assert.Equal("dueAt", ex.Field);
+        Assert.Empty(f.Store.Added);
+        Assert.Empty(f.Events.Published);
+    }
+
+    [Fact]
+    public async Task Free_WithMalformedDue_StillForbidden() // order pin: plan check before validation
+    {
+        var f = new Fixture(collect: false);
+
+        await Assert.ThrowsAsync<CollectionForbiddenException>(() => Run(f, "T", dueAt: "tomorrow"));
+    }
+
     private sealed class Fixture(bool collect, params bool[] existsAnswers)
     {
         public StubStore Store { get; } = new(existsAnswers);
@@ -57,8 +131,8 @@ public class CreateCollectionHandlerTests
             new(Store, new StubPlanContext(collect), Events, new WaTelemetryReporter(Logger, Key), new ManualTimeProvider(Now));
     }
 
-    private static Task<CreateCollectionResult> Run(Fixture f, string? title, string? description = null, bool? requireName = null, bool? requireEmail = null, bool? requireFiles = null) =>
-        f.Build().Handle(new CreateCollectionCommand(Owner, title, description, requireName, requireEmail, requireFiles), CancellationToken.None);
+    private static Task<CreateCollectionResult> Run(Fixture f, string? title, string? description = null, bool? requireName = null, bool? requireEmail = null, bool? requireFiles = null, string? dueAt = null) =>
+        f.Build().Handle(new CreateCollectionCommand(Owner, title, description, requireName, requireEmail, requireFiles, dueAt), CancellationToken.None);
 
     [Fact]
     public async Task Free_ThrowsForbidden_NoStoreNoEventNoTelemetry() // AC-025-4

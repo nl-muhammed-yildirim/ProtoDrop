@@ -1,0 +1,16 @@
+/**
+ * US-025-04 (F-COL-001, D-24): a picked due date means the end of that day (local 23:59:59.999) in the collector's
+ * browser time zone. The server never sees a date-only value or a zone, only the resulting UTC ISO instant.
+ */
+
+/** `YYYY-MM-DD` (native date input value) to the ISO instant of that local end of day; null when empty or not a real date. */
+export function dueDateToIso(value: string): string | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+  if (!match) return null
+  const y = Number(match[1])
+  const m = Number(match[2])
+  const d = Number(match[3])
+  const date = new Date(y, m - 1, d, 23, 59, 59, 999)
+  if (date.getFullYear() !== y || date.getMonth() !== m - 1 || date.getDate() !== d) return null
+  return date.toISOString()
+}

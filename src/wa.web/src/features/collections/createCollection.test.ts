@@ -26,6 +26,17 @@ describe('createCollection client (US-025-01)', () => {
     expect(JSON.parse(init.body as string)).toEqual({ title: 'T', description: null, requireName: true, requireEmail: false, requireFiles: true })
   })
 
+  it('dueAt given -> sent in body; absent when null', async () => {
+    const fetchMock = stub(new Response(JSON.stringify({ id: 'abc', linkId: 'abcd2345', title: 'T', description: null }), { status: 201 }))
+
+    await createCollection('T', null, DEFAULT_FIELD_SETUP, '2026-12-05T22:59:59.999Z')
+    await createCollection('T', null, DEFAULT_FIELD_SETUP, null)
+
+    const [first, second] = fetchMock.mock.calls.map((c) => JSON.parse((c as unknown as [string, RequestInit])[1].body as string) as Record<string, unknown>)
+    expect(first.dueAt).toBe('2026-12-05T22:59:59.999Z')
+    expect('dueAt' in second).toBe(false)
+  })
+
   it('403 -> proRequired', async () => {
     stub(new Response('{}', { status: 403 }))
     expect(await createCollection('T', null, DEFAULT_FIELD_SETUP)).toEqual({ kind: 'proRequired' })

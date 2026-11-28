@@ -10,4 +10,5 @@ namespace wa.application.UseCases.Collections;
 /// <param name="RequireName">The stored name toggle.</param>
 /// <param name="RequireEmail">The stored email toggle.</param>
 /// <param name="RequireFiles">The stored files toggle.</param>
-public sealed record CreateCollectionResult(Guid CollectionId, string LinkId, string Title, string? Description, byte Status, DateTime CreatedAtUtc, bool RequireName, bool RequireEmail, bool RequireFiles);
+/// <param name="DueAtUtc">The stored due instant (UTC); null when none.</param>
+public sealed record CreateCollectionResult(Guid CollectionId, string LinkId, string Title, string? Description, byte Status, DateTime CreatedAtUtc, bool RequireName, bool RequireEmail, bool RequireFiles, DateTime? DueAtUtc);

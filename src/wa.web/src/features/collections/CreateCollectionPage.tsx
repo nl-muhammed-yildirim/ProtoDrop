@@ -10,6 +10,7 @@ import CollectLinkField from './CollectLinkField'
 import { COLLECTION_DESCRIPTION_MAX, COLLECTION_TITLE_MAX, normalizeDescription, normalizeTitle } from './collectionText'
 import { collectUrl, createCollection, fetchCollectEntitlement } from './createCollection'
 import type { CreatedCollection } from './createCollection'
+import { dueDateToIso } from './dueDate'
 import { DEFAULT_FIELD_SETUP } from './fieldSetup'
 import type { FieldSetup } from './fieldSetup'
 
@@ -37,6 +38,7 @@ export default function CreateCollectionPage(): ReactElement | null {
   const [phase, setPhase] = useState<Phase>('checking')
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
+  const [dueDate, setDueDate] = useState('')
   const [fieldSetup, setFieldSetup] = useState<FieldSetup>(DEFAULT_FIELD_SETUP)
   const [fieldError, setFieldError] = useState<{ field: FieldName; message: string } | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
@@ -70,7 +72,7 @@ export default function CreateCollectionPage(): ReactElement | null {
 
     pendingRef.current = true
     setPending(true)
-    const outcome = await createCollection(normalizedTitle, normalizeDescription(description), fieldSetup)
+    const outcome = await createCollection(normalizedTitle, normalizeDescription(description), fieldSetup, dueDateToIso(dueDate))
     pendingRef.current = false
     setPending(false)
 
@@ -142,6 +144,13 @@ export default function CreateCollectionPage(): ReactElement | null {
             aria-invalid={descriptionError !== null} aria-describedby={descriptionError ? 'cc-description-error' : undefined}
             onChange={(e) => setDescription(e.target.value)} />
           {descriptionError && <p id="cc-description-error" className="pf-error" role="alert">{descriptionError}</p>}
+        </div>
+
+        <div>
+          <label className="pf-label" htmlFor="cc-due">{i18n.t('collect.create.dueLabel')}</label>
+          <input id="cc-due" className="cc-input" type="date" value={dueDate} aria-describedby="cc-due-helper"
+            onChange={(e) => setDueDate(e.target.value)} />
+          <p id="cc-due-helper" className="cc-helper">{i18n.t('collect.create.dueHelper')}</p>
         </div>
 
         <fieldset className="cc-fields">
