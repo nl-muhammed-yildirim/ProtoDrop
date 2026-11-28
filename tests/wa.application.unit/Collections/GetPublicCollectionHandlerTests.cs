@@ -11,7 +11,7 @@ public class GetPublicCollectionHandlerTests
     {
         var store = new StubStore(new Collection { Title = "Client onboarding", Description = "Send your ID.", LinkId = "abcd2345", RequireName = false, RequireEmail = true, RequireFiles = true });
 
-        var r = await new GetPublicCollectionHandler(store).Handle(new GetPublicCollectionQuery("abcd2345"), CancellationToken.None);
+        var r = await new GetPublicCollectionHandler(store, new StubOwnerLimits()).Handle(new GetPublicCollectionQuery("abcd2345"), CancellationToken.None);
 
         Assert.NotNull(r);
         Assert.Equal("Client onboarding", r.Title);
@@ -27,7 +27,7 @@ public class GetPublicCollectionHandlerTests
         var due = new DateTime(2026, 12, 5, 22, 59, 59, 999, DateTimeKind.Utc);
         var store = new StubStore(new Collection { Title = "T", LinkId = "abcd2345", Status = CollectionStatus.PastDue, DueAtUtc = due });
 
-        var r = await new GetPublicCollectionHandler(store).Handle(new GetPublicCollectionQuery("abcd2345"), CancellationToken.None);
+        var r = await new GetPublicCollectionHandler(store, new StubOwnerLimits()).Handle(new GetPublicCollectionQuery("abcd2345"), CancellationToken.None);
 
         Assert.NotNull(r);
         Assert.Equal(CollectionStatus.PastDue, r.Status);
@@ -35,11 +35,23 @@ public class GetPublicCollectionHandlerTests
     }
 
     [Fact]
+    public async Task KnownLink_ReturnsOwnerLimits() // US-026-01 (FR-026-4): the contributor client checks against the owner's plan
+    {
+        var store = new StubStore(new Collection { Title = "T", LinkId = "abcd2345", OwnerAppUserId = Guid.NewGuid() });
+
+        var r = await new GetPublicCollectionHandler(store, new StubOwnerLimits()).Handle(new GetPublicCollectionQuery("abcd2345"), CancellationToken.None);
+
+        Assert.NotNull(r);
+        Assert.Equal(1000, r.MaxTransferSize);
+        Assert.Equal(400, r.MaxSingleFile);
+    }
+
+    [Fact]
     public async Task UnknownWellFormedLink_ReturnsNull()
     {
         var store = new StubStore(null);
 
-        var r = await new GetPublicCollectionHandler(store).Handle(new GetPublicCollectionQuery("abcd2345"), CancellationToken.None);
+        var r = await new GetPublicCollectionHandler(store, new StubOwnerLimits()).Handle(new GetPublicCollectionQuery("abcd2345"), CancellationToken.None);
 
         Assert.Null(r);
         Assert.Equal(1, store.Calls);
@@ -55,10 +67,16 @@ public class GetPublicCollectionHandlerTests
     {
         var store = new StubStore(new Collection { Title = "x", LinkId = linkId });
 
-        var r = await new GetPublicCollectionHandler(store).Handle(new GetPublicCollectionQuery(linkId), CancellationToken.None);
+        var r = await new GetPublicCollectionHandler(store, new StubOwnerLimits()).Handle(new GetPublicCollectionQuery(linkId), CancellationToken.None);
 
         Assert.Null(r);
         Assert.Equal(0, store.Calls);
+    }
+
+    private sealed class StubOwnerLimits : IOwnerPlanLimits
+    {
+        public Task<LimitsRecord> ForOwnerAsync(Guid ownerAppUserId, CancellationToken ct) =>
+            Task.FromResult(new LimitsRecord { MaxTransferSize = 1000, MaxSingleFile = 400 });
     }
 
     private sealed class StubStore(Collection? found) : ICollectionStore

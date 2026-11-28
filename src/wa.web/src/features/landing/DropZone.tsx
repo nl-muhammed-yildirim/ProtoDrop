@@ -55,7 +55,7 @@ interface PasteEventLike { ctrlKey?: boolean; metaKey?: boolean; clipboardData?:
 
 const EMPTY_ITEMS: unknown[] = []
 
-export function DropZone({ toast }: { toast?: string | null }) {   // T-008-09: app-level post-delete toast (App state survives the unmount)
+export function DropZone({ toast, titleAs: Title = 'h1' }: { toast?: string | null; titleAs?: 'h1' | 'h2' }) {   // US-026-01: the collection page owns the page's single h1, so it renders the title as an h2   // T-008-09: app-level post-delete toast (App state survives the unmount)
   const [dragOver, setDragOver] = useState(false)
   const [localToast, setLocalToast] = useState<Toast>(null)
   const timerRef = useRef<number | null>(null)
@@ -116,7 +116,7 @@ export function DropZone({ toast }: { toast?: string | null }) {   // T-008-09: 
           <path d="M4 20h16" />
         </svg>
       </div>
-      <h1 className="dz-title">{i18n.t('landing.dropzone.title')}</h1>
+      <Title className="dz-title">{i18n.t('landing.dropzone.title')}</Title>
       <p className="dz-secondary">{i18n.t('landing.dropzone.orChooseFiles')}</p>
       <button
         type="button"

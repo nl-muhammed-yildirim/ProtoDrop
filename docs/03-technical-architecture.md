@@ -303,6 +303,20 @@ CREATE TABLE dbo.Collection (
 CREATE INDEX IX_Collection_Owner ON dbo.Collection (OwnerAppUserId, CreatedAtUtc);
 CREATE INDEX IX_Collection_Due   ON dbo.Collection (Status, DueAtUtc);   -- US-025-04: F-COL-004 timer query (Status=0/1 AND DueAtUtc <= now)
 
+-- F-COL-002 (US-026-01, FR-026-6) — built as migration 20261128184256_AddCollectionEntry (forward-only in practice: Down cannot restore FileItem.TransferId NOT NULL once entry files exist)
+CREATE TABLE dbo.CollectionEntry (
+    Id            UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_CollectionEntry PRIMARY KEY,
+    CollectionId  UNIQUEIDENTIFIER NOT NULL CONSTRAINT FK_CollectionEntry_Collection REFERENCES dbo.Collection(Id),
+    SenderName    NVARCHAR(100) NULL,        -- CollectionEntry.SenderNameMaxLength; PII
+    SenderEmail   VARCHAR(320)  NULL,        -- CollectionEntry.SenderEmailMaxLength; stored lowercased; PII
+    SizeBytes     BIGINT        NOT NULL,
+    FileCount     INT           NOT NULL,
+    Status        TINYINT       NOT NULL,    -- 0 Received, 1 Accepted, 2 Declined, 3 Done (CollectionEntryStatus)
+    CreatedAtUtc  DATETIME2     NOT NULL,
+    DoneAtUtc     DATETIME2     NULL
+);
+CREATE INDEX IX_CollectionEntry_Collection ON dbo.CollectionEntry (CollectionId, CreatedAtUtc);   -- covers the FK + the owner's entry list
+
 -- ============ STORAGE (ref-counted) ============
 CREATE TABLE dbo.BlobRef (
     Id                     UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_BlobRef PRIMARY KEY,
@@ -315,17 +329,20 @@ CREATE TABLE dbo.BlobRef (
 CREATE INDEX IX_BlobRef_Cleanup ON dbo.BlobRef (PhysicallyDeletedAtUtc)
     WHERE RefCount = 0 AND PhysicallyDeletedAtUtc IS NOT NULL;
 
-CREATE TABLE dbo.FileItem (
-    Id           UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_FileItem PRIMARY KEY,
-    TransferId   UNIQUEIDENTIFIER NOT NULL CONSTRAINT FK_FileItem_T  REFERENCES dbo.Transfer(Id),
-    BlobRefId    UNIQUEIDENTIFIER NOT NULL CONSTRAINT FK_FileItem_B  REFERENCES dbo.BlobRef(Id),
-    OriginalName NVARCHAR(500)    NOT NULL,
-    SizeBytes    BIGINT           NOT NULL,
-    ContentType  VARCHAR(200)     NULL,
-    SortOrder    INT              NOT NULL,
-    CONSTRAINT UQ_FileItem_T_B UNIQUE (TransferId, BlobRefId)
+CREATE TABLE dbo.FileItem (              -- a file of a transfer OR of a collection entry (exactly one parent, FR-026-6; US-026-01)
+    Id                UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_FileItem PRIMARY KEY,
+    TransferId        UNIQUEIDENTIFIER NULL     CONSTRAINT FK_FileItem_T  REFERENCES dbo.Transfer(Id),        -- nullable since AddCollectionEntry
+    CollectionEntryId UNIQUEIDENTIFIER NULL     CONSTRAINT FK_FileItem_CE REFERENCES dbo.CollectionEntry(Id), -- US-026-01
+    BlobRefId         UNIQUEIDENTIFIER NOT NULL CONSTRAINT FK_FileItem_B  REFERENCES dbo.BlobRef(Id),
+    OriginalName      NVARCHAR(500)    NOT NULL,
+    SizeBytes         BIGINT           NOT NULL,
+    ContentType       VARCHAR(200)     NULL,
+    SortOrder         INT              NOT NULL,
+    CONSTRAINT CK_FileItem_Parent CHECK (([TransferId] IS NOT NULL AND [CollectionEntryId] IS NULL) OR ([TransferId] IS NULL AND [CollectionEntryId] IS NOT NULL))
 );
-CREATE INDEX IX_FileItem_T ON dbo.FileItem (TransferId, SortOrder);
+CREATE UNIQUE INDEX UQ_FileItem_T_B ON dbo.FileItem (TransferId, BlobRefId) WHERE [TransferId] IS NOT NULL;   -- filtered since AddCollectionEntry
+CREATE INDEX IX_FileItem_T  ON dbo.FileItem (TransferId, SortOrder);
+CREATE INDEX IX_FileItem_CE ON dbo.FileItem (CollectionEntryId, SortOrder);   -- entry file listing; covers FK_FileItem_CE
 
 -- ============ EMAIL ============
 CREATE TABLE dbo.EmailRecipient (
@@ -437,8 +454,9 @@ CREATE TABLE dbo.IdempotencyKey (
 | `transfers/{transferId}/all.zip` | with transfer (job) | zip function |
 | `avatars/{userId}` (P1) | with user | API |
 | `avatars/{userId:N}/logo` (F-PRF-001, `avatars` container) | with user; deleted with account (F-TRF-008-6); **no lifecycle rule** | API |
+| `collections/{collectionId:N}/entries/{entryId:N}/files/{fileId:N}` (F-COL-002 US-026-01, `collections` container) | until the collection lifecycle (F-COL-003/004) removes it; **no lifecycle rule** | API (server-side blob copy from `staging/{draftId}/f/{fileId}` on submission finalize) |
 
-- One storage account, three containers: `staging`, `transfers`, `avatars` (F-PRF-001, no lifecycle rule). Container-level **lifecycle rules**: `staging/*` delete 24 h; `transfers/*` delete 30 d (safety net only — jobs are primary, F-TRF-005-8).
+- One storage account, containers: `staging`, `transfers`, `exports` (F-XCT-004), `avatars` (F-PRF-001, no lifecycle rule), `collections` (F-COL-002, no lifecycle rule) — created by `BlobContainerBootstrap` and `infra/bicep/modules/storage.bicep` (which also holds `deploy` for the Flex package). Container-level **lifecycle rules**: `staging/*` delete 24 h; `transfers/*` delete 30 d (safety net only — jobs are primary, F-TRF-005-8).
 - `transfers` container: versioning OFF, GRS in prod, soft-delete 14 d ON.
 
 ### TA-3.6 SAS strategy
@@ -493,7 +511,7 @@ Machine `code` values (all of them, no others in MVP):
 
 **TA-4.1.4 Pagination** — cursor: `?cursor={base64(created_at:id)}&limit=25`; response includes `nextCursor` (null when done).
 
-**TA-4.1.5 Idempotency** — `Idempotency-Key` header on `POST .../finalize` and `POST .../send`. Stored in `IdempotencyKey` (24 h TTL); replay returns stored `ResultJson`. Key is SHA-256 hex.
+**TA-4.1.5 Idempotency** — `Idempotency-Key` header on `POST .../finalize` (transfer finalize #2 and, since US-026-01, collection submission finalize #29) and `POST .../send`. Stored in `IdempotencyKey` (24 h TTL); replay returns stored `ResultJson`. Key is SHA-256 hex.
 
 **TA-4.1.6 CORS** — allow only `https://www.{env-domain}` (config `Wa:Cors:AllowedOrigins`). Preflight cached 1 h.
 
@@ -524,7 +542,9 @@ Machine `code` values (all of them, no others in MVP):
 | 19 | `POST /api/v1/billing/webhooks/stripe` | Stripe sig | idempotent mirror | `plan.changed` |
 | 20 | `GET /api/v1/billing/plan` | cookie | plan usage + limits (`GetPlanUsageQuery`, F-BIL-003 US-020-03); `features.collect` added by US-025-01 | — |
 | 25 | `POST /api/v1/collections` | cookie, Pro+ | create a collection (`CreateCollectionCommand`, F-COL-001 US-025-01; optional `requireName`/`requireEmail`/`requireFiles` toggles, US-025-03, echoed in the 201; optional `dueAt` ISO-8601 instant = end of the picked local day, D-24, US-025-04 — stored as DueAtUtc, initial status PastDue when ≤ now, `dueAt` echoed in the 201; malformed → 400 VALIDATION field `dueAt`); 403 FORBIDDEN on Free, 404 FEATURE_DISABLED while `feature.collect` is off | `collection_created` |
-| 27 | `GET /api/v1/public/collections/{linkId}` | none | public title + description + field setup (`requireName`/`requireEmail`/`requireFiles`, US-025-03) + `status` (open/pastDue/closed) + `dueAt` (US-025-04) (`GetPublicCollectionQuery`, proposed, US-025-01); malformed and unknown links share one 404 NOT_FOUND | — |
+| 27 | `GET /api/v1/public/collections/{linkId}` | none | public title + description + field setup (`requireName`/`requireEmail`/`requireFiles`, US-025-03) + `status` (open/pastDue/closed) + `dueAt` (US-025-04) + `limits { maxTransferSize, maxSingleFile }` of the **owner's** plan (US-026-01, FR-026-4: client pre-check, AC-026-3) (`GetPublicCollectionQuery`, proposed, US-025-01); malformed and unknown links share one 404 NOT_FOUND | — |
+| 28 | `POST /api/v1/public/collections/{linkId}/submissions/draft` | none | start a contributor submission (`CreateSubmissionDraftCommand`, F-COL-002 US-026-01); body `{ files?: [{ name, sizeBytes, contentType? }] }` (absent/empty when the collection does not require files) → 201 `{ draftId, expiresInSec, files: [{ fileId, uploadUrl }] }` (staging SAS, TA-3.6); stateless — no row written (EC-026-4); sizes checked against the owner's plan → 422 TRANSFER_SIZE_EXCEEDED; closed collection → 403 FORBIDDEN, open/pastDue accepted (AC-026-5); malformed/unknown link → 404 NOT_FOUND; 404 FEATURE_DISABLED while `feature.collect` is off | — |
+| 29 | `POST /api/v1/public/collections/{linkId}/submissions/draft/{draftId}/finalize` | none (`Idempotency-Key`, TA-4.1.5) | commit staged blobs → `CollectionEntry` (`FinalizeSubmissionCommand`, F-COL-002 US-026-01); body `{ files: [{ fileId, name, sizeBytes, contentType?, retries? }], senderName?, senderEmail? }` → 201 `{ entryId, status, fileCount, sizeBytes, collectorName }`; server-side copy `staging/… → collections/{cid}/entries/{eid}/files/{fileId}` (TA-3.5), copies deleted best-effort on failure; status `received`, or `declined` when the collection closed after the draft (EC-026-2); 400 VALIDATION (malformed body, blob size mismatch, files required but none sent, sender field too long — field error); 422 TRANSFER_SIZE_EXCEEDED; 404 NOT_FOUND / FEATURE_DISABLED as #28 | `collection.entry.created`, `collection_submitted` |
 | 20 | `GET /api/v1/admin/overview` | admin | counts (5-min cached) | — |
 | 21 | `GET /api/v1/admin/transfers?q=&status=&cursor=` · `DELETE .../{id}` | admin | search/kill | `admin.action` |
 | 22 | `GET /api/v1/admin/users?q=&cursor=` · `PATCH .../{id}` | admin | list / set plan | `admin.action` |
@@ -577,7 +597,7 @@ Every endpoint maps to exactly **one MediatR request** in `wa.application/UseCas
 | `/files` | My Files | 14 |
 | `/account/plan` | plan usage meters + upgrade CTA (F-BIL-003 US-020-03) | — |
 | `/collections/new` | create a collection (F-COL-001 US-025-01); signed-out visitors get the sign-in card | 25 |
-| `/collect/{linkId}` | guest collection page (F-COL-001 US-025-02; no account; the contributor upload is F-COL-002) | public GET collections |
+| `/collect/{linkId}` | guest collection page (F-COL-001 US-025-02; no account) + contributor upload and in-page confirmation (F-COL-002 US-026-01) | 27, 28, 29 |
 | `/account/*` | auth + profile | 8–13 |
 | `/admin/*` | Admin screens | 20–23 |
 | `/404`, `/500` | Error pages | — |
@@ -632,6 +652,7 @@ Producers: `wa-api` via the `IEventPublisher` adapter (in tests: in-memory fake)
 | `plan.changed` | userId | `{ userId, fromPlan, toPlan, reason }` | Stripe webhook handler, f-expire grace step |
 | `billing.email_requested` | userId | `{ userId, email, subscriptionId, kind, step }` | f-expire billing sub-steps (F-BIL-002 US-019-04/05; D-3 option A, approved 2026-11-18) |
 | `collection.created` | collectionId | `{ collectionId, linkId, ownerId }` | `CreateCollectionCommand` (F-COL-001 US-025-01; 14th member) |
+| `collection.entry.created` | entryId | `{ collectionId, entryId, senderEmail?, sizeBytes, fileCount }` | `FinalizeSubmissionCommand` (F-COL-002 US-026-01; 15th member) |
 | `admin.action` | actor | `{ actor, action, entityType, entityId, details }` | admin endpoints |
 
 ---
@@ -848,7 +869,7 @@ Admin endpoints reject non-admins with `FORBIDDEN`.
 
 ### TA-10.2 Telemetry contract (only these; names are code)
 
-**Events** (App Insights, custom): `upload_started`, `upload_completed` (bytes, durationMs, retries), `upload_failed`, `growth_cta_shown`, `growth_cta_clicked`, `transfer_page_viewed`, `transfer_not_found`, `password_correct`, `password_wrong`, `download_started`, `download_completed`, `zip_generated`, `zip_failed`, `email_sent`, `email_failed`, `user_created`, `login_success`, `login_failed`, `account_deleted`, `plan_changed`, `translation_missing`, `admin_action`, `dlq_count`, `branding_logo_missing` (F-PRF-001, property-free), `ad_impression`, `ad_error` (F-PRF-004, client-only; props slotId, reason), `collection_created` (F-COL-001 US-025-01, server-only, property-free).
+**Events** (App Insights, custom): `upload_started`, `upload_completed` (bytes, durationMs, retries), `upload_failed`, `growth_cta_shown`, `growth_cta_clicked`, `transfer_page_viewed`, `transfer_not_found`, `password_correct`, `password_wrong`, `download_started`, `download_completed`, `zip_generated`, `zip_failed`, `email_sent`, `email_failed`, `user_created`, `login_success`, `login_failed`, `account_deleted`, `plan_changed`, `translation_missing`, `admin_action`, `dlq_count`, `branding_logo_missing` (F-PRF-001, property-free), `ad_impression`, `ad_error` (F-PRF-004, client-only; props slotId, reason), `collection_created` (F-COL-001 US-025-01, server-only, property-free), `collection_submitted` (F-COL-002 US-026-01, server-only; sizeBytes, durationMs, retries).
 
 **Metrics** (custom): `upload.success_rate` (5-min), `link_to_download_seconds`, `expiry_job_lag_seconds`, `email_failures_1h`, `active_transfers`, `storage_bytes_active`, `api.requests{status}`.
 
@@ -1126,7 +1147,7 @@ The table below is canonical. Full ADR files land in `docs/adr/` when an ADR is 
 | F-TRF-017 Mobile | TA-8.4, TA-14.1 (E2E matrix) | — |
 | F-BIL-001…003 | TA-7.5, TA-4.2#18–19, TA-3.2 `Subscription` | Stripe, KV |
 | F-PRF-001…004 | TA-4.2, TA-3.4 flags | — |
-| F-COL-001…005 | TA-3.2 (+ `Collection`, `CollectionEntry` tables — define in P2 DDL), TA-7 | sql, blob |
+| F-COL-001…005 | TA-3.2 (+ `Collection` (US-025-01) and `CollectionEntry` (US-026-01) tables), TA-3.5 (`collections` container), TA-7 | sql, blob |
 | F-SGN-001…004 | TA-3.2 (+ `Document`, `Signature`, `AuditEntry`), TA-5.3 | sql |
 | F-ALB-001…004 | TA-3.2 (+ `Album`, `AlbumItem`), TA-8 | sql, blob |
 | F-ENT-001…006 | TA-9.1 (`ExternalId`), TA-11.4 (per-org VNet/residency), ADR-007 addendum | Entra ID |

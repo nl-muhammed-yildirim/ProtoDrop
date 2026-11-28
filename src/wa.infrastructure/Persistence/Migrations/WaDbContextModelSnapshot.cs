@@ -247,6 +247,46 @@ namespace wa.infrastructure.Persistence.Migrations
                     b.ToTable("Collection", (string)null);
                 });
 
+            modelBuilder.Entity("wa.domain.CollectionEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CollectionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DoneAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("FileCount")
+                        .HasColumnType("INT");
+
+                    b.Property<string>("SenderEmail")
+                        .HasColumnType("VARCHAR(320)");
+
+                    b.Property<string>("SenderName")
+                        .HasColumnType("NVARCHAR(100)");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("BIGINT");
+
+                    b.Property<byte>("Status")
+                        .HasColumnType("TINYINT")
+                        .HasComment("0 Received,1 Accepted,2 Declined,3 Done");
+
+                    b.HasKey("Id")
+                        .HasName("PK_CollectionEntry");
+
+                    b.HasIndex("CollectionId", "CreatedAtUtc")
+                        .HasDatabaseName("IX_CollectionEntry_Collection");
+
+                    b.ToTable("CollectionEntry", (string)null);
+                });
+
             modelBuilder.Entity("wa.domain.DataExport", b =>
                 {
                     b.Property<Guid>("Id")
@@ -869,6 +909,9 @@ namespace wa.infrastructure.Persistence.Migrations
                     b.Property<Guid>("BlobRefId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("CollectionEntryId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("ContentType")
                         .HasColumnType("VARCHAR(200)");
 
@@ -882,20 +925,27 @@ namespace wa.infrastructure.Persistence.Migrations
                     b.Property<int>("SortOrder")
                         .HasColumnType("int");
 
-                    b.Property<Guid>("TransferId")
+                    b.Property<Guid?>("TransferId")
                         .HasColumnType("uniqueidentifier");
 
                     b.HasKey("Id")
                         .HasName("PK_FileItem");
 
+                    b.HasIndex("CollectionEntryId", "SortOrder")
+                        .HasDatabaseName("IX_FileItem_CE");
+
                     b.HasIndex("TransferId", "BlobRefId")
                         .IsUnique()
-                        .HasDatabaseName("UQ_FileItem_T_B");
+                        .HasDatabaseName("UQ_FileItem_T_B")
+                        .HasFilter("[TransferId] IS NOT NULL");
 
                     b.HasIndex("TransferId", "SortOrder")
                         .HasDatabaseName("IX_FileItem_T");
 
-                    b.ToTable("FileItem", (string)null);
+                    b.ToTable("FileItem", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_FileItem_Parent", "([TransferId] IS NOT NULL AND [CollectionEntryId] IS NULL) OR ([TransferId] IS NULL AND [CollectionEntryId] IS NOT NULL)");
+                        });
                 });
 
             modelBuilder.Entity("wa.domain.IdempotencyKey", b =>
@@ -1188,6 +1238,16 @@ namespace wa.infrastructure.Persistence.Migrations
                         .HasConstraintName("FK_Collection_Owner");
                 });
 
+            modelBuilder.Entity("wa.domain.CollectionEntry", b =>
+                {
+                    b.HasOne("wa.domain.Collection", null)
+                        .WithMany()
+                        .HasForeignKey("CollectionId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_CollectionEntry_Collection");
+                });
+
             modelBuilder.Entity("wa.domain.EmailRecipient", b =>
                 {
                     b.HasOne("wa.domain.Transfer", null)
@@ -1207,11 +1267,16 @@ namespace wa.infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("FK_FileItem_B");
 
+                    b.HasOne("wa.domain.CollectionEntry", null)
+                        .WithMany()
+                        .HasForeignKey("CollectionEntryId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("FK_FileItem_CE");
+
                     b.HasOne("wa.domain.Transfer", null)
                         .WithMany()
                         .HasForeignKey("TransferId")
                         .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired()
                         .HasConstraintName("FK_FileItem_T");
                 });
 

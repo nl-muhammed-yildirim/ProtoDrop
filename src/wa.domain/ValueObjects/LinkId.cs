@@ -26,6 +26,12 @@ public readonly record struct LinkId(string Value)
         return new LinkId(new string(chars));
     }
 
+    /// <summary>Checks that a candidate is exactly <see cref="Length"/> characters, all from <see cref="Charset"/>.</summary>
+    /// <param name="value">The candidate link text; may be null.</param>
+    /// <returns>True when the text has the shape of a link ID.</returns>
+    public static bool IsWellFormed(string? value) =>
+        value is { Length: Length } && value.All(c => Charset.Contains(c));
+
     /// <summary>The raw link text — the value stored in Transfer.LinkId and rendered into {origin}/t/{linkId}.</summary>
     /// <returns>The raw 8-character link text.</returns>
     public override string ToString() => Value;

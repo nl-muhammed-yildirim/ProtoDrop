@@ -7,6 +7,7 @@ namespace wa.domain;
 /// 12 members at M0 — the 12th (MagicLinkRequested) added for T-008-04 (D-6: EC-008-3 + TA-9.1 single-use token).
 /// The 13th (BillingEmailRequested) added for US-019-04 (FR-019-7: billing emails flow through f-email).
 /// The 14th (CollectionCreated) added for US-025-01 (F-COL-001).
+/// The 15th (CollectionEntryCreated) added for US-026-01 (F-COL-002).
 /// </summary>
 [JsonConverter(typeof(EventTypeConverter))]
 public enum EventType
@@ -71,5 +72,11 @@ public enum EventType
     /// US-025-01 (F-COL-001): a collection was created; the wire name is <c>collection.created</c>. 14th member.
     /// </summary>
     [JsonPropertyName("collection.created")]
-    CollectionCreated
+    CollectionCreated,
+
+    /// <summary>
+    /// US-026-01 (F-COL-002): a contributor submitted files to a collection; the wire name is <c>collection.entry.created</c>. 15th member.
+    /// </summary>
+    [JsonPropertyName("collection.entry.created")]
+    CollectionEntryCreated
 }

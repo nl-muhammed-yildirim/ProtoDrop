@@ -15,6 +15,7 @@ import LinkScreen from '../sender/LinkScreen'
 import { buildFinalizePayload, finalizeKey, type MintedFile } from './finalize'
 import { useFinalize } from './finalizeState'
 import { toBrowserBlobUrl } from '../../core/blob/azuriteSas'
+import StagingRows from './StagingRows'
 
 /**
  * Staging list (T-001-03): one row per staged file — icon, name (truncated, `title`),
@@ -63,8 +64,6 @@ import { toBrowserBlobUrl } from '../../core/blob/azuriteSas'
 export function StagingList() {
   const files = useUploadEngine((s) => s.files)
   const overall = useUploadEngine((s) => s.overall)
-  const removeFile = useUploadEngine((s) => s.remove)
-  const retryFile = useUploadEngine((s) => s.retry)
   const [sending, setSending] = useState(false) // double-click guard — start() itself serializes files (TA-8.3).
   const [activeLimit, setActiveLimit] = useState<{ details?: string } | null>(null) // US-020-02: ACTIVE_TRANSFERS_EXCEEDED paywall (finalize 409)
   // T-001-10 handoff: shared store so App can hide the DropZone once LinkScreen is showing (see finalizeState.ts).
@@ -185,53 +184,7 @@ export function StagingList() {
     <section className="sl" aria-label={i18n.t('landing.staging.sectionLabel')}>
       {/* T-016-02: hidden polite live region — progress milestones + failure announcements; visually clipped, no layout impact. */}
       {progressLive}
-      <ul className="sl-list">
-        {files.map((f) => (
-          <li key={f.id} className={`sl-row${check.overFileIds.has(f.id) ? ' sl-row-over' : ''}${f.status === 'failed' ? ' sl-row-failed' : ''}${f.status === 'done' ? ' sl-done' : ''}`}>
-            <span className="sl-icon" aria-hidden="true">
-              {/* generic file icon */}
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9Z" />
-                <path d="M14 3v6h5" />
-              </svg>
-            </span>
-            <span className="sl-name" title={f.name}>{f.name}</span>
-            <span className="sl-size">{formatBytes(f.size)}</span>
-            {(f.status === 'uploading' || f.status === 'done') && (
-              <>
-                <span className="sl-percent">{Math.round(f.progress * 100)}%</span>
-                {/* 3 px bar pinned to the row's bottom edge; aria-hidden — the percent span carries the value. */}
-                <div className="sl-progress-track" aria-hidden="true">
-                  <div className="sl-bar" style={{ width: `${f.progress * 100}%` }} />
-                </div>
-              </>
-            )}
-            {f.status === 'done' && <span className="sl-done" aria-hidden="true">✓</span>}
-            {/* FR-001-6 (T-001-08): row-local failure — danger text + Retry; the engine resumes from completed blocks. */}
-            {/* T-013-04 (FR-013-3): a blob-503 failure after the retry ladder renders the degraded copy instead. */}
-            {f.status === 'failed' && (
-              <>
-                <span className="sl-failed-msg" aria-live="polite">{f.isBlobUnavailable ? i18n.t('landing.dropzone.uploadDegraded') : i18n.t('landing.staging.failedMsg')}</span>
-                <button type="button" className="sl-retry" aria-label={i18n.t('landing.staging.retryAria', { name: f.name })} onClick={() => void retryFile(f.id)}>{i18n.t('landing.staging.retryButton')}</button>
-              </>
-            )}
-            <button
-              type="button"
-              className="sl-remove"
-              aria-label={i18n.t('landing.staging.removeFile', { name: f.name })}
-              // T-016-04 (D-2): removing the focused button drops focus to <body> — hand it to the next row's remove
-              // button, or Send when this was the last one. Markup-level fix; no positive tabindex anywhere.
-              onClick={(e) => {
-                const rows = Array.from(document.querySelectorAll('.sl-remove'))
-                const idx = rows.indexOf(e.currentTarget as HTMLButtonElement)
-                const nextTarget = rows[idx + 1] ?? document.querySelector('.sl-send')
-                removeFile(f.id)
-                requestAnimationFrame(() => (nextTarget as HTMLElement | null)?.focus())
-              }}
-            >✕</button>
-          </li>
-        ))}
-      </ul>
+      <StagingRows files={files} overFileIds={check.overFileIds} />
       <p className="sl-total">{files.length === 1 ? i18n.t('landing.staging.totalSingle', { total: formatBytes(overall.totalBytes) }) : i18n.t('landing.staging.totalMany', { count: files.length, total: formatBytes(overall.totalBytes) })}</p>
       {message && (
         <p className="sl-limit-msg" role="alert">

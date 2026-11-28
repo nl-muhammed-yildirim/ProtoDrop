@@ -44,7 +44,7 @@ public sealed class TransferStore(IDbContextFactory<WaDbContext> factory) : ITra
 
         // (b) distinct blob ids those transfers' FileItems reference.
         var blobIds = db.Set<FileItem>()
-            .Where(f => activeIds.Contains(f.TransferId))
+            .Where(f => f.TransferId != null && activeIds.Contains(f.TransferId.Value))
             .Select(f => f.BlobRefId)
             .Distinct();
 

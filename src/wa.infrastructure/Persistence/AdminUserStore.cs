@@ -49,10 +49,10 @@ public sealed class AdminUserStore(IDbContextFactory<WaDbContext> factory) : IAd
                 // T-010-04 (US-010-03): storage used — 3-step expression inlined as a nested subquery (Status IN (1,3), per-ref counting).
                 db.Set<BlobRef>()
                     .Where(b => db.Set<FileItem>()
-                        .Where(f => db.Set<Transfer>()
+                        .Where(f => f.TransferId != null && db.Set<Transfer>()
                             .Where(t => t.OwnerAppUserId == u.Id && (t.Status == 1 || t.Status == 3))
                             .Select(t => t.Id)
-                            .Contains(f.TransferId))
+                            .Contains(f.TransferId.Value))
                         .Select(f => f.BlobRefId)
                         .Distinct()
                         .Contains(b.Id))
