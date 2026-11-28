@@ -1,6 +1,6 @@
 # US-026-02 — Fill in only what's required
 
-**Feature:** F-COL-002 — Submission | **Status:** pending
+**Feature:** F-COL-002 — Submission | **Status:** done (2026-11-28)
 
 ---
 
