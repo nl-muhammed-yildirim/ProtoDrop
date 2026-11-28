@@ -1382,7 +1382,7 @@ main:has(.sl) .dz {
   min-height: 44px;
   padding: 12px 24px;
   background: transparent;
-  color: var(--fg-muted);
+  color: var(--fg);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   font-size: var(--fs-body);
@@ -1390,6 +1390,21 @@ main:has(.sl) .dz {
 }
 
 .cp-confirm-another:hover {
+  border-color: var(--fg-muted);
+}
+
+.cp-confirm-done {
+  min-height: 44px;
+  padding: 12px 24px;
+  background: transparent;
+  color: var(--fg-muted);
+  border: 0;
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-body);
+  cursor: pointer;
+}
+
+.cp-confirm-done:hover {
   color: var(--fg);
 }
 

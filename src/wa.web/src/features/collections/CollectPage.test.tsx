@@ -239,7 +239,7 @@ describe('CollectPage submission (US-026-01)', () => {
     } finally { cleanup() }
   })
 
-  it('Send something else -> an empty form; Done -> /', async () => {
+  it('Send something else -> files cleared, name kept; Done -> /', async () => {
     stubFetch(submitHandlers())
     fakeUploadDone()
     const { host, cleanup } = render('abcd2345')
@@ -253,10 +253,10 @@ describe('CollectPage submission (US-026-01)', () => {
       const another = Array.from(host.querySelectorAll('button')).find((b) => b.textContent === 'Send something else')!
       await act(async () => { another.click() })
       expect(host.querySelector('h1')!.textContent).toBe('Files for Client onboarding')
-      expect((host.querySelector('#cp-name') as HTMLInputElement).value).toBe('')
+      expect((host.querySelector('#cp-name') as HTMLInputElement).value).toBe('Bo')
       expect(host.querySelector('.sl-row')).toBeNull()
+      expect(document.activeElement).toBe(host.querySelector('section.cp'))
 
-      typeInto(host.querySelector('#cp-name') as HTMLInputElement, 'Bo')
       act(() => { useUploadEngine.getState().addFiles([{ name: 'b.txt', size: 3 }]) })
       await act(async () => { (host.querySelector('.cp-submit') as HTMLButtonElement).click() })
       await flush()
@@ -431,6 +431,80 @@ describe('CollectPage required fields (US-026-02)', () => {
       await clickSend(host)
       expect(host.querySelector('#cp-email-error')!.textContent).toBe('Enter a valid email address.')
       expect(host.querySelector('h1')!.textContent).not.toBe('Your files are in.')
+    } finally { cleanup() }
+  })
+})
+
+// ---- US-026-03 (F-COL-002): submit again ----
+
+const draftOf = (id: string): Handler => () =>
+  new Response(JSON.stringify({ draftId: id, expiresInSec: 7200, files: [{ fileId: 'a'.repeat(32), uploadUrl: 'https://stub.blob.local/x' }] }), { status: 201 })
+
+const clickSendAnother = async (host: HTMLElement): Promise<void> => {
+  const another = Array.from(host.querySelectorAll('button')).find((b) => b.textContent === 'Send something else')!
+  await act(async () => { another.click() })
+}
+
+describe('CollectPage repeat submissions (US-026-03)', () => {
+  it('a second submission mints a new draft and finalizes it with its own idempotency key (AC)', async () => {
+    const first = 'd'.repeat(32)
+    const second = 'f'.repeat(32)
+    const { urls, inits } = stubFetch({ ...submitHandlers(), draft: [draftOf(first), draftOf(second)] })
+    fakeUploadDone()
+    const { host, cleanup } = await openForm()
+    try {
+      typeInto(host.querySelector('#cp-name') as HTMLInputElement, 'Bo')
+      await clickSend(host)
+      expect(host.querySelector('h1')!.textContent).toBe('Your files are in.')
+
+      await clickSendAnother(host)
+      act(() => { useUploadEngine.getState().addFiles([{ name: 'b.txt', size: 3 }]) })
+      await clickSend(host)
+      expect(host.querySelector('h1')!.textContent).toBe('Your files are in.')
+
+      expect(urls.filter((u) => u.endsWith('/submissions/draft'))).toHaveLength(2)
+      const finalizeIdx = urls.map((u, i) => (u.endsWith('/finalize') ? i : -1)).filter((i) => i >= 0)
+      expect(finalizeIdx).toHaveLength(2)
+      expect(urls[finalizeIdx[0]!]).toContain(`/draft/${first}/finalize`)
+      expect(urls[finalizeIdx[1]!]).toContain(`/draft/${second}/finalize`)
+      const key = (i: number): string => (inits[i]!.headers as Record<string, string>)['Idempotency-Key']!
+      expect(key(finalizeIdx[0]!)).toBe(`submission-${first}`)
+      expect(key(finalizeIdx[1]!)).toBe(`submission-${second}`)
+      const body = JSON.parse(inits[finalizeIdx[1]!]!.body as string) as { senderName: string; files: unknown[] }
+      expect(body.senderName).toBe('Bo')
+      expect(body.files).toHaveLength(1)
+    } finally { cleanup() }
+  })
+
+  it('after Send something else the upload store is empty and inline errors are gone', async () => {
+    stubFetch({ ...submitHandlers(), abcd2345: withSetup({ requireEmail: true }) })
+    fakeUploadDone()
+    const { host, cleanup } = await openForm()
+    try {
+      typeInto(host.querySelector('#cp-name') as HTMLInputElement, 'Bo')
+      typeInto(host.querySelector('#cp-email') as HTMLInputElement, 'bo@example.com')
+      await clickSend(host)
+      await clickSendAnother(host)
+      expect(useUploadEngine.getState().files).toHaveLength(0)
+      expect(host.querySelector('#cp-email-error')).toBeNull()
+      expect(host.querySelector('.cp-problem')).toBeNull()
+      expect((host.querySelector('#cp-email') as HTMLInputElement).value).toBe('bo@example.com')
+    } finally { cleanup() }
+  })
+
+  it('confirmation buttons: Send something else secondary, Done ghost (not primary)', async () => {
+    stubFetch(submitHandlers())
+    fakeUploadDone()
+    const { host, cleanup } = await openForm()
+    try {
+      typeInto(host.querySelector('#cp-name') as HTMLInputElement, 'Bo')
+      await clickSend(host)
+      const buttons = Array.from(host.querySelectorAll('button'))
+      const done = buttons.find((b) => b.textContent === 'Done')!
+      const another = buttons.find((b) => b.textContent === 'Send something else')!
+      expect(done.classList.contains('cp-confirm-done')).toBe(true)
+      expect(done.classList.contains('btn-primary')).toBe(false)
+      expect(another.classList.contains('cp-confirm-another')).toBe(true)
     } finally { cleanup() }
   })
 })

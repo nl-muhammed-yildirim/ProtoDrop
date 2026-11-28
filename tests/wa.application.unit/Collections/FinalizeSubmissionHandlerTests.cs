@@ -80,6 +80,63 @@ public class FinalizeSubmissionHandlerTests
     }
 
     [Fact]
+    public async Task SamePersonTwice_IndependentFilesAndStatus_US026_03()
+    {
+        var f = new Fixture();
+        var d1 = Guid.NewGuid();
+        var d2 = Guid.NewGuid();
+        var a = F("a.txt", 1);
+        var b = F("b.txt", 2);
+        f.Blobs.Seed(d1, a, 1);
+        f.Blobs.Seed(d2, b, 2);
+
+        var r1 = await f.Run(d1, "Bo", "bo@example.com", a);
+        f.Collection.Status = CollectionStatus.Closed; // EC-026-2: closed between the two submissions
+        var r2 = await f.Run(d2, "Bo", "bo@example.com", b);
+
+        Assert.NotNull(r1);
+        Assert.NotNull(r2);
+        Assert.Equal(2, f.Store.Entries.Count);
+        Assert.All(f.Store.Entries, e =>
+        {
+            Assert.Equal("Bo", e.SenderName);
+            Assert.Equal("bo@example.com", e.SenderEmail);
+        });
+        Assert.Equal(CollectionEntryStatus.Received, r1.Status);
+        Assert.Equal(CollectionEntryStatus.Declined, r2.Status);
+        Assert.Equal(CollectionEntryStatus.Received, f.Store.Entries[0].Status);
+        Assert.Equal((1, 1L), (f.Store.Entries[0].FileCount, f.Store.Entries[0].SizeBytes));
+        Assert.Equal((1, 2L), (f.Store.Entries[1].FileCount, f.Store.Entries[1].SizeBytes));
+        Assert.Equal(r1.EntryId, f.Store.FileItems.Single(x => x.Id == a.FileId).CollectionEntryId);
+        Assert.Equal(r2.EntryId, f.Store.FileItems.Single(x => x.Id == b.FileId).CollectionEntryId);
+        Assert.Equal(
+            [(BlobPaths.StagingFile(d1, a.FileId), BlobPaths.CollectionEntryFile(f.Collection.Id, r1.EntryId, a.FileId)),
+             (BlobPaths.StagingFile(d2, b.FileId), BlobPaths.CollectionEntryFile(f.Collection.Id, r2.EntryId, b.FileId))],
+            f.Blobs.Copies);
+        Assert.Equal([r1.EntryId.ToString("n"), r2.EntryId.ToString("n")], f.Events.Published.Select(e => e.PartitionKey));
+    }
+
+    [Fact]
+    public async Task TwoSubmissions_EachAtOwnerLimit_BothAccepted_FR026_4()
+    {
+        var f = new Fixture(new LimitsRecord { MaxTransferSize = 5, MaxSingleFile = 5 });
+        var d1 = Guid.NewGuid();
+        var d2 = Guid.NewGuid();
+        var a = F("a.bin", 5);
+        var b = F("b.bin", 5);
+        f.Blobs.Seed(d1, a, 5);
+        f.Blobs.Seed(d2, b, 5);
+
+        var r1 = await f.Run(d1, "Bo", null, a);
+        var r2 = await f.Run(d2, "Bo", null, b); // the 10 B total is over the limit, which is per submission
+
+        Assert.NotNull(r1);
+        Assert.NotNull(r2);
+        Assert.Equal(2, f.Store.Entries.Count);
+        Assert.All(f.Store.Entries, e => Assert.Equal(5, e.SizeBytes));
+    }
+
+    [Fact]
     public async Task SizeMismatch_Throws_NothingSaved()
     {
         var f = new Fixture();
