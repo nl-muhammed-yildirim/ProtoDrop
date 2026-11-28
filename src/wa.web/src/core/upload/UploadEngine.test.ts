@@ -362,6 +362,19 @@ describe('UploadEngine blob-down detection (T-013-03)', () => {
   })
 })
 
+describe('requeueAll (US-026-01)', () => {
+  it('puts every row back to queued with zero progress and no failure flag', () => {
+    state().addFiles([{ name: 'a.bin', size: 10 }, { name: 'b.bin', size: 20 }])
+    const [a, b] = state().files
+    useUploadEngine.setState({ files: [{ ...a, status: 'done', progress: 1 }, { ...b, status: 'failed', progress: 0.5, isBlobUnavailable: true }], overall: { sentBytes: 20, totalBytes: 30 } })
+
+    state().requeueAll()
+
+    expect(state().files.map((f) => [f.status, f.progress, f.isBlobUnavailable])).toEqual([['queued', 0, false], ['queued', 0, false]])
+    expect(state().overall).toEqual({ sentBytes: 0, totalBytes: 30 })
+  })
+})
+
 describe('formatBytes (TA-8.5, 1024-based)', () => {
   it('formats bytes in the right unit', () => {
     expect(formatBytes(0)).toBe('0 B')

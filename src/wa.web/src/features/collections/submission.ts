@@ -73,16 +73,19 @@ async function failureOutcome(res: Response): Promise<SubmissionOutcome> {
 export async function submitToCollection(linkId: string, fields: SubmissionFields): Promise<SubmissionOutcome> {
   try {
     const files = useUploadEngine.getState().files
-    const kept = pending
+    const kept = pending !== null && pending.linkId === linkId ? pending : null
     let draftId: string
     let minted: MintedFile[]
-    if (kept !== null && kept.linkId === linkId && kept.stagedIds.length === files.length && files.every((f, i) => f.id === kept.stagedIds[i])) {
-      // Same staged files as the unfinished attempt: its rows were retried against that draft, so finalize that one once every row is done.
+    if (kept !== null && files.every((f) => kept.stagedIds.includes(f.id))) {
+      // The staged files are those of the unfinished attempt or a subset of them (rows removed since): they were uploaded or retried
+      // against that draft, so finalize it with the rows still staged once every one is done. The draft is stateless, a subset is valid.
       draftId = kept.draftId
-      minted = kept.minted
+      minted = files.map((f) => kept.minted.find((m) => m.stagedId === f.id)!)
       if (!files.every((f) => f.status === 'done')) return { kind: 'uploadIncomplete' }
     } else {
       pending = null
+      // A new draft needs every blob at its own staging paths: rows uploaded (or half uploaded) for the old draft would never get there.
+      if (kept !== null) useUploadEngine.getState().requeueAll()
       const rows = files.map((f) => ({ name: f.name, sizeBytes: f.size, contentType: stagedHandles.get(f.id)?.type || null }))
       const draftRes = await fetch(draftPath(linkId), {
         method: 'POST',
@@ -108,7 +111,9 @@ export async function submitToCollection(linkId: string, fields: SubmissionField
     })
     if (!finRes.ok) {
       const failure = await failureOutcome(finRes)
-      if (failure.kind !== 'error') pending = null // the draft cannot succeed any more (limit, closed, gone); a plain error keeps it for a retry
+      // The draft cannot succeed any more (limit, closed, gone, or a permanent 4xx such as 400); only a transient failure keeps it for a retry.
+      const transient = finRes.status >= 500 || [408, 409, 429].includes(finRes.status)
+      if (!transient) pending = null
       return failure
     }
     pending = null

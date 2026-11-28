@@ -49,6 +49,8 @@ interface UploadEngineActions {
   start(draft: Draft): Promise<void>
   retry(fileId: string): Promise<void>
   remove(fileId: string): void
+  /** Puts every staged row back to queued with its saved progress, resume offsets, attempts and URL cleared, so the next start() uploads all of them (US-026-01: a new draft needs every blob). */
+  requeueAll(): void
   reset(): void
 }
 
@@ -221,5 +223,9 @@ export const useUploadEngine = create<UploadEngineState & UploadEngineActions>((
     })()
   },
   remove: (fileId) => { completedOffsets.delete(fileId); fileAttempts.delete(fileId); blobUnavailableFlags.delete(fileId); set((state) => { const files = state.files.filter((f) => f.id !== fileId); return { files, overall: totals(files) } }) },
+  requeueAll: () => {
+    for (const f of useUploadEngine.getState().files) { completedOffsets.delete(f.id); fileAttempts.delete(f.id); blobUnavailableFlags.delete(f.id); uploadUrls.delete(f.id) }
+    set((state) => { const files = state.files.map((f) => ({ ...f, status: 'queued' as FileStatus, progress: 0, isBlobUnavailable: false })); return { files, overall: totals(files) } })
+  },
   reset: () => { stagedHandles.clear(); uploadUrls.clear(); completedOffsets.clear(); fileAttempts.clear(); blobUnavailableFlags.clear(); set({ files: [], overall: { sentBytes: 0, totalBytes: 0 } }) },
 }))

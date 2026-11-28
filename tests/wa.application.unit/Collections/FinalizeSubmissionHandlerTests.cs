@@ -111,6 +111,18 @@ public class FinalizeSubmissionHandlerTests
     }
 
     [Fact]
+    public async Task CleanupDeleteFails_OriginalErrorStillSurfaces()
+    {
+        var f = new Fixture();
+        f.Blobs.ThrowOnDelete = true;
+        var draft = Guid.NewGuid();
+        var a = F("a.txt", 3);
+        f.Blobs.Seed(draft, a, 9);
+
+        await Assert.ThrowsAsync<BlobSizeMismatchException>(() => f.Run(draft, null, null, a));
+    }
+
+    [Fact]
     public async Task SaveFails_AllCopiedPathsDeleted_ErrorRethrown()
     {
         var f = new Fixture();
@@ -337,6 +349,7 @@ public class FinalizeSubmissionHandlerTests
 
         public List<(string Source, string Destination)> Copies { get; } = [];
         public List<string> Deleted { get; } = [];
+        public bool ThrowOnDelete { get; set; }
 
         public void Seed(Guid draftId, FinalizeFile file, long actualSize) => _sizes[BlobPaths.StagingFile(draftId, file.FileId)] = actualSize;
 
@@ -358,6 +371,7 @@ public class FinalizeSubmissionHandlerTests
 
         public Task DeleteAsync(string path, CancellationToken cancellationToken = default)
         {
+            if (ThrowOnDelete) throw new IOException("delete failed");
             Deleted.Add(path);
             return Task.CompletedTask;
         }
