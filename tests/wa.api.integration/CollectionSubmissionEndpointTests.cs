@@ -142,6 +142,101 @@ public class CollectionSubmissionEndpointTests : IAsyncLifetime
 
     private Task<int> EntryCountAsync() => _db.Set<CollectionEntry>().AsNoTracking().CountAsync();
 
+    /// <summary>US-026-02: sets the collection's required contributor fields; call before <see cref="StartAsync"/>.</summary>
+    private async Task SetFieldSetupAsync(bool requireName, bool requireEmail)
+    {
+        _collection.RequireName = requireName;
+        _collection.RequireEmail = requireEmail;
+        await _db.SaveChangesAsync();
+    }
+
+    /// <summary>Finalizes a draft that was never created: validation must refuse before any blob is touched.</summary>
+    private Task<HttpResponseMessage> FinalizeUnstagedAsync(string? name, string? email) =>
+        FinalizeAsync(Guid.NewGuid().ToString("n"), name, email, [(Guid.NewGuid().ToString("n"), "a.txt", 1)]);
+
+    private async Task AssertValidationOnAsync(HttpResponseMessage response, string field)
+    {
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var body = await JsonOf(response);
+        Assert.Equal("VALIDATION", body.GetProperty("code").GetString());
+        Assert.Equal(field, body.GetProperty("errors")[0].GetProperty("field").GetString());
+        Assert.Equal(0, await EntryCountAsync());
+    }
+
+    [Fact]
+    public async Task RequiresNameAndEmail_ValidEmail_EntryStoredWithBoth() // US-026-02 AC 1
+    {
+        await SetFieldSetupAsync(true, true);
+        await StartAsync();
+
+        using var response = await SubmitAsync("Bo", " Bo@Example.COM ", [1]);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var entry = await _db.Set<CollectionEntry>().AsNoTracking().SingleAsync();
+        Assert.Equal("Bo", entry.SenderName);
+        Assert.Equal("bo@example.com", entry.SenderEmail);
+    }
+
+    [Fact]
+    public async Task RequiresOnlyName_NoEmail_EntryStored_EventHasNoSenderEmail() // US-026-02 AC 2, EC-026-1
+    {
+        await StartAsync();
+
+        using var response = await SubmitAsync("Bo", null, [1]);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var entry = await _db.Set<CollectionEntry>().AsNoTracking().SingleAsync();
+        Assert.Null(entry.SenderEmail);
+        var envelope = Assert.Single(_factory!.Publisher.Published);
+        using var doc = JsonDocument.Parse(JsonSerializer.Serialize(envelope.Payload));
+        Assert.Equal(JsonValueKind.Null, doc.RootElement.GetProperty("senderEmail").ValueKind);
+    }
+
+    [Fact]
+    public async Task NameRequired_Blank_400OnSenderName_NoEntry()
+    {
+        await StartAsync();
+
+        using var response = await FinalizeUnstagedAsync("  ", null);
+
+        await AssertValidationOnAsync(response, "senderName");
+    }
+
+    [Fact]
+    public async Task EmailRequired_Missing_400OnSenderEmail()
+    {
+        await SetFieldSetupAsync(true, true);
+        await StartAsync();
+
+        using var response = await FinalizeUnstagedAsync("Bo", null);
+
+        await AssertValidationOnAsync(response, "senderEmail");
+    }
+
+    [Fact]
+    public async Task EmailInvalid_400OnSenderEmail_EC026_5()
+    {
+        await SetFieldSetupAsync(true, true);
+        await StartAsync();
+
+        using var response = await FinalizeUnstagedAsync("Bo", "not-an-email");
+
+        await AssertValidationOnAsync(response, "senderEmail");
+    }
+
+    [Fact]
+    public async Task NameOptional_NotGiven_StoredNull()
+    {
+        await SetFieldSetupAsync(false, false);
+        await StartAsync();
+
+        using var response = await SubmitAsync(null, null, [1]);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var entry = await _db.Set<CollectionEntry>().AsNoTracking().SingleAsync();
+        Assert.Null(entry.SenderName);
+    }
+
     [Fact]
     public async Task GuestSubmitsTwoFiles_EntryReceived_FilesUnderCollectionsPath() // AC-026-1
     {

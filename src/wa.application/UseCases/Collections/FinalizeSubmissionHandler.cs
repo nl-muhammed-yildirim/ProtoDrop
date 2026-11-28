@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Net.Mail;
 using MediatR;
 using Microsoft.Extensions.Logging;
 using wa.application.Blob;
@@ -17,6 +18,8 @@ namespace wa.application.UseCases.Collections;
 /// <c>collection.entry.created</c> and emits <c>collection_submitted</c>. A malformed or unknown link answers null. A collection closed in the meantime
 /// still stores the entry, as <see cref="CollectionEntryStatus.Declined"/> (EC-026-2). Every call creates a new entry (AC-026-2); replay safety
 /// comes from the API's idempotency middleware.
+/// US-026-02 (FR-026-1/4, EC-026-1/5): a required name or email that is missing, and any email that is not a valid address, is refused before a blob moves.
+/// A name that is not given is stored as null (shown as "Anonymous" at render); an entry without an email publishes <c>senderEmail: null</c>, so no contributor email is sent.
 /// </summary>
 /// <param name="store">Persistence port for submissions.</param>
 /// <param name="ownerLimits">Resolves the collection owner's plan limits.</param>
@@ -43,7 +46,7 @@ public sealed partial class FinalizeSubmissionHandler(
     private readonly ILogger<FinalizeSubmissionHandler> _logger = logger;
 
     /// <inheritdoc />
-    /// <exception cref="CollectionValidationException">The collection requires files and none were sent, or a sender field is too long.</exception>
+    /// <exception cref="CollectionValidationException">The collection requires files and none were sent, a required sender field is missing, a sender field is too long, or the email is not a valid address.</exception>
     /// <exception cref="TransferSizeExceededException">The declared files exceed the owner's plan limits.</exception>
     /// <exception cref="BlobSizeMismatchException">A staged blob does not have its declared size.</exception>
     public async Task<FinalizeSubmissionResult?> Handle(FinalizeSubmissionCommand request, CancellationToken cancellationToken)
@@ -57,11 +60,14 @@ public sealed partial class FinalizeSubmissionHandler(
         if (request.Files.Count == 0 && collection.RequireFiles) throw CollectionValidationException.ForFilesRequired();
 
         var senderName = NormalizeText(request.SenderName);
+        if (senderName is null && collection.RequireName) throw CollectionValidationException.ForSenderNameRequired();
         if (senderName is not null && senderName.Length > CollectionEntry.SenderNameMaxLength)
             throw CollectionValidationException.ForSenderNameTooLong();
         var senderEmail = NormalizeText(request.SenderEmail)?.ToLowerInvariant();
+        if (senderEmail is null && collection.RequireEmail) throw CollectionValidationException.ForSenderEmailRequired();
         if (senderEmail is not null && senderEmail.Length > CollectionEntry.SenderEmailMaxLength)
             throw CollectionValidationException.ForSenderEmailTooLong();
+        if (senderEmail is not null && !IsValidEmail(senderEmail)) throw CollectionValidationException.ForSenderEmailInvalid();
 
         // The draft is stateless, so the declared sizes are re-checked here against the owner's plan (FR-026-4) before any blob moves.
         var limits = await _ownerLimits.ForOwnerAsync(collection.OwnerAppUserId, cancellationToken);
@@ -193,6 +199,21 @@ public sealed partial class FinalizeSubmissionHandler(
     {
         var trimmed = raw?.Trim();
         return string.IsNullOrEmpty(trimmed) ? null : trimmed;
+    }
+
+    /// <summary>EC-026-5: the same MailAddress rule as signup (no regex); the parsed address must equal the input, so the display-name form is refused.</summary>
+    /// <param name="email">Trimmed, lower-cased address.</param>
+    /// <returns>True when <paramref name="email"/> is a bare, valid address.</returns>
+    private static bool IsValidEmail(string email)
+    {
+        try
+        {
+            return new MailAddress(email).Address == email;
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
     }
 
     /// <summary>Derives the correlation Guid from the W3C trace-id; falls back to a fresh Guid outside a request (same as CreateCollectionHandler).</summary>

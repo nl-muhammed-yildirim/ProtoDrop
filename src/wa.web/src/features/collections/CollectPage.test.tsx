@@ -308,3 +308,129 @@ describe('CollectPage submission (US-026-01)', () => {
     } finally { cleanup() }
   })
 })
+
+// ---- US-026-02 (F-COL-002): required contributor fields ----
+
+const withSetup = (setup: Partial<FieldSetup>): Handler => () =>
+  new Response(JSON.stringify({ title: 'Client onboarding', description: null, limits: LIMITS, ...setup }), { status: 200 })
+
+async function openForm(): Promise<{ host: HTMLElement; cleanup: () => void }> {
+  const view = render('abcd2345')
+  await flush()
+  act(() => { useUploadEngine.getState().addFiles([{ name: 'a.txt', size: 3 }]) })
+  return view
+}
+
+const clickSend = async (host: HTMLElement): Promise<void> => {
+  await act(async () => { (host.querySelector('.cp-submit') as HTMLButtonElement).click() })
+  await flush()
+}
+
+describe('CollectPage required fields (US-026-02)', () => {
+  it('email required + invalid address -> inline error, aria wiring, no draft request', async () => {
+    const { urls } = stubFetch({ ...submitHandlers(), abcd2345: withSetup({ requireEmail: true }) })
+    fakeUploadDone()
+    const { host, cleanup } = await openForm()
+    try {
+      typeInto(host.querySelector('#cp-name') as HTMLInputElement, 'Bo')
+      typeInto(host.querySelector('#cp-email') as HTMLInputElement, 'not-an-email')
+      await clickSend(host)
+      const error = host.querySelector('#cp-email-error')!
+      expect(error.textContent).toBe('Enter a valid email address.')
+      const input = host.querySelector('#cp-email') as HTMLInputElement
+      expect(input.getAttribute('aria-invalid')).toBe('true')
+      expect(input.getAttribute('aria-describedby')).toBe('cp-email-error')
+      expect(document.activeElement).toBe(input)
+      expect(urls).toHaveLength(1) // only the GET of the collection
+    } finally { cleanup() }
+  })
+
+  it('name required + blank -> "Enter your name.", no draft', async () => {
+    const { urls } = stubFetch(submitHandlers())
+    fakeUploadDone()
+    const { host, cleanup } = await openForm()
+    try {
+      await clickSend(host)
+      expect(host.querySelector('#cp-name-error')!.textContent).toBe('Enter your name.')
+      expect((host.querySelector('#cp-name') as HTMLInputElement).getAttribute('aria-invalid')).toBe('true')
+      expect(urls).toHaveLength(1)
+    } finally { cleanup() }
+  })
+
+  it('email required + blank -> "Enter your email."', async () => {
+    stubFetch({ ...submitHandlers(), abcd2345: withSetup({ requireEmail: true }) })
+    fakeUploadDone()
+    const { host, cleanup } = await openForm()
+    try {
+      typeInto(host.querySelector('#cp-name') as HTMLInputElement, 'Bo')
+      await clickSend(host)
+      expect(host.querySelector('#cp-email-error')!.textContent).toBe('Enter your email.')
+    } finally { cleanup() }
+  })
+
+  it('typing into the field clears its error', async () => {
+    stubFetch(submitHandlers())
+    fakeUploadDone()
+    const { host, cleanup } = await openForm()
+    try {
+      await clickSend(host)
+      expect(host.querySelector('#cp-name-error')).not.toBeNull()
+      typeInto(host.querySelector('#cp-name') as HTMLInputElement, 'B')
+      expect(host.querySelector('#cp-name-error')).toBeNull()
+      expect((host.querySelector('#cp-name') as HTMLInputElement).getAttribute('aria-invalid')).toBeNull()
+    } finally { cleanup() }
+  })
+
+  it('a wrongly typed email shows its error on blur', async () => {
+    stubFetch(submitHandlers())
+    const { host, cleanup } = await openForm()
+    try {
+      const input = host.querySelector('#cp-email') as HTMLInputElement
+      typeInto(input, 'bo@')
+      act(() => { input.dispatchEvent(new FocusEvent('focusout', { bubbles: true })) })
+      expect(host.querySelector('#cp-email-error')!.textContent).toBe('Enter a valid email address.')
+    } finally { cleanup() }
+  })
+
+  it('name + valid email -> the finalize body carries both, the email lower-cased (AC 1, client half)', async () => {
+    const { inits } = stubFetch({ ...submitHandlers(), abcd2345: withSetup({ requireEmail: true }) })
+    fakeUploadDone()
+    const { host, cleanup } = await openForm()
+    try {
+      typeInto(host.querySelector('#cp-name') as HTMLInputElement, 'Bo')
+      typeInto(host.querySelector('#cp-email') as HTMLInputElement, 'Bo@Example.com')
+      await clickSend(host)
+      const finalize = inits.map((i) => i?.body).filter((b): b is string => typeof b === 'string').map((b) => JSON.parse(b) as Record<string, unknown>).find((b) => 'senderName' in b)!
+      expect(finalize.senderName).toBe('Bo')
+      expect(finalize.senderEmail).toBe('bo@example.com')
+      expect(host.querySelector('h1')!.textContent).toBe('Your files are in.')
+    } finally { cleanup() }
+  })
+
+  it('email optional + empty -> submitted (AC 2, client half)', async () => {
+    stubFetch(submitHandlers())
+    fakeUploadDone()
+    const { host, cleanup } = await openForm()
+    try {
+      typeInto(host.querySelector('#cp-name') as HTMLInputElement, 'Bo')
+      await clickSend(host)
+      expect(host.querySelector('h1')!.textContent).toBe('Your files are in.')
+    } finally { cleanup() }
+  })
+
+  it('a finalize 400 on senderEmail shows the server text under the email field', async () => {
+    stubFetch({
+      ...submitHandlers(),
+      finalize: () => new Response(JSON.stringify({ code: 'VALIDATION', status: 400, errors: [{ field: 'senderEmail', message: 'Enter a valid email address.' }] }), { status: 400 }),
+    })
+    fakeUploadDone()
+    const { host, cleanup } = await openForm()
+    try {
+      typeInto(host.querySelector('#cp-name') as HTMLInputElement, 'Bo')
+      typeInto(host.querySelector('#cp-email') as HTMLInputElement, 'bo@example.com')
+      await clickSend(host)
+      expect(host.querySelector('#cp-email-error')!.textContent).toBe('Enter a valid email address.')
+      expect(host.querySelector('h1')!.textContent).not.toBe('Your files are in.')
+    } finally { cleanup() }
+  })
+})

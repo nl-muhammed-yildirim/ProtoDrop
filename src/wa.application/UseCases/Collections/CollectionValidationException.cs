@@ -37,4 +37,16 @@ public sealed class CollectionValidationException : Exception
     /// <summary>The contributor email is longer than <see cref="CollectionEntry.SenderEmailMaxLength"/>.</summary>
     /// <returns>A new exception for the <c>senderEmail</c> field.</returns>
     public static CollectionValidationException ForSenderEmailTooLong() => new("senderEmail", $"Email must be at most {CollectionEntry.SenderEmailMaxLength} characters.");
+
+    /// <summary>The collection requires a contributor name and none was given.</summary>
+    /// <returns>A new exception for the <c>senderName</c> field.</returns>
+    public static CollectionValidationException ForSenderNameRequired() => new("senderName", "Enter your name.");
+
+    /// <summary>The collection requires a contributor email and none was given.</summary>
+    /// <returns>A new exception for the <c>senderEmail</c> field.</returns>
+    public static CollectionValidationException ForSenderEmailRequired() => new("senderEmail", "Enter your email.");
+
+    /// <summary>The contributor email is not a valid address (EC-026-5).</summary>
+    /// <returns>A new exception for the <c>senderEmail</c> field.</returns>
+    public static CollectionValidationException ForSenderEmailInvalid() => new("senderEmail", "Enter a valid email address.");
 }
