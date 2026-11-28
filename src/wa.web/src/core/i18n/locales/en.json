@@ -317,5 +317,12 @@
   "collect.guest.emailLabel": "Your email",
   "collect.guest.filesLabel": "Files",
   "collect.guest.required": "Required",
-  "collect.guest.optional": "Optional"
+  "collect.guest.optional": "Optional",
+  "collect.guest.send": "Send",
+  "collect.guest.closed": "This collection is closed.",
+  "collect.guest.sendFailed": "Something went wrong. Try again.",
+  "collect.confirm.title": "Your files are in.",
+  "collect.confirm.notified": "{{collectorName}} has been notified.",
+  "collect.confirm.sendAnother": "Send something else",
+  "collect.confirm.done": "Done"
 }

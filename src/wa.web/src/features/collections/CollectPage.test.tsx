@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { useUploadEngine } from '../../core/upload/UploadEngine'
 import CollectPage from './CollectPage'
 import type { FieldSetup } from './fieldSetup'
 
@@ -40,7 +41,13 @@ async function flush(): Promise<void> {
 
 const ok = (title: string, description: string | null, setup?: Partial<FieldSetup>): Handler => () => new Response(JSON.stringify({ title, description, ...setup }), { status: 200 })
 
-afterEach(() => { vi.unstubAllGlobals() })
+const realStart = useUploadEngine.getState().start
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  useUploadEngine.setState({ start: realStart }) // fakeUploadDone() replaces it per test
+  useUploadEngine.getState().reset()
+})
 
 describe('CollectPage (US-025-02)', () => {
   it('200 -> "Files for {title}" + description, no credentials sent (AC-025-2)', async () => {
@@ -155,6 +162,136 @@ describe('CollectPage (US-025-02)', () => {
       await flush()
       expect(urls).toHaveLength(2)
       expect(host.querySelector('h1')!.textContent).toBe('Files for Recovered')
+    } finally { cleanup() }
+  })
+})
+
+// ---- US-026-01 (F-COL-002): submission ----
+
+const LIMITS = { maxTransferSize: 1000, maxSingleFile: 500 }
+const withLimits = (title: string): Handler => () => new Response(JSON.stringify({ title, description: null, limits: LIMITS }), { status: 200 })
+
+function typeInto(input: HTMLInputElement, value: string): void {
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+  act(() => {
+    setter.call(input, value)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+}
+
+function fakeUploadDone(): void {
+  useUploadEngine.setState({
+    start: async () => { useUploadEngine.setState((s) => ({ files: s.files.map((f) => ({ ...f, status: 'done' as const })) })) },
+  })
+}
+
+const submitHandlers = (): Record<string, Handler> => ({
+  abcd2345: withLimits('Client onboarding'),
+  draft: () => new Response(JSON.stringify({ draftId: 'd'.repeat(32), expiresInSec: 7200, files: [{ fileId: 'a'.repeat(32), uploadUrl: 'https://stub.blob.local/x' }] }), { status: 201 }),
+  finalize: () => new Response(JSON.stringify({ entryId: 'e', status: 'received', fileCount: 1, sizeBytes: 3, collectorName: 'Ana' }), { status: 201 }),
+})
+
+describe('CollectPage submission (US-026-01)', () => {
+  it('a staged file over the owner limit shows the limit message and disables Send (AC-026-3 client)', async () => {
+    stubFetch({ abcd2345: withLimits('T') })
+    const { host, cleanup } = render('abcd2345')
+    try {
+      await flush()
+      act(() => { useUploadEngine.getState().addFiles([{ name: 'big.bin', size: 2000 }]) })
+      expect(host.querySelector('.sl-limit-msg')!.textContent).toContain('500 B')
+      expect((host.querySelector('.cp-submit') as HTMLButtonElement).disabled).toBe(true)
+    } finally { cleanup() }
+  })
+
+  it('Send is disabled while files are required and none are staged', async () => {
+    stubFetch({ abcd2345: withLimits('T') })
+    const { host, cleanup } = render('abcd2345')
+    try {
+      await flush()
+      expect((host.querySelector('.cp-submit') as HTMLButtonElement).disabled).toBe(true)
+      act(() => { useUploadEngine.getState().addFiles([{ name: 'a.txt', size: 3 }]) })
+      expect((host.querySelector('.cp-submit') as HTMLButtonElement).disabled).toBe(false)
+    } finally { cleanup() }
+  })
+
+  it('files staged before the page opened never leak in', async () => {
+    useUploadEngine.getState().addFiles([{ name: 'landing.txt', size: 3 }])
+    stubFetch({ abcd2345: withLimits('T') })
+    const { host, cleanup } = render('abcd2345')
+    try {
+      await flush()
+      expect(host.querySelector('.sl-row')).toBeNull()
+    } finally { cleanup() }
+  })
+
+  it('a successful submit shows "Your files are in." and "{collectorName} has been notified." (US-026-01 AC 2)', async () => {
+    stubFetch(submitHandlers())
+    fakeUploadDone()
+    const { host, cleanup } = render('abcd2345')
+    try {
+      await flush()
+      act(() => { useUploadEngine.getState().addFiles([{ name: 'a.txt', size: 3 }]) })
+      typeInto(host.querySelector('#cp-name') as HTMLInputElement, 'Bo')
+      await act(async () => { (host.querySelector('.cp-submit') as HTMLButtonElement).click() })
+      await flush()
+      expect(host.querySelector('h1')!.textContent).toBe('Your files are in.')
+      expect(host.textContent).toContain('Ana has been notified.')
+    } finally { cleanup() }
+  })
+
+  it('Send something else -> an empty form; Done -> /', async () => {
+    stubFetch(submitHandlers())
+    fakeUploadDone()
+    const { host, cleanup } = render('abcd2345')
+    try {
+      await flush()
+      act(() => { useUploadEngine.getState().addFiles([{ name: 'a.txt', size: 3 }]) })
+      typeInto(host.querySelector('#cp-name') as HTMLInputElement, 'Bo')
+      await act(async () => { (host.querySelector('.cp-submit') as HTMLButtonElement).click() })
+      await flush()
+
+      const another = Array.from(host.querySelectorAll('button')).find((b) => b.textContent === 'Send something else')!
+      await act(async () => { another.click() })
+      expect(host.querySelector('h1')!.textContent).toBe('Files for Client onboarding')
+      expect((host.querySelector('#cp-name') as HTMLInputElement).value).toBe('')
+      expect(host.querySelector('.sl-row')).toBeNull()
+
+      typeInto(host.querySelector('#cp-name') as HTMLInputElement, 'Bo')
+      act(() => { useUploadEngine.getState().addFiles([{ name: 'b.txt', size: 3 }]) })
+      await act(async () => { (host.querySelector('.cp-submit') as HTMLButtonElement).click() })
+      await flush()
+      window.history.pushState('', '', '/collect/abcd2345')
+      const done = Array.from(host.querySelectorAll('button')).find((b) => b.textContent === 'Done')!
+      await act(async () => { done.click() })
+      expect(window.location.pathname).toBe('/')
+    } finally { cleanup() }
+  })
+
+  it('403 on the draft -> "This collection is closed." inline, form stays', async () => {
+    stubFetch({ ...submitHandlers(), draft: () => new Response(JSON.stringify({ code: 'FORBIDDEN', status: 403 }), { status: 403 }) })
+    const { host, cleanup } = render('abcd2345')
+    try {
+      await flush()
+      act(() => { useUploadEngine.getState().addFiles([{ name: 'a.txt', size: 3 }]) })
+      typeInto(host.querySelector('#cp-name') as HTMLInputElement, 'Bo')
+      await act(async () => { (host.querySelector('.cp-submit') as HTMLButtonElement).click() })
+      await flush()
+      expect(host.querySelector('.cp-problem')!.textContent).toBe('This collection is closed.')
+      expect(host.querySelector('h1')!.textContent).toBe('Files for Client onboarding')
+    } finally { cleanup() }
+  })
+
+  it('500 on finalize -> generic retry line', async () => {
+    stubFetch({ ...submitHandlers(), finalize: () => new Response(JSON.stringify({ code: 'INTERNAL', status: 500 }), { status: 500 }) })
+    fakeUploadDone()
+    const { host, cleanup } = render('abcd2345')
+    try {
+      await flush()
+      act(() => { useUploadEngine.getState().addFiles([{ name: 'a.txt', size: 3 }]) })
+      typeInto(host.querySelector('#cp-name') as HTMLInputElement, 'Bo')
+      await act(async () => { (host.querySelector('.cp-submit') as HTMLButtonElement).click() })
+      await flush()
+      expect(host.querySelector('.cp-problem')!.textContent).toBe('Something went wrong. Try again.')
     } finally { cleanup() }
   })
 })

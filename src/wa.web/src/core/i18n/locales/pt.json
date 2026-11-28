@@ -317,5 +317,12 @@
   "collect.guest.emailLabel": "Seu e-mail",
   "collect.guest.filesLabel": "Arquivos",
   "collect.guest.required": "Obrigatório",
-  "collect.guest.optional": "Opcional"
+  "collect.guest.optional": "Opcional",
+  "collect.guest.send": "Enviar",
+  "collect.guest.closed": "Esta coleção está fechada.",
+  "collect.guest.sendFailed": "Algo correu mal. Tente novamente.",
+  "collect.confirm.title": "Os seus ficheiros foram enviados.",
+  "collect.confirm.notified": "{{collectorName}} foi notificado.",
+  "collect.confirm.sendAnother": "Enviar outra coisa",
+  "collect.confirm.done": "Concluído"
 }

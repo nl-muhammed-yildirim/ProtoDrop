@@ -317,5 +317,12 @@
   "collect.guest.emailLabel": "E-postan",
   "collect.guest.filesLabel": "Dosyalar",
   "collect.guest.required": "Zorunlu",
-  "collect.guest.optional": "İsteğe bağlı"
+  "collect.guest.optional": "İsteğe bağlı",
+  "collect.guest.send": "Gönder",
+  "collect.guest.closed": "Bu koleksiyon kapalı.",
+  "collect.guest.sendFailed": "Bir şeyler ters gitti. Tekrar dene.",
+  "collect.confirm.title": "Dosyaların ulaştı.",
+  "collect.confirm.notified": "{{collectorName}} bilgilendirildi.",
+  "collect.confirm.sendAnother": "Başka bir şey gönder",
+  "collect.confirm.done": "Bitti"
 }

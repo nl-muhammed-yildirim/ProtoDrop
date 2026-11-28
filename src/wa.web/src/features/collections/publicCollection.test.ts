@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { API_BASE } from '../../core/config/apiBase'
+import { getPlanLimits } from '../../core/upload/planLimits'
 import { DEFAULT_FIELD_SETUP } from './fieldSetup'
 import { fetchPublicCollection } from './publicCollection'
 
@@ -27,13 +28,25 @@ describe('fetchPublicCollection (US-025-02)', () => {
 
   it('200 -> found, description null kept', async () => {
     stub(new Response(JSON.stringify({ title: 'T', description: null }), { status: 200 }))
-    expect(await fetchPublicCollection('abcd2345')).toEqual({ kind: 'found', title: 'T', description: null, fieldSetup: DEFAULT_FIELD_SETUP })
+    expect(await fetchPublicCollection('abcd2345')).toEqual({ kind: 'found', title: 'T', description: null, fieldSetup: DEFAULT_FIELD_SETUP, limits: getPlanLimits() })
+  })
+
+  it('200 with limits -> the owner plan limits are read (US-026-01, FR-026-4)', async () => {
+    stub(new Response(JSON.stringify({ title: 'T', description: null, limits: { maxTransferSize: 10737418240, maxSingleFile: 5368709120 } }), { status: 200 }))
+    const outcome = await fetchPublicCollection('abcd2345')
+    expect(outcome.kind === 'found' && outcome.limits).toEqual({ maxTransferSize: 10737418240, maxSingleFile: 5368709120 })
+  })
+
+  it.each([undefined, {}, { maxTransferSize: 'x', maxSingleFile: -1 }])('200 with missing or invalid limits %j -> the default limits', async (limits) => {
+    stub(new Response(JSON.stringify({ title: 'T', description: null, limits }), { status: 200 }))
+    const outcome = await fetchPublicCollection('abcd2345')
+    expect(outcome.kind === 'found' && outcome.limits).toEqual(getPlanLimits())
   })
 
   it('200 with the field setup -> mapped verbatim (US-025-03)', async () => {
     stub(new Response(JSON.stringify({ title: 'T', description: null, requireName: false, requireEmail: true, requireFiles: false }), { status: 200 }))
     expect(await fetchPublicCollection('abcd2345')).toEqual({
-      kind: 'found', title: 'T', description: null, fieldSetup: { requireName: false, requireEmail: true, requireFiles: false },
+      kind: 'found', title: 'T', description: null, fieldSetup: { requireName: false, requireEmail: true, requireFiles: false }, limits: getPlanLimits(),
     })
   })
 

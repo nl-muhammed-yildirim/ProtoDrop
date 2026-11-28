@@ -1333,6 +1333,55 @@ main:has(.sl) .dz {
   color: var(--fg-muted);
 }
 
+/* US-026-01 (F-COL-002): the guest form, its submit row and the confirmation card. */
+.cp-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+}
+
+.cp-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.cp-problem {
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--fs-small);
+}
+
+.cp-confirm-notified {
+  margin: 0;
+  font-size: var(--fs-body);
+  color: var(--fg-muted);
+  overflow-wrap: anywhere;
+}
+
+.cp-confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cp-confirm-another {
+  min-height: 44px;
+  padding: 12px 24px;
+  background: transparent;
+  color: var(--fg-muted);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-body);
+  cursor: pointer;
+}
+
+.cp-confirm-another:hover {
+  color: var(--fg);
+}
+
 .mf-pills {
   display: flex;
   gap: 8px;
