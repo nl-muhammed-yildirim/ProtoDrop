@@ -25,6 +25,7 @@ export interface SubmissionPayload { senderName: string | null; senderEmail: str
 export type SubmissionOutcome =
   | { kind: 'submitted'; collectorName: string }
   | { kind: 'tooLarge'; details?: string }
+  | { kind: 'invalidField'; field: 'name' | 'email'; details?: string }
   | { kind: 'closed' }
   | { kind: 'notFound' }
   | { kind: 'uploadIncomplete' }
@@ -48,7 +49,7 @@ export function submissionKey(draftId: string): string {
 /** The finalize body for the minted files and the typed fields (trimmed; blank -> null). */
 export function buildSubmissionPayload(minted: MintedFile[], fields: SubmissionFields): SubmissionPayload {
   const orNull = (v: string): string | null => (v.trim() === '' ? null : v.trim())
-  return { senderName: orNull(fields.name), senderEmail: orNull(fields.email), ...buildFinalizePayload(minted) }
+  return { senderName: orNull(fields.name), senderEmail: orNull(fields.email)?.toLowerCase() ?? null, ...buildFinalizePayload(minted) }
 }
 
 /** Re-addresses each minted upload URL for the browser leg (local Azurite only; real Azure URLs pass through). */
@@ -59,7 +60,14 @@ async function reSign(draft: Draft): Promise<Draft> {
 
 /** Maps a non-2xx response to its outcome: 422 over the owner's limit, 403 closed, 404 gone, anything else a generic error. */
 async function failureOutcome(res: Response): Promise<SubmissionOutcome> {
-  const problem = parseProblem(await res.json().catch(() => null))
+  const body: unknown = await res.json().catch(() => null)
+  const problem = parseProblem(body)
+  if (res.status === 400) { // US-026-02: a refused sender field keeps the page on the form, under that field
+    const first = (body as { errors?: { field?: unknown; message?: unknown }[] } | null)?.errors?.[0]
+    const details = typeof first?.message === 'string' ? first.message : problem?.details
+    if (first?.field === 'senderName') return { kind: 'invalidField', field: 'name', details }
+    if (first?.field === 'senderEmail') return { kind: 'invalidField', field: 'email', details }
+  }
   if (res.status === 422) return { kind: 'tooLarge', details: problem?.details }
   if (res.status === 403) return { kind: 'closed' }
   if (res.status === 404) return { kind: 'notFound' }
@@ -111,9 +119,10 @@ export async function submitToCollection(linkId: string, fields: SubmissionField
     })
     if (!finRes.ok) {
       const failure = await failureOutcome(finRes)
-      // The draft cannot succeed any more (limit, closed, gone, or a permanent 4xx such as 400); only a transient failure keeps it for a retry.
+      // The draft cannot succeed any more (limit, closed, gone, or a permanent 4xx); only a transient failure keeps it for a retry.
       const transient = finRes.status >= 500 || [408, 409, 429].includes(finRes.status)
-      if (!transient) pending = null
+      // A refused sender field copied no blob, so the corrected re-send finalizes the same draft without uploading again.
+      if (!transient && failure.kind !== 'invalidField') pending = null
       return failure
     }
     pending = null

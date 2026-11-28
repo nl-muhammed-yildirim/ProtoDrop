@@ -1,3 +1,5 @@
+import { validateAddress } from '../sender/recipients'
+
 /** US-025-03 (FR-025-1): the collector's per-field setup; DEFAULT_FIELD_SETUP mirrors Collection.Default* (parity test). */
 export interface FieldSetup { requireName: boolean; requireEmail: boolean; requireFiles: boolean }
 
@@ -24,4 +26,25 @@ export function contributorFields(setup: FieldSetup): ContributorField[] {
     { key: 'email', required: setup.requireEmail },
     { key: 'files', required: setup.requireFiles },
   ]
+}
+
+export type ContributorFieldError = 'required' | 'invalid'
+
+export interface ContributorErrors { name?: ContributorFieldError; email?: ContributorFieldError }
+
+/**
+ * US-026-02 (FR-026-1, EC-026-5): the pre-flight check of the typed name and email against the collection's setup, so a form that the
+ * server would refuse never uploads. A required blank value is 'required'; any non-blank email must look like an address ('invalid'),
+ * required or not. The server's MailAddress rule stays the real one.
+ */
+export function validateContributor(setup: FieldSetup, values: { name: string; email: string }): ContributorErrors {
+  const errors: ContributorErrors = {}
+  if (setup.requireName && values.name.trim() === '') errors.name = 'required'
+  const email = values.email.trim().toLowerCase()
+  if (email === '') {
+    if (setup.requireEmail) errors.email = 'required'
+  } else if (!validateAddress(email)) {
+    errors.email = 'invalid'
+  }
+  return errors
 }

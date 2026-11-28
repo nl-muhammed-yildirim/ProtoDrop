@@ -1333,6 +1333,17 @@ main:has(.sl) .dz {
   color: var(--fg-muted);
 }
 
+/* US-026-02: the inline error under a contributor field. */
+.cp-field-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--fs-small);
+}
+
+.cp-field .cc-input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
 /* US-026-01 (F-COL-002): the guest form, its submit row and the confirmation card. */
 .cp-form {
   display: flex;

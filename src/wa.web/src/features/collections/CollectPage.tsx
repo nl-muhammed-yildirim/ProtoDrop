@@ -8,7 +8,8 @@ import { useUploadEngine } from '../../core/upload/UploadEngine'
 import ErrorScreen from '../errors/ErrorScreen'
 import DropZone from '../landing/DropZone'
 import StagingRows from '../landing/StagingRows'
-import { contributorFields } from './fieldSetup'
+import { contributorFields, validateContributor } from './fieldSetup'
+import type { ContributorErrors } from './fieldSetup'
 import { fetchPublicCollection } from './publicCollection'
 import type { PublicCollectionOutcome } from './publicCollection'
 import SubmissionConfirmation from './SubmissionConfirmation'
@@ -34,6 +35,7 @@ export default function CollectPage({ linkId }: { linkId: string }): ReactElemen
   const [attempt, setAttempt] = useState(0)
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
+  const [errors, setErrors] = useState<Partial<Record<'name' | 'email', string>>>({}) // resolved inline texts under the name / email fields
   const [sending, setSending] = useState(false)
   const [problem, setProblem] = useState<string | null>(null) // the inline line under the files after a refused or failed submission
   const [collectorName, setCollectorName] = useState<string | null>(null) // set = the confirmation shows
@@ -77,6 +79,7 @@ export default function CollectPage({ linkId }: { linkId: string }): ReactElemen
       resetPendingSubmission()
       setName('')
       setEmail('')
+      setErrors({})
       setProblem(null)
       setCollectorName(null)
     }
@@ -92,14 +95,31 @@ export default function CollectPage({ linkId }: { linkId: string }): ReactElemen
   const message = limitMessage(files, check, phase.limits)
   const filesMissing = phase.fieldSetup.requireFiles && files.length === 0
 
+  const errorText = (field: 'name' | 'email', kind: NonNullable<ContributorErrors['name']>): string =>
+    i18n.t(field === 'name' ? 'collect.guest.nameRequired' : kind === 'required' ? 'collect.guest.emailRequired' : 'collect.guest.emailInvalid')
+
   const send = async (e: FormEvent<HTMLFormElement>): Promise<void> => {
     e.preventDefault()
     if (sending || message !== null || filesMissing) return
+    // US-026-02 (EC-026-5): the same rules as the server, checked before the draft so nothing uploads for a form that would be refused.
+    const found = validateContributor(phase.fieldSetup, { name, email })
+    const next: Partial<Record<'name' | 'email', string>> = {}
+    if (found.name) next.name = errorText('name', found.name)
+    if (found.email) next.email = errorText('email', found.email)
+    setErrors(next)
+    if (next.name || next.email) {
+      document.getElementById(next.name ? 'cp-name' : 'cp-email')?.focus()
+      return
+    }
     setSending(true)
     setProblem(null)
     try {
       const outcome = await submitToCollection(linkId, { name, email })
       if (outcome.kind === 'submitted') setCollectorName(outcome.collectorName)
+      else if (outcome.kind === 'invalidField') { // the server refused a sender field the client let through; the draft is kept
+        setErrors({ [outcome.field]: outcome.details ?? errorText(outcome.field, 'invalid') })
+        document.getElementById(`cp-${outcome.field}`)?.focus()
+      }
       else if (outcome.kind === 'notFound') setPhase({ kind: 'notFound' })
       else if (outcome.kind === 'closed') setProblem(i18n.t('collect.guest.closed'))
       else if (outcome.kind === 'tooLarge') setProblem(outcome.details ?? i18n.t('collect.guest.sendFailed')) // AC-026-3: the server names the limit
@@ -114,7 +134,7 @@ export default function CollectPage({ linkId }: { linkId: string }): ReactElemen
       <div className="cp-card">
         <h1 className="cp-heading">{i18n.t('collect.guest.heading', { title: phase.title })}</h1>
         {phase.description && <p className="cp-description">{phase.description}</p>}
-        <form className="cp-form" onSubmit={(e) => void send(e)}>
+        <form className="cp-form" noValidate onSubmit={(e) => void send(e)}>
           <div className="cp-fields">
             {contributorFields(phase.fieldSetup).map(({ key, required }) => {
               const mode = <span className="cp-field-mode">{i18n.t(required ? 'collect.guest.required' : 'collect.guest.optional')}</span>
@@ -136,12 +156,25 @@ export default function CollectPage({ linkId }: { linkId: string }): ReactElemen
                 )
               }
               const value = key === 'name' ? name : email
+              const error = errors[key]
+              const change = (v: string): void => {
+                if (key === 'name') setName(v)
+                else setEmail(v)
+                if (error) setErrors((prev) => ({ ...prev, [key]: undefined }))
+              }
+              const blur = (): void => { // a wrongly typed address shows before Send; a blank one waits for Send
+                if (key !== 'email' || email.trim() === '') return
+                const found = validateContributor(phase.fieldSetup, { name, email }).email
+                if (found === 'invalid') setErrors((prev) => ({ ...prev, email: errorText('email', found) }))
+              }
               return (
                 <div key={key} className="cp-field">
                   <label className="pf-label" htmlFor={`cp-${key}`}>{i18n.t(key === 'name' ? 'collect.guest.nameLabel' : 'collect.guest.emailLabel')} {mode}</label>
                   <input id={`cp-${key}`} className="cc-input" type={key === 'name' ? 'text' : 'email'} autoComplete={key}
                     required={required} aria-required={required} value={value}
-                    onChange={(e) => (key === 'name' ? setName(e.target.value) : setEmail(e.target.value))} />
+                    aria-invalid={error ? true : undefined} aria-describedby={error ? `cp-${key}-error` : undefined}
+                    onChange={(e) => change(e.target.value)} onBlur={blur} />
+                  {error && <p className="cp-field-error" id={`cp-${key}-error`} role="alert">{error}</p>}
                 </div>
               )
             })}

@@ -56,6 +56,7 @@ describe('buildSubmissionPayload / submissionKey (US-026-01)', () => {
     const payload = buildSubmissionPayload([{ stagedId: 's1', name: 'a.txt', sizeBytes: 3, fileId: FILE_A }], { name: '  Bo ', email: '   ' })
     expect(payload.senderName).toBe('Bo')
     expect(payload.senderEmail).toBeNull()
+    expect(buildSubmissionPayload([], { name: 'Bo', email: ' Bo@X.com ' }).senderEmail).toBe('bo@x.com')
     expect(payload.files).toEqual([{ fileId: FILE_A, name: 'a.txt', sizeBytes: 3, contentType: null, retries: 0 }])
   })
 })
@@ -175,6 +176,18 @@ describe('submitToCollection (US-026-01)', () => {
     fetchFn.mockResolvedValueOnce(json(201, { collectorName: 'Ana' }))
     expect((await submitToCollection(LINK, { name: 'Bo', email: '' })).kind).toBe('submitted')
     expect(fetchFn).toHaveBeenCalledTimes(4) // a fresh draft was minted after the 400
+  })
+
+  it('a 400 on a sender field is invalidField and keeps the draft: the corrected re-send finalizes the same draft (US-026-02)', async () => {
+    useUploadEngine.getState().addFiles([{ name: 'a.txt', size: 3 }])
+    fakeStart('done')
+    const fetchFn = stubFetch(json(201, draftBody(1)), json(400, { code: 'VALIDATION', status: 400, errors: [{ field: 'senderEmail', message: 'Enter a valid email address.' }] }))
+    expect(await submitToCollection(LINK, { name: 'Bo', email: 'bo@x' })).toEqual({ kind: 'invalidField', field: 'email', details: 'Enter a valid email address.' })
+
+    fetchFn.mockResolvedValueOnce(json(201, { collectorName: 'Ana' }))
+    expect(await submitToCollection(LINK, { name: 'Bo', email: 'bo@x.com' })).toEqual({ kind: 'submitted', collectorName: 'Ana' })
+    expect(fetchFn).toHaveBeenCalledTimes(3) // one draft POST, two finalizes
+    expect((fetchFn.mock.calls[2] as [string])[0]).toBe(`${API_BASE}/public/collections/${LINK}/submissions/draft/${DRAFT}/finalize`)
   })
 
   it('zero files skips start() and still finalizes', async () => {

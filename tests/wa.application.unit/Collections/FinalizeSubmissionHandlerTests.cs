@@ -277,6 +277,127 @@ public class FinalizeSubmissionHandlerTests
     }
 
     [Fact]
+    public async Task NameAndEmailRequired_ValidEmail_StoresBoth_US026_02_AC1()
+    {
+        var f = new Fixture();
+        f.Collection.RequireName = true;
+        f.Collection.RequireEmail = true;
+        var draft = Guid.NewGuid();
+        var a = F("a.txt", 3);
+        f.Blobs.Seed(draft, a, 3);
+
+        var r = await f.Run(draft, "Bo", " Bo@Example.COM ", a);
+
+        Assert.NotNull(r);
+        var entry = Assert.Single(f.Store.Entries);
+        Assert.Equal("Bo", entry.SenderName);
+        Assert.Equal("bo@example.com", entry.SenderEmail);
+        var envelope = Assert.Single(f.Events.Published);
+        using var doc = JsonDocument.Parse(JsonSerializer.Serialize(envelope.Payload));
+        Assert.Equal("bo@example.com", doc.RootElement.GetProperty("senderEmail").GetString());
+    }
+
+    [Fact]
+    public async Task OnlyNameRequired_NoEmail_StoredWithNullEmail_PayloadSenderEmailNull_US026_02_AC2_EC026_1()
+    {
+        var f = new Fixture();
+        f.Collection.RequireName = true;
+        var draft = Guid.NewGuid();
+        var a = F("a.txt", 3);
+        f.Blobs.Seed(draft, a, 3);
+
+        var r = await f.Run(draft, "Bo", null, a);
+
+        Assert.NotNull(r);
+        var entry = Assert.Single(f.Store.Entries);
+        Assert.Null(entry.SenderEmail);
+        var envelope = Assert.Single(f.Events.Published);
+        using var doc = JsonDocument.Parse(JsonSerializer.Serialize(envelope.Payload));
+        Assert.Equal(JsonValueKind.Null, doc.RootElement.GetProperty("senderEmail").ValueKind);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("   ")]
+    public async Task NameRequired_MissingOrBlank_IsValidationOnSenderName_NothingCopied(string? name)
+    {
+        var f = new Fixture();
+        f.Collection.RequireName = true;
+        var draft = Guid.NewGuid();
+        var a = F("a.txt", 3);
+        f.Blobs.Seed(draft, a, 3);
+
+        var ex = await Assert.ThrowsAsync<CollectionValidationException>(() => f.Run(draft, name, null, a));
+
+        Assert.Equal("senderName", ex.Field);
+        Assert.Empty(f.Store.Entries);
+        Assert.Empty(f.Blobs.Copies);
+    }
+
+    [Fact]
+    public async Task NameNotRequired_Blank_StoredNull_AnonymousAtRender()
+    {
+        var f = new Fixture();
+        var draft = Guid.NewGuid();
+        var a = F("a.txt", 3);
+        f.Blobs.Seed(draft, a, 3);
+
+        var r = await f.Run(draft, "  ", null, a);
+
+        Assert.NotNull(r);
+        Assert.Null(Assert.Single(f.Store.Entries).SenderName);
+    }
+
+    [Fact]
+    public async Task EmailRequired_Missing_IsValidationOnSenderEmail()
+    {
+        var f = new Fixture();
+        f.Collection.RequireEmail = true;
+        var draft = Guid.NewGuid();
+        var a = F("a.txt", 3);
+        f.Blobs.Seed(draft, a, 3);
+
+        var ex = await Assert.ThrowsAsync<CollectionValidationException>(() => f.Run(draft, "Bo", "  ", a));
+
+        Assert.Equal("senderEmail", ex.Field);
+        Assert.Empty(f.Store.Entries);
+        Assert.Empty(f.Blobs.Copies);
+    }
+
+    [Theory]
+    [InlineData("not-an-email", true)]
+    [InlineData("bo@", true)]
+    [InlineData("Bo <bo@x.com>", true)]
+    [InlineData("not-an-email", false)]
+    [InlineData("bo@", false)]
+    [InlineData("Bo <bo@x.com>", false)]
+    public async Task EmailInvalid_IsValidationOnSenderEmail_EC026_5(string email, bool required)
+    {
+        var f = new Fixture();
+        f.Collection.RequireEmail = required;
+        var draft = Guid.NewGuid();
+        var a = F("a.txt", 3);
+        f.Blobs.Seed(draft, a, 3);
+
+        var ex = await Assert.ThrowsAsync<CollectionValidationException>(() => f.Run(draft, "Bo", email, a));
+
+        Assert.Equal("senderEmail", ex.Field);
+        Assert.Empty(f.Store.Entries);
+        Assert.Empty(f.Blobs.Copies);
+    }
+
+    [Fact]
+    public async Task FilesRequiredCheckedBeforeName()
+    {
+        var f = new Fixture();
+        f.Collection.RequireName = true;
+
+        var ex = await Assert.ThrowsAsync<CollectionValidationException>(() => f.Run(Guid.NewGuid(), null, null));
+
+        Assert.Equal("files", ex.Field);
+    }
+
+    [Fact]
     public async Task MalformedOrUnknownLink_ReturnsNull()
     {
         var f = new Fixture();
