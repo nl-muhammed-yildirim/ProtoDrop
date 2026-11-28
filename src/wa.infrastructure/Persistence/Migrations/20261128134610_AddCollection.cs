@@ -36,20 +36,6 @@ namespace wa.infrastructure.Persistence.Migrations
                 });
 
             migrationBuilder.UpdateData(
-                table: "FeatureFlag",
-                keyColumn: "Key",
-                keyValue: "limits.pro.maxSingleFile",
-                column: "Value",
-                value: "21474836480");
-
-            migrationBuilder.UpdateData(
-                table: "FeatureFlag",
-                keyColumn: "Key",
-                keyValue: "limits.pro.maxTransferSize",
-                column: "Value",
-                value: "21474836480");
-
-            migrationBuilder.UpdateData(
                 table: "Plan",
                 keyColumn: "Id",
                 keyValue: new Guid("11111111-0000-4000-8000-000000000001"),
@@ -60,8 +46,8 @@ namespace wa.infrastructure.Persistence.Migrations
                 table: "Plan",
                 keyColumn: "Id",
                 keyValue: new Guid("11111111-0000-4000-8000-000000000002"),
-                columns: new[] { "FeaturesJson", "LimitsJson" },
-                values: new object[] { "{\"ads\":false,\"scheduling\":true,\"analytics\":true,\"branding\":true,\"sso_scim\":false,\"collect\":true}", "{\"maxTransferSize\":21474836480,\"maxSingleFile\":21474836480,\"maxZipSize\":9223372036854775807,\"retentionDays\":30,\"graceDays\":3,\"maxDownloads\":1000,\"maxEmails\":100,\"storageQuota\":107374182400,\"activeTransfersMax\":200,\"maxLogoSize\":1048576}" });
+                column: "FeaturesJson",
+                value: "{\"ads\":false,\"scheduling\":true,\"analytics\":true,\"branding\":true,\"sso_scim\":false,\"collect\":true}");
 
             migrationBuilder.UpdateData(
                 table: "Plan",
@@ -89,20 +75,6 @@ namespace wa.infrastructure.Persistence.Migrations
                 name: "Collection");
 
             migrationBuilder.UpdateData(
-                table: "FeatureFlag",
-                keyColumn: "Key",
-                keyValue: "limits.pro.maxSingleFile",
-                column: "Value",
-                value: "10737418240");
-
-            migrationBuilder.UpdateData(
-                table: "FeatureFlag",
-                keyColumn: "Key",
-                keyValue: "limits.pro.maxTransferSize",
-                column: "Value",
-                value: "10737418240");
-
-            migrationBuilder.UpdateData(
                 table: "Plan",
                 keyColumn: "Id",
                 keyValue: new Guid("11111111-0000-4000-8000-000000000001"),
@@ -113,8 +85,8 @@ namespace wa.infrastructure.Persistence.Migrations
                 table: "Plan",
                 keyColumn: "Id",
                 keyValue: new Guid("11111111-0000-4000-8000-000000000002"),
-                columns: new[] { "FeaturesJson", "LimitsJson" },
-                values: new object[] { "{\"ads\":false,\"scheduling\":true,\"analytics\":true,\"branding\":true,\"sso_scim\":false}", "{\"maxTransferSize\":10737418240,\"maxSingleFile\":10737418240,\"maxZipSize\":9223372036854775807,\"retentionDays\":30,\"graceDays\":3,\"maxDownloads\":1000,\"maxEmails\":100,\"storageQuota\":107374182400,\"activeTransfersMax\":200,\"maxLogoSize\":1048576}" });
+                column: "FeaturesJson",
+                value: "{\"ads\":false,\"scheduling\":true,\"analytics\":true,\"branding\":true,\"sso_scim\":false}");
 
             migrationBuilder.UpdateData(
                 table: "Plan",
