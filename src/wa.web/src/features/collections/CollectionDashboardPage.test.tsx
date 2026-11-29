@@ -220,7 +220,7 @@ describe('CollectionDashboardPage row actions (US-027-03)', () => {
     try {
       await flush()
       expect(actionTexts(host)).toEqual(['Accept', 'Decline', 'Mark done'])
-      await act(async () => { btn(host, /Decline the submission from Sender 1/).click() })
+      await act(async () => { btn(host, /Decline: submission from Sender 1/).click() })
       await flush()
       expect(host.querySelector('[role="dialog"]')).toBeNull()
       expect(patches).toHaveLength(1)
@@ -238,7 +238,7 @@ describe('CollectionDashboardPage row actions (US-027-03)', () => {
     const { host, cleanup } = render()
     try {
       await flush()
-      await act(async () => { btn(host, /Accept the submission from/).click() })
+      await act(async () => { btn(host, /Accept: submission from/).click() })
       await flush()
       expect(chip(host).textContent).toBe('Accepted')
       expect(chip(host).className).toContain('cd-chip-blue')
@@ -252,7 +252,7 @@ describe('CollectionDashboardPage row actions (US-027-03)', () => {
     try {
       await flush()
       expect(actionTexts(host)).toEqual(['Accept', 'Mark done'])
-      await act(async () => { btn(host, /Accept the submission from/).click() })
+      await act(async () => { btn(host, /Accept: submission from/).click() })
       await flush()
       expect(chip(host).textContent).toBe('Accepted')
     } finally { cleanup() }
@@ -263,7 +263,7 @@ describe('CollectionDashboardPage row actions (US-027-03)', () => {
     const { host, cleanup } = render()
     try {
       await flush()
-      await act(async () => { btn(host, /Mark the submission from Sender 1 as done/).click() })
+      await act(async () => { btn(host, /Mark done: submission from Sender 1/).click() })
       const dialog = host.querySelector('[role="dialog"]') as HTMLElement
       expect(dialog).not.toBeNull()
       expect(dialog.textContent).toContain('Mark as done?')
@@ -288,7 +288,7 @@ describe('CollectionDashboardPage row actions (US-027-03)', () => {
     const { host, cleanup } = render()
     try {
       await flush()
-      const open = async () => { await act(async () => { btn(host, /as done/).click() }) }
+      const open = async () => { await act(async () => { btn(host, /Mark done: submission from/).click() }) }
 
       await open()
       await act(async () => { (Array.from(host.querySelectorAll('[role="dialog"] button')).find((b) => b.textContent === 'Cancel') as HTMLButtonElement).click() })
@@ -312,7 +312,7 @@ describe('CollectionDashboardPage row actions (US-027-03)', () => {
     const { host, cleanup } = render()
     try {
       await flush()
-      await act(async () => { btn(host, /as done/).click() })
+      await act(async () => { btn(host, /Mark done: submission from/).click() })
       const confirm = Array.from(host.querySelectorAll('[role="dialog"] button')).find((b) => b.textContent === 'Mark done') as HTMLButtonElement
       await act(async () => { confirm.click() })
       await flush()
@@ -328,7 +328,7 @@ describe('CollectionDashboardPage row actions (US-027-03)', () => {
     const { host, cleanup } = render()
     try {
       await flush()
-      await act(async () => { btn(host, /Accept the submission from/).click() })
+      await act(async () => { btn(host, /Accept: submission from/).click() })
       await flush()
       expect(getCount()).toBe(2)
       expect(Array.from(host.querySelectorAll('[role="alert"]')).some((a) => a.textContent?.includes('change the status'))).toBe(true)
@@ -343,7 +343,7 @@ describe('CollectionDashboardPage row actions (US-027-03)', () => {
     const { host, cleanup } = render()
     try {
       await flush()
-      await act(async () => { btn(host, /Decline the submission from/).click() })
+      await act(async () => { btn(host, /Decline: submission from/).click() })
       const buttons = Array.from(host.querySelectorAll('tbody tr .cd-action')) as HTMLButtonElement[]
       expect(buttons.every((b) => b.disabled)).toBe(true)
       expect(host.querySelector('tbody tr')?.getAttribute('aria-busy')).toBe('true')
@@ -351,6 +351,50 @@ describe('CollectionDashboardPage row actions (US-027-03)', () => {
       await flush()
       expect(host.querySelector('tbody tr')?.getAttribute('aria-busy')).toBe('false')
       expect((host.querySelector('tbody tr .cd-action') as HTMLButtonElement).disabled).toBe(false)
+    } finally { cleanup() }
+  })
+
+  it('a failed Done also refetches the page so the rows show the server truth', async () => {
+    const { getCount } = stubApi([() => page([item(1)]), () => page([item(1, { status: 'done' })])], () => new Response('{}', { status: 400 }))
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      await act(async () => { btn(host, /Mark done: submission from/).click() })
+      const confirm = Array.from(host.querySelectorAll('[role="dialog"] button')).find((b) => b.textContent === 'Mark done') as HTMLButtonElement
+      await act(async () => { confirm.click() })
+      await flush()
+      expect(getCount()).toBe(2)
+      expect(host.querySelector('[role="dialog"] [role="alert"]')).not.toBeNull()
+      expect(chip(host).textContent).toBe('Done')
+    } finally { cleanup() }
+  })
+
+  it('focus moves to the row first action after a non-Done change', async () => {
+    stubApi([() => page([item(1)])], ok('accepted'))
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      const clicked = btn(host, /Accept: submission from/)
+      clicked.focus()
+      await act(async () => { clicked.click() })
+      await flush()
+      expect(document.activeElement).toBe(host.querySelector('tr[data-entry-id="e1"] .cd-action'))
+      expect((document.activeElement as HTMLElement).textContent).toBe('Decline')
+    } finally { cleanup() }
+  })
+
+  it('focus returns to the Mark done trigger after Cancel in the dialog', async () => {
+    stubApi([() => page([item(1)])], ok('done'))
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      const trigger = btn(host, /Mark done: submission from/)
+      trigger.focus()
+      await act(async () => { trigger.click() })
+      expect(document.activeElement).not.toBe(trigger)
+      await act(async () => { (Array.from(host.querySelectorAll('[role="dialog"] button')).find((b) => b.textContent === 'Cancel') as HTMLButtonElement).click() })
+      expect(host.querySelector('[role="dialog"]')).toBeNull()
+      expect(document.activeElement).toBe(trigger)
     } finally { cleanup() }
   })
 })

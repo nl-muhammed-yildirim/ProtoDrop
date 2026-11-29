@@ -372,17 +372,20 @@ public class CollectionEntryStatusEndpointTests : IAsyncLifetime
         Assert.Contains(responses, s => s == HttpStatusCode.OK);
         Assert.All(responses, s => Assert.True(s is HttpStatusCode.OK or HttpStatusCode.BadRequest));
 
-        // Invariant: the envelopes form a chain from received, and the stored status is the end of that chain (no Done -> Accepted).
-        var chain = Envelopes();
+        // Invariant: publish order need not equal commit order, so rebuild the chain by following from -> to links starting at "received".
+        var remaining = Envelopes();
         var current = "received";
-        foreach (var env in chain)
+        var followed = 0;
+        while (remaining.FirstOrDefault(e => PayloadString(e, "from") == current) is { } next)
         {
-            Assert.Equal(current, PayloadString(env, "from"));
-            current = PayloadString(env, "to");
+            remaining.Remove(next);
+            current = PayloadString(next, "to");
+            followed++;
         }
-        Assert.Equal(current, EntryStatusRules_WireName((await ReadEntryAsync(eid)).Status));
-        Assert.DoesNotContain(chain, env => PayloadString(env, "from") == "done");
-        Assert.Equal(responses.Count(s => s == HttpStatusCode.OK), chain.Count);
+        Assert.Empty(remaining); // the links cover every envelope
+        Assert.Equal(current, EntryStatusRules_WireName((await ReadEntryAsync(eid)).Status)); // the chain ends at the stored status
+        Assert.DoesNotContain(Envelopes(), env => PayloadString(env, "from") == "done"); // never leaves Done
+        Assert.Equal(responses.Count(s => s == HttpStatusCode.OK), followed);
     }
 
     [Fact]

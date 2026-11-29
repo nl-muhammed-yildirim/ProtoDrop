@@ -128,11 +128,8 @@ export default function CollectionDashboardPage({ collectionId }: { collectionId
       setConfirmId(null)
       return
     }
-    if (confirmId !== null) {
-      setConfirmFailed(true)
-      return
-    }
-    setStatusError(true)
+    if (confirmId !== null) setConfirmFailed(true)
+    else setStatusError(true)
     void resyncPage()
   }
 
