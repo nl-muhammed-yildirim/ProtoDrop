@@ -749,6 +749,7 @@ main:has(.sl) .dz {
 
 .tb-avatar-wrap {
   position: relative;
+  margin-left: auto;
 }
 
 .tb-avatar {
@@ -817,6 +818,7 @@ main:has(.sl) .dz {
 .tb-new[aria-current='page'] {
   box-shadow: none;
   border-radius: var(--radius-sm);
+  border-color: var(--accent);
 }
 
 .tb-dropdown {
@@ -1990,6 +1992,12 @@ html[data-theme='dark'] .tb-dropdown {
 
   .tb {
     padding: 12px 16px;
+  }
+
+  /* EC-060-1.1: nav takes its own full-width row so the avatar stays right-aligned on row 1 and its dropdown stays on-screen */
+  .tb-nav {
+    order: 3;
+    flex-basis: 100%;
   }
 
   .tb-wordmark,

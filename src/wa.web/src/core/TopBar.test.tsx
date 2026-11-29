@@ -70,6 +70,7 @@ describe('TopBar links (T-060-01-01)', () => {
     const onHome = render(profile, '/').host
     expect(onHome.querySelector('a.tb-new')?.getAttribute('aria-current')).toBe('page')
     expect(onHome.querySelector('a[href="/files"]')?.hasAttribute('aria-current')).toBe(false)
+    expect(onHome.querySelector('a.tb-wordmark')?.hasAttribute('aria-current')).toBe(false)
   })
 
   it('plain click on the wordmark and My files navigates in-app and prevents the default (AC-060-1.2, EC-060-1.2)', () => {
