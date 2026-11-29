@@ -1,6 +1,6 @@
 # US-027-01 — Review every submission in one place
 
-**Feature:** F-COL-003 — Submissions Dashboard | **Status:** pending
+**Feature:** F-COL-003 — Submissions Dashboard | **Status:** done (2026-11-29)
 
 ---
 
