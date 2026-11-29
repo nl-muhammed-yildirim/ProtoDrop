@@ -679,6 +679,60 @@ public class SendTransferHandlerTests
         Assert.Equal("Ada Lovelace", _store.Transfer.SenderName);
     }
 
+    // ---- Send authorization (FR-008-7): an owned draft is sent by its owner only ----
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Handle_OwnedDraft_OtherCaller_ReturnsNull_NothingChanged(bool signedIn)
+    {
+        var transferId = Guid.NewGuid();
+        _store.Transfer = NewDraftTransfer(transferId);
+        _store.Transfer.OwnerAppUserId = Guid.NewGuid();
+
+        var result = await _handler.Handle(
+            new SendTransferCommand(transferId, "X", null, "note", ["a@x.com"], "pw", signedIn ? Guid.NewGuid() : null), CancellationToken.None);
+
+        Assert.Null(result);
+        Assert.Equal(0, _store.Transfer.Status);
+        Assert.Equal("Guest", _store.Transfer.SenderName);
+        Assert.Null(_store.Transfer.PasswordHash);
+        Assert.Equal(0, _store.SaveSendCalls); // the row is never saved
+        Assert.Empty(_store.Recipients);
+        Assert.Empty(_eventPublisher.Published);
+    }
+
+    [Fact]
+    public async Task Handle_OwnedDraft_SentByItsOwner_Activates()
+    {
+        var transferId = Guid.NewGuid();
+        var owner = Guid.NewGuid();
+        _store.Transfer = NewDraftTransfer(transferId);
+        _store.Transfer.OwnerAppUserId = owner;
+        _users.UserById[owner] = NewUser(owner, "Ada Lovelace", "ada@example.com");
+
+        var result = await _handler.Handle(new SendTransferCommand(transferId, null, null, null, [], null, owner), CancellationToken.None);
+
+        Assert.NotNull(result);
+        Assert.Equal(1, _store.Transfer.Status);
+        Assert.Equal(owner, _store.Transfer.OwnerAppUserId);
+        Assert.Equal(1, _store.SaveSendCalls);
+    }
+
+    [Fact]
+    public async Task Handle_GuestDraft_SentAsGuest_StaysUnowned()
+    {
+        var transferId = Guid.NewGuid();
+        _store.Transfer = NewDraftTransfer(transferId);
+
+        var result = await _handler.Handle(new SendTransferCommand(transferId, null, null, null, []), CancellationToken.None);
+
+        Assert.NotNull(result);
+        Assert.Equal(1, _store.Transfer.Status);
+        Assert.Null(_store.Transfer.OwnerAppUserId);
+        Assert.Equal(1, _store.SaveSendCalls);
+    }
+
     [Fact]
     public async Task Handle_OverrideWins_SenderNameBeatsDisplayName()
     {

@@ -27,6 +27,7 @@ public sealed class PublicTransferStore(IDbContextFactory<WaDbContext> factory, 
         await using var db = await _factory.CreateDbContextAsync(ct);
         var transfer = await db.Set<Transfer>().AsNoTracking().FirstOrDefaultAsync(t => t.LinkId == linkId, ct);
         if (transfer is null) return (null, []);
+        if (!TransferStatus.IsPublic(transfer.Status)) return (transfer, []); // no page → no file rows needed (PublicTransferLookup decides)
 
         // FileItem has no navigation from Transfer — separate query, projected to plain rows (no EF entities in use cases; golden rule 8).
         var files = await db.Set<FileItem>()

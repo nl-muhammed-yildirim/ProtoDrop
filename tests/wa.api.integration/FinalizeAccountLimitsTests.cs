@@ -224,6 +224,55 @@ public class FinalizeAccountLimitsTests : IAsyncLifetime
             .ExecuteUpdateAsync(s => s.SetProperty(u => u.PlanId, planId));
     }
 
+    [Theory]
+    [InlineData("owner", 201)]
+    [InlineData("other", 404)]
+    [InlineData("none", 404)]
+    public async Task Send_OwnedDraft_OnlyOwnerMaySend(string caller, int expected)
+    {
+        var ownerId = await SeedOwnerAsync();
+        var (draftId, fileId) = await SetupDraftAndStagedBlobAsync("owned-send.txt");
+        using var finalize = await PostFinalizeAsync(draftId, fileId, $"own-{Guid.NewGuid():N}", CookieValueFor(ownerId));
+        Assert.Equal(HttpStatusCode.Created, finalize.StatusCode);
+        using var doc = JsonDocument.Parse(await finalize.Content.ReadAsByteArrayAsync());
+        var transferId = new Guid(doc.RootElement.GetProperty("id").GetString()!);
+        var cookie = caller switch
+        {
+            "owner" => CookieValueFor(ownerId),
+            "other" => CookieValueFor(await SeedOwnerAsync()),
+            _ => null
+        };
+
+        using var sent = await PostSendAsync(transferId, cookie);
+        Assert.Equal(expected, (int)sent.StatusCode);
+        var row = await _db.Set<Transfer>().AsNoTracking().SingleAsync(t => t.Id == transferId);
+        Assert.Equal(expected == 201 ? 1 : 0, row.Status);
+        Assert.Equal(ownerId, row.OwnerAppUserId);
+        if (expected == 404)
+        {
+            using var unknown = await PostSendAsync(Guid.NewGuid(), cookie);
+            Assert.Equal(404, (int)unknown.StatusCode);
+            using var a = JsonDocument.Parse(await sent.Content.ReadAsByteArrayAsync());
+            using var b = JsonDocument.Parse(await unknown.Content.ReadAsByteArrayAsync());
+            foreach (var name in new[] { "type", "title", "status", "code", "details" })
+                Assert.Equal(b.RootElement.GetProperty(name).ToString(), a.RootElement.GetProperty(name).ToString());
+        }
+    }
+
+    [Fact]
+    public async Task Send_GuestDraft_SignedInBeforeSend_Attributed()
+    {
+        var ownerId = await SeedOwnerAsync();
+        var (draftId, fileId) = await SetupDraftAndStagedBlobAsync("guest-then-user.txt");
+        using var finalize = await PostFinalizeAsync(draftId, fileId, $"gst-{Guid.NewGuid():N}", null);
+        using var doc = JsonDocument.Parse(await finalize.Content.ReadAsByteArrayAsync());
+        var transferId = new Guid(doc.RootElement.GetProperty("id").GetString()!);
+
+        using var sent = await PostSendAsync(transferId, CookieValueFor(ownerId));
+        Assert.Equal(HttpStatusCode.Created, sent.StatusCode);
+        Assert.Equal(ownerId, (await _db.Set<Transfer>().AsNoTracking().SingleAsync(t => t.Id == transferId)).OwnerAppUserId);
+    }
+
     private async Task<HttpResponseMessage> PostSendAsync(Guid transferId, string? sessionCookie)
     {
         var request = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/transfers/{transferId:N}/send")

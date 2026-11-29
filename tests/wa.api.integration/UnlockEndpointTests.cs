@@ -413,6 +413,98 @@ public class UnlockEndpointTests : IAsyncLifetime
         Assert.Equal(await GetAsync("g4t5e6a5"), gated);
     }
 
+    // ---- Sent-transfer contract: every public route × every status ----
+
+    [Theory]
+    [InlineData(0, 404)]
+    [InlineData(4, 404)]
+    [InlineData(6, 404)]
+    [InlineData(1, 200)]
+    [InlineData(5, 200)]
+    [InlineData(2, 410)]
+    [InlineData(3, 410)]
+    public async Task PublicRoutes_AnswerByStatus_NotFoundBodyEqualsUnknownLink(int status, int expected)
+    {
+        const string linkId = "s4t5e6a1";
+        var (first, _) = await SeedGateAsync(linkId, "right-pass", status);
+        var token = _factory.Services.GetRequiredService<IUnlockTokenMinter>().Mint(linkId);
+        var unknownToken = _factory.Services.GetRequiredService<IUnlockTokenMinter>().Mint("zzz99999");
+
+        async Task<(int Status, string Body)> CallAsync(HttpMethod method, string path)
+        {
+            using var request = new HttpRequestMessage(method, "/api/v1/public/transfers/" + path);
+            request.Headers.Add("traceparent", "00-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbccccddeeff01-01");
+            if (method == HttpMethod.Post)
+                request.Content = new StringContent("{\"password\":\"right-pass\"}", Encoding.UTF8, "application/json");
+            using var response = await _client.SendAsync(request);
+            return ((int)response.StatusCode, await response.Content.ReadAsStringAsync());
+        }
+
+        (HttpMethod Method, string Suffix)[] routes =
+        [
+            (HttpMethod.Get, ""), (HttpMethod.Get, "?t={t}"), (HttpMethod.Post, "/unlock"),
+            (HttpMethod.Get, $"/files/{first:n}/download-url"), (HttpMethod.Get, $"/files/{first:n}/download-url?t={{t}}"),
+            (HttpMethod.Get, "/download-all-url"), (HttpMethod.Get, "/download-all-url?t={t}")
+        ];
+        foreach (var (method, suffix) in routes)
+        {
+            var actual = await CallAsync(method, linkId + suffix.Replace("{t}", token));
+            var unknown = await CallAsync(method, "zzz99999" + suffix.Replace("{t}", unknownToken));
+            if (expected == 404)
+                Assert.Equal(unknown, actual);
+            else if (expected == 410)
+                Assert.Equal(410, actual.Status);
+            else if (suffix.StartsWith('/') && method == HttpMethod.Get && !suffix.Contains("?t=", StringComparison.Ordinal))
+                Assert.Equal(401, actual.Status); // download routes need the unlock token
+            else
+                Assert.Contains(actual.Status, new[] { 200, 202 }); // 202 = zip being prepared
+            Assert.Equal(404, unknown.Status);
+        }
+
+        var row = await _db.Set<Transfer>().AsNoTracking().SingleAsync(t => t.LinkId == linkId);
+        Assert.Equal(expected == 200 ? 3 : 2, row.DownloadsCount); // seeded 2; only the one permitted single-file mint counts
+        Assert.Equal(expected == 200 ? 1 : 0, await _db.Set<DownloadEvent>().CountAsync(e => e.TransferId == row.Id));
+        if (expected == 404)
+            Assert.Equal(status, row.Status);
+    }
+
+    [Fact]
+    public async Task PublicRoutes_UnsentTransferWithoutPassword_AnswerLikeAnUnknownLink()
+    {
+        const string linkId = "s4t5e6a2";
+        var (first, _) = await SeedGateAsync(linkId, password: null, status: 0);
+
+        async Task<(int Status, string Body)> CallAsync(HttpMethod method, string path)
+        {
+            using var request = new HttpRequestMessage(method, "/api/v1/public/transfers/" + path);
+            request.Headers.Add("traceparent", "00-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbccccddeeff01-01");
+            if (method == HttpMethod.Post)
+                request.Content = new StringContent("{\"password\":\"any-pass\"}", Encoding.UTF8, "application/json");
+            using var response = await _client.SendAsync(request);
+            return ((int)response.StatusCode, await response.Content.ReadAsStringAsync());
+        }
+
+        (HttpMethod Method, string Suffix)[] routes =
+        [
+            (HttpMethod.Get, ""), (HttpMethod.Post, "/unlock"),
+            (HttpMethod.Get, $"/files/{first:n}/download-url"), (HttpMethod.Get, "/download-all-url")
+        ];
+        foreach (var (method, suffix) in routes)
+        {
+            var actual = await CallAsync(method, linkId + suffix);
+            var unknown = await CallAsync(method, "zzz99999" + suffix);
+            Assert.Equal(404, unknown.Status);
+            Assert.Equal(unknown, actual);
+            Assert.DoesNotContain("first-gate.txt", actual.Body, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain(GateNote, actual.Body, StringComparison.Ordinal);
+        }
+
+        var row = await _db.Set<Transfer>().AsNoTracking().SingleAsync(t => t.LinkId == linkId);
+        Assert.Equal(0, row.Status);
+        Assert.Equal(2, row.DownloadsCount);
+        Assert.Equal(0, await _db.Set<DownloadEvent>().CountAsync(e => e.TransferId == row.Id));
+    }
+
     // ---- Helpers (seeded directly via WaDbContext — same pattern as PublicTransferEndpointTests; D7: rows control columns precisely) ----
 
     private async Task<Guid> SeedTransferAsync(int status, string linkId, string? senderEmail = null, int maxDownloads = 1, int downloadsCount = 0, long totalBytes = 0, string? password = null, string? note = null)

@@ -3,7 +3,6 @@ using Microsoft.Extensions.Logging;
 using wa.application.Ports;
 using wa.application.Telemetry;
 using wa.domain.Telemetry;
-using wa.domain.ValueObjects;
 
 namespace wa.application.UseCases.Transfers;
 
@@ -37,18 +36,15 @@ public sealed class GetFileDownloadUrlHandler(
     /// <inheritdoc />
     public async Task<FileDownloadResult> Handle(GetFileDownloadUrlQuery request, CancellationToken cancellationToken)
     {
-        var (transfer, files) = await _store.GetByLinkIdAsync(request.LinkId, cancellationToken);
-        if (transfer is not null && !IsWellFormedLinkId(request.LinkId))
-            transfer = null;
-
         // D6: status wins over credentials — terminal rows answer their canonical states before any token logic.
-        if (transfer is null || transfer.Status == 4)
+        var (state, transfer, files) = await PublicTransferLookup.ResolveAsync(_store, request.LinkId, cancellationToken);
+        if (transfer is null)
             return new FileDownloadResult(FileDownloadState.NotFound, SenderEmail: null); // FR-003-9 same body as unknown linkId
 
-        if (transfer.Status == 2)
+        if (state == PublicTransferState.Expired)
             return new FileDownloadResult(FileDownloadState.Expired, SenderEmail: transfer.SenderEmail);
 
-        if (transfer.Status == 3)
+        if (state == PublicTransferState.DownloadLimit)
             return new FileDownloadResult(FileDownloadState.DownloadLimit, SenderEmail: transfer.SenderEmail);
 
         // TA-9.6: a malformed or missing fileId is indistinguishable from an unknown one — no enumeration via fileIds (D5).
@@ -93,10 +89,6 @@ public sealed class GetFileDownloadUrlHandler(
     /// <summary>RFC 5987: the original filename round-trips via resp-content-disposition — part of the string-to-sign.</summary>
     private static string BuildContentDisposition(string fileName) =>
         $"attachment;filename*=UTF-8''{Uri.EscapeDataString(fileName)}";
-
-    /// <summary>8 chars from the LinkId charset (TA-9.6) — same filter as GetPublicTransferHandler's private helper.</summary>
-    private static bool IsWellFormedLinkId(string linkId) =>
-        linkId.Length == LinkId.Length && Enumerable.All(linkId, c => LinkId.Charset.Contains(c));
 
     /// <summary>TA-9.6: a well-formed fileId is any Guid.Parse-able string (32-hex-char wire format or with hyphens — no enumeration via format errors).</summary>
     private static bool IsWellFormedFileId(string fileId) => Guid.TryParse(fileId, out var g) && !g.Equals(Guid.Empty);

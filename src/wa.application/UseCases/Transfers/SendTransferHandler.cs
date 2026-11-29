@@ -64,7 +64,8 @@ public sealed class SendTransferHandler : IRequestHandler<SendTransferCommand, S
     {
         // 1. Load transfer; null → endpoint maps to 404 NOT_FOUND.
         var transfer = await _store.FindByIdAsync(request.TransferId, cancellationToken);
-        if (transfer is null)
+        // FR-008-7: an owned draft is sent by its owner; anyone else gets the unknown-transfer answer. Guest drafts have no owner to match.
+        if (transfer is null || (transfer.OwnerAppUserId is { } draftOwner && draftOwner != request.OwnerAppUserId))
             return null;
 
         // 2. Only a Draft can be sent. Double-send with a different idempotency key is an edge case → 500 INTERNAL via GlobalErrorMiddleware.

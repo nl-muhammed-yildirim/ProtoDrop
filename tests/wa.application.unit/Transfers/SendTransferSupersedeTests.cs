@@ -61,7 +61,7 @@ public class SendTransferSupersedeTests
         _store.Transfer = NewDraftWithSource(draftId, originalId, ownerId);
 
         var handler = NewHandler();
-        var result = await handler.Handle(new SendTransferCommand(draftId, null, null, null, []), CancellationToken.None);
+        var result = await handler.Handle(new SendTransferCommand(draftId, null, null, null, [], null, ownerId), CancellationToken.None);
 
         // The send succeeded — the draft is now Active.
         Assert.NotNull(result);
@@ -99,7 +99,7 @@ public class SendTransferSupersedeTests
         _store.Transfer = NewDraftWithSource(draftId, null, ownerId); // SourcedFrom = null (normal draft)
 
         var handler = NewHandler();
-        var result = await handler.Handle(new SendTransferCommand(draftId, null, null, null, []), CancellationToken.None);
+        var result = await handler.Handle(new SendTransferCommand(draftId, null, null, null, [], null, ownerId), CancellationToken.None);
 
         Assert.NotNull(result);
         // No SupersededBy write — the unrelated row's SupersededBy is still null.
@@ -120,7 +120,7 @@ public class SendTransferSupersedeTests
         _store.Transfer = NewDraftWithSource(draftId, originalId, ownerId);
 
         var handler = NewHandler();
-        var result = await handler.Handle(new SendTransferCommand(draftId, null, null, null, []), CancellationToken.None);
+        var result = await handler.Handle(new SendTransferCommand(draftId, null, null, null, [], null, ownerId), CancellationToken.None);
 
         // The send still succeeds (the draft row is found).
         Assert.NotNull(result);
@@ -210,7 +210,8 @@ public class SendTransferSupersedeTests
             MaxEmails = 20,
             RetentionDays = 30,
             MaxTransferSize = 5_368_709_120, // 5 GB (Free) — same literal FinalizeTransferHandlerTests pins
-            MaxSingleFile = 5_368_709_120
+            MaxSingleFile = 5_368_709_120,
+            ActiveTransfersMax = -1 // the drafts here carry an owner, so the send-time active-transfers check runs; unlimited keeps it out of the way
         };
 
         public Task<PlanContext> GetAsync(CancellationToken cancellationToken = default) =>

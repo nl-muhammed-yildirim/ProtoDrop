@@ -279,6 +279,8 @@ public class GetPublicTransferHandlerTests
     [InlineData(2, PublicTransferState.Expired)]
     [InlineData(3, PublicTransferState.DownloadLimit)]
     [InlineData(4, PublicTransferState.NotFound)] // D3/DECISION A: Status=4 → NotFound (transfer_not_found included)
+    [InlineData(0, PublicTransferState.NotFound)] // not sent yet: same answer as an unknown link
+    [InlineData(6, PublicTransferState.NotFound)] // unlisted status: not public until someone lists it
     public async Task Handle_EachState_EmitsPageViewedAndOnlyNotFoundEmitsTransferNotFound(int status, PublicTransferState expectedState)
     {
         _store.SetupStatus(status: status);
@@ -289,7 +291,29 @@ public class GetPublicTransferHandlerTests
         // transfer_page_viewed on every load (TA-4.2#4 emits column) — even terminal states (US-003-5 technical notes).
         Assert.Contains(_telemetryLogger.Entries, e => e.RenderedText.StartsWith(TelemetryEvents.TransferPageViewed));
         var emittedNotFound = _telemetryLogger.Entries.Any(e => e.RenderedText == TelemetryEvents.TransferNotFound);
-        Assert.Equal(status == 4, emittedNotFound); // transfer_not_found only on the NotFound branch — never for Active/Expired/DownloadLimit
+        Assert.Equal(expectedState == PublicTransferState.NotFound, emittedNotFound); // transfer_not_found only on the NotFound branch — never for Active/Expired/DownloadLimit
+    }
+
+    // ---- Sent-transfer contract: a draft answers exactly like an unknown link, token or not ----
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Handle_Draft_ReturnsNotFound_WithAndWithoutValidToken(bool tokenValid)
+    {
+        _store.SetupStatus(status: 0, senderEmail: "alice@example.com", files: [new PublicFileItem(Guid.NewGuid(), "a.txt", 10)], passwordHash: "hash", ownerAppUserId: Guid.NewGuid());
+        _minter.VerifyResult = tokenValid;
+
+        var result = await _handler.Handle(new GetPublicTransferQuery("abcdefgh", Token: "any.jwt.token"), CancellationToken.None);
+
+        Assert.Equal(PublicTransferState.NotFound, result.State);
+        Assert.Null(result.Files);
+        Assert.Null(result.From);
+        Assert.Null(result.Note);
+        Assert.Null(result.SenderEmail);
+        Assert.Equal(0, _branding.Calls); // nothing about the sender is read for an unsent transfer
+        Assert.Empty(_blobs.Checked);
+        Assert.Contains(_telemetryLogger.Entries, e => e.RenderedText == TelemetryEvents.TransferNotFound);
     }
 
     // ---- T-003-04 (TA-9.6#1): ?t= unlock-token acceptance — a valid token flips passwordRequired to false ----
