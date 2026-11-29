@@ -679,7 +679,7 @@ public class SendTransferHandlerTests
         Assert.Equal("Ada Lovelace", _store.Transfer.SenderName);
     }
 
-    // ---- Send authorization (FR-008-7): an owned draft is sent by its owner only ----
+    // ---- FR-008-7: draft owner rule ----
 
     [Theory]
     [InlineData(true)]
@@ -702,7 +702,7 @@ public class SendTransferHandlerTests
         Assert.Empty(_eventPublisher.Published);
     }
 
-    // The owner rule runs before every other check: a mismatch is a null result even when the draft would also fail one of them.
+    // FR-008-7: the owner rule is evaluated first.
     [Theory]
     [InlineData("alreadySent", true)]
     [InlineData("alreadySent", false)]
@@ -714,7 +714,7 @@ public class SendTransferHandlerTests
     [InlineData("scheduleNotInPlan", false)]
     [InlineData("scheduleOutOfWindow", true)]
     [InlineData("scheduleOutOfWindow", false)]
-    public async Task Handle_DraftOwnerMismatch_ReturnsNull_BeforeEveryOtherCheck(string scenario, bool signedIn)
+    public async Task Handle_DraftOwnerRule_IsEvaluatedFirst(string scenario, bool signedIn)
     {
         var transferId = Guid.NewGuid();
         _store.Transfer = NewDraftTransfer(transferId);

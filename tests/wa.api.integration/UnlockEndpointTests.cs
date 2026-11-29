@@ -413,7 +413,7 @@ public class UnlockEndpointTests : IAsyncLifetime
         Assert.Equal(await GetAsync("g4t5e6a5"), gated);
     }
 
-    // ---- Sent-transfer contract: every public route × every status ----
+    // ---- Public routes by status ----
 
     [Theory]
     [InlineData(0, 404)]
@@ -469,7 +469,7 @@ public class UnlockEndpointTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task PublicRoutes_UnsentTransferWithoutPassword_AnswerLikeAnUnknownLink()
+    public async Task PublicRoutes_DraftWithoutPassword_AnswerNotFound()
     {
         const string linkId = "s4t5e6a2";
         var (first, _) = await SeedGateAsync(linkId, password: null, status: 0);

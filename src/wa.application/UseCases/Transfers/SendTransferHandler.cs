@@ -126,8 +126,7 @@ public sealed class SendTransferHandler : IRequestHandler<SendTransferCommand, S
         transfer.Status = request.ScheduledSendAtUtc is null ? TransferStatus.Active : TransferStatus.Scheduled;
 
         // T-008-08 (FR-008-7): send-time attribution — the session user id IS the owner (guest → null).
-        // Unconditional overwrite is deliberate: a guest-created draft sent while signed in becomes attributed,
-        // and a guest send stays NULL no matter how the draft was created. Lands ahead of T-022's My Files list.
+        // A guest-created draft sent while signed in becomes attributed. Lands ahead of T-022's My Files list.
         transfer.OwnerAppUserId = request.OwnerAppUserId;
 
         // T-008-08 (US-008-04 happy path step 2): "From" defaults to the display name. The per-transfer override

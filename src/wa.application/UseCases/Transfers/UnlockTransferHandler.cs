@@ -32,7 +32,7 @@ public sealed class UnlockTransferHandler(
         if (request.Password is null)
             throw new UnlockPasswordMissingException("A password is required to unlock this transfer.");
 
-        // Same lookup as endpoint 4 (TA-9.6): unknown, malformed, unsent and deleted links are one NotFound — no enumeration.
+        // Same lookup as endpoint 4 (TA-9.6).
         // D6: status check BEFORE any password logic — an expired/deleted row cannot be unlocked regardless of credentials.
         var (state, transfer, _) = await PublicTransferLookup.ResolveAsync(_store, request.LinkId, cancellationToken);
         if (transfer is null)

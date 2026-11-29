@@ -8,9 +8,7 @@ using wa.domain;
 
 namespace wa.application.unit.Transfers;
 
-// Sent-transfer contract: a public link resolves once its transfer has been sent; every other case is one NotFound that carries
-// no row and no files. The four public handlers share the lookup, so each is pinned here for an unsent transfer, with and
-// without a valid unlock token: NotFound, no counter write, no SAS mint, no blob read, no zip trigger.
+// Public link states (TA-4.2#4–7): the lookup maps a status to a state; the four public handlers use it.
 public class PublicTransferLookupTests
 {
     private const string LinkId = "abcdefgh";
@@ -78,7 +76,7 @@ public class PublicTransferLookupTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task Unlock_Draft_ReturnsNotFound_WithRightOrWrongPassword(bool rightPassword)
+    public async Task Unlock_Draft_ReturnsNotFound(bool rightPassword)
     {
         const string password = "right-pass";
         var transfer = NewTransfer(TransferStatus.Draft);
@@ -92,7 +90,7 @@ public class PublicTransferLookupTests
         Assert.Equal(UnlockState.NotFound, result.State);
         Assert.Null(result.Token);
         Assert.Null(result.SenderEmail);
-        Assert.Equal(0, tokens.Mints); // no unlock token for an unsent transfer
+        Assert.Equal(0, tokens.Mints);
         Assert.Equal(0, store.Writes);
     }
 
@@ -101,7 +99,7 @@ public class PublicTransferLookupTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task FileDownloadUrl_Draft_ReturnsNotFound_NoCounterNoSas(bool tokenValid)
+    public async Task FileDownloadUrl_Draft_ReturnsNotFound(bool tokenValid)
     {
         var fileId = Guid.NewGuid();
         var store = new SpyStore { Transfer = NewTransfer(TransferStatus.Draft, "hash"), DraftFiles = [new PublicFileItem(fileId, "a.txt", 10)] };
@@ -123,7 +121,7 @@ public class PublicTransferLookupTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task DownloadAllUrl_Draft_ReturnsNotFound_NoCounterNoSasNoZipTrigger(bool tokenValid)
+    public async Task DownloadAllUrl_Draft_ReturnsNotFound(bool tokenValid)
     {
         var store = new SpyStore { Transfer = NewTransfer(TransferStatus.Draft, "hash") };
         var minter = new SpyMinter();
@@ -149,7 +147,7 @@ public class PublicTransferLookupTests
     [InlineData(3, true, true, DownloadAllState.DownloadLimit)]
     [InlineData(3, true, false, DownloadAllState.DownloadLimit)]
     [InlineData(3, false, false, DownloadAllState.DownloadLimit)]
-    public async Task DownloadAllUrl_TerminalStatus_AnswersItsState_GatedOrNot_NothingWritten(int status, bool gated, bool tokenValid, DownloadAllState expected)
+    public async Task DownloadAllUrl_TerminalStatus_AnswersItsState(int status, bool gated, bool tokenValid, DownloadAllState expected)
     {
         var store = new SpyStore { Transfer = NewTransfer((byte)status, gated ? "hash" : null) };
         var minter = new SpyMinter();
@@ -177,7 +175,7 @@ public class PublicTransferLookupTests
     {
         public Transfer? Transfer { get; set; }
 
-        /// <summary>File rows the stub returns for every row, including a draft; the lookup, not the store, must drop them.</summary>
+        /// <summary>File rows the stub returns for every row.</summary>
         public IReadOnlyList<PublicFileItem> DraftFiles { get; set; } =
         [
             new PublicFileItem(Guid.NewGuid(), "first.txt", 10),

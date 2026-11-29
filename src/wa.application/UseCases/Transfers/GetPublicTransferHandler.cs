@@ -83,7 +83,7 @@ public sealed class GetPublicTransferHandler(
                 _telemetry.LogEvent(TelemetryEvents.BrandingLogoMissing); // EC-021-2: graceful fallback to the name-only header
         }
 
-        // FR-003-6 gate view: the sender heading only. Single enforcement point — the endpoint just maps this result.
+        // FR-003-6 gate view: the sender heading only; the endpoint maps this result.
         if (passwordRequired)
         {
             return new GetPublicTransferResult(

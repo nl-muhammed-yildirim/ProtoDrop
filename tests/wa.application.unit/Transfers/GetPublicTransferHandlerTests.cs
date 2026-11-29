@@ -279,8 +279,8 @@ public class GetPublicTransferHandlerTests
     [InlineData(2, PublicTransferState.Expired)]
     [InlineData(3, PublicTransferState.DownloadLimit)]
     [InlineData(4, PublicTransferState.NotFound)] // D3/DECISION A: Status=4 → NotFound (transfer_not_found included)
-    [InlineData(0, PublicTransferState.NotFound)] // not sent yet: same answer as an unknown link
-    [InlineData(6, PublicTransferState.NotFound)] // unlisted status: not public until someone lists it
+    [InlineData(0, PublicTransferState.NotFound)] // draft
+    [InlineData(6, PublicTransferState.NotFound)] // unlisted status
     public async Task Handle_EachState_EmitsPageViewedAndOnlyNotFoundEmitsTransferNotFound(int status, PublicTransferState expectedState)
     {
         _store.SetupStatus(status: status);
@@ -294,7 +294,7 @@ public class GetPublicTransferHandlerTests
         Assert.Equal(expectedState == PublicTransferState.NotFound, emittedNotFound); // transfer_not_found only on the NotFound branch — never for Active/Expired/DownloadLimit
     }
 
-    // ---- Sent-transfer contract: a draft answers exactly like an unknown link, token or not ----
+    // ---- Public link states: draft ----
 
     [Theory]
     [InlineData(true)]
@@ -311,7 +311,7 @@ public class GetPublicTransferHandlerTests
         Assert.Null(result.From);
         Assert.Null(result.Note);
         Assert.Null(result.SenderEmail);
-        Assert.Equal(0, _branding.Calls); // nothing about the sender is read for an unsent transfer
+        Assert.Equal(0, _branding.Calls); // branding is resolved for a live page only
         Assert.Empty(_blobs.Checked);
         Assert.Contains(_telemetryLogger.Entries, e => e.RenderedText == TelemetryEvents.TransferNotFound);
     }

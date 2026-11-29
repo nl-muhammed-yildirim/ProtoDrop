@@ -5,7 +5,7 @@ namespace wa.application.UseCases.Transfers;
 
 /// <summary>
 /// The single link id → transfer rule of the public routes (TA-4.2#4–7): a link resolves once its transfer has been sent.
-/// Every other case (draft, deleted, unknown or malformed link, unlisted status) is one indistinguishable NotFound (FR-003-9).
+/// Every other case is the single NotFound state (FR-003-9).
 /// </summary>
 public static class PublicTransferLookup
 {

@@ -114,9 +114,9 @@ export function LinkScreen({ linkId, senderName, transferId, onSendAgain, initia
     const ok = await copyText(url)
     if (!mountedRef.current) return
     // copyText's fallback moves focus to a temporary textarea and removes it again: take focus back only when it was
-    // left on nothing (body, null or a removed node), never from a control the user moved to meanwhile.
+    // left on nothing (body or null), never from a control the user moved to meanwhile.
     const active = document.activeElement
-    if (active === null || active === document.body || !active.isConnected) sentCopyBtnRef.current?.focus()
+    if (active === null || active === document.body) sentCopyBtnRef.current?.focus()
     if (ok) {
       setCopied(true)
       if (timeoutRef.current !== null) window.clearTimeout(timeoutRef.current) // a second copy restarts the 2 s window

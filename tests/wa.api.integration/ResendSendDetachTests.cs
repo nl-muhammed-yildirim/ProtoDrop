@@ -99,7 +99,7 @@ public class ResendSendDetachTests : IAsyncLifetime
         }
         var draftId = new Guid(draftIdText);
 
-        // The re-send draft is not public until it is sent: the link answers like an unknown one.
+        // The link resolves after send.
         using (var beforeSend = await _client.GetAsync($"/api/v1/public/transfers/{linkId}"))
             Assert.Equal(HttpStatusCode.NotFound, beforeSend.StatusCode);
 
