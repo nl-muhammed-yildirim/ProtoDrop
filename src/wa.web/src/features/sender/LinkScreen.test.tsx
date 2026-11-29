@@ -532,6 +532,142 @@ describe('LinkScreen', () => {
       host.remove()
     })
 
+    it('clipboard fallback that moves focus: Copy ends up focused', async () => {
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: vi.fn().mockRejectedValue(new Error('NotAllowedError')) }, writable: true })
+      ;(document as unknown as ExecHost).execCommand = vi.fn(() => {
+        const temp = Array.from(document.body.querySelectorAll('textarea')).pop() as HTMLTextAreaElement
+        temp.focus() // the temporary textarea takes focus, then copyText removes it
+        return true
+      })
+      stubSendFetch(201)
+
+      const host = renderClient(createElement(LinkScreen, { linkId: 'Ab3dEf5g', transferId: '1' }))
+      await reachSent(host)
+      const copyBtn = host.querySelector('.ls-copy-btn') as HTMLButtonElement
+      await act(async () => {
+        copyBtn.click()
+      })
+
+      expect(copyBtn.textContent).toBe('Copied ✓')
+      expect(document.activeElement).toBe(copyBtn)
+      host.remove()
+    })
+
+    it('focus moved to another control while the clipboard write is pending is not pulled back', async () => {
+      let resolveWrite: () => void = () => {}
+      const writeText = vi.fn(() => new Promise<void>((resolve) => { resolveWrite = resolve }))
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText }, writable: true })
+      stubSendFetch(201)
+
+      const host = renderClient(createElement(LinkScreen, { linkId: 'Ab3dEf5g', transferId: '1' }))
+      await reachSent(host)
+      act(() => {
+        (host.querySelector('.ls-copy-btn') as HTMLButtonElement).click()
+      })
+      const sendAgain = findButton(host, 'Send again') as HTMLButtonElement
+      sendAgain.focus()
+      expect(document.activeElement).toBe(sendAgain)
+
+      await act(async () => {
+        resolveWrite()
+      })
+
+      expect(document.activeElement).toBe(sendAgain)
+      expect((host.querySelector('.ls-copy-btn') as HTMLButtonElement).textContent).toBe('Copied ✓')
+      host.remove()
+    })
+
+    it('a second copy at 1.9 s keeps "Copied" for its own full 2 s', async () => {
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: vi.fn().mockResolvedValue(undefined) }, writable: true })
+      stubSendFetch(201)
+
+      const host = renderClient(createElement(LinkScreen, { linkId: 'Ab3dEf5g', transferId: '1' }))
+      await reachSent(host)
+      const copyBtn = host.querySelector('.ls-copy-btn') as HTMLButtonElement
+      await act(async () => { copyBtn.click() })
+      act(() => { vi.advanceTimersByTime(1900) })
+      expect(copyBtn.textContent).toBe('Copied ✓')
+
+      await act(async () => { copyBtn.click() })
+      act(() => { vi.advanceTimersByTime(1900) }) // 3.8 s after the first copy, 1.9 s after the second
+      expect(copyBtn.textContent).toBe('Copied ✓')
+      act(() => { vi.advanceTimersByTime(200) })
+      expect(copyBtn.textContent).toBe('Copy')
+      host.remove()
+    })
+
+    it('unmounting leaves no timer, also when the copy resolves after the unmount', async () => {
+      let resolveWrite: () => void = () => {}
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: vi.fn(() => new Promise<void>((resolve) => { resolveWrite = resolve })) }, writable: true })
+      stubSendFetch(201)
+
+      const host = document.createElement('div')
+      document.body.appendChild(host)
+      const root = createRoot(host)
+      act(() => { root.render(createElement(LinkScreen, { linkId: 'Ab3dEf5g', transferId: '1' })) })
+      await reachSent(host)
+      const before = vi.getTimerCount()
+      act(() => { (host.querySelector('.ls-copy-btn') as HTMLButtonElement).click() })
+      act(() => { root.unmount() })
+      await act(async () => { resolveWrite() })
+
+      expect(vi.getTimerCount()).toBe(before)
+
+      // And a live "Copied" timer is cleared by the unmount.
+      const host2 = renderClient(createElement(LinkScreen, { linkId: 'Ab3dEf5g', transferId: '1' }))
+      await reachSent(host2)
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: vi.fn().mockResolvedValue(undefined) }, writable: true })
+      const base = vi.getTimerCount()
+      await act(async () => { (host2.querySelector('.ls-copy-btn') as HTMLButtonElement).click() })
+      expect(vi.getTimerCount()).toBeGreaterThan(base)
+      host.remove()
+      host2.remove()
+    })
+
+    // ---- Double activation while the send is pending ----
+
+    function stubPendingSend(): { calls: number; resolve: () => void } {
+      const state = { calls: 0, resolve: () => {} }
+      vi.stubGlobal('fetch', () => {
+        state.calls++
+        return new Promise<Response>((resolve) => {
+          state.resolve = () => resolve(new Response(JSON.stringify({ id: '1', linkId: 'Ab3dEf5g', status: '1', expiresAt: '2026-01-01T00:00:00Z', totalBytes: 0, fileCount: 0, recipients: [] }), { status: 201 }))
+        })
+      })
+      return state
+    }
+
+    it.each([
+      ['Copy link only twice', ['copyonly', 'copyonly']],
+      ['Send transfer twice', ['send', 'send']],
+      ['one click on each', ['copyonly', 'send']],
+      ['one click on each, reversed', ['send', 'copyonly']],
+    ])('%s while the send is pending: exactly one request, no clipboard write until it resolves', async (_name, clicks) => {
+      const writeText = vi.fn().mockResolvedValue(undefined)
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText }, writable: true })
+      const pending = stubPendingSend()
+
+      const host = renderClient(createElement(LinkScreen, { linkId: 'Ab3dEf5g', transferId: '1' }))
+      for (const which of clicks) {
+        await act(async () => {
+          const btn = which === 'copyonly' ? host.querySelector('.ls-copyonly-btn') : findButton(host, 'Send transfer')
+          ;(btn as HTMLButtonElement).click()
+        })
+      }
+
+      expect(pending.calls).toBe(1)
+      expect(writeText).not.toHaveBeenCalled()
+
+      await act(async () => {
+        pending.resolve()
+      })
+
+      expect(pending.calls).toBe(1)
+      expect(host.innerHTML).toContain('Transfer sent.')
+      expect(writeText).toHaveBeenCalledTimes(clicks[0] === 'copyonly' ? 1 : 0)
+      host.remove()
+    })
+
     it('FR-020-6: a 409 ACTIVE_TRANSFERS_EXCEEDED shows the exact number + Upgrade link to /account/plan, not the generic failure', async () => {
       const writeText = vi.fn().mockResolvedValue(undefined)
       Object.defineProperty(navigator, 'clipboard', { value: { writeText }, writable: true })

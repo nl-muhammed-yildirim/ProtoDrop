@@ -92,6 +92,12 @@ test.describe('AC-017-1 guest loop (device viewport)', () => {
       const url = (await page.locator('.ls-url').textContent())?.trim() ?? ''
       expect(url).toMatch(LINK_URL_RE)
 
+      // "Copy link only" already copied and shows "Copied" for 2 s: wait until the button reads "Copy" again and clear the
+      // clipboard, so the assertions below can only be met by this tap.
+      await expect(page.locator('.ls-copy-btn')).toHaveText('Copy', { timeout: 10_000 })
+      await expect(page.locator('.ls-copy-success')).toHaveCount(0)
+      if (browserName === 'chromium') await page.evaluate(() => navigator.clipboard.writeText(''))
+
       await page.locator('.ls-copy-btn').tap()
       await expect(page.locator('.ls-copy-success[role="status"]')).toContainText(/Copied/)
       if (browserName === 'chromium') {

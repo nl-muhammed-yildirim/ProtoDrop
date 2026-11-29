@@ -142,6 +142,32 @@ public class PublicTransferLookupTests
         Assert.Equal(0, blobs.Calls); // the zip is neither looked up nor triggered
     }
 
+    [Theory]
+    [InlineData(2, true, true, DownloadAllState.Expired)]
+    [InlineData(2, true, false, DownloadAllState.Expired)]
+    [InlineData(2, false, false, DownloadAllState.Expired)]
+    [InlineData(3, true, true, DownloadAllState.DownloadLimit)]
+    [InlineData(3, true, false, DownloadAllState.DownloadLimit)]
+    [InlineData(3, false, false, DownloadAllState.DownloadLimit)]
+    public async Task DownloadAllUrl_TerminalStatus_AnswersItsState_GatedOrNot_NothingWritten(int status, bool gated, bool tokenValid, DownloadAllState expected)
+    {
+        var store = new SpyStore { Transfer = NewTransfer((byte)status, gated ? "hash" : null) };
+        var minter = new SpyMinter();
+        var blobs = new SpyBlobs();
+        var handler = new GetDownloadAllUrlHandler(
+            store, minter, blobs, new SpyTokens { VerifyResult = tokenValid }, NewTelemetry(),
+            new ConfigurationBuilder().Build(), NullLogger<GetDownloadAllUrlHandler>.Instance);
+
+        var result = await handler.Handle(new GetDownloadAllUrlQuery(LinkId, Token: "any.jwt.token"), CancellationToken.None);
+
+        Assert.Equal(expected, result.State);
+        Assert.Equal("alice@example.com", result.SenderEmail);
+        Assert.Null(result.Url);
+        Assert.Equal(0, store.Writes);
+        Assert.Equal(0, minter.Mints);
+        Assert.Equal(0, blobs.Calls); // no zip lookup, so no zip trigger
+    }
+
     // ---- Stubs ----
 
     private static WaTelemetryReporter NewTelemetry() =>

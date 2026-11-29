@@ -64,7 +64,7 @@ public sealed class SendTransferHandler : IRequestHandler<SendTransferCommand, S
     {
         // 1. Load transfer; null → endpoint maps to 404 NOT_FOUND.
         var transfer = await _store.FindByIdAsync(request.TransferId, cancellationToken);
-        // FR-008-7: an owned draft is sent by its owner; anyone else gets the unknown-transfer answer. Guest drafts have no owner to match.
+        // FR-008-7: the sender of a draft must match its owner.
         if (transfer is null || (transfer.OwnerAppUserId is { } draftOwner && draftOwner != request.OwnerAppUserId))
             return null;
 

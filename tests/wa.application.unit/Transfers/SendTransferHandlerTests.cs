@@ -684,7 +684,7 @@ public class SendTransferHandlerTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task Handle_OwnedDraft_OtherCaller_ReturnsNull_NothingChanged(bool signedIn)
+    public async Task Handle_DraftOwnerMismatch_ReturnsNull(bool signedIn)
     {
         var transferId = Guid.NewGuid();
         _store.Transfer = NewDraftTransfer(transferId);
@@ -698,6 +698,48 @@ public class SendTransferHandlerTests
         Assert.Equal("Guest", _store.Transfer.SenderName);
         Assert.Null(_store.Transfer.PasswordHash);
         Assert.Equal(0, _store.SaveSendCalls); // the row is never saved
+        Assert.Empty(_store.Recipients);
+        Assert.Empty(_eventPublisher.Published);
+    }
+
+    // The owner rule runs before every other check: a mismatch is a null result even when the draft would also fail one of them.
+    [Theory]
+    [InlineData("alreadySent", true)]
+    [InlineData("alreadySent", false)]
+    [InlineData("overSize", true)]
+    [InlineData("overSize", false)]
+    [InlineData("tooManyActive", true)]
+    [InlineData("tooManyActive", false)]
+    [InlineData("scheduleNotInPlan", true)]
+    [InlineData("scheduleNotInPlan", false)]
+    [InlineData("scheduleOutOfWindow", true)]
+    [InlineData("scheduleOutOfWindow", false)]
+    public async Task Handle_DraftOwnerMismatch_ReturnsNull_BeforeEveryOtherCheck(string scenario, bool signedIn)
+    {
+        var transferId = Guid.NewGuid();
+        _store.Transfer = NewDraftTransfer(transferId);
+        _store.Transfer.OwnerAppUserId = Guid.NewGuid();
+        var handler = _handler;
+        DateTime? due = null;
+        switch (scenario)
+        {
+            case "alreadySent": _store.Transfer.Status = 1; break;
+            case "overSize": _store.Transfer.TotalBytes = 5_368_709_121; break; // one byte over the stub plan's cap
+            case "tooManyActive": _meterStore.ActiveTransferCount = 100; break;
+            case "scheduleNotInPlan": due = DateTime.UtcNow.AddHours(2); break;
+            case "scheduleOutOfWindow": due = DateTime.UtcNow.AddDays(30); handler = ProHandler(); break;
+        }
+        var status = _store.Transfer.Status;
+
+        var result = await handler.Handle(
+            new SendTransferCommand(transferId, "X", null, "note", ["a@x.com"], "pw", signedIn ? Guid.NewGuid() : null, due), CancellationToken.None);
+
+        Assert.Null(result);
+        Assert.Equal(status, _store.Transfer.Status);
+        Assert.Equal("Guest", _store.Transfer.SenderName);
+        Assert.Null(_store.Transfer.PasswordHash);
+        Assert.Null(_store.Transfer.ScheduledSendAtUtc);
+        Assert.Equal(0, _store.SaveSendCalls);
         Assert.Empty(_store.Recipients);
         Assert.Empty(_eventPublisher.Published);
     }

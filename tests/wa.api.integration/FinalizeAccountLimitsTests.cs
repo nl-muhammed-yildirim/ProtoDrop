@@ -228,7 +228,7 @@ public class FinalizeAccountLimitsTests : IAsyncLifetime
     [InlineData("owner", 201)]
     [InlineData("other", 404)]
     [InlineData("none", 404)]
-    public async Task Send_OwnedDraft_OnlyOwnerMaySend(string caller, int expected)
+    public async Task Send_DraftOwnerRule(string caller, int expected)
     {
         var ownerId = await SeedOwnerAsync();
         var (draftId, fileId) = await SetupDraftAndStagedBlobAsync("owned-send.txt");

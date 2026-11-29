@@ -99,8 +99,12 @@ export function LinkScreen({ linkId, senderName, transferId, onSendAgain, initia
 
   const url = `${window.location.origin}/t/${linkId}`
 
+  // A copy that resolves after unmount must not start a timer nobody clears.
+  const mountedRef = useRef(true)
   useEffect(() => {
+    mountedRef.current = true
     return () => {
+      mountedRef.current = false
       if (timeoutRef.current !== null) window.clearTimeout(timeoutRef.current)
     }
   }, [])
@@ -108,9 +112,14 @@ export function LinkScreen({ linkId, senderName, transferId, onSendAgain, initia
   // Sent phase only. A browser may refuse the write once the click's activation is gone: the sent screen then keeps Copy focused.
   const handleCopy = async (): Promise<void> => {
     const ok = await copyText(url)
-    sentCopyBtnRef.current?.focus() // copyText's fallback moves focus to a temporary textarea
+    if (!mountedRef.current) return
+    // copyText's fallback moves focus to a temporary textarea and removes it again: take focus back only when it was
+    // left on nothing (body, null or a removed node), never from a control the user moved to meanwhile.
+    const active = document.activeElement
+    if (active === null || active === document.body || !active.isConnected) sentCopyBtnRef.current?.focus()
     if (ok) {
       setCopied(true)
+      if (timeoutRef.current !== null) window.clearTimeout(timeoutRef.current) // a second copy restarts the 2 s window
       timeoutRef.current = window.setTimeout(() => setCopied(false), 2000)
     }
   }
