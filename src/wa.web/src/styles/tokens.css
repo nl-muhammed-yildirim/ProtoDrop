@@ -1,6 +1,6 @@
 /* T-015-01 (F-TRF-015, TA-8.2): theme color tokens — the full 16-token light/dark pairs (--on-accent added by T-061-01-01, D-30; --on-danger by T-061-01-02, D-31) from UI-Reference §1 / F-TRF-015's UI notes.
    The pre-paint script in index.html always resolves [data-theme] on <html> before first paint (FR-015-3), so these blocks are the
-   only source of color tokens: :root is the light default, and each explicit scope defines ALL 15 — including --success/--warning,
+   only source of color tokens: :root is the light default, and each explicit scope defines ALL 16 — including --success/--warning,
    which T-008-07's [data-theme] overrides were missing. Font-size + radius tokens stay in index.css :root; only colors live here. */
 
 :root {
