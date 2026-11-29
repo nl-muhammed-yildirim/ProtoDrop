@@ -27,7 +27,20 @@ export function useAdminRole(userId: string): { isAdmin: boolean; load: () => vo
   const retryAt = useRef(0)
   const controller = useRef<AbortController | null>(null)
 
-  useEffect(() => () => { controller.current?.abort() }, [])
+  // An abort (unmount, user switch, StrictMode replay) releases single-flight without the retry backoff, but only for
+  // the run that is still current: an older aborted run must not reset a newer one.
+  const release = useCallback((ac: AbortController) => {
+    if (controller.current !== ac) return
+    controller.current = null
+    status.current = 'idle'
+  }, [])
+
+  useEffect(() => () => {
+    const ac = controller.current
+    if (!ac) return
+    ac.abort()
+    release(ac)
+  }, [release])
 
   const load = useCallback(() => {
     if (status.current !== 'idle' || Date.now() < retryAt.current) return
@@ -39,17 +52,17 @@ export function useAdminRole(userId: string): { isAdmin: boolean; load: () => vo
         const res = await fetch(`${API_BASE}/auth/me`, { credentials: 'include', headers: { traceparent: getTraceParent() }, signal: ac.signal })
         if (!res.ok) throw new Error('me failed')
         const body = (await res.json()) as { userId?: unknown; role?: unknown } | null
-        if (ac.signal.aborted) return
+        if (ac.signal.aborted) return release(ac)
         status.current = 'settled'
         setIsAdmin(body?.userId === userId && isAdminRole(body?.role))
       } catch {
-        if (ac.signal.aborted) return
+        if (ac.signal.aborted) return release(ac)
         status.current = 'idle'
         retryAt.current = Date.now() + RETRY_AFTER_MS
       }
     }
     void run()
-  }, [userId])
+  }, [userId, release])
 
   return { isAdmin, load }
 }

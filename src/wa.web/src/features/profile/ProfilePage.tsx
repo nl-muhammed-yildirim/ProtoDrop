@@ -80,7 +80,7 @@ export function ProfilePage({ profile, onSignedIn, onThemeChange, onDeleteAccoun
     document.documentElement.setAttribute('data-theme', resolveTheme(next, prefersDark))
 
     setThemeLocal(next)
-    onThemeChange(next)   // App updates its session state so TopBar's select stays in sync (D-4).
+    onThemeChange(next)   // App updates its session state so TopBar's theme buttons stay in sync (D-4).
 
     setSavingTheme(true)
     setError(null)
@@ -109,7 +109,7 @@ export function ProfilePage({ profile, onSignedIn, onThemeChange, onDeleteAccoun
       <button type="button" className="pf-save-btn" disabled={savingName || name.trim() === profile.displayName} onClick={() => void saveName()}>
         {i18n.t('profile.button.save')}
       </button>
-      {/* Theme select — same three options as TopBar; value from the account (server-wins, F-TRF-015). */}
+      {/* Theme select — same three options as the TopBar panel; value from the account (server-wins, F-TRF-015). */}
       <label className="pf-label" htmlFor="pf-theme">{i18n.t('profile.theme.label')}</label>
       <select id="pf-theme" className="pf-theme-select" value={theme} disabled={savingTheme} onChange={(e) => changeTheme(e.target.value as 'system' | 'light' | 'dark')}>
         <option value="system">{i18n.t('profile.theme.system')}</option>

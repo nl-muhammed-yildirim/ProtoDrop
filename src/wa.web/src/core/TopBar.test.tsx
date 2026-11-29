@@ -50,6 +50,70 @@ afterEach(async () => {
   await i18n.changeLanguage('en')
 })
 
+// F-4: this block must stay FIRST in the file, and its StrictMode test FIRST in the block: once a render ran, React schedules differently and the
+// pre-effects activation below no longer reproduces (the tests would pass vacuously); run alone they fail without the fix.
+describe('Account menu mount race (T-060-02-01, F-4)', () => {
+  const setup = () => {
+    fetchMock.mockReset()
+    stubMe({ userId: 'u1' })
+    vi.stubGlobal('fetch', fetchMock)
+  }
+  afterEach(() => { vi.unstubAllGlobals() })
+
+  /** Renders WITHOUT act and clicks the avatar from a MutationObserver: after the DOM commit, before the passive effects run. */
+  async function renderAndClickBeforeEffects(strict: boolean): Promise<HTMLElement> {
+    ;(globalThis as unknown as Record<string, boolean>).IS_REACT_ACT_ENVIRONMENT = false
+    try {
+      const host = document.createElement('div')
+      document.body.appendChild(host)
+      const root = createRoot(host)
+      cleanup = () => { act(() => root.unmount()); host.remove() }
+      const clicked = new Promise<void>((resolve) => {
+        const mo = new MutationObserver(() => {
+          const a = host.querySelector('.tb-avatar')
+          if (!a) return
+          mo.disconnect()
+          a.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }))
+          resolve()
+        })
+        mo.observe(host, { childList: true, subtree: true })
+      })
+      const bar = createElement(TopBar, { profile, pathname: '/', onNavigate: vi.fn(), onThemeChange: vi.fn(), onSignOut: vi.fn(), onNavigateAccount: vi.fn() })
+      root.render(strict ? createElement(StrictMode, null, bar) : bar)
+      await clicked
+      await new Promise((r) => setTimeout(r, 50))
+      return host
+    } finally {
+      ;(globalThis as unknown as Record<string, boolean>).IS_REACT_ACT_ENVIRONMENT = true
+    }
+  }
+
+  it('under StrictMode the same early activation stays open and an aborted lookup can load again on reopen', async () => {
+    setup()
+    stubMe({ userId: 'u1', role: 'superadmin' })
+    const host = await renderAndClickBeforeEffects(true)
+    expect(avatarOf(host).getAttribute('aria-expanded')).toBe('true')
+    expect(panelOf(host)).not.toBeNull()
+    // The replay may have aborted the first lookup; whatever happened, closing and reopening must end with the answer applied.
+    click(avatarOf(host))
+    await flush()
+    click(avatarOf(host))
+    await flush()
+    expect(panelOf(host)).not.toBeNull()
+    expect(adminLink(host)).not.toBeNull()
+    const calls = fetchMock.mock.calls as Array<[string, RequestInit]>
+    expect(calls.length).toBeLessThanOrEqual(2)
+    expect(calls[calls.length - 1][1].signal?.aborted).toBe(false)
+  })
+
+  it('an activation before the first passive effects keeps the panel open', async () => {
+    setup()
+    const host = await renderAndClickBeforeEffects(false)
+    expect(avatarOf(host).getAttribute('aria-expanded')).toBe('true')
+    expect(panelOf(host)).not.toBeNull()
+  })
+})
+
 describe('TopBar links (T-060-01-01)', () => {
   it('guest: wordmark home link + Sign in, no My files / nav (AC-060-1.2, AC-060-1.3)', () => {
     const { host } = render(null, '/')
@@ -205,6 +269,7 @@ describe('Account menu (T-060-02-01)', () => {
       setup()
       const { host } = render({ ...profile, displayName: '   ' }, '/')
       expect(avatarOf(host).textContent).toBe('a')
+      expect(avatarOf(host).getAttribute('aria-label')).toBe('Account menu: a@b.c')
       await openMenu(host)
       expect(host.querySelector('.tb-menu-name')?.textContent).toBe('a@b.c')
     })
@@ -238,7 +303,7 @@ describe('Account menu (T-060-02-01)', () => {
       const { host, onThemeChange } = render(profile, '/')
       await openMenu(host)
       const dark = rowByText(host, 'Dark')
-      focusEl(dark)
+      expect(document.activeElement).not.toBe(dark)   // Safari does not focus a clicked button: the handler must.
       click(dark)
       expect(onThemeChange).toHaveBeenCalledTimes(1)
       expect(onThemeChange).toHaveBeenCalledWith('dark')
@@ -278,7 +343,9 @@ describe('Account menu (T-060-02-01)', () => {
       const { host } = render(profile, '/')
       const avatar = avatarOf(host)
       expect(avatar.hasAttribute('aria-haspopup')).toBe(false)
-      expect(avatar.getAttribute('aria-label')).toBe('Account menu')
+      expect(avatar.getAttribute('aria-label')).toBe('Account menu: Ada Lovelace')
+      expect(avatar.querySelector('span')?.getAttribute('aria-hidden')).toBe('true')
+      expect(avatar.textContent).toBe('A')
       expect(avatar.getAttribute('aria-expanded')).toBe('false')
       expect(avatar.hasAttribute('aria-controls')).toBe(false)
       await openMenu(host)
@@ -435,6 +502,14 @@ describe('Account menu (T-060-02-01)', () => {
       expect(panelOf(b.host)).toBeNull()
       expect(document.activeElement).toBe(document.body)
     })
+  })
+
+  it('a re-render with the same pathname does not close the open panel (F-4)', async () => {
+    setup()
+    const r = render(profile, '/')
+    await openMenu(r.host)
+    r.rerender({ ...profile }, '/')
+    expect(panelOf(r.host)).not.toBeNull()
   })
 
   describe('Admin link (AC-060-2.3, EC-060-2.2)', () => {
@@ -643,7 +718,9 @@ describe('Account menu (T-060-02-01)', () => {
       stubMe({ userId: 'u1', role: 'superadmin' })
       await i18n.changeLanguage(lng)
       const { host } = render(profile, '/')
-      expect(avatarOf(host).getAttribute('aria-label')).toBe(label)
+      expect(avatarOf(host).getAttribute('aria-label')).toBe(`${label}: Ada Lovelace`)
+      expect(avatarOf(host).querySelector('span')?.getAttribute('aria-hidden')).toBe('true')
+      expect(avatarOf(host).textContent).toBe('A')
       await openMenu(host)
       expect(panelOf(host)!.getAttribute('aria-label')).toBe(label)
       expect(host.querySelector('.tb-dropdown a[href="/account/plan"]')?.textContent).toBe(plan)

@@ -108,7 +108,11 @@ function AccountMenu({ profile, pathname, onNavigate, onThemeChange, onSignOut }
   }, [open])
 
   // A route change (Back/Forward) closes the panel; focus is rescued only when it was inside.
+  // Acts only on a real change: on mount (and StrictMode's replay) it must not close a panel opened by an early click.
+  const lastPath = useRef(pathname)
   useEffect(() => {
+    if (lastPath.current === pathname) return
+    lastPath.current = pathname
     if (wrapRef.current?.contains(document.activeElement)) avatarRef.current?.focus({ preventScroll: true })
     setOpen(false)
   }, [pathname])
@@ -129,8 +133,8 @@ function AccountMenu({ profile, pathname, onNavigate, onThemeChange, onSignOut }
 
   return (
     <div ref={wrapRef} className="tb-avatar-wrap" onBlur={onBlur}>
-      <button ref={avatarRef} type="button" className="tb-avatar" aria-label={i18n.t('topbar.menu.ariaLabel')} aria-expanded={open} aria-controls={open ? MENU_ID : undefined} onClick={toggle}>
-        {name.charAt(0)}
+      <button ref={avatarRef} type="button" className="tb-avatar" aria-label={`${i18n.t('topbar.menu.ariaLabel')}: ${name}`} aria-expanded={open} aria-controls={open ? MENU_ID : undefined} onClick={toggle}>
+        <span aria-hidden="true">{name.charAt(0)}</span>
       </button>
       {open && (
         <>
@@ -146,7 +150,7 @@ function AccountMenu({ profile, pathname, onNavigate, onThemeChange, onSignOut }
               <span id="tb-theme-label" className="tb-theme-label">{i18n.t('profile.theme.label')}</span>
               <div className="tb-theme-options">
                 {THEMES.map((t) => (
-                  <button key={t} type="button" className="tb-theme-option" aria-pressed={profile.theme === t} onClick={() => onThemeChange(t)}>{i18n.t(`profile.theme.${t}`)}</button>
+                  <button key={t} type="button" className="tb-theme-option" aria-pressed={profile.theme === t} onClick={(e) => { e.currentTarget.focus(); onThemeChange(t) }}>{i18n.t(`profile.theme.${t}`)}</button>
                 ))}
               </div>
             </div>

@@ -143,10 +143,10 @@ export default function App() {
   const handleThemeChange = (theme: 'system' | 'light' | 'dark') => {
     // Single source of truth for theme across TopBar + ProfilePage. The PATCH itself is owned by the
     // component that initiated it (ProfilePage.changeTheme or — in this task's scope — nothing else,
-    // because TopBar's select is wired to the same onThemeChange but its own PATCH lives in D-4).
+    // because TopBar's theme buttons are wired to the same onThemeChange but its own PATCH lives in D-4).
     setSession((s) => (s ? { ...s, theme } : s))
     if (!session) return   // guests have no mirror to update — nothing else for them here.
-    // T-015-02 (D-1): TopBar's select fires only onThemeChange — App owns the resolved attribute switch + persistence so both surfaces work in place.
+    // T-015-02 (D-1): TopBar's theme buttons fire only onThemeChange — App owns the resolved attribute switch + persistence so both surfaces work in place.
     document.documentElement.setAttribute('data-theme', resolveTheme(theme, window.matchMedia('(prefers-color-scheme: dark)').matches))   // jsdom tests install a stub (matchMediaStub.ts)
     writeSession({ ...session, theme })   // T-015-02 (AC-015-1): keep the bootstrap's localStorage mirror fresh for TopBar-initiated changes.
   }
