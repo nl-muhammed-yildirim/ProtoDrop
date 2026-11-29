@@ -183,3 +183,174 @@ describe('CollectionDashboardPage (US-027-01)', () => {
     } finally { cleanup() }
   })
 })
+
+type Patch = { url: string; body: string }
+
+/** Method-aware stub: GET pages are served in order (the last repeats); PATCH is recorded and answered by `patchHandler`. */
+function stubApi(gets: (() => Response)[], patchHandler: (n: number) => Promise<Response> | Response): { patches: Patch[]; getCount: () => number } {
+  const patches: Patch[] = []
+  let getCount = 0
+  vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    if (init?.method === 'PATCH') {
+      patches.push({ url: String(input), body: String(init.body) })
+      return patchHandler(patches.length)
+    }
+    getCount++
+    const h = gets.length > 1 ? gets.shift()! : gets[0]
+    return h()
+  })
+  return { patches, getCount: () => getCount }
+}
+
+const ok = (status: string) => () => new Response(JSON.stringify({ id: 'e1', status }), { status: 200 })
+
+function btn(host: HTMLElement, label: RegExp): HTMLButtonElement {
+  const found = Array.from(host.querySelectorAll('button')).find((b) => label.test(b.getAttribute('aria-label') ?? b.textContent ?? ''))
+  if (!found) throw new Error(`no button ${label}`)
+  return found as HTMLButtonElement
+}
+
+function chip(host: HTMLElement): HTMLElement { return host.querySelector('tbody tr .cd-chip') as HTMLElement }
+function actionTexts(host: HTMLElement): string[] { return Array.from(host.querySelectorAll('tbody tr .cd-action')).map((b) => b.textContent ?? '') }
+
+describe('CollectionDashboardPage row actions (US-027-03)', () => {
+  it('AC-027-4: Decline sends PATCH without a dialog, turns the chip amber and announces', async () => {
+    const { patches } = stubApi([() => page([item(1)])], ok('declined'))
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      expect(actionTexts(host)).toEqual(['Accept', 'Decline', 'Mark done'])
+      await act(async () => { btn(host, /Decline the submission from Sender 1/).click() })
+      await flush()
+      expect(host.querySelector('[role="dialog"]')).toBeNull()
+      expect(patches).toHaveLength(1)
+      expect(patches[0].body).toBe('{"status":"declined"}')
+      expect(patches[0].url).toContain('/entries/e1')
+      expect(chip(host).textContent).toBe('Declined')
+      expect(chip(host).className).toContain('cd-chip-amber')
+      expect(host.querySelector('.cd-loading')?.textContent).toBe('Status changed to Declined.')
+      expect(actionTexts(host)).toEqual(['Accept', 'Mark done'])
+    } finally { cleanup() }
+  })
+
+  it('Accept shows a blue Accepted chip and no longer offers Accept', async () => {
+    stubApi([() => page([item(1)])], ok('accepted'))
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      await act(async () => { btn(host, /Accept the submission from/).click() })
+      await flush()
+      expect(chip(host).textContent).toBe('Accepted')
+      expect(chip(host).className).toContain('cd-chip-blue')
+      expect(actionTexts(host)).toEqual(['Decline', 'Mark done'])
+    } finally { cleanup() }
+  })
+
+  it('EC-027-3: a declined row offers Accept and re-accepting works', async () => {
+    stubApi([() => page([item(1, { status: 'declined' })])], ok('accepted'))
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      expect(actionTexts(host)).toEqual(['Accept', 'Mark done'])
+      await act(async () => { btn(host, /Accept the submission from/).click() })
+      await flush()
+      expect(chip(host).textContent).toBe('Accepted')
+    } finally { cleanup() }
+  })
+
+  it('AC story 2: Mark done asks first, Confirm sends done, row loses actions and the heading takes focus', async () => {
+    const { patches } = stubApi([() => page([item(1)])], ok('done'))
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      await act(async () => { btn(host, /Mark the submission from Sender 1 as done/).click() })
+      const dialog = host.querySelector('[role="dialog"]') as HTMLElement
+      expect(dialog).not.toBeNull()
+      expect(dialog.textContent).toContain('Mark as done?')
+      expect(dialog.textContent).toContain('The contributor will be notified.')
+      expect(patches).toHaveLength(0)
+
+      const confirm = Array.from(dialog.querySelectorAll('button')).find((b) => b.textContent === 'Mark done') as HTMLButtonElement
+      await act(async () => { confirm.click() })
+      await flush()
+      expect(patches).toHaveLength(1)
+      expect(patches[0].body).toBe('{"status":"done"}')
+      expect(host.querySelector('[role="dialog"]')).toBeNull()
+      expect(chip(host).textContent).toBe('Done')
+      expect(chip(host).className).toContain('cd-chip-green')
+      expect(host.querySelectorAll('tbody tr .cd-action')).toHaveLength(0)
+      expect(document.activeElement).toBe(host.querySelector('h1.cd-heading'))
+    } finally { cleanup() }
+  })
+
+  it('Cancel, Escape and a backdrop click each close the dialog without a PATCH', async () => {
+    const { patches } = stubApi([() => page([item(1)])], ok('done'))
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      const open = async () => { await act(async () => { btn(host, /as done/).click() }) }
+
+      await open()
+      await act(async () => { (Array.from(host.querySelectorAll('[role="dialog"] button')).find((b) => b.textContent === 'Cancel') as HTMLButtonElement).click() })
+      expect(host.querySelector('[role="dialog"]')).toBeNull()
+
+      await open()
+      await act(async () => { host.querySelector('[role="dialog"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
+      expect(host.querySelector('[role="dialog"]')).toBeNull()
+
+      await open()
+      await act(async () => { (host.querySelector('.pf-modal-backdrop') as HTMLElement).click() })
+      expect(host.querySelector('[role="dialog"]')).toBeNull()
+
+      expect(patches).toHaveLength(0)
+      expect(chip(host).textContent).toBe('Received')
+    } finally { cleanup() }
+  })
+
+  it('a failed Done keeps the dialog open with an alert', async () => {
+    stubApi([() => page([item(1)])], () => new Response('{}', { status: 500 }))
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      await act(async () => { btn(host, /as done/).click() })
+      const confirm = Array.from(host.querySelectorAll('[role="dialog"] button')).find((b) => b.textContent === 'Mark done') as HTMLButtonElement
+      await act(async () => { confirm.click() })
+      await flush()
+      const dialog = host.querySelector('[role="dialog"]') as HTMLElement
+      expect(dialog).not.toBeNull()
+      expect(dialog.querySelector('[role="alert"]')?.textContent).toContain('change the status')
+      expect(chip(host).textContent).toBe('Received')
+    } finally { cleanup() }
+  })
+
+  it('a rejected Accept shows an alert and refetches the page, so the chip shows the server truth', async () => {
+    const { getCount } = stubApi([() => page([item(1)]), () => page([item(1, { status: 'done' })])], () => new Response('{}', { status: 400 }))
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      await act(async () => { btn(host, /Accept the submission from/).click() })
+      await flush()
+      expect(getCount()).toBe(2)
+      expect(Array.from(host.querySelectorAll('[role="alert"]')).some((a) => a.textContent?.includes('change the status'))).toBe(true)
+      expect(chip(host).textContent).toBe('Done')
+    } finally { cleanup() }
+  })
+
+  it('disables the row buttons while a PATCH is pending', async () => {
+    let release: (r: Response) => void = () => {}
+    const pending = new Promise<Response>((resolve) => { release = resolve })
+    stubApi([() => page([item(1)])], () => pending)
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      await act(async () => { btn(host, /Decline the submission from/).click() })
+      const buttons = Array.from(host.querySelectorAll('tbody tr .cd-action')) as HTMLButtonElement[]
+      expect(buttons.every((b) => b.disabled)).toBe(true)
+      expect(host.querySelector('tbody tr')?.getAttribute('aria-busy')).toBe('true')
+      await act(async () => { release(new Response(JSON.stringify({ id: 'e1', status: 'declined' }), { status: 200 })) })
+      await flush()
+      expect(host.querySelector('tbody tr')?.getAttribute('aria-busy')).toBe('false')
+      expect((host.querySelector('tbody tr .cd-action') as HTMLButtonElement).disabled).toBe(false)
+    } finally { cleanup() }
+  })
+})

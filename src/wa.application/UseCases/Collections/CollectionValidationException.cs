@@ -7,7 +7,7 @@ public sealed class CollectionValidationException : Exception
 {
     private CollectionValidationException(string field, string message) : base(message) => Field = field;
 
-    /// <summary>The request field that failed: <c>title</c>, <c>description</c>, <c>dueAt</c>, <c>files</c>, <c>senderName</c> or <c>senderEmail</c>.</summary>
+    /// <summary>The request field that failed: <c>title</c>, <c>description</c>, <c>dueAt</c>, <c>files</c>, <c>senderName</c>, <c>senderEmail</c> or <c>status</c>.</summary>
     public string Field { get; }
 
     /// <summary>The title is empty after normalization.</summary>
@@ -49,4 +49,12 @@ public sealed class CollectionValidationException : Exception
     /// <summary>The contributor email is not a valid address (EC-026-5).</summary>
     /// <returns>A new exception for the <c>senderEmail</c> field.</returns>
     public static CollectionValidationException ForSenderEmailInvalid() => new("senderEmail", "Enter a valid email address.");
+
+    /// <summary>The requested entry status is not accepted, declined or done (US-027-03).</summary>
+    /// <returns>A new exception for the <c>status</c> field.</returns>
+    public static CollectionValidationException ForEntryStatusInvalid() => new("status", "Status must be accepted, declined or done.");
+
+    /// <summary>The entry is already done and its status can no longer change (EC-027-3).</summary>
+    /// <returns>A new exception for the <c>status</c> field.</returns>
+    public static CollectionValidationException ForEntryDone() => new("status", "This submission is done; its status can no longer change.");
 }

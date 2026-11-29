@@ -56,6 +56,7 @@ public class EmailAudienceClassificationTests
         [EventType.BillingEmailRequested] = Billing,
         [EventType.CollectionCreated] = None,
         [EventType.CollectionEntryCreated] = None, // US-026-01: the collector email ships with T-046 (F-COL-005)
+        [EventType.CollectionEntryStatusChanged] = None, // US-027-03: accepted/declined/done emails ship with T-046 (F-COL-005)
     };
 
     [Fact]

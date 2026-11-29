@@ -66,3 +66,40 @@ export function entryStatusChip(status: string): { text: string; tone: ChipTone 
     default: return { text: status, tone: 'gray' }
   }
 }
+
+/** US-027-03 (F-COL-003): the three owner actions; `received` is never an owner action. */
+export type EntryAction = 'accepted' | 'declined' | 'done'
+
+/** Which row actions apply to a status: Done is terminal (no actions); an unknown status offers none. */
+export function entryActions(status: string): EntryAction[] {
+  switch (status) {
+    case 'received': return ['accepted', 'declined', 'done']
+    case 'accepted': return ['declined', 'done']
+    case 'declined': return ['accepted', 'done']
+    default: return []
+  }
+}
+
+/** TA-4.2 #31 URL. */
+export function entryStatusUrl(id: string, entryId: string): string {
+  return `${API_BASE}/collections/${id}/entries/${entryId}`
+}
+
+export type SetStatusOutcome = { kind: 'ok'; status: EntryStatus } | { kind: 'error' }
+
+/** PATCH the entry status. The server is authoritative: any non-200 or a network failure is an error (the caller resyncs). */
+export async function setEntryStatus(id: string, entryId: string, action: EntryAction): Promise<SetStatusOutcome> {
+  try {
+    const res = await fetch(entryStatusUrl(id, entryId), {
+      method: 'PATCH',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json', traceparent: getTraceParent() },
+      body: JSON.stringify({ status: action }),
+    })
+    if (res.status !== 200) return { kind: 'error' }
+    const dto = (await res.json()) as { status: EntryStatus }
+    return { kind: 'ok', status: dto.status }
+  } catch {
+    return { kind: 'error' }
+  }
+}

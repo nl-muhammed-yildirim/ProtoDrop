@@ -64,6 +64,8 @@ public static class TelemetryEvents
     public const string CollectionCreated = "collection_created";
     /// <summary>Event <c>collection_submitted</c> (US-026-01, F-COL-002): a contributor's files were stored as a collection entry; server-emitted with sizeBytes, durationMs and retries.</summary>
     public const string CollectionSubmitted = "collection_submitted";
+    /// <summary>Event <c>collection_status_changed</c> (US-027-03, F-COL-003): the owner changed a submission's status; server-only, carries no properties.</summary>
+    public const string CollectionStatusChanged = "collection_status_changed";
 
     // ---- Metrics (TA-10.2 line 818) — same pipeline, no separate metrics SDK ----
 
@@ -88,7 +90,7 @@ public static class TelemetryEvents
         DownloadStarted, DownloadCompleted, ZipGenerated, ZipFailed, EmailSent, EmailFailed, UserCreated, LoginSuccess,
         LoginFailed, AccountDeleted, PlanChanged, TranslationMissing, AdminAction, DlqCount,
         EmailTemplateFallback, TemplateRenderError, BrandingLogoMissing,
-        AdImpression, AdError, CollectionCreated, CollectionSubmitted
+        AdImpression, AdError, CollectionCreated, CollectionSubmitted, CollectionStatusChanged
     ];
 
     private static readonly string[] Metrics =
@@ -96,7 +98,7 @@ public static class TelemetryEvents
         UploadSuccessRate, LinkToDownloadSeconds, ExpiryJobLagSeconds, EmailFailures1h, ActiveTransfers, StorageBytesActive, ApiRequestsByStatus
     ];
 
-    /// <summary>Every closed-set name — events then metrics (35 total). Used by the T-056-04 exit-check test to assert a 1:1 map against the TA-10.2 literals.</summary>
+    /// <summary>Every closed-set name — events then metrics (36 total). Used by the T-056-04 exit-check test to assert a 1:1 map against the TA-10.2 literals.</summary>
     /// <returns>All event names followed by all metric names, as a new array.</returns>
     public static IReadOnlyList<string> AllNames() => Events.Concat(Metrics).ToArray();
 

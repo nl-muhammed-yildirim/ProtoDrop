@@ -85,5 +85,8 @@ public class ListEntriesHandlerTests
             Limit = limit;
             return Task.FromResult(Result);
         }
+
+        public Task<EntryStatusChange?> SetStatusAsync(Guid ownerId, Guid collectionId, Guid entryId, byte to, DateTime nowUtc, CancellationToken ct) =>
+            throw new NotSupportedException();
     }
 }
