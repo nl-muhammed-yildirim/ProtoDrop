@@ -127,7 +127,7 @@ export default function CollectionDashboardPage({ collectionId }: { collectionId
       ) : (
         <>
           <div className="cd-table-wrap">
-            <table className="cd-table" aria-label={i18n.t('collect.dashboard.tableLabel')}>
+            <table className="cd-table" aria-label={i18n.t('collect.dashboard.tableLabel')} aria-busy={loading}>
               <thead>
                 <tr>
                   <th scope="col">{i18n.t('collect.dashboard.colPerson')}</th>
@@ -155,6 +155,7 @@ export default function CollectionDashboardPage({ collectionId }: { collectionId
               </tbody>
             </table>
           </div>
+          <p className="cd-loading" role="status">{loading ? i18n.t('collect.dashboard.loading') : ''}</p>
           {pageError && <p className="cd-error" role="alert">{i18n.t('collect.dashboard.loadFailed')}</p>}
           <div className="cd-pager">
             <button type="button" className="cd-prev" disabled={pageIndex === 0 || loading} onClick={() => { void goToPage(pageIndex - 1) }}>

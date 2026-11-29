@@ -2187,7 +2187,15 @@ html[data-theme='dark'] .tb-dropdown {
 }
 
 .cd-table-wrap {
-  overflow-x: auto;
+  /* The wrapper is the scroll container, so a bounded height lets the sticky thead stick while the table scrolls inside it; the page itself never scrolls sideways. */
+  max-height: 70vh;
+  overflow: auto;
+}
+
+.cd-loading {
+  margin: 8px 0 0;
+  font-size: var(--fs-small);
+  color: var(--fg-muted);
 }
 
 .cd-table {

@@ -139,6 +139,30 @@ describe('CollectionDashboardPage (US-027-01)', () => {
     } finally { cleanup() }
   })
 
+  it('announces a page load through a polite status region and aria-busy', async () => {
+    let release: (r: Response) => void = () => {}
+    const pending = new Promise<Response>((resolve) => { release = resolve })
+    const calls: number[] = []
+    vi.stubGlobal('fetch', async (): Promise<Response> => {
+      calls.push(1)
+      return calls.length === 1 ? page([item(1)], { total: 2, nextCursor: 'CUR1' }) : pending
+    })
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      const status = host.querySelector('.cd-loading') as HTMLElement
+      expect(status.getAttribute('role')).toBe('status')
+      expect(status.textContent).toBe('')
+      await act(async () => { (host.querySelector('.cd-next') as HTMLButtonElement).click() })
+      expect(status.textContent).toBe('Loading submissions…')
+      expect(host.querySelector('table')?.getAttribute('aria-busy')).toBe('true')
+      await act(async () => { release(page([item(2)], { total: 2 })) })
+      await flush()
+      expect(status.textContent).toBe('')
+      expect(host.querySelector('table')?.getAttribute('aria-busy')).toBe('false')
+    } finally { cleanup() }
+  })
+
   it('404 shows the not-found screen', async () => {
     stubFetch([() => new Response('{}', { status: 404 })])
     const { host, cleanup } = render()
