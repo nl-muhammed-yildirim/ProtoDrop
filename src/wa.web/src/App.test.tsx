@@ -3,7 +3,7 @@ import { createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { beforeAll, beforeEach, afterEach, describe, expect, it } from 'vitest'
+import { beforeAll, beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
 
 import App from './App'
 import { writeSession, clearSession, readSession } from './core/auth/session'
@@ -60,12 +60,6 @@ beforeEach(() => {
 // T-015-02: data-theme lives on the shared jsdom documentElement — start each test clean (jsdom's initial state)
 // and leave it clean so other files' tests don't inherit a leftover value.
 beforeEach(() => { document.documentElement.removeAttribute('data-theme') })
-
-function setNativeSelectValue(el: HTMLSelectElement, value: string): void {
-  const proto = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value')
-  ;(proto?.set as ((v: string) => void) | undefined)?.call(el, value)
-  el.dispatchEvent(new Event('change', { bubbles: true }))
-}
 
 afterEach(() => { document.documentElement.removeAttribute('data-theme') })
 
@@ -175,17 +169,37 @@ describe('App live OS theme tracking (T-015-02, FR-015-4 / AC-015-3)', () => {
   })
 
   it("TopBar-initiated theme change persists to the session mirror so the next paint's bootstrap reads it (AC-015-1 client half)", async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('offline'))))   // opening the menu starts the lazy role lookup; keep it off the network.
     writeSession({ userId: 'u1', email: 'a@b.c', displayName: 'Ada Lovelace', theme: 'system', planCode: 'free' })
     const { host, cleanup } = renderClientApp()
 
     const avatar = host.querySelector('.tb-avatar') as HTMLButtonElement
-    act(() => { avatar.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
-    const select = host.querySelector('.tb-theme-select') as HTMLSelectElement
+    await act(async () => { avatar.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
+    const dark = Array.from(host.querySelectorAll('.tb-theme-option')).find((b) => b.textContent === 'Dark') as HTMLButtonElement
     await act(async () => {
-      setNativeSelectValue(select, 'dark')   // TopBar's select fires only onThemeChange — App persists the mirror.
+      dark.dispatchEvent(new MouseEvent('click', { bubbles: true }))   // the toggle fires only onThemeChange — App persists the mirror.
     })
 
     expect(readSession()?.theme).toBe('dark')   // index.html's pre-paint bootstrap will resolve dark before first paint next load (AC-015-1).
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark')
     cleanup()
+    vi.unstubAllGlobals()
+  })
+
+  it('account menu: Plan and billing navigates in-app to /account/plan and closes the panel (T-060-02-01, AC-060-2.1)', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('offline'))))
+    writeSession({ userId: 'u1', email: 'a@b.c', displayName: 'Ada Lovelace', theme: 'system', planCode: 'free' })
+    const { host, cleanup } = renderClientApp()
+
+    await act(async () => { (host.querySelector('.tb-avatar') as HTMLButtonElement).dispatchEvent(new MouseEvent('click', { bubbles: true })) })
+    const plan = host.querySelector('.tb-dropdown a[href="/account/plan"]') as HTMLAnchorElement
+    expect(plan.textContent).toBe('Plan and billing')
+    await act(async () => { plan.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 })) })
+
+    expect(window.location.pathname).toBe('/account/plan')
+    expect(host.querySelector('.tb-dropdown')).toBeNull()
+    cleanup()
+    window.history.pushState('', '', '/')
+    vi.unstubAllGlobals()
   })
 })

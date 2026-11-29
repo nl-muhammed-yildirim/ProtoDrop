@@ -42,8 +42,16 @@ describe('T-017-03 phone touch-target CSS contract', () => {
     expect(r).toContain('height: 44px')
   })
 
-  it.each(['.tb-signin', '.tb-dropdown-row', '.ls-copy-btn', '.mf-retry'])('%s has min-height 44px', (sel) => {
+  it.each(['.tb-signin', '.tb-dropdown-row', '.tb-theme-option', '.ls-copy-btn', '.mf-retry'])('%s has min-height 44px', (sel) => {
     expect(decls(block, sel)).toContain('min-height: 44px')
+  })
+
+  it('account panel stays inside the viewport and scrolls when short (T-060-02-01, D-5)', () => {
+    const base = css.slice(0, css.indexOf('T-017-03 (FR-017-4/5'))
+    const r = decls(base, '.tb-dropdown')
+    expect(r).toContain('max-width: min(320px, calc(100vw - 32px))')
+    expect(r).toContain('max-height: calc(100dvh - 80px)')
+    expect(r).toContain('overflow-y: auto')
   })
 
   it('password toggle is at least 44x44', () => {
@@ -52,7 +60,7 @@ describe('T-017-03 phone touch-target CSS contract', () => {
     expect(r).toContain('min-height: 44px')
   })
 
-  it.each(['.tb-theme-select', '.ls-sender-input', '.ls-password-input', '.au-input', '.pf-input', '.pf-theme-select'])(
+  it.each(['.ls-sender-input', '.ls-password-input', '.au-input', '.pf-input', '.pf-theme-select'])(
     '%s is 44px tall with 16px font (no iOS focus zoom)',
     (sel) => {
       const r = decls(block, sel)
