@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, createElement } from 'react'
+import { StrictMode, act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -613,15 +613,42 @@ describe('LinkScreen', () => {
 
       expect(vi.getTimerCount()).toBe(before)
 
-      // And a live "Copied" timer is cleared by the unmount.
-      const host2 = renderClient(createElement(LinkScreen, { linkId: 'Ab3dEf5g', transferId: '1' }))
-      await reachSent(host2)
-      Object.defineProperty(navigator, 'clipboard', { value: { writeText: vi.fn().mockResolvedValue(undefined) }, writable: true })
-      const base = vi.getTimerCount()
-      await act(async () => { (host2.querySelector('.ls-copy-btn') as HTMLButtonElement).click() })
-      expect(vi.getTimerCount()).toBeGreaterThan(base)
       host.remove()
-      host2.remove()
+    })
+
+    it('unmounting while "Copied" is showing clears its live timer', async () => {
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: vi.fn().mockResolvedValue(undefined) }, writable: true })
+      stubSendFetch(201)
+
+      const host = document.createElement('div')
+      document.body.appendChild(host)
+      const root = createRoot(host)
+      act(() => { root.render(createElement(LinkScreen, { linkId: 'Ab3dEf5g', transferId: '1' })) })
+      await reachSent(host)
+      const base = vi.getTimerCount()
+      await act(async () => { (host.querySelector('.ls-copy-btn') as HTMLButtonElement).click() })
+      expect((host.querySelector('.ls-copy-btn') as HTMLButtonElement).textContent).toBe('Copied ✓')
+      expect(vi.getTimerCount()).toBeGreaterThan(base)
+
+      act(() => { root.unmount() })
+
+      expect(vi.getTimerCount()).toBe(base)
+      host.remove()
+    })
+
+    it('under React.StrictMode (mount, unmount, mount) a copy still shows "Copied ✓"', async () => {
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: vi.fn().mockResolvedValue(undefined) }, writable: true })
+      stubSendFetch(201)
+
+      const host = renderClient(createElement(StrictMode, null, createElement(LinkScreen, { linkId: 'Ab3dEf5g', transferId: '1' })))
+      await reachSent(host)
+      const copyBtn = host.querySelector('.ls-copy-btn') as HTMLButtonElement
+      await act(async () => { copyBtn.click() })
+
+      expect(copyBtn.textContent).toBe('Copied ✓')
+      act(() => { vi.advanceTimersByTime(2000) })
+      expect(copyBtn.textContent).toBe('Copy')
+      host.remove()
     })
 
     // ---- Double activation while the send is pending ----
