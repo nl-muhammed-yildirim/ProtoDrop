@@ -80,8 +80,7 @@ public sealed class GetPublicTransferHandler(
         var gated = transfer.PasswordHash is not null;
         var passwordRequired = gated && (_tokens.Verify(request.Token, request.LinkId) == false);
 
-        // Active — full metadata payload; no SAS minted at page view, no download consumed.
-        var limits = await _limits.Resolve(ILimitsProvider.GuestPlanCode, cancellationToken); // no auth on this endpoint → guest/free plan (TA-3.4: never a literal).
+        // The sender heading (name + org branding) is shown on both the password card and the full page.
         var branding = await SenderBranding.ResolveAsync(_branding, _features, transfer.OwnerAppUserId, cancellationToken);
         string? logoUrl = null;
         if (branding.HasLogo && transfer.OwnerAppUserId is { } ownerId)
@@ -92,6 +91,20 @@ public sealed class GetPublicTransferHandler(
                 _telemetry.LogEvent(TelemetryEvents.BrandingLogoMissing); // EC-021-2: graceful fallback to the name-only header
         }
 
+        // FR-003-6 gate view: the sender heading only. Single enforcement point — the endpoint just maps this result.
+        if (passwordRequired)
+        {
+            return new GetPublicTransferResult(
+                PublicTransferState.Active,
+                From: transfer.SenderName,
+                Files: [],
+                PasswordRequired: true,
+                OrgName: branding.OrgName,
+                OrgLogoUrl: logoUrl);
+        }
+
+        // Full view — no file SAS minted at page view, no download consumed.
+        var limits = await _limits.Resolve(ILimitsProvider.GuestPlanCode, cancellationToken); // no auth on this endpoint → guest/free plan (TA-3.4: never a literal).
         var adsEnabled = await RecipientAds.ResolveAsync(_flags, _users, _features, transfer.OwnerAppUserId, cancellationToken);
 
         return new GetPublicTransferResult(
@@ -102,7 +115,7 @@ public sealed class GetPublicTransferHandler(
             HasDownloadAll: transfer.FileCount >= 2 && transfer.TotalBytes <= limits.MaxZipSize,
             // T-007-01: -1 sentinel means infinite cap for THIS transfer (FR-003-5 hides the line).
             DownloadsLeft: transfer.MaxDownloads < 0 ? null : transfer.MaxDownloads - transfer.DownloadsCount,
-            PasswordRequired: passwordRequired,
+            PasswordRequired: false,
             OrgName: branding.OrgName,
             OrgLogoUrl: logoUrl,
             ScheduledSendAtUtc: transfer.Status == wa.domain.TransferStatus.Scheduled ? transfer.ScheduledSendAtUtc : null,

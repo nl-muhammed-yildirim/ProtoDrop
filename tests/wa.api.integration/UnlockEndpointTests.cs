@@ -96,7 +96,7 @@ public class UnlockEndpointTests : IAsyncLifetime
         Assert.InRange(expSeconds, nowSeconds + 7 * 86400 - 30, nowSeconds + 7 * 86400 + 30); // exactly now+7d (TA-9.1) within clock skew
         Assert.False(string.IsNullOrEmpty(claims.GetProperty("jti").GetString())); // jti present — replay-of-extracted-token is auditable
 
-        // Endpoint 4 with ?t= → passwordRequired flips to false; the full file list is still returned (orchestrator ruling: gated pages keep the payload).
+        // Endpoint 4 with ?t= → passwordRequired false and the full view (FR-003-6).
         using var getResponse = await _client.GetAsync("/api/v1/public/transfers/a2b3c4d5?t=" + token);
         Assert.Equal(HttpStatusCode.OK, getResponse.StatusCode);
         using var getDoc = JsonDocument.Parse(await getResponse.Content.ReadAsByteArrayAsync());
@@ -104,7 +104,7 @@ public class UnlockEndpointTests : IAsyncLifetime
 
         var filesEl = getDoc.RootElement.GetProperty("files");
         Assert.Equal(1, filesEl.GetArrayLength());
-        Assert.Equal("first.txt", filesEl[0].GetProperty("name").GetString()); // file list still visible — the M0 gate is client-side
+        Assert.Equal("first.txt", filesEl[0].GetProperty("name").GetString()); // full view after unlock
     }
 
     [Fact]
@@ -316,9 +316,106 @@ public class UnlockEndpointTests : IAsyncLifetime
         Assert.True(doc.RootElement.GetProperty("passwordRequired").GetBoolean()); // sub mismatch → behaves like absent (TA-9.6)
     }
 
+    // ---- FR-003-6 / AC-003-2: gate view until unlocked, full view after ----
+
+    private const string GateNote = "gate-note-7f3a";
+
+    private const string GateBody =
+        "{\"from\":\"Alice\",\"note\":null,\"files\":[],\"hasDownloadAll\":false,\"downloadsLeft\":null,\"passwordRequired\":true,"
+        + "\"orgName\":null,\"orgLogoUrl\":null,\"scheduledSendAt\":null,\"adsEnabled\":false}";
+
+    private static string FullBody(Guid first, Guid second) =>
+        "{\"from\":\"Alice\",\"note\":\"" + GateNote + "\",\"files\":["
+        + "{\"fileId\":\"" + first.ToString("n") + "\",\"name\":\"first-gate.txt\",\"sizeBytes\":734003},"
+        + "{\"fileId\":\"" + second.ToString("n") + "\",\"name\":\"second-gate.txt\",\"sizeBytes\":421117}],"
+        + "\"hasDownloadAll\":true,\"downloadsLeft\":3,\"passwordRequired\":false,"
+        + "\"orgName\":null,\"orgLogoUrl\":null,\"scheduledSendAt\":null,\"adsEnabled\":false}";
+
+    private async Task<(Guid First, Guid Second)> SeedGateAsync(string linkId, string? password, int status = 1)
+    {
+        var transferId = await SeedTransferAsync(status, linkId, maxDownloads: 5, downloadsCount: 2, password: password, note: GateNote);
+        var first = Guid.NewGuid();
+        var second = Guid.NewGuid();
+        await SeedFileItemsAsync(transferId, [(first, "first-gate.txt", 734003L), (second, "second-gate.txt", 421117L)]);
+        return (first, second);
+    }
+
+    [Theory]
+    [InlineData("none")]
+    [InlineData("garbage")]
+    [InlineData("otherLink")]
+    [InlineData("expired")]
+    public async Task GatedTransfer_NotUnlocked_ReturnsGateViewBody(string kind)
+    {
+        const string linkId = "g4t5e6a1";
+        var (first, second) = await SeedGateAsync(linkId, "right-pass");
+        var query = kind switch
+        {
+            "none" => "",
+            "garbage" => "?t=garbage.token.here",
+            "otherLink" => "?t=" + _factory.Services.GetRequiredService<IUnlockTokenMinter>().Mint("b1c2d3e4"),
+            _ => "?t=" + new UnlockTokenService(Encoding.UTF8.GetBytes(TestSecret), () => DateTimeOffset.UtcNow.AddDays(-8)).Mint(linkId)
+        };
+
+        using var response = await _client.GetAsync($"/api/v1/public/transfers/{linkId}{query}");
+        var body = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(GateBody, body);
+        string[] fullViewValues =
+        [
+            "first-gate.txt", "second-gate.txt", "734003", "421117", "1155120", GateNote,
+            first.ToString("n"), second.ToString("n"), first.ToString("D"), second.ToString("D")
+        ];
+        Assert.All(fullViewValues, value => Assert.DoesNotContain(value, body, StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task GatedTransfer_ValidToken_ReturnsFullViewBody()
+    {
+        const string linkId = "g4t5e6a2";
+        var (first, second) = await SeedGateAsync(linkId, "right-pass");
+        var token = _factory.Services.GetRequiredService<IUnlockTokenMinter>().Mint(linkId);
+
+        Assert.Equal(FullBody(first, second), await _client.GetStringAsync($"/api/v1/public/transfers/{linkId}?t={token}"));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("?t=garbage.token.here")]
+    public async Task UngatedTransfer_ReturnsFullViewBody(string query)
+    {
+        const string linkId = "g4t5e6a3";
+        var (first, second) = await SeedGateAsync(linkId, password: null);
+
+        Assert.Equal(FullBody(first, second), await _client.GetStringAsync($"/api/v1/public/transfers/{linkId}{query}"));
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    public async Task TerminalTransfer_GatedAndUngated_SameStatusAndBody(int status)
+    {
+        await SeedGateAsync("g4t5e6a4", "right-pass", status);
+        await SeedGateAsync("g4t5e6a5", password: null, status);
+
+        async Task<(HttpStatusCode Status, string Body)> GetAsync(string linkId)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/v1/public/transfers/{linkId}");
+            request.Headers.Add("traceparent", "00-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbccccddeeff01-01"); // same correlationId on both bodies
+            using var response = await _client.SendAsync(request);
+            return (response.StatusCode, await response.Content.ReadAsStringAsync());
+        }
+
+        var gated = await GetAsync("g4t5e6a4");
+        Assert.Equal(status == 4 ? HttpStatusCode.NotFound : HttpStatusCode.Gone, gated.Status);
+        Assert.Equal(await GetAsync("g4t5e6a5"), gated);
+    }
+
     // ---- Helpers (seeded directly via WaDbContext — same pattern as PublicTransferEndpointTests; D7: rows control columns precisely) ----
 
-    private async Task<Guid> SeedTransferAsync(int status, string linkId, string? senderEmail = null, int maxDownloads = 1, int downloadsCount = 0, long totalBytes = 0, string? password = null)
+    private async Task<Guid> SeedTransferAsync(int status, string linkId, string? senderEmail = null, int maxDownloads = 1, int downloadsCount = 0, long totalBytes = 0, string? password = null, string? note = null)
     {
         var id = Guid.NewGuid();
 
@@ -338,7 +435,7 @@ public class UnlockEndpointTests : IAsyncLifetime
             DownloadsCount = downloadsCount,
             SenderName = "Alice",
             SenderEmail = senderEmail,
-            Note = null,
+            Note = note,
             PasswordHash = passwordHash, // the PBKDF2-SHA256 hash stored at seed time (mirrors send endpoint T-002-06)
             TotalBytes = totalBytes,
             FileCount = 0,

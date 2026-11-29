@@ -29,7 +29,7 @@ internal static class PublicTransferEndpoints
                 {
                     from = result.From,
                     note = result.Note,
-                    files = result.Files!.Select(f => new { fileId = f.FileId.ToString("n"), name = f.Name, sizeBytes = f.SizeBytes }),
+                    files = (result.Files ?? []).Select(f => new { fileId = f.FileId.ToString("n"), name = f.Name, sizeBytes = f.SizeBytes }),
                     hasDownloadAll = result.HasDownloadAll,
                     downloadsLeft = result.DownloadsLeft,
                     passwordRequired = result.PasswordRequired,

@@ -30,11 +30,11 @@ public class GetPublicTransferHandlerTests
         _handler = CreateHandler(maxZipSize: 4294967296, maxDownloads: 100); // free-plan seeded values (TA-3.4: no literals in handler code — the stub is test data)
     }
 
-    private GetPublicTransferHandler CreateHandler(long maxZipSize, int maxDownloads) => new(
+    private GetPublicTransferHandler CreateHandler(long maxZipSize, int maxDownloads, IUnlockTokenMinter? tokens = null) => new(
         _store,
         NewLimits(maxZipSize, maxDownloads),
         new WaTelemetryReporter(_telemetryLogger, System.Text.Encoding.UTF8.GetBytes("unit-test-key")),
-        _minter,
+        tokens ?? _minter,
         _branding,
         new StubFeaturesProvider(),
         _blobs,
@@ -46,11 +46,11 @@ public class GetPublicTransferHandlerTests
     // ---- Active: full metadata payload (exit check 3 / FR-003-5) ----
 
     [Fact]
-    public async Task Handle_Active_FiniteCap_ReturnsFilesDownloadsLeftPasswordRequired()
+    public async Task Handle_Active_FiniteCap_ReturnsFullView()
     {
         var firstFile = new PublicFileItem(Guid.NewGuid(), "a.txt", 100);
         var secondFile = new PublicFileItem(Guid.NewGuid(), "b.txt", 200);
-        _store.SetupActive(files: [firstFile, secondFile], maxDownloads: 100, downloadsCount: 13, passwordHash: "hash");
+        _store.SetupActive(files: [firstFile, secondFile], maxDownloads: 100, downloadsCount: 13, passwordHash: null);
 
         var result = await _handler.Handle(new GetPublicTransferQuery("abcdefgh"), CancellationToken.None);
 
@@ -61,7 +61,7 @@ public class GetPublicTransferHandlerTests
         // FileCount=2 and TotalBytes=300 ≤ MaxZipSize → true — the test comment was wrong, but the logic is correct
         Assert.True(result.HasDownloadAll); // FileCount ≥ 2 AND TotalBytes ≤ MaxZipSize
         Assert.Equal(87, result.DownloadsLeft); // 100 - 13 — same MaxDownloads/DownloadsCount columns TA-7.2's flip uses
-        Assert.True(result.PasswordRequired);
+        Assert.False(result.PasswordRequired);
     }
 
     [Fact]
@@ -556,6 +556,96 @@ public class GetPublicTransferHandlerTests
 
         Assert.False(result.AdsEnabled);
         Assert.Equal(0, _flags.Calls);
+    }
+
+    // ---- FR-003-6 / AC-003-2: gate view until a valid unlock token is presented ----
+
+    private static readonly byte[] TokenKey = System.Text.Encoding.UTF8.GetBytes("unit-test-key");
+
+    private static UnlockTokenService Tokens(int dayOffset = 0) =>
+        new(TokenKey, () => new DateTimeOffset(2026, 1, 15, 0, 0, 0, TimeSpan.Zero).AddDays(dayOffset));
+
+    private static string? TokenFor(string kind) => kind switch
+    {
+        "none" => null,
+        "empty" => "",
+        "garbage" => "garbage.token.here",
+        "otherLink" => Tokens().Mint("bcdefghj"),
+        "expired" => Tokens(-8).Mint("abcdefgh"),
+        "valid" => Tokens().Mint("abcdefgh"),
+        _ => throw new ArgumentOutOfRangeException(nameof(kind))
+    };
+
+    [Theory]
+    [InlineData("none", 1)]
+    [InlineData("empty", 1)]
+    [InlineData("garbage", 1)]
+    [InlineData("otherLink", 1)]
+    [InlineData("expired", 1)]
+    [InlineData("none", 5)]
+    public async Task Handle_Gated_NotUnlocked_ReturnsGateViewOnly(string kind, int status)
+    {
+        _flags.Values[FeatureGates.Ads] = true;
+        _branding.Row = new SenderBrandingRow("pro", "Studio Nova", LogoPath);
+        _blobs.Exists = true;
+        _store.SetupStatus(status, files: [new PublicFileItem(Guid.NewGuid(), "a.txt", 100), new PublicFileItem(Guid.NewGuid(), "b.txt", 200)],
+            maxDownloads: 100, downloadsCount: 13, passwordHash: "hash", ownerAppUserId: BrandingOwner, scheduledSendAtUtc: DateTime.UtcNow.AddHours(2));
+        var handler = CreateHandler(maxZipSize: 4294967296, maxDownloads: 100, tokens: Tokens());
+
+        var result = await handler.Handle(new GetPublicTransferQuery("abcdefgh", TokenFor(kind)), CancellationToken.None);
+
+        Assert.Equal(PublicTransferState.Active, result.State);
+        Assert.True(result.PasswordRequired);
+        Assert.Equal("Alice", result.From);
+        Assert.Equal("Studio Nova", result.OrgName);
+        Assert.NotNull(result.OrgLogoUrl);
+        Assert.Empty(result.Files!);
+        Assert.Null(result.Note);
+        Assert.False(result.HasDownloadAll);
+        Assert.Null(result.DownloadsLeft);
+        Assert.Null(result.ScheduledSendAtUtc);
+        Assert.False(result.AdsEnabled);
+        Assert.Null(result.SenderEmail);
+        Assert.Equal(0, _flags.Calls); // full-view inputs are not resolved for the gate view
+        Assert.Single(_telemetryLogger.Entries, e => e.RenderedText.StartsWith(TelemetryEvents.TransferPageViewed));
+    }
+
+    [Theory]
+    [InlineData("hash", "valid")]
+    [InlineData(null, "none")]
+    [InlineData(null, "garbage")]
+    public async Task Handle_UnlockedOrUngated_ReturnsFullView(string? passwordHash, string kind)
+    {
+        var due = DateTime.UtcNow.AddHours(2);
+        PublicFileItem[] files = [new(Guid.NewGuid(), "a.txt", 100), new(Guid.NewGuid(), "b.txt", 200)];
+        _flags.Values[FeatureGates.Ads] = true;
+        _store.SetupStatus(5, files: files, maxDownloads: 100, downloadsCount: 13, passwordHash: passwordHash, scheduledSendAtUtc: due);
+        var handler = CreateHandler(maxZipSize: 4294967296, maxDownloads: 100, tokens: Tokens());
+
+        var result = await handler.Handle(new GetPublicTransferQuery("abcdefgh", TokenFor(kind)), CancellationToken.None);
+
+        Assert.False(result.PasswordRequired);
+        Assert.Equal(files, result.Files!.ToArray());
+        Assert.Equal("Hello there", result.Note);
+        Assert.True(result.HasDownloadAll);
+        Assert.Equal(87, result.DownloadsLeft);
+        Assert.Equal(due, result.ScheduledSendAtUtc);
+        Assert.True(result.AdsEnabled);
+    }
+
+    [Theory]
+    [InlineData(2, PublicTransferState.Expired)]
+    [InlineData(3, PublicTransferState.DownloadLimit)]
+    [InlineData(4, PublicTransferState.NotFound)]
+    public async Task Handle_Terminal_Gated_NoToken_ReturnsTerminalState(int status, PublicTransferState expected)
+    {
+        _store.SetupStatus(status, senderEmail: "alice@example.com", passwordHash: "hash");
+
+        var result = await _handler.Handle(new GetPublicTransferQuery("abcdefgh"), CancellationToken.None);
+
+        Assert.Equal(expected, result.State);
+        Assert.False(result.PasswordRequired);
+        Assert.Null(result.Files);
     }
 
     // ---- Stubs ----
