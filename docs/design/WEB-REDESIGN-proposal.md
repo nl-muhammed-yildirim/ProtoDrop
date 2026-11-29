@@ -43,7 +43,8 @@ OPTIONS:
   A) Change it. Removes the contrast exceptions; the script and its gate must be updated.
   B) Keep #4185F4. No brand change, AA failure stays.
 RECOMMEND: A, it keeps the hue and fixes the failure.
-BLOCKS: US-061-01
+DECIDED: A, 2026-11-29 (D-30)
+BLOCKS: none (was US-061-01)
 ```
 
 ```
