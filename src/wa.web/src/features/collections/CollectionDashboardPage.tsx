@@ -6,11 +6,24 @@ import { formatDate } from '../../core/i18n/format'
 import { copyText } from '../../core/ui/copyText'
 import { formatBytes } from '../../core/upload/formatBytes'
 import ErrorScreen from '../errors/ErrorScreen'
-import { entryStatusChip, fetchCollectionEntries } from './collectionEntries'
-import type { CollectionEntryDto, CollectionHeaderDto } from './collectionEntries'
+import { entryActions, entryStatusChip, fetchCollectionEntries, setEntryStatus } from './collectionEntries'
+import type { CollectionEntryDto, CollectionHeaderDto, EntryAction } from './collectionEntries'
 import { collectUrl } from './createCollection'
+import DoneConfirmDialog from './DoneConfirmDialog'
 
 const COPIED_MS = 2000
+
+const ACTION_LABEL: Record<EntryAction, string> = {
+  accepted: 'collect.dashboard.actionAccept',
+  declined: 'collect.dashboard.actionDecline',
+  done: 'collect.dashboard.actionDone',
+}
+
+const ACTION_LABEL_FOR: Record<EntryAction, string> = {
+  accepted: 'collect.dashboard.actionAcceptFor',
+  declined: 'collect.dashboard.actionDeclineFor',
+  done: 'collect.dashboard.actionDoneFor',
+}
 
 type Phase =
   | { kind: 'loading' }
@@ -28,6 +41,8 @@ function navigate(path: string): void {
  * One table of every entry, newest first (name or Anonymous, email, file count, size, status chip, submit time), a count line,
  * Prev/Next cursor paging (each page replaces the rows), an empty state with Copy link, and a Closed chip on a closed collection.
  * A 404 (not yours, unknown or gate off) shows the SPA not-found screen.
+ * US-027-03 (FR-027-3): per-row ghost actions Accept / Decline / Mark done. Not optimistic: the row changes only on the server's 200;
+ * any failure shows an alert and refetches the page. Mark done asks for confirmation first (it cannot be undone).
  */
 export default function CollectionDashboardPage({ collectionId }: { collectionId: string }): ReactElement {
   const [phase, setPhase] = useState<Phase>({ kind: 'loading' })
@@ -40,6 +55,13 @@ export default function CollectionDashboardPage({ collectionId }: { collectionId
   const [loading, setLoading] = useState(false)
   const [pageError, setPageError] = useState(false)
   const [copied, setCopied] = useState(false)
+  const [pendingId, setPendingId] = useState<string | null>(null)
+  const [confirmId, setConfirmId] = useState<string | null>(null)
+  const [confirmFailed, setConfirmFailed] = useState(false)
+  const [statusError, setStatusError] = useState(false)
+  const [announce, setAnnounce] = useState('')
+  const [focusAfter, setFocusAfter] = useState<string | null>(null)
+  const headingRef = useRef<HTMLHeadingElement>(null)
   // cursorsRef[i] is the opaque cursor that loads page i; page 0 is always null.
   const cursorsRef = useRef<(string | null)[]>([null])
   const copiedTimer = useRef<number | undefined>(undefined)
@@ -68,6 +90,14 @@ export default function CollectionDashboardPage({ collectionId }: { collectionId
 
   useEffect(() => () => window.clearTimeout(copiedTimer.current), [])
 
+  // WCAG 2.4.3: the clicked button may be gone after a change; move focus to the row's first action, else the heading.
+  useEffect(() => {
+    if (focusAfter === null) return
+    const rowAction = document.querySelector<HTMLElement>(`tr[data-entry-id="${focusAfter}"] .cd-action`)
+    ;(rowAction ?? headingRef.current)?.focus()
+    setFocusAfter(null)
+  }, [focusAfter, rows])
+
   async function goToPage(index: number): Promise<void> {
     if (loading || index < 0 || index >= cursorsRef.current.length) return
     setLoading(true)
@@ -83,6 +113,46 @@ export default function CollectionDashboardPage({ collectionId }: { collectionId
       setPageError(true)
     }
     setLoading(false)
+  }
+
+  async function changeStatus(row: CollectionEntryDto, action: EntryAction): Promise<void> {
+    setPendingId(row.id)
+    setStatusError(false)
+    setConfirmFailed(false)
+    const outcome = await setEntryStatus(collectionId, row.id, action)
+    setPendingId(null)
+    if (outcome.kind === 'ok') {
+      setRows((rs) => rs.map((x) => (x.id === row.id ? { ...x, status: outcome.status } : x)))
+      setAnnounce(i18n.t('collect.dashboard.statusChanged', { status: entryStatusChip(outcome.status).text }))
+      setFocusAfter(row.id)
+      setConfirmId(null)
+      return
+    }
+    if (confirmId !== null) setConfirmFailed(true)
+    else setStatusError(true)
+    void resyncPage()
+  }
+
+  /** Refetches the current page so the rows show the server's truth (two-tab case). */
+  async function resyncPage(): Promise<void> {
+    setLoading(true)
+    setPageError(false)
+    const outcome = await fetchCollectionEntries(collectionId, cursorsRef.current[pageIndex])
+    if (outcome.kind === 'found') {
+      cursorsRef.current[pageIndex + 1] = outcome.nextCursor
+      setRows(outcome.items)
+      setTotal(outcome.total)
+      setHasNext(outcome.nextCursor !== null)
+    } else {
+      setPageError(true)
+    }
+    setLoading(false)
+  }
+
+  function closeConfirm(): void {
+    if (pendingId !== null) return
+    setConfirmId(null)
+    setConfirmFailed(false)
   }
 
   async function copyLink(): Promise<void> {
@@ -108,7 +178,7 @@ export default function CollectionDashboardPage({ collectionId }: { collectionId
   return (
     <section className="cd">
       <div className="cd-head">
-        <h1 className="cd-heading">{collection.title}</h1>
+        <h1 className="cd-heading" tabIndex={-1} ref={headingRef}>{collection.title}</h1>
         {collection.status === 'closed' && <span className="cd-chip cd-chip-gray cd-closed">{i18n.t('collect.dashboard.closed')}</span>}
       </div>
       <p className="cd-count">{total === 1 ? i18n.t('collect.dashboard.countOne') : i18n.t('collect.dashboard.countMany', { count: total })}</p>
@@ -136,27 +206,44 @@ export default function CollectionDashboardPage({ collectionId }: { collectionId
                   <th scope="col">{i18n.t('collect.dashboard.colSize')}</th>
                   <th scope="col">{i18n.t('collect.dashboard.colStatus')}</th>
                   <th scope="col">{i18n.t('collect.dashboard.colSubmitted')}</th>
+                  <th scope="col">{i18n.t('collect.dashboard.colActions')}</th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map((row) => {
                   const chip = entryStatusChip(row.status)
+                  const name = row.senderName ?? i18n.t('collect.dashboard.anonymous')
                   return (
-                    <tr key={row.id}>
-                      <td>{row.senderName ?? i18n.t('collect.dashboard.anonymous')}</td>
+                    <tr key={row.id} data-entry-id={row.id} aria-busy={pendingId === row.id}>
+                      <td>{name}</td>
                       <td>{row.senderEmail ?? ''}</td>
                       <td>{row.fileCount}</td>
                       <td>{formatBytes(row.sizeBytes)}</td>
                       <td><span className={`cd-chip cd-chip-${chip.tone}`}>{chip.text}</span></td>
                       <td>{formatDate(row.submittedAt, { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</td>
+                      <td className="cd-actions">
+                        {entryActions(row.status).map((action) => (
+                          <button
+                            key={action}
+                            type="button"
+                            className="au-ghost-btn cd-action"
+                            disabled={pendingId !== null}
+                            aria-label={i18n.t(ACTION_LABEL_FOR[action], { name })}
+                            onClick={() => { if (action === 'done') { setConfirmId(row.id); setConfirmFailed(false) } else { void changeStatus(row, action) } }}
+                          >
+                            {i18n.t(ACTION_LABEL[action])}
+                          </button>
+                        ))}
+                      </td>
                     </tr>
                   )
                 })}
               </tbody>
             </table>
           </div>
-          <p className="cd-loading" role="status">{loading ? i18n.t('collect.dashboard.loading') : ''}</p>
+          <p className="cd-loading" role="status">{loading ? i18n.t('collect.dashboard.loading') : announce}</p>
           {pageError && <p className="cd-error" role="alert">{i18n.t('collect.dashboard.loadFailed')}</p>}
+          {statusError && <p className="cd-error" role="alert">{i18n.t('collect.dashboard.statusFailed')}</p>}
           <div className="cd-pager">
             <button type="button" className="cd-prev" disabled={pageIndex === 0 || loading} onClick={() => { void goToPage(pageIndex - 1) }}>
               {i18n.t('collect.dashboard.prev')}
@@ -166,6 +253,17 @@ export default function CollectionDashboardPage({ collectionId }: { collectionId
             </button>
           </div>
         </>
+      )}
+      {confirmId !== null && (
+        <DoneConfirmDialog
+          busy={pendingId !== null}
+          failed={confirmFailed}
+          onClose={closeConfirm}
+          onConfirm={() => {
+            const row = rows.find((x) => x.id === confirmId)
+            if (row) void changeStatus(row, 'done')
+          }}
+        />
       )}
     </section>
   )

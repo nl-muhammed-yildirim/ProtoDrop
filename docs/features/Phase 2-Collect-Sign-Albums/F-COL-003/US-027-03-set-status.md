@@ -1,6 +1,6 @@
 # US-027-03 — Accept, decline, or complete a submission
 
-**Feature:** F-COL-003 — Submissions Dashboard | **Status:** pending
+**Feature:** F-COL-003 — Submissions Dashboard | **Status:** done (2026-11-29)
 
 ---
 

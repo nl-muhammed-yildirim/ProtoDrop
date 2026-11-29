@@ -1,12 +1,13 @@
 using Microsoft.EntityFrameworkCore;
 using wa.application.UseCases.Collections;
 using wa.domain;
+using wa.domain.Collections;
 using wa.domain.Transfers;
 
 namespace wa.infrastructure.Persistence;
 
 /// <summary>
-/// US-027-01: <see cref="ICollectionEntryStore"/> over <see cref="WaDbContext"/>. Registered as a singleton; opens a fresh context per call.
+/// US-027-01: <see cref="ICollectionEntryStore"/> (US-027-03 adds the status change) over <see cref="WaDbContext"/>. Registered as a singleton; opens a fresh context per call.
 /// </summary>
 /// <param name="factory">Factory that creates a short-lived database context per call.</param>
 public sealed class CollectionEntryStore(IDbContextFactory<WaDbContext> factory) : ICollectionEntryStore
@@ -42,5 +43,35 @@ public sealed class CollectionEntryStore(IDbContextFactory<WaDbContext> factory)
 
         var nextCursor = rows.Count > limit ? CursorCodec.Encode(rows[limit - 1].CreatedAtUtc, rows[limit - 1].Id) : null;
         return new ListEntriesResult(header, total, rows.Take(limit).ToList(), nextCursor);
+    }
+
+    /// <inheritdoc />
+    /// <remarks>US-027-03: owner check, then the entry row under UPDLOCK/ROWLOCK (BillingGraceStore idiom) so concurrent changes serialise and From is exact.</remarks>
+    public async Task<EntryStatusChange?> SetStatusAsync(Guid ownerId, Guid collectionId, Guid entryId, byte to, DateTime nowUtc, CancellationToken ct)
+    {
+        await using var db = await _factory.CreateDbContextAsync(ct);
+        var owned = await db.Set<Collection>().AsNoTracking().AnyAsync(c => c.Id == collectionId && c.OwnerAppUserId == ownerId, ct);
+        if (!owned) return null;
+
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var entry = await db.Set<CollectionEntry>()
+            .FromSqlRaw("SELECT * FROM [CollectionEntry] WITH (UPDLOCK, ROWLOCK) WHERE [Id] = {0} AND [CollectionId] = {1}", entryId, collectionId)
+            .FirstOrDefaultAsync(ct);
+        if (entry is null)
+        {
+            await tx.RollbackAsync(ct);
+            return null;
+        }
+
+        var from = entry.Status;
+        var decision = EntryStatusRules.Decide(from, to);
+        if (decision == EntryStatusDecision.Apply)
+        {
+            entry.Status = to;
+            if (to == CollectionEntryStatus.Done) entry.DoneAtUtc = nowUtc;
+            await db.SaveChangesAsync(ct);
+        }
+        await tx.CommitAsync(ct);
+        return new EntryStatusChange(from, decision);
     }
 }

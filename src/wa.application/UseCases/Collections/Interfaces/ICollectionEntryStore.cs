@@ -12,4 +12,17 @@ public interface ICollectionEntryStore
     /// <param name="ct">Token that cancels the operation.</param>
     /// <returns>The page, or null when the collection does not exist or is not this owner's.</returns>
     Task<ListEntriesResult?> ListOwnedAsync(Guid ownerId, Guid collectionId, DateTime? afterUtc, Guid? afterIdExcluded, int limit, CancellationToken ct);
+
+    /// <summary>
+    /// US-027-03: sets one entry's status. Checks ownership, reads the entry under a row lock, applies <see cref="wa.domain.Collections.EntryStatusRules"/>
+    /// and stores the change only when the decision is Apply (DoneAtUtc is set when the target is Done).
+    /// </summary>
+    /// <param name="ownerId">The signed-in owner.</param>
+    /// <param name="collectionId">The collection the entry must belong to.</param>
+    /// <param name="entryId">The entry to change.</param>
+    /// <param name="to">The requested <see cref="wa.domain.CollectionEntryStatus"/> byte.</param>
+    /// <param name="nowUtc">Instant stored as DoneAtUtc when the target is Done.</param>
+    /// <param name="ct">Token that cancels the operation.</param>
+    /// <returns>The previous status and decision, or null when the entry does not exist or is not this owner's.</returns>
+    Task<EntryStatusChange?> SetStatusAsync(Guid ownerId, Guid collectionId, Guid entryId, byte to, DateTime nowUtc, CancellationToken ct);
 }

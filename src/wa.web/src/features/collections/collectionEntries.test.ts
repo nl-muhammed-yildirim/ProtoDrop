@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { entriesUrl, entryStatusChip, fetchCollectionEntries } from './collectionEntries'
+import { entriesUrl, entryActions, entryStatusChip, entryStatusUrl, fetchCollectionEntries, setEntryStatus } from './collectionEntries'
 
 const ID = '0123456789abcdef0123456789abcdef'
 
@@ -68,5 +68,43 @@ describe('entryStatusChip (US-027-01, F-TRF-016)', () => {
 
   it('shows an unknown status as raw gray text', () => {
     expect(entryStatusChip('weird')).toEqual({ text: 'weird', tone: 'gray' })
+  })
+})
+
+describe('entryActions (US-027-03)', () => {
+  it('offers the actions each status allows; done and unknown offer none', () => {
+    expect(entryActions('received')).toEqual(['accepted', 'declined', 'done'])
+    expect(entryActions('accepted')).toEqual(['declined', 'done'])
+    expect(entryActions('declined')).toEqual(['accepted', 'done']) // EC-027-3
+    expect(entryActions('done')).toEqual([])
+    expect(entryActions('weird')).toEqual([])
+  })
+})
+
+describe('setEntryStatus (US-027-03)', () => {
+  it('sends PATCH with credentials, JSON body and content type; 200 maps to ok', async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ id: 'e1', status: 'declined' }), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const r = await setEntryStatus(ID, 'e1', 'declined')
+
+    expect(r).toEqual({ kind: 'ok', status: 'declined' })
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+    expect(url).toBe(entryStatusUrl(ID, 'e1'))
+    expect(url).toMatch(new RegExp(`/collections/${ID}/entries/e1$`))
+    expect(init.method).toBe('PATCH')
+    expect(init.credentials).toBe('include')
+    expect((init.headers as Record<string, string>)['Content-Type']).toBe('application/json')
+    expect(init.body).toBe('{"status":"declined"}')
+  })
+
+  it('maps 400 to error', async () => {
+    vi.stubGlobal('fetch', async () => new Response('{}', { status: 400 }))
+    expect(await setEntryStatus(ID, 'e1', 'accepted')).toEqual({ kind: 'error' })
+  })
+
+  it('maps a network failure to error', async () => {
+    vi.stubGlobal('fetch', async () => { throw new TypeError('offline') })
+    expect(await setEntryStatus(ID, 'e1', 'done')).toEqual({ kind: 'error' })
   })
 })

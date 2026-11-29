@@ -2295,3 +2295,12 @@ html[data-theme='dark'] .tb-dropdown {
   opacity: 0.55;
   cursor: default;
 }
+
+/* US-027-03: row actions. Ghost buttons keep the au-ghost-btn 44px min-height; tokens only. */
+.cd-actions {
+  white-space: nowrap;
+}
+
+.cd-action {
+  padding: 12px 12px;
+}
