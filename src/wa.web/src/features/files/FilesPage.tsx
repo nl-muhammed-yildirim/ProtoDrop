@@ -376,8 +376,13 @@ export function FilesPage({ onNewTransfer }: FilesPageProps) {
                   <span className="mf-countdown">{remaining.text}</span>
                   {/* T-009-06 (UI-Reference §5.4): row actions — ghost buttons (au-ghost-btn reuse). */}
                   <div className="mf-actions">
-                    <button type="button" className="au-ghost-btn" aria-label={i18n.t('files.action.copyLink')} onClick={() => void copyLink(row)}>{i18n.t('files.action.copy')}</button>
-                    <button type="button" className="au-ghost-btn" aria-label={i18n.t('files.action.view')} onClick={() => viewLink(row)}>{i18n.t('files.action.view')}</button>
+                    {/* not sent yet: the link resolves after send */}
+                    {row.status !== 0 && (
+                      <>
+                        <button type="button" className="au-ghost-btn" aria-label={i18n.t('files.action.copyLink')} onClick={() => void copyLink(row)}>{i18n.t('files.action.copy')}</button>
+                        <button type="button" className="au-ghost-btn" aria-label={i18n.t('files.action.view')} onClick={() => viewLink(row)}>{i18n.t('files.action.view')}</button>
+                      </>
+                    )}
                     <button type="button" className="au-ghost-btn" aria-label={i18n.t('files.action.resend')} onClick={() => resend(row)}>{i18n.t('files.action.resend')}</button>
                     {analyticsOn && (
                       <button

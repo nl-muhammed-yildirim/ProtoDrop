@@ -12,6 +12,7 @@ import type { SendMode } from './ScheduleControl'
 import { checkSchedule, toUtcIso } from './schedule'
 import type { ScheduleError, ScheduleWindow } from './schedule'
 import { formatDate, formatTime } from '../../core/i18n/format'
+import { copyText } from '../../core/ui/copyText'
 
 interface LinkScreenProps {
   linkId: string
@@ -45,8 +46,8 @@ const SEND_ENDPOINT = `${API_BASE}/transfers/{id}/send`
 
 /**
  * T-002-03: Link screen — the hero card shown after finalize.
- * Displays the full public URL `{origin}/t/{linkId}` in a read-only copy field
- * with a Copy button (navigator.clipboard + execCommand fallback).
+ * The form offers no link; after send the sent state displays the full public URL `{origin}/t/{linkId}` in a
+ * read-only copy field with a Copy button (shared copyText: navigator.clipboard + execCommand fallback).
  * Success state shows "Copied ✓" in --success for 2 s, then reverts (UI-Reference §4.5).
  * T-002-08: "Copy link only" + confirmation screen (FR-002-6/7, AC-002-3, TA-4.2#3): zero-email send via endpoint 3 with an
  * Idempotency-Key; whitespace-only recipients follow the same path; after any successful send the card swaps to
@@ -56,9 +57,9 @@ export function LinkScreen({ linkId, senderName, transferId, onSendAgain, initia
   const [copied, setCopied] = useState(false)
   const timeoutRef = useRef<number | null>(null)
 
-  // T-016-03 (D-7): route-change focus — the Copy button is this screen's primary action; focus it on mount.
-  const copyBtnRef = useRef<HTMLButtonElement>(null)
-  useEffect(() => { copyBtnRef.current?.focus() }, [])
+  // T-016-03 (D-7): route-change focus — the form's heading; the link itself is offered on the sent screen.
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  useEffect(() => { headingRef.current?.focus() }, [])
 
   // T-016-04 (D-3): sent-phase swap — after Send transfer the form unmounts and its focused button vanishes; focus
   // must land on the sent-state Copy button so keyboard users stay in flow. Runs AFTER the mount effect above.
@@ -104,25 +105,10 @@ export function LinkScreen({ linkId, senderName, transferId, onSendAgain, initia
     }
   }, [])
 
+  // Sent phase only. A browser may refuse the write once the click's activation is gone: the sent screen then keeps Copy focused.
   const handleCopy = async (): Promise<void> => {
-    let ok = false
-    try {
-      await navigator.clipboard.writeText(url)
-      ok = true
-    } catch {
-      // Fallback: temporary textarea + execCommand (non-secure contexts).
-      const ta = document.createElement('textarea')
-      ta.value = url
-      ta.style.position = 'fixed'
-      ta.style.opacity = '0'
-      document.body.appendChild(ta)
-      ta.select()
-      try {
-        ok = document.execCommand('copy')
-      } finally {
-        document.body.removeChild(ta)
-      }
-    }
+    const ok = await copyText(url)
+    sentCopyBtnRef.current?.focus() // copyText's fallback moves focus to a temporary textarea
     if (ok) {
       setCopied(true)
       timeoutRef.current = window.setTimeout(() => setCopied(false), 2000)
@@ -242,12 +228,11 @@ export function LinkScreen({ linkId, senderName, transferId, onSendAgain, initia
     }
   }
 
-  // T-002-08 (FR-002-6): "Copy link only" — copy + activate with zero emails in one click.
+  // T-002-08 (FR-002-6): "Copy link only" — activate, then copy; nothing is copied when the send failed.
   const handleCopyLinkOnly = async (): Promise<void> => {
     if (sending || blockReason !== null) return
-    await handleCopy()
     // Whitespace-only recipients ⇒ [] — the same link-only path.
-    await sendTransfer(parseRecipients(recipientsRaw))
+    if (await sendTransfer(parseRecipients(recipientsRaw))) await handleCopy()
   }
 
   // T-002-08: "Send transfer" — non-empty parsed emails from the field.
@@ -298,7 +283,7 @@ export function LinkScreen({ linkId, senderName, transferId, onSendAgain, initia
           </>
         ) : (
           <>
-            <h1 className="ls-heading">{i18n.t('link.ready.linkReady')}</h1>
+            <h1 className="ls-heading" ref={headingRef} tabIndex={-1}>{i18n.t('link.ready.linkReady')}</h1>
             {/* T-010-03 (EC-010-3): re-send banner — first file name + "and N more files" (all-or-nothing; no per-file selection). */}
             {bannerFiles && (
               <p className="ls-banner">
@@ -306,16 +291,6 @@ export function LinkScreen({ linkId, senderName, transferId, onSendAgain, initia
                   ? i18n.t('link.ready.resendSingle', { file: bannerFiles.firstFile })
                   : i18n.t('link.ready.resendMany', { file: bannerFiles.firstFile, more: bannerFiles.count - 1 })}
               </p>
-            )}
-            <div className="ls-field">
-              <span className="ls-url">{url}</span>
-              {/* T-016-03 (D-7): ready-state Copy is the mount-focus target. */}
-              <button type="button" className="ls-copy-btn" ref={copyBtnRef} onClick={() => void handleCopy()}>
-                {copied ? i18n.t('link.ready.copied') : i18n.t('link.ready.copy')}
-              </button>
-            </div>
-            {copied && (
-              <p className="ls-copy-success" role="status">{i18n.t('link.ready.copied')}</p>
             )}
             {/* T-002-05: recipients field — parse + validate on blur; per-address inline errors, no blocking modal */}
             <div className="ls-recipients">

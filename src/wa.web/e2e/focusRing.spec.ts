@@ -67,7 +67,7 @@ test('AC-016-3 — staged rows and Send have the global ring after seeding one f
 })
 
 // ---- Test 3: link-screen ring — AC-016-3's gap. No .ls-* rule existed before this task; the global one must cover it. ----
-test('AC-016-3 — ready-state link screen fields (recipients, copy, send) have the global ring', async ({ page }) => {
+test('AC-016-3 — ready-state link screen fields (recipients, send, copy link only) have the global ring', async ({ page }) => {
   const fixtures = makeSparseFiles([{ name: 'fring-link.txt', sizeBytes: 512 }])
 
   try {
@@ -82,13 +82,11 @@ test('AC-016-3 — ready-state link screen fields (recipients, copy, send) have 
 
     // Upload completion + ready state (same wait as keyboard.spec.ts's D-7 handoff).
     await expect(page.locator('.ls-heading')).toContainText(/Your link is ready/, { timeout: 60_000 })
-    const copyBtn = page.locator('.ls-copy-btn')
-    await expect(copyBtn).toHaveCount(1)
 
     // The three controls the walkthrough set names for this surface — none had a per-component rule before.
     await expectRing(page, '.ls-recipients-textarea')
-    await expectRing(page, '.ls-copy-btn')
     await expectRing(page, '.ls-send-btn')
+    await expectRing(page, '.ls-copyonly-btn')
   } finally {
     fixtures.cleanup()
   }

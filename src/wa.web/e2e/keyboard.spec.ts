@@ -102,17 +102,19 @@ test.describe('T-016-04 keyboard-only full guest flow', { mode: 'serial' }, () =
       await expect(page.locator('.sl-send')).toBeEnabled() // 2 files remain — under the limit, so enabled.
       await page.keyboard.press('Enter')
 
-      // ---- Upload completion + handoff focus (T-016-03 D-7: LinkScreen mounts with Copy focused). ----
+      // ---- Upload completion + handoff focus (T-016-03 D-7: LinkScreen mounts with its heading focused). ----
       const heading = page.locator('.ls-heading')
       await expect(heading).toContainText(/Your link is ready/, { timeout: 60_000 }) // still the form phase — not yet sent.
-      await expect(page.locator('.ls-copy-btn')).toHaveCount(1)
+      await expect(page.locator('.ls-copy-btn')).toHaveCount(0) // the link is offered after send, not before.
       // Poll — D-7's focus() runs in a post-commit useEffect; it may land after this render is visible. If T-016-03's
-      // mount-focus regresses, the button never receives focus and this times out.
-      await expect.poll(() => focusStop(page), { timeout: 5_000 })
-        .toBe('.ls-copy-btn')
+      // mount-focus regresses, the heading never receives focus and this times out.
+      await expect.poll(
+        () => page.evaluate(() => document.activeElement?.classList.contains('ls-heading') ?? false),
+        { timeout: 5_000 },
+      ).toBe(true)
 
       // ---- Add recipient: Tab to #recipients-textarea and type. ----
-      const reachedRecipients = await tabTo(page, '#recipients-textarea', 4) // the next focusable after Copy is the textarea.
+      const reachedRecipients = await tabTo(page, '#recipients-textarea', 4) // the next focusable after the heading is the textarea.
       expect(reachedRecipients).toBe(true)
       await page.keyboard.type('test@example.com')
 
