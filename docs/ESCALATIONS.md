@@ -53,7 +53,7 @@ The Phase 2 spec files already carry *proposed* defaults. This consolidates them
 |---|---|---|
 | Collect plan gate | Pro + Business (Free sees "Collect requires Pro") | F-COL-001 |
 | `COLLECTION_MAX_ENTRIES` / title 80 / desc 500 | 200 / 80 / 500 | F-COL-001 |
-| `DUE_GRACE_DAYS` | 7 days | F-COL-004 |
+| `DUE_GRACE_DAYS` | 7 days — **decided 2026-11-29 (D-29)** | F-COL-004 |
 | Sign plan gate | Pro + Business | F-SGN-001 |
 | docx→PDF conversion | inline in API for Phase 2b (`f-convert` Function later if p99 is bad); library decision together with final-PDF merge (proposed `PDFSharp` or `iText` — needs ADR line per TA-17) | F-SGN-001/004 |
 | `DOCUMENT_RETENTION_DAYS` | 90 days | F-SGN-003 |
