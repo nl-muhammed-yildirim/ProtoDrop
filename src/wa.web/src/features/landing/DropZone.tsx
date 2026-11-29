@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { DragEvent as ReactDragEvent, FormEvent } from 'react'
+import type { FormEvent } from 'react'
 
 import { useUploadEngine } from '../../core/upload/UploadEngine'
 import i18n from '../../core/i18n/init'
@@ -55,6 +55,11 @@ interface PasteEventLike { ctrlKey?: boolean; metaKey?: boolean; clipboardData?:
 
 const EMPTY_ITEMS: unknown[] = []
 
+/** A drag that carries files; text and link drags keep the browser default. */
+function isFileDrag(e: DragEvent): boolean {
+  return e.dataTransfer?.types?.includes('Files') ?? false
+}
+
 export function DropZone({ toast, titleAs: Title = 'h1' }: { toast?: string | null; titleAs?: 'h1' | 'h2' }) {   // US-026-01: the collection page owns the page's single h1, so it renders the title as an h2   // T-008-09: app-level post-delete toast (App state survives the unmount)
   const [dragOver, setDragOver] = useState(false)
   const [localToast, setLocalToast] = useState<Toast>(null)
@@ -74,6 +79,44 @@ export function DropZone({ toast, titleAs: Title = 'h1' }: { toast?: string | nu
     return () => { window.removeEventListener('paste', onPaste) }
   }, [])
 
+  // FR-001-1: the whole window is the drop surface. Browsers fire drop only when dragover was cancelled, and a file dropped on an
+  // uncancelled spot (or on an overlay such as an open menu's backdrop) would navigate away and lose the staged rows.
+  useEffect(() => {
+    let lastTarget: EventTarget | null = null // a child's dragenter precedes its parent's dragleave: only leaving the last target leaves the window
+    function onDragOver(e: DragEvent): void { // dragenter and dragover
+      if (!isFileDrag(e)) return
+      lastTarget = e.target
+      setDragOver(true)
+      if (e.defaultPrevented) return // a nested drop target owns this spot
+      e.preventDefault()
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy'
+    }
+    function onDragLeave(e: DragEvent): void {
+      if (e.target !== lastTarget) return
+      lastTarget = null
+      setDragOver(false)
+    }
+    function onDrop(e: DragEvent): void {
+      lastTarget = null
+      setDragOver(false)
+      if (e.defaultPrevented || !isFileDrag(e) || !e.dataTransfer) return
+      e.preventDefault()
+      const result = collectFiles(e.dataTransfer) // DataTransfer is structurally a DropSource (no cast).
+      stageFiles(result.entries)
+      if (result.skipped > 0) setLocalToast(i18n.t('landing.dropzone.skipToast'))
+    }
+    window.addEventListener('dragenter', onDragOver)
+    window.addEventListener('dragover', onDragOver)
+    window.addEventListener('dragleave', onDragLeave)
+    window.addEventListener('drop', onDrop)
+    return () => {
+      window.removeEventListener('dragenter', onDragOver)
+      window.removeEventListener('dragover', onDragOver)
+      window.removeEventListener('dragleave', onDragLeave)
+      window.removeEventListener('drop', onDrop)
+    }
+  }, [])
+
   useEffect(() => {
     if (!localToast) return
     timerRef.current = window.setTimeout(() => setLocalToast(null), 5000)
@@ -81,16 +124,6 @@ export function DropZone({ toast, titleAs: Title = 'h1' }: { toast?: string | nu
       if (timerRef.current !== null) window.clearTimeout(timerRef.current)
     }
   }, [localToast])
-
-  function drop(e: ReactDragEvent<HTMLElement>): void {
-    e.preventDefault()
-    setDragOver(false)
-    const dt = e.dataTransfer
-    if (!dt) return
-    const result = collectFiles(dt) // DataTransfer is structurally a DropSource (no cast).
-    stageFiles(result.entries)
-    if (result.skipped > 0) setLocalToast(i18n.t('landing.dropzone.skipToast'))
-  }
 
   function browse(e: FormEvent<HTMLInputElement>): void {
     const files = e.currentTarget.files ?? []
@@ -103,9 +136,6 @@ export function DropZone({ toast, titleAs: Title = 'h1' }: { toast?: string | nu
       role="button"
       aria-label={i18n.t('landing.dropzone.ariaLabel')}
       onClick={() => fileInputRef.current?.click()}
-      onDragEnter={(e) => { if (e.dataTransfer) setDragOver(true) }}
-      onDragLeave={() => setDragOver(false)}
-      onDrop={drop}
     >
       <div className="dz-icon" aria-hidden="true">
         {/* upload icon: arrow into tray */}
