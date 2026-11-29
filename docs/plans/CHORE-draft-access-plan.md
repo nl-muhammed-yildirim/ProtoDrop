@@ -7,7 +7,7 @@ A public transfer link resolves once its transfer has been sent; before that it 
 
 ## 2. Design & Decisions
 
-No schema, package, env var, limit, ProblemCode, telemetry name, TTL or locale string changes. **Coding starts only after the owner confirms decisions 1–4** (working assumptions; nothing in them is confirmed yet).
+No schema, package, env var, limit, ProblemCode, telemetry name, TTL or locale string changes. **Decisions 1, 2 and 3: option A confirmed by the owner, 2026-11-29.** Decision 4 is open and blocks the release only.
 
 ```
 DECISION 1: Does a public link answer like an unknown link until its transfer is sent?
