@@ -103,6 +103,12 @@ export default function App() {
     window.dispatchEvent(new PopStateEvent('popstate')) // existing popstate listener updates pathname.
   }
 
+  // T-060-01-01: top-bar link navigation (same pushState + popstate shape as goHome; goHome stays untouched for its useCallback users).
+  const navigate = (path: string) => {
+    window.history.pushState('', '', path)
+    window.dispatchEvent(new PopStateEvent('popstate'))
+  }
+
   // One sign-in callback for password login (AuthPage) and the emailed-link redeem page; stable identity so the redeem effect never re-runs.
   // goHome only touches window + popstate (no state), so the empty dep list is correct.
   const handleSignedIn = useCallback((p: StoredProfile) => { setSession(p); goHome() }, [])
@@ -150,6 +156,8 @@ export default function App() {
       <>
         <TopBar
           profile={session}
+          pathname={pathname}
+          onNavigate={navigate}
           onNavigateAccount={() => {
             window.history.pushState('', '', session ? PROFILE_PATH : '/account')
             window.dispatchEvent(new PopStateEvent('popstate'))

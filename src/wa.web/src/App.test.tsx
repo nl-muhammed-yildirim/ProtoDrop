@@ -91,6 +91,19 @@ describe('App landing', () => {
 })
 
 describe('App SPA 404 (T-013-02, AC-013-4)', () => {
+  it('wordmark link from a 404 page lands on the home screen (T-060-01-01, AC-060-1.2)', () => {
+    window.history.pushState('', '', '/no-such-page')
+    const { host, cleanup } = renderClientApp()
+    expect(host.innerHTML).toContain('Oops')
+    act(() => {
+      host.querySelector('.tb-wordmark')!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }))
+    })
+    expect(window.location.pathname).toBe('/')
+    expect(host.innerHTML).toContain('class="dz-title"')
+    cleanup()
+    window.history.pushState('', '', '/')
+  })
+
   it('unknown route renders the 404 screen copy + one action, no stack trace or raw code visible', () => {
     // Set pathname to an unknown route before rendering.
     window.history.pushState('', '', '/nonexistent-route')
