@@ -55,7 +55,7 @@ One accessible set of colors, type, controls and the day strip that every page r
 
 ## Decisions needed before planning
 
-- [ ] proposed D-30: change brand accent D-10 from #4185F4 to #1F5FD6 light / #8FB4FF dark
+- [x] D-30 (confirmed 2026-11-29): change brand accent D-10 from #4185F4 to #1F5FD6 light / #8FB4FF dark
 
 ## Rules
 
