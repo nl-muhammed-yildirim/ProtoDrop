@@ -1,6 +1,6 @@
 # US-060-02 — Use a complete account menu
 
-**Feature:** F-UXR-001 — Navigation & Page Identity | **Status:** pending
+**Feature:** F-UXR-001 — Navigation & Page Identity | **Status:** done (2026-11-29)
 
 ---
 
@@ -44,8 +44,8 @@ Likely files (the Architect confirms them in the plan):
 
 ## Definition of done
 
-- [ ] Where UI or copy changes: all 8 locale files (key parity), light and dark theme, 390 px and 1280 px without overflow, keyboard pass with visible focus
-- [ ] Test gate in docs/AGENT.md section 4 green
+- [x] Where UI or copy changes: all 8 locale files (key parity), light and dark theme, 390 px and 1280 px without overflow, keyboard pass with visible focus
+- [x] Test gate in docs/AGENT.md section 4 green
 
 ## Tasks
 

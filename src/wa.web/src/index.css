@@ -855,25 +855,61 @@ main:has(.sl) .dz {
   position: absolute;
   top: calc(100% + 8px);
   right: 0;
-  min-width: 200px;
+  width: max-content;
+  min-width: 240px;
+  max-width: min(320px, calc(100vw - 32px));
+  max-height: calc(100vh - 80px);
+  max-height: calc(100dvh - 80px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 8px;
   background: var(--bg-elevated);
   border-radius: var(--radius-sm);
   box-shadow: 0 1px 2px rgba(0, 0, 0, .06);
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  z-index: 10;
+  gap: 4px;
+  z-index: 41;
+}
+
+.tb-dropdown > * {
+  flex-shrink: 0;
+}
+
+/* T-060-02-01 (D-3): transparent full-viewport layer under the panel + avatar (below the modal's z-index 50) — an outside click lands here, closes the panel and is consumed */
+.tb-menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+}
+
+.tb-avatar[aria-expanded='true'] {
+  position: relative;
+  z-index: 41;
+}
+
+.tb-menu-name {
+  margin: 0;
+  padding: 8px 12px;
+  color: var(--fg);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .tb-dropdown-row {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
   padding: 8px 12px;
   background: transparent;
   color: var(--fg);
   border: none;
   border-radius: var(--radius-sm);
+  font-family: inherit;
   font-size: var(--fs-small);
   text-align: left;
+  text-decoration: none;
   cursor: pointer;
 }
 
@@ -881,13 +917,51 @@ main:has(.sl) .dz {
   background: var(--bg-subtle);
 }
 
-.tb-theme-select {
-  padding: 6px 8px;
+.tb-dropdown-row[aria-current='page'] {
+  font-weight: 600;
   background: var(--bg-subtle);
+}
+
+/* T-060-02-01: System/Light/Dark toggle group (aria-pressed buttons); pressed = accent fill + border + weight, not colour alone */
+.tb-theme {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 12px;
+}
+
+.tb-theme-label {
   color: var(--fg-muted);
-  border: none;
-  border-radius: var(--radius-sm);
   font-size: var(--fs-small);
+}
+
+.tb-theme-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.tb-theme-option {
+  flex: 1 1 auto;
+  min-height: 32px;
+  padding: 4px 8px;
+  background: transparent;
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-family: inherit;
+  font-size: var(--fs-small);
+  cursor: pointer;
+}
+
+.tb-theme-option:hover {
+  background: var(--bg-subtle);
+}
+
+.tb-theme-option[aria-pressed='true'] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  font-weight: 600;
 }
 
 /* T-008-03 (UI-Reference §5.5): auth screen — mirrors .ls-card */
@@ -2034,8 +2108,13 @@ html[data-theme='dark'] .tb-dropdown {
   .tb-link,
   .tb-signin,
   .tb-dropdown-row,
+  .tb-theme-option,
   .ls-copy-btn {
     min-height: 44px;
+  }
+
+  .tb-theme-option {
+    min-width: 64px;
   }
 
   .mf-retry {
@@ -2052,7 +2131,6 @@ html[data-theme='dark'] .tb-dropdown {
     min-height: 44px;
   }
 
-  .tb-theme-select,
   .ls-sender-input,
   .ls-password-input,
   .au-input,
