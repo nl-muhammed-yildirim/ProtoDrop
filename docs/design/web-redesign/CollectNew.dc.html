@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>New collection</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./pd.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@600;700;800&display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div class="pd">
+<header class="top"><a class="mark" href="Main.dc.html">ProtoDrop</a><a class="n" href="Files.dc.html">My files</a><a class="n" href="CollectNew.dc.html" aria-current="page">Collect</a><span class="sp"></span><a class="b sm" href="Upload.dc.html">New transfer</a><button class="ava" type="button" aria-label="Account menu">E</button></header>
+<main class="wrap g2" style="padding-top: 40px; padding-bottom: 72px; gap: 56px; align-items: start">
+<form class="stack" style="gap: 24px">
+<div class="stack t"><h1 style="font-size: 48px">Collect files</h1><p class="m" style="font-size: 18px">Share one link. Contributors do not need an account.</p></div>
+<div class="f"><label for="t">Title</label><input class="in" id="t" value="Client onboarding"><p class="s m num">17 of 80 characters</p></div>
+<div class="f"><label for="d">What should people send? (optional)</label><textarea class="in" id="d">Please upload your signed contract, your logo as SVG, and a short brief.</textarea></div>
+<div class="f"><label for="du">Due date (optional)</label><input class="in" id="du" type="date" value="2026-12-04"><p class="s m">Late files are accepted until 11 December. Then the collection closes.</p></div>
+<fieldset class="stack t"><legend>Contributors must provide</legend><label class="ck"><input type="checkbox" checked>Name</label><label class="ck"><input type="checkbox" checked>Email</label><label class="ck"><input type="checkbox" checked>Files</label></fieldset>
+<a class="b" style="align-self: flex-start" href="CollectBoard.dc.html">Create collection</a>
+</form>
+<section class="stack" aria-label="Preview"><h3>Preview: what contributors see</h3><div class="sheet stack" style="padding: 40px"><p class="m">Elif Demir asks for files</p><h2 style="font-size: 36px">Client onboarding</h2><p>Please upload your signed contract, your logo as SVG, and a short brief.</p><p class="s"><strong>Due Friday 4 December</strong></p><ul class="list"><li>Your name, required</li><li>Your email, required</li><li>Files, required</li></ul></div><p class="s m">The preview follows what you type.</p></section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1100}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>

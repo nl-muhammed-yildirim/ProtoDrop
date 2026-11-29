@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Admin transfers</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./pd.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@600;700;800&display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div class="pd">
+<header class="top"><a class="mark" href="Main.dc.html">ProtoDrop</a><span class="chip">Admin</span><span class="sp"></span><a class="n" href="Files.dc.html">My files</a><button class="ava" type="button" aria-label="Account menu">D</button></header>
+<div class="side"><nav aria-label="Admin"><a href="AdminOverview.dc.html">Overview</a><a href="AdminTransfers.dc.html" aria-current="page">Transfers</a><a href="AdminLists.dc.html">Users</a><a href="AdminLists.dc.html">Flags</a><a href="AdminLists.dc.html">Suppressions</a><a href="AdminLists.dc.html">Erasures</a></nav>
+<div class="stack l">
+<h1>Transfers</h1>
+<form class="row" style="align-items: flex-end"><div class="f grow"><label for="q">Link or email</label><input class="in" id="q"></div><div class="f"><label for="s">Status</label><select class="in" id="s"><option>All</option><option>Active</option><option>Expired</option></select></div><div class="f"><label for="a">From</label><input class="in" id="a" type="date"></div><div class="f"><label for="b">To</label><input class="in" id="b" type="date"></div><div class="f" style="width: 150px"><label for="c">Min size, bytes</label><input class="in" id="c" inputmode="numeric"></div><div class="f" style="width: 150px"><label for="d">Max size, bytes</label><input class="in" id="d" inputmode="numeric"></div><button class="b" type="button">Search</button></form>
+<div class="scroll"><table class="num" style="min-width: 700px"><thead><tr><th scope="col">Link</th><th scope="col">Owner</th><th scope="col">Status</th><th scope="col">Size</th><th scope="col">Created</th><th scope="col">Actions</th></tr></thead><tbody><tr><td>7kq2m9xd</td><td>elif@demir-photo.example</td><td><span class="chip ok">Active</span></td><td>2.4 GB</td><td>Today, 10:02</td><td><button class="b d sm" type="button" aria-label="Force-delete transfer 7kq2m9xd">Force-delete</button></td></tr><tr><td>h4t8n2wz</td><td>Guest</td><td><span class="chip ok">Active</span></td><td>88 MB</td><td>Today, 09:58</td><td><button class="b d sm" type="button" aria-label="Force-delete transfer h4t8n2wz">Force-delete</button></td></tr></tbody></table></div>
+<div class="row"><button class="b o sm" type="button" disabled style="opacity: .6">Previous</button><button class="b o sm" type="button">Next</button></div>
+<section class="sheet stack" style="max-width: 520px" aria-label="Confirm dialog"><h2>Force-delete transfer 7kq2m9xd?</h2><p>The link stops working now and 2.4 GB of files are deleted. This can't be undone. The action is written to the audit log.</p><div class="row"><button class="b o" type="button">Cancel</button><button class="b d" type="button">Force-delete</button></div></section>
+</div></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1100}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>

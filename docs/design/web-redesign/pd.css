@@ -1,0 +1,54 @@
+/* ProtoDrop redesign: tokens first, then components. Signature element: .days (a transfer's life, one cell per day). */
+.pd{--bg:#F3F6FB;--surface:#FFFFFF;--fg:#0D1B3E;--muted:#4F5D7A;--line:#CFD8E8;--field:#7687A8;--accent:#1F5FD6;--on-accent:#FFFFFF;--soft:#E1EBFD;--sun:#FFB733;--ok:#1B7A45;--ok-soft:#DDF3E6;--warn:#8A5200;--warn-soft:#FFF0D1;--bad:#B8322B;--bad-soft:#FCE6E4;
+font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:var(--fg);background:var(--bg);min-height:100vh;box-sizing:border-box}
+.pd.dk{--bg:#0B1430;--surface:#131F42;--fg:#EAF0FF;--muted:#A6B4D6;--line:#2A3963;--field:#6C7DAA;--accent:#8FB4FF;--on-accent:#0B1430;--soft:#1D2F5E;--ok:#6FD79B;--ok-soft:#143A2C;--warn:#FFC966;--warn-soft:#3A2D12;--bad:#FF9C94;--bad-soft:#42201F}
+.pd *,.pd *::before,.pd *::after{box-sizing:border-box}
+.pd h1,.pd h2,.pd h3,.pd p,.pd ul,.pd ol,.pd dl,.pd dd,.pd fieldset{margin:0;padding:0;border:0}
+.pd ul,.pd ol{list-style:none}
+.pd h1,.pd h2,.pd h3,.pd .mark{font-family:"Schibsted Grotesk","Segoe UI",Arial,sans-serif;letter-spacing:-.02em;text-wrap:balance}
+.pd h1{font-size:36px;line-height:1.1;font-weight:700}
+.pd h2{font-size:28px;line-height:1.2;font-weight:700}
+.pd h3{font-size:18px;line-height:1.35;font-weight:700;letter-spacing:-.01em}
+.pd .hero{font-size:clamp(44px,8vw,104px);line-height:.95;font-weight:800;letter-spacing:-.045em}
+.pd .m{color:var(--muted)} .pd .s{font-size:14px;line-height:1.45} .pd .num{font-variant-numeric:tabular-nums}
+.pd a{color:var(--accent)} .pd button,.pd input,.pd textarea,.pd select{font:inherit;color:inherit}
+.pd :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.pd .wrap{max-width:1136px;margin:0 auto;padding:0 24px}
+.pd .stack{display:flex;flex-direction:column;gap:16px} .pd .stack.t{gap:4px} .pd .stack.l{gap:32px}
+.pd .row{display:flex;flex-wrap:wrap;align-items:center;gap:12px} .pd .between{justify-content:space-between}
+.pd .g2,.pd .g3,.pd .g4{display:grid;gap:24px;grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr))}
+.pd .g3{grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr))} .pd .g4{grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr))}
+/* header */
+.pd .top{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:12px 24px;background:var(--surface);border-bottom:1px solid var(--line)}
+.pd .mark{font-weight:800;font-size:20px;color:var(--fg);text-decoration:none;margin-right:16px;min-height:44px;display:flex;align-items:center}
+.pd .top a.n{min-height:44px;display:flex;align-items:center;padding:0 12px;color:var(--muted);text-decoration:none;border-radius:8px}
+.pd .top a.n[aria-current]{color:var(--fg);font-weight:600;box-shadow:inset 0 -2px 0 var(--accent);border-radius:0}
+.pd .sp{flex:1 1 auto}
+.pd .ava{width:44px;height:44px;border-radius:50%;background:var(--soft);color:var(--accent);border:0;font-weight:700}
+/* buttons and fields */
+.pd .b{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 20px;border-radius:8px;border:1px solid transparent;background:var(--accent);color:var(--on-accent);font-weight:600;text-decoration:none;cursor:pointer}
+.pd .b.o{background:var(--surface);color:var(--fg);border-color:var(--field)} .pd .b.q{background:transparent;color:var(--accent);padding:0 12px;min-height:44px}
+.pd .b.d{background:transparent;color:var(--bad);border-color:var(--bad)} .pd .b.w{width:100%} .pd .b.sm{min-height:44px;padding:0 14px;font-size:14px}
+.pd label,.pd legend{font-weight:600;font-size:14px} .pd .f{display:flex;flex-direction:column;gap:6px}
+.pd .in{width:100%;min-height:48px;padding:10px 14px;background:var(--surface);border:1px solid var(--field);border-radius:8px}
+.pd textarea.in{min-height:96px;resize:vertical} .pd .ck{display:flex;align-items:center;gap:12px;min-height:44px;font-weight:400;font-size:16px} .pd .ck input{width:20px;height:20px;accent-color:var(--accent)}
+/* surfaces: only three. sheet = the working surface; plain sections carry everything else */
+.pd .sheet{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:32px}
+.pd .list{border-top:1px solid var(--line)} .pd .list>li{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:14px 0;border-bottom:1px solid var(--line)}
+.pd .grow{flex:1 1 220px;min-width:0} .pd .band{padding:88px 0} .pd .band.alt{background:var(--surface)} .pd .band.ink{background:#0D1B3E;color:#fff}
+.pd .ft{width:44px;height:44px;border-radius:8px;background:var(--soft);color:var(--accent);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700}
+.pd .chip{display:inline-flex;align-items:center;min-height:28px;padding:0 10px;border-radius:6px;font-size:14px;font-weight:600;background:var(--soft);color:var(--accent)}
+.pd .chip.ok{background:var(--ok-soft);color:var(--ok)} .pd .chip.warn{background:var(--warn-soft);color:var(--warn)} .pd .chip.bad{background:var(--bad-soft);color:var(--bad)} .pd .chip.off{background:var(--bg);color:var(--muted)}
+.pd .pill{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--surface)} .pd .pill[aria-pressed=true]{background:var(--soft);border-color:var(--accent);color:var(--accent);font-weight:600}
+.pd .bar{height:8px;border-radius:4px;background:var(--soft);overflow:hidden} .pd .bar>i{display:block;height:100%;background:var(--accent)}
+/* the day strip */
+.pd .days{display:flex;gap:4px} .pd .days>i{flex:1;height:10px;border-radius:2px;background:var(--accent)} .pd .days>i.p{background:var(--line)} .pd .days>i.e{background:var(--sun)} .pd .days>i.x{background:transparent;border:1px dashed var(--field)} .pd .days.big>i{height:56px;border-radius:6px} .pd .days.tiny{width:120px;gap:2px} .pd .days.tiny>i{height:8px}
+/* drop sheet */
+.pd .drop{border:2px dashed var(--accent);border-radius:20px;background:var(--surface);padding:clamp(24px,5vw,64px)}
+/* tables */
+.pd .scroll{overflow-x:auto} .pd table{width:100%;border-collapse:collapse;font-size:15px} .pd th{text-align:left;font-size:14px;color:var(--muted);font-weight:600;padding:10px 12px;border-bottom:1px solid var(--field)} .pd td{padding:14px 12px;border-bottom:1px solid var(--line);vertical-align:middle} .pd table.min{min-width:860px}
+.pd tbody th{border-bottom-color:var(--line);color:var(--fg);padding:14px 12px}
+@media(min-width:1000px){.pd .files>li>.grow{flex-basis:0}.pd .files>li>.life{flex:0 0 210px}.pd .files>li>.st{flex:0 0 190px}.pd .files>li>.act{flex:0 0 285px;justify-content:flex-end}}
+.pd .side{display:flex;flex-wrap:wrap} .pd .side>nav{flex:1 1 200px;padding:16px;background:var(--surface);border-right:1px solid var(--line)} .pd .side>nav a{display:flex;align-items:center;min-height:44px;padding:0 12px;border-radius:8px;color:var(--muted);text-decoration:none} .pd .side>nav a[aria-current]{background:var(--soft);color:var(--accent);font-weight:600} .pd .side>div{flex:999 1 560px;min-width:0;padding:32px 24px 64px}
+.pd .stat b{display:block;font:700 34px/1.15 "Schibsted Grotesk","Segoe UI",sans-serif;letter-spacing:-.02em}
+@media (prefers-reduced-motion:no-preference){.pd .b{transition:filter 120ms ease-out}} .pd .b:hover{filter:brightness(.93)}

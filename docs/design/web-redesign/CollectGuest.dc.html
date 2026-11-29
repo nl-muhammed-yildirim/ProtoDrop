@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Contributor page</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./pd.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@600;700;800&display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div class="pd">
+<header class="top"><a class="mark" href="Main.dc.html">ProtoDrop</a><span class="sp"></span><span class="m s">No account needed</span></header>
+<main class="wrap g2" style="padding-top: 56px; padding-bottom: 72px; gap: 56px; align-items: start">
+<section class="stack l"><div class="stack"><p class="m">Elif Demir asks for files</p><h1 style="font-size: 60px; letter-spacing: -.035em">Client onboarding</h1><p style="font-size: 20px">Please upload your signed contract, your logo as SVG, and a short brief.</p></div><p><strong>Due Friday 4 December.</strong> Late files are accepted until 11 December.</p>
+<div class="sheet stack" aria-label="Confirmation example"><h2>After sending: your files are in</h2><p>Elif Demir has been notified. You do not need to do anything else.</p><button class="b o" style="align-self: flex-start" type="button">Send something else</button></div></section>
+<form class="stack" style="gap: 24px">
+<div class="drop stack" style="padding: 32px"><h2>Drop your files here</h2><button class="b" style="align-self: flex-start" type="button">Choose files</button><p class="s m">Required</p></div>
+<ul class="list"><li><span class="ft">PDF</span><span class="grow">signed-contract.pdf</span><span class="m s num">2.1 MB</span><button class="b q sm" type="button">Remove</button></li><li><span class="ft">SVG</span><span class="grow">logo.svg</span><span class="m s num">48 KB</span><button class="b q sm" type="button">Remove</button></li></ul>
+<div class="f"><label for="n">Your name</label><input class="in" id="n" autocomplete="name" value="Maya Osei"></div>
+<div class="f"><label for="e">Your email</label><input class="in" id="e" type="email" autocomplete="email" aria-invalid="true" aria-describedby="ee" value="maya@studio" style="border-color: var(--bad)"><p class="s" id="ee" style="color: var(--bad)">Enter a full address, like name@example.com.</p></div>
+<button class="b w" style="min-height: 60px; font-size: 18px" type="button">Send 2 files</button>
+</form>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1100}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>

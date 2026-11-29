@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Landing on a phone</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./pd.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@600;700;800&display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div class="pd" style="width: 390px; height: 844px; overflow: hidden; display: flex; flex-direction: column">
+<header class="top" style="padding: 12px 16px"><a class="mark" href="Main.dc.html">ProtoDrop</a><span class="sp"></span><a class="b o sm" href="SignIn.dc.html">Sign in</a></header>
+<main class="stack" style="padding: 16px; flex: 1">
+<div class="drop stack" style="flex: 1; justify-content: space-between; border-style: solid; border-color: var(--line)">
+<h1 class="hero" style="font-size: 68px">Send your files.</h1>
+<div class="stack">
+<p style="font-size: 18px">Up to 5 GB. You get a link to share, and nobody needs an account.</p>
+<div class="days" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i class="e"></i></div>
+<p class="s">Link closes Sunday 6 December</p>
+<a class="b w" style="min-height: 64px; font-size: 20px" href="Upload.dc.html">Choose files</a>
+</div>
+</div>
+<a class="b q w" href="Main.dc.html">How it works</a>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>

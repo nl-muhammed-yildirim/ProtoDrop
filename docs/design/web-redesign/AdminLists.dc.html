@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Admin users, flags, suppressions and erasures</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./pd.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@600;700;800&display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div class="pd">
+<header class="top"><a class="mark" href="Main.dc.html">ProtoDrop</a><span class="chip">Admin</span><span class="sp"></span><a class="n" href="Files.dc.html">My files</a><button class="ava" type="button" aria-label="Account menu">D</button></header>
+<div class="side"><nav aria-label="Admin"><a href="AdminOverview.dc.html">Overview</a><a href="AdminTransfers.dc.html">Transfers</a><a href="#users" aria-current="page">Users</a><a href="#flags">Flags</a><a href="#supp">Suppressions</a><a href="#era">Erasures</a></nav>
+<div class="stack" style="gap: 56px">
+<section class="stack" id="users"><h1>Users</h1><div class="scroll"><table class="num" style="min-width: 680px"><thead><tr><th scope="col">Email</th><th scope="col">Plan</th><th scope="col">Storage</th><th scope="col">Created</th><th scope="col">Actions</th></tr></thead><tbody><tr><td>elif@demir-photo.example</td><td><select class="in" aria-label="Plan for elif@demir-photo.example" style="width: auto"><option>Pro</option><option>Free</option><option>Business</option></select></td><td>38 GB</td><td>3 October</td><td><button class="b d sm" type="button">Force-delete</button></td></tr><tr><td>jon@vik-interiors.example</td><td><select class="in" aria-label="Plan for jon@vik-interiors.example" style="width: auto"><option>Free</option><option>Pro</option><option>Business</option></select></td><td>1.1 GB</td><td>19 November</td><td><button class="b d sm" type="button">Force-delete</button></td></tr></tbody></table></div></section>
+<section class="stack" id="flags"><h1>Flags</h1><form class="stack"><div class="f"><label for="k">limits.free.maxTransferSize</label><input class="in num" id="k" value="5368709120"><p class="s m">5 GB. Applies to new transfers only. Saving is written to the audit log.</p></div><div class="row between"><label class="ck"><input type="checkbox">feature.collect</label><button class="b" type="button">Save flags</button></div></form></section>
+<section class="stack" id="supp"><h1>Suppressions</h1><p class="m">Addresses that get no email from us.</p><ul class="list"><li><span class="grow">old-inbox@example.com</span><span class="m s">Unsubscribed 14 November</span><button class="b o sm" type="button" aria-label="Remove old-inbox@example.com">Remove</button></li></ul></section>
+<section class="stack" id="era"><div class="row between"><h1>Erasures</h1><button class="b o sm" type="button">Export CSV</button></div><p class="m">The sweep runs nightly. Pending rows clear on the next run.</p><div class="scroll"><table class="num" style="min-width: 600px"><thead><tr><th scope="col">Account</th><th scope="col">Deleted</th><th scope="col">Transfers re-homed</th><th scope="col">Telemetry sweep</th></tr></thead><tbody><tr><td>deleted-1@example.com</td><td>28 November</td><td>2</td><td><span class="chip warn">Pending</span></td></tr><tr><td>deleted-2@example.com</td><td>20 November</td><td>0</td><td><span class="chip ok">Swept 21 November</span></td></tr></tbody></table></div></section>
+<p class="s m">Sample data. Each section is its own screen in the app.</p>
+</div></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1500}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>

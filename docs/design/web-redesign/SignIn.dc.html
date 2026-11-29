@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sign in</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./pd.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@600;700;800&display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div class="pd">
+<header class="top"><a class="mark" href="Main.dc.html">ProtoDrop</a><span class="sp"></span><a class="n" href="Upload.dc.html">Send without an account</a></header>
+<main class="wrap g2" style="padding-top: 72px; padding-bottom: 72px; gap: 72px; align-items: center">
+<section class="stack l"><h1 style="font-size: 60px; letter-spacing: -.035em">Keep track of what you send</h1><ul class="list"><li class="stack t" style="align-items: flex-start; flex-direction: column"><h3>See every transfer and its end date</h3><p class="m">Copy a link again, or delete it early.</p></li><li class="stack t" style="align-items: flex-start; flex-direction: column"><h3>Send it again without uploading</h3><p class="m">Works while the files exist, including 3 days after the link closes.</p></li><li class="stack t" style="align-items: flex-start; flex-direction: column"><h3>Free, with 5 GB of storage</h3><p class="m">Upgrade only if you need more.</p></li></ul></section>
+<form class="sheet stack">
+<div class="row" style="gap: 8px"><button class="pill" style="flex: 1" type="button" aria-pressed="true">Sign in</button><button class="pill" style="flex: 1" type="button" aria-pressed="false">Create account</button></div>
+<div class="f"><label for="e">Email</label><input class="in" id="e" type="email" autocomplete="email"></div>
+<button class="b w" type="button">Email me a sign-in link</button>
+<p class="s m">No password needed. The link in the email signs you in.</p>
+<div style="height: 1px; background: var(--line)"></div>
+<div class="f"><div class="row between"><label for="p">Password</label><a href="SignIn.dc.html" style="min-height: 44px; display: flex; align-items: center">Forgot password?</a></div><input class="in" id="p" type="password" autocomplete="current-password"></div>
+<a class="b o w" href="Files.dc.html">Sign in with password</a>
+</form>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":900}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>
