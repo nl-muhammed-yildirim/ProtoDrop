@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Uploading and transfer details</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./pd.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@600;700;800&display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div class="pd">
+<header class="top"><a class="mark" href="Main.dc.html">ProtoDrop</a><a class="n" href="Files.dc.html">My files</a><a class="n" href="CollectNew.dc.html">Collect</a><span class="sp"></span><a class="b sm" href="Upload.dc.html" aria-current="page">New transfer</a><button class="ava" type="button" aria-label="Account menu">E</button></header>
+<main class="wrap stack l" style="padding-top: 40px; padding-bottom: 72px">
+<div class="g2" style="gap: 40px; align-items: start">
+<section class="stack" aria-labelledby="up">
+<h1 id="up">Uploading 3 files</h1>
+<div class="row between"><p class="num" style="font-size: 20px">1.4 GB of 2.4 GB</p><p class="m num">58%</p></div>
+<div class="bar" style="height: 14px" role="progressbar" aria-label="Upload progress" aria-valuenow="58" aria-valuemin="0" aria-valuemax="100"><i style="width: 58%"></i></div>
+<p class="m">You can fill in the details while this runs. Keep this tab open.</p>
+<ul class="list">
+<li><span class="ft">ZIP</span><div class="grow stack t"><span>wedding-selects.zip</span><span class="m s num">754 MB of 1.8 GB</span><div class="bar" aria-hidden="true"><i style="width: 42%"></i></div></div><button class="b q sm" type="button">Remove</button></li>
+<li><span class="ft">MP4</span><div class="grow stack t"><span>ceremony.mp4</span><span class="s num" style="color: var(--ok)">Uploaded, 640 MB</span></div><button class="b q sm" type="button">Remove</button></li>
+<li><span class="ft" style="background: var(--bad-soft); color: var(--bad)">PDF</span><div class="grow stack t"><span>print-guide.pdf</span><span class="s" style="color: var(--bad)">Upload stopped. The other files are not affected.</span></div><button class="b o sm" type="button">Retry</button></li>
+</ul>
+<button class="b o" type="button">Add more files</button>
+<div class="stack t"><div class="days" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i class="e"></i></div><p class="s">If you send today, the link closes on 6 December.</p></div>
+</section>
+<form class="sheet stack" aria-labelledby="de">
+<h2 id="de">Who is it for?</h2>
+<div class="f"><label for="to">Recipients</label><textarea class="in" id="to">maya@studio-north.example
+jon@studio-north.example</textarea><p class="s m">One address per line, up to 20. Leave empty to share the link yourself.</p></div>
+<div class="f"><label for="from">Your name</label><input class="in" id="from" value="Elif Demir"><p class="s m">Recipients see this on the download page and in the email.</p></div>
+<div class="f"><label for="note">Note (optional)</label><textarea class="in" id="note">Final photos from Saturday. The raw files follow next week.</textarea><p class="s m num">59 of 500 characters</p></div>
+<div class="f"><label for="pw">Password (optional)</label><div class="row" style="flex-wrap: nowrap"><input class="in" id="pw" type="password"><button class="b o" type="button">Show</button></div><p class="s m">We do not email the password. Tell your recipients yourself.</p></div>
+<fieldset class="stack" style="gap: 4px"><legend>When</legend><label class="ck"><input type="radio" name="w" checked>As soon as the upload finishes</label><label class="ck"><input type="radio" name="w" disabled>Schedule the email <a href="Plan.dc.html">Included with Pro</a></label></fieldset>
+<button class="b w" type="button" disabled style="opacity: .6">Send transfer when upload finishes</button>
+<a class="b q w" href="LinkReady.dc.html">Get a link without emailing</a>
+</form>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1120}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>

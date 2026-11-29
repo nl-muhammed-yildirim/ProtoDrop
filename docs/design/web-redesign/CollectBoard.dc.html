@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Submissions</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./pd.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@600;700;800&display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div class="pd">
+<header class="top"><a class="mark" href="Main.dc.html">ProtoDrop</a><a class="n" href="Files.dc.html">My files</a><a class="n" href="CollectNew.dc.html" aria-current="page">Collect</a><span class="sp"></span><a class="b sm" href="Upload.dc.html">New transfer</a><button class="ava" type="button" aria-label="Account menu">E</button></header>
+<main class="wrap stack l" style="padding-top: 40px; padding-bottom: 72px">
+<div class="row between"><div class="stack t grow"><a href="Files.dc.html">Back to My files</a><h1 style="font-size: 48px">Client onboarding</h1><p style="font-size: 18px">2 of 4 submissions wait for your answer</p></div><div class="row"><button class="b" type="button">Copy link</button><a class="b o" href="CollectGuest.dc.html">View as contributor</a></div></div>
+<div class="stack" style="gap: 8px"><div class="days" aria-hidden="true"><i class="p"></i><i class="p"></i><i></i><i></i><i></i><i></i><i class="e"></i><i class="x"></i><i class="x"></i><i class="x"></i><i class="x"></i><i class="x"></i><i class="x"></i><i class="x"></i></div><div class="row between s"><span>Opened 28 November</span><strong>Due 4 December</strong><span>Closes 11 December</span></div></div>
+<div class="scroll"><table class="min"><thead><tr><th scope="col">Person</th><th scope="col">Files</th><th scope="col">Submitted</th><th scope="col">Status</th><th scope="col">Your answer</th></tr></thead><tbody>
+<tr><td><strong>Maya Osei</strong><br><span class="m s">maya@studio-north.example</span></td><td class="num">4 files<br><span class="m s">128 MB</span></td><td>Today, 09:42</td><td><span class="chip warn">Received</span></td><td><div class="row" style="gap: 8px"><button class="b sm" type="button" aria-label="Accept: submission from Maya Osei">Accept</button><button class="b o sm" type="button" aria-label="Decline: submission from Maya Osei">Decline</button></div></td></tr>
+<tr><td><strong>Anonymous</strong></td><td class="num">1 file<br><span class="m s">6 MB</span></td><td>Today, 08:10</td><td><span class="chip warn">Received</span></td><td><div class="row" style="gap: 8px"><button class="b sm" type="button" aria-label="Accept: anonymous submission">Accept</button><button class="b o sm" type="button" aria-label="Decline: anonymous submission">Decline</button></div></td></tr>
+<tr><td><strong>Jon Vik</strong><br><span class="m s">jon@vik-interiors.example</span></td><td class="num">3 files<br><span class="m s">54 MB</span></td><td>Yesterday, 16:20</td><td><span class="chip">Accepted</span></td><td><button class="b o sm" type="button" aria-label="Mark done: submission from Jon Vik">Mark done</button></td></tr>
+<tr><td><strong>Aylin Kaya</strong><br><span class="m s">aylin@kaya-legal.example</span></td><td class="num">2 files<br><span class="m s">11 MB</span></td><td>28 November, 11:05</td><td><span class="chip ok">Done</span></td><td class="m s">Contributor notified</td></tr>
+</tbody></table></div>
+<section class="sheet row between" aria-label="Empty state example"><div class="stack t grow"><h2>When the list is empty: share your link</h2><p class="m">Submissions appear here as people send them.</p></div><button class="b" type="button">Copy link</button></section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1100}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>

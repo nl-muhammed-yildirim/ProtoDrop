@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>My files</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./pd.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@600;700;800&display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div class="{{ rootClass }}">
+<header class="top"><a class="mark" href="Main.dc.html">ProtoDrop</a><a class="n" href="Files.dc.html" aria-current="page">My files</a><a class="n" href="CollectNew.dc.html">Collect</a><span class="sp"></span><a class="b sm" href="Upload.dc.html">New transfer</a><button class="ava" type="button" aria-label="Account menu">E</button></header>
+<main class="wrap stack l" style="padding-top: 40px; padding-bottom: 72px">
+<div class="row between"><h1 style="font-size: 48px">My files</h1><div class="f" style="flex: 0 1 320px"><label for="q">Search transfers</label><input class="in" id="q" type="search" placeholder="File name or email"></div></div>
+<div class="row between"><div class="row" style="gap: 8px"><button class="pill" type="button" aria-pressed="true">All</button><button class="pill" type="button" aria-pressed="false">Active</button><button class="pill" type="button" aria-pressed="false">Expired</button></div><p class="m s">3.1 of 5 GB used. <a href="Plan.dc.html">View plan</a></p></div>
+<section class="stack" aria-label="Transfers">
+<ul class="list files">
+<li><div class="grow stack t"><h3>wedding-selects.zip and 2 more</h3><p class="m s">3 files, 2.4 GB. Sent to 2 people. 4 downloads.</p></div><div class="stack t life"><div class="days tiny" aria-hidden="true"><i class="p"></i><i class="p"></i><i></i><i></i><i></i><i></i><i class="e"></i></div><span class="s">5 days left</span></div><div class="st"><span class="chip ok">Active</span></div><div class="row act" style="gap: 4px"><button class="b o sm" type="button">Copy link</button><button class="b q sm" type="button" aria-expanded="true">Downloads</button><button class="b q sm" type="button">More</button></div>
+<div style="flex: 1 1 100%; background: var(--surface); border: 1px solid var(--line); padding: 20px; border-radius: 8px" class="row between"><div class="stack t grow"><h3>See when people download</h3><p class="m">Downloads per day, per file and by country.</p></div><a class="b o sm" href="Plan.dc.html">Included with Pro</a></div></li>
+<li><div class="grow stack t"><h3>brand-assets.zip</h3><p class="m s">1 file, 700 MB. Link only. 12 downloads.</p></div><div class="stack t life"><div class="days tiny" aria-hidden="true"><i class="p"></i><i class="p"></i><i class="p"></i><i class="p"></i><i class="p"></i><i class="p"></i><i class="e"></i></div><span class="s" style="color: var(--warn)">Closes today, 4h 20m left</span></div><div class="st"><span class="chip warn">Closing soon</span></div><div class="row act" style="gap: 4px"><button class="b o sm" type="button">Copy link</button><button class="b q sm" type="button">Downloads</button><button class="b q sm" type="button">More</button></div></li>
+<li><div class="grow stack t"><h3>press-kit.pdf</h3><p class="m s">1 file, 18 MB. Sent to 8 people. 100 downloads.</p></div><div class="stack t life"><div class="days tiny" aria-hidden="true"><i class="p"></i><i class="p"></i><i class="p"></i><i></i><i></i><i></i><i class="e"></i></div><span class="s">4 days left</span></div><div class="st"><span class="chip warn">Download limit reached</span></div><div class="row act" style="gap: 4px"><a class="b o sm" href="Upload.dc.html">Send again</a><button class="b q sm" type="button">Downloads</button><button class="b q sm" type="button">More</button></div></li>
+<li><div class="grow stack t"><h3>october-invoices.zip</h3><p class="m s">1 file, 42 MB. Sent to 1 person. 1 download.</p></div><div class="stack t life"><div class="days tiny" aria-hidden="true"><i class="p"></i><i class="p"></i><i class="p"></i><i class="p"></i><i class="p"></i><i class="p"></i><i class="p"></i></div><span class="s">Files deleted in 2 days</span></div><div class="st"><span class="chip off">Closed 28 November</span></div><div class="row act" style="gap: 4px"><a class="b o sm" href="Upload.dc.html">Send again</a><button class="b q sm" type="button">Downloads</button><button class="b q sm" type="button">More</button></div></li>
+</ul>
+<div class="row"><button class="b o sm" type="button" disabled style="opacity: .6">Previous</button><button class="b o sm" type="button">Next</button></div>
+</section>
+<section class="stack" aria-labelledby="c"><div class="row between"><h2 id="c">Collections</h2><a class="b o sm" href="CollectNew.dc.html">New collection</a></div>
+<ul class="list"><li><div class="grow stack t"><h3><a href="CollectBoard.dc.html">Client onboarding</a></h3><p class="m s">4 submissions, 2 waiting for your answer</p></div><span>Due 4 December</span><span class="chip ok">Open</span><button class="b o sm" type="button">Copy link</button></li></ul></section>
+<section class="sheet row between" aria-label="Empty state example"><div class="stack t grow"><h2>When the list is empty: send your first files</h2><p class="m">Transfers you send while signed in appear here with their end date.</p></div><a class="b" href="Upload.dc.html">Choose files</a></section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"$preview":{"width":1280,"height":1300}}'>
+class Component extends DCLogic { renderVals() { return { rootClass: this.props.dark ? 'pd dk' : 'pd' }; } }
+</script>
+</body>
+</html>

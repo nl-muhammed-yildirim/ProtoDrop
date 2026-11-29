@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Link ready</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./pd.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@600;700;800&display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div class="pd">
+<header class="top"><a class="mark" href="Main.dc.html">ProtoDrop</a><a class="n" href="Files.dc.html">My files</a><a class="n" href="CollectNew.dc.html">Collect</a><span class="sp"></span><a class="b sm" href="Upload.dc.html">New transfer</a><button class="ava" type="button" aria-label="Account menu">E</button></header>
+<main class="wrap stack l" style="padding-top: 72px; padding-bottom: 72px; max-width: 880px">
+<h1 style="font-size: 64px; letter-spacing: -.035em">Your transfer is on its way.</h1>
+<p style="font-size: 20px">We are emailing 2 people. You can share the link too, and it already works.</p>
+<div class="sheet stack l">
+<div class="f"><label for="l">Link</label><div class="row"><input class="in grow" style="font-size: 20px; min-height: 60px" id="l" readonly value="[YOUR DOMAIN]/t/7kq2m9xd"><button class="b" style="min-height: 60px" type="button">Copy link</button></div></div>
+<div class="stack" style="gap: 10px"><div class="days big" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i class="e"></i></div><div class="row between s"><span><strong>Live now</strong></span><span>Closes <strong>Sunday 6 December</strong></span></div></div>
+<ul class="list">
+<li><span class="grow">3 files, 2.4 GB</span><span class="m">wedding-selects.zip and 2 more</span></li>
+<li><span class="grow">Sent to</span><span class="m">maya@studio-north.example, jon@studio-north.example</span></li>
+<li><span class="grow">Password</span><span class="m">Not set</span></li>
+</ul>
+<div class="row"><a class="b o" href="Recipient.dc.html">View as recipient</a><a class="b o" href="Files.dc.html">Track in My files</a><a class="b q" href="Upload.dc.html">Send something else</a></div>
+</div>
+<div class="row between"><div class="stack t grow"><h3>Sent without an account?</h3><p class="m">With an account, your next transfers stay in My files, where you can track, delete or send them again.</p></div><a class="b o" href="SignIn.dc.html">Create account</a></div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1060}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>
