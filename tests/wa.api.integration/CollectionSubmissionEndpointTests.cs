@@ -306,7 +306,7 @@ public class CollectionSubmissionEndpointTests : IAsyncLifetime
         var published = _factory!.Publisher.Published;
         Assert.Equal(2, published.Count);
         Assert.All(published, e => Assert.Equal(EventType.CollectionEntryCreated, e.Type));
-        Assert.Equal([firstId, secondId], published.Select(e => e.PartitionKey).Order());
+        Assert.Equal([firstId, secondId], published.Select(e => e.PartitionKey));
 
         // Independent status: declining the first entry leaves the second Received.
         await _db.Set<CollectionEntry>().Where(e => e.Id == firstGuid).ExecuteUpdateAsync(s => s.SetProperty(e => e.Status, CollectionEntryStatus.Declined));
