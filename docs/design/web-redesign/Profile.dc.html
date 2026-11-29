@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Profile</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./pd.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@600;700;800&display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div class="pd">
+<header class="top"><a class="mark" href="Main.dc.html">ProtoDrop</a><a class="n" href="Files.dc.html">My files</a><a class="n" href="CollectNew.dc.html">Collect</a><span class="sp"></span><a class="b sm" href="Upload.dc.html">New transfer</a><button class="ava" type="button" aria-label="Account menu" aria-expanded="true">E</button></header>
+<main class="wrap stack l" style="padding-top: 40px; padding-bottom: 72px; gap: 48px">
+<div class="row between"><div class="stack t"><h1 style="font-size: 48px">Profile</h1><p class="m">elif@demir-photo.example</p></div><p>Pro plan. <a href="Plan.dc.html">View plan</a></p></div>
+<section class="g2" style="border-top: 1px solid var(--line); padding-top: 32px"><div class="stack t"><h2>What recipients see</h2><p class="m">Your name, organization and logo appear on every download page you send.</p><div class="sheet row" style="margin-top: 16px"><span style="width: 56px; height: 56px; border: 1px dashed var(--field); border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 12px" class="m">[LOGO]</span><div class="stack t"><span class="m s">Demir Photography</span><strong>Elif Demir sent you 3 files</strong></div></div></div>
+<div class="stack"><div class="f"><label for="n">Display name</label><input class="in" id="n" value="Elif Demir"></div><div class="f"><label for="o">Organization name</label><input class="in" id="o" value="Demir Photography"></div><div class="f"><label for="lg">Organization logo</label><input class="in" id="lg" type="file"><p class="s m">PNG, JPEG, WebP or SVG, up to 1 MB.</p></div><button class="b" style="align-self: flex-start" type="button">Save changes</button></div></section>
+<section class="g2" style="border-top: 1px solid var(--line); padding-top: 32px"><div class="stack t"><h2>Language and appearance</h2><p class="m">Changes apply right away.</p></div><div class="stack"><div class="f"><label for="lang">Language</label><select class="in" id="lang"><option>Browser default</option><option>English</option><option>Nederlands</option><option>Français</option><option>Español</option><option>Português</option><option>Italiano</option><option>Deutsch</option><option>Türkçe</option></select></div><div class="f"><span style="font-weight: 600; font-size: 14px">Theme</span><div class="row" style="gap: 8px"><button class="pill" type="button" aria-pressed="true">System</button><button class="pill" type="button" aria-pressed="false">Light</button><button class="pill" type="button" aria-pressed="false">Dark</button></div></div></div></section>
+<section class="g2" style="border-top: 1px solid var(--line); padding-top: 32px"><div class="stack t"><h2>Email</h2><p class="m">Recipients always get their download emails. Billing emails always arrive.</p></div><label class="ck"><input type="checkbox" checked>Email me about my transfers and account</label></section>
+<section class="g2" style="border-top: 1px solid var(--line); padding-top: 32px"><div class="stack t"><h2>Your data</h2><p class="m">Your profile and transfer history in one file. The files you sent are not included. The download link works for 24 hours.</p></div><div><button class="b o" type="button">Export my data</button></div></section>
+<section class="g2" style="border-top: 1px solid var(--line); padding-top: 32px"><div class="stack t"><h2>Delete account</h2><p class="m">Your account and profile are deleted. Active transfers keep working until they close and show your name without your email.</p></div><div><button class="b d" type="button">Delete account</button></div></section>
+<section class="sheet stack" style="max-width: 320px" aria-label="Account menu, open"><strong>Elif Demir</strong><a href="Files.dc.html">My files</a><a href="Profile.dc.html">Profile</a><a href="Plan.dc.html">Plan and billing</a><a href="AdminOverview.dc.html">Admin</a><a href="Main.dc.html">Sign out</a></section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1780}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>

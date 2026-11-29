@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ProtoDrop landing</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./pd.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@600;700;800&display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div class="{{ rootClass }}">
+<header class="top"><a class="mark" href="Main.dc.html">ProtoDrop</a><a class="n" href="#how">How it works</a><a class="n" href="#collect">Collect files</a><a class="n" href="#plans">Plans</a><span class="sp"></span><a class="b o" href="SignIn.dc.html">Sign in</a></header>
+<main>
+<section style="padding: 40px 0 72px">
+<div class="wrap">
+<div class="drop">
+<div class="stack l">
+<h1 class="hero">Send your files.</h1>
+<div class="row between" style="gap: 24px">
+<p style="font-size: 20px; max-width: 34em">Drop up to 5 GB here. You get a link to share, and nobody needs an account.</p>
+<a class="b" style="min-height: 64px; padding: 0 36px; font-size: 20px" href="Upload.dc.html">Choose files</a>
+</div>
+<div class="stack" style="gap: 10px">
+<div class="days" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i class="e"></i></div>
+<div class="row between s"><span><strong>Today</strong> Link goes live</span><span><strong>Sunday 6 December</strong> Link closes after 7 days</span></div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<section class="band alt" id="how">
+<div class="wrap stack l">
+<div class="stack" style="max-width: 720px"><h2 style="font-size: 44px">You know when your files are gone</h2><p class="m" style="font-size: 18px">Every transfer has an end date, and you and your recipient can both see it. On the Free plan, this is the whole life of a transfer.</p></div>
+<div class="days big" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i class="e"></i><i class="x"></i><i class="x"></i><i class="x"></i></div>
+<div class="g3">
+<div class="stack t"><h3>Days 1 to 7: the link works</h3><p class="m">Recipients download up to 100 times, file by file or as one zip up to 4 GB.</p></div>
+<div class="stack t"><h3>Day 7: the link closes</h3><p class="m">Nobody can download any more. With an account, you can still send the same files again with a new link.</p></div>
+<div class="stack t"><h3>Day 10: the files are deleted</h3><p class="m">The files leave our storage. With an account, you can delete them sooner from My files.</p></div>
+</div>
+</div>
+</section>
+<section class="band">
+<div class="wrap g2" style="align-items: center; gap: 64px">
+<div class="stack"><h2 style="font-size: 44px">Opening it takes one click</h2><p style="font-size: 18px">Your recipient sees who sent the files, your note, every file name and size, and how long they have. No sign-up and no app.</p><p style="font-size: 18px">Add a password if the link might be forwarded, and tell it to your recipient yourself.</p><div class="row"><a class="b o" href="Recipient.dc.html">See the download page</a></div></div>
+<div class="sheet stack">
+<div class="stack t"><h3 style="font-size: 24px">Elif Demir sent you 3 files</h3><p class="m">Final photos from Saturday. The raw files follow next week.</p></div>
+<div class="days" aria-hidden="true"><i class="p"></i><i class="p"></i><i></i><i></i><i></i><i></i><i class="e"></i></div>
+<p class="s">5 days left, until 6 December</p>
+<ul class="list"><li><span class="ft">ZIP</span><span class="grow">wedding-selects.zip</span><span class="m s num">1.8 GB</span></li><li><span class="ft">MP4</span><span class="grow">ceremony.mp4</span><span class="m s num">640 MB</span></li><li><span class="ft">PDF</span><span class="grow">print-guide.pdf</span><span class="m s num">4.2 MB</span></li></ul>
+</div>
+</div>
+</section>
+<section class="band ink" id="collect">
+<div class="wrap g2" style="gap: 64px">
+<div class="stack"><h2 style="font-size: 44px">Need files from other people?</h2><p style="font-size: 18px; color: #D4DEF5">Make a collection and share one link. People upload without an account, and every submission lands in one list that you accept or decline.</p><div class="row"><a class="b" style="background: #FFB733; color: #0D1B3E" href="CollectNew.dc.html">Collect files</a><span style="color: #D4DEF5">Included with Pro and Business</span></div></div>
+<ul class="stack" style="gap: 24px"><li class="stack t"><h3>Client onboarding</h3><p style="color: #D4DEF5">Contracts, logos and briefs in one place, with a due date.</p></li><li class="stack t"><h3>Event photos</h3><p style="color: #D4DEF5">One link for every guest. Ask for a name, an email, or neither.</p></li><li class="stack t"><h3>Audit documents</h3><p style="color: #D4DEF5">See who has submitted and what still needs your answer.</p></li></ul>
+</div>
+</section>
+<section class="band alt" id="plans">
+<div class="wrap stack l">
+<h2 style="font-size: 44px">Plans</h2>
+<div class="scroll"><table class="min">
+<thead><tr><th scope="col"><span style="color: var(--fg)">What you get</span></th><th scope="col"><span style="font-size: 20px; color: var(--fg)">Free</span><br>$0, no account needed</th><th scope="col"><span style="font-size: 20px; color: var(--fg)">Pro</span><br>$9 a month or $90 a year</th><th scope="col"><span style="font-size: 20px; color: var(--fg)">Business</span><br>$19 a month or $190 a year</th></tr></thead>
+<tbody class="num">
+<tr><th scope="row">Size of one transfer</th><td>5 GB</td><td>20 GB</td><td>100 GB</td></tr>
+<tr><th scope="row">Link works for</th><td>7 days</td><td>30 days</td><td>90 days</td></tr>
+<tr><th scope="row">Downloads per transfer</th><td>100</td><td>1,000</td><td>Unlimited</td></tr>
+<tr><th scope="row">Recipients per transfer</th><td>20</td><td>100</td><td>500</td></tr>
+<tr><th scope="row">Storage with an account</th><td>5 GB</td><td>100 GB</td><td>1 TB</td></tr>
+<tr><th scope="row">Password</th><td>Yes</td><td>Yes</td><td>Yes</td></tr>
+<tr><th scope="row">Scheduled sending, your logo, download statistics, Collect</th><td>No</td><td>Yes</td><td>Yes</td></tr>
+<tr><td></td><td><a class="b o w" href="Upload.dc.html">Send files</a></td><td><a class="b w" href="Plan.dc.html">Choose Pro</a></td><td><a class="b o w" href="Plan.dc.html">Choose Business</a></td></tr>
+</tbody></table></div>
+</div>
+</section>
+<section class="band">
+<div class="wrap g2" style="gap: 64px">
+<h2 style="font-size: 44px">Before you send</h2>
+<dl class="stack l">
+<div class="stack t"><dt><h3>Do I need an account?</h3></dt><dd class="m">No. An account adds a history of your transfers and lets you send one again.</dd></div>
+<div class="stack t"><dt><h3>Does my recipient need one?</h3></dt><dd class="m">No. They open the link and download.</dd></div>
+<div class="stack t"><dt><h3>Who can open my link?</h3></dt><dd class="m">Anyone who has it. Add a password if the link might be forwarded.</dd></div>
+<div class="stack t"><dt><h3>What if my connection drops?</h3></dt><dd class="m">Files that did not finish show Retry. Finished files stay uploaded.</dd></div>
+<div class="stack t"><dt><h3>Where are my files stored?</h3></dt><dd class="m">[CONFIRM STORAGE REGION BEFORE PUBLISHING]</dd></div>
+</dl>
+</div>
+</section>
+</main>
+<footer class="top" style="border-top: 1px solid var(--line); border-bottom: 0"><a class="mark" href="Main.dc.html">ProtoDrop</a><span class="sp"></span><a class="n" href="#">[PRIVACY PAGE]</a><a class="n" href="#">[TERMS PAGE]</a><label class="row">Language <select class="in" style="width: auto"><option>English</option></select></label></footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"$preview":{"width":1280,"height":3600}}'>
+class Component extends DCLogic {
+renderVals() { return { rootClass: this.props.dark ? 'pd dk' : 'pd' }; }
+}
+</script>
+</body>
+</html>

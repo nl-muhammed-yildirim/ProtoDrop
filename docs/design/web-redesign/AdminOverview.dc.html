@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Admin overview</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./pd.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@600;700;800&display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div class="pd">
+<header class="top"><a class="mark" href="Main.dc.html">ProtoDrop</a><span class="chip">Admin</span><span class="sp"></span><a class="n" href="Files.dc.html">My files</a><button class="ava" type="button" aria-label="Account menu">D</button></header>
+<div class="side"><nav aria-label="Admin"><a href="AdminOverview.dc.html" aria-current="page">Overview</a><a href="AdminTransfers.dc.html">Transfers</a><a href="AdminLists.dc.html">Users</a><a href="AdminLists.dc.html">Flags</a><a href="AdminLists.dc.html">Suppressions</a><a href="AdminLists.dc.html">Erasures</a></nav>
+<div class="stack l">
+<div class="row between"><h1>Overview</h1><p class="m s">Updated today, 10:15</p></div>
+<section class="stack" aria-labelledby="att"><h2 id="att">Needs attention</h2><ul class="list"><li><span class="chip bad">3 messages</span><span class="grow">In the email dead-letter queue</span></li><li><span class="chip warn">12 emails</span><span class="grow">Waiting to be sent. Last delivery 4 minutes ago.</span></li></ul></section>
+<section class="g4" aria-label="Totals"><div class="stat"><b class="num">1,284</b>Active transfers</div><div class="stat"><b class="num">3.2 TB</b>Storage used</div><div class="stat"><b class="num">37</b>New users today</div><div class="stat"><b class="num">9,410</b>Emails sent in 7 days, 18 failed</div></section>
+<section class="stack" aria-labelledby="rec"><div class="row between"><h2 id="rec">Recent transfers</h2><a class="b o sm" href="AdminTransfers.dc.html">View all</a></div><div class="scroll"><table style="min-width: 640px" class="num"><thead><tr><th scope="col">Link</th><th scope="col">Owner</th><th scope="col">Status</th><th scope="col">Size</th><th scope="col">Created</th></tr></thead><tbody><tr><td>7kq2m9xd</td><td>elif@demir-photo.example</td><td><span class="chip ok">Active</span></td><td>2.4 GB</td><td>Today, 10:02</td></tr><tr><td>h4t8n2wz</td><td>Guest</td><td><span class="chip ok">Active</span></td><td>88 MB</td><td>Today, 09:58</td></tr><tr><td>c9r3v6pb</td><td>jon@vik-interiors.example</td><td><span class="chip off">Expired</span></td><td>1.1 GB</td><td>22 November</td></tr></tbody></table></div><p class="s m">Sample data.</p></section>
+</div></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1100}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>
