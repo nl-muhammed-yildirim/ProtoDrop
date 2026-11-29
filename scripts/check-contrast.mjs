@@ -1,19 +1,15 @@
 #!/usr/bin/env node
 /**
- * T-016-06 (F-TRF-016, FR-016-4 / AC-016-4): contrast CI check.
+ * T-016-06 (F-TRF-016, FR-016-4 / AC-016-4) + T-061-01-02 (F-UXR-002, AC-061-1.1): contrast CI check.
  *
  * Parses src/wa.web/src/styles/tokens.css (:root light default + html[data-theme='dark']) and computes the
  * WCAG 2.x relative-luminance contrast ratio for every text-on-background token pair in BOTH themes:
- *   - GATE tier (4.5:1 both themes): --fg, --fg-muted on --bg and --bg-subtle — body/label text everywhere;
- *     a new bad core pair fails CI before merge (US-016-03 Edge cases).
- *   - REPORT tier: --accent/--danger/--success/--warning (status text) + --fg-faint (weakest-token,
- *     placeholders/disabled only per F-TRF-016 UI notes) — printed with OK / AA-large(<4.5) / FAIL flags so the
- *     audit is re-runnable, not one-shot; light-theme status values below 4.5 are the known T-015-03 contract.
- *   - (D-30, T-061-01-01: accent buttons now use --on-accent, so the white-on-accent row below is a legacy figure — 5.73 light / 2.07 dark — that T-061-01-02 removes.)
- *   - EXCEPTIONS: hardcoded #FFFFFF button text on --accent/--danger (index.css L97–101 documented contract —
- *     white-on-accent/danger, measured contrast below WCAG AA in both palettes; F-TRF-016 owns the P0-surface a11y pass) —
- *     asserted against the measured ratios so a token change that breaks the documented contract fails loudly.
- * Prints the full ratio table; exits 0 on pass, 1 listing every gated failure + exception diff.
+ *   - GATE tier (4.5:1 both themes, no exceptions): --fg, --fg-muted, --accent, --danger, --success, --warning on --bg and
+ *     --bg-subtle, plus the button-text pairs --on-accent on --accent / --accent-hover and --on-danger on --danger.
+ *     A gated token missing from a theme fails the gate (never skipped).
+ *   - REPORT tier: --fg-faint only (placeholders/disabled per F-TRF-016 UI notes) — printed with OK / AA-large(<4.5) / FAIL flags.
+ * Modes: no argument = check tokens.css (exit 0 pass, 1 listing every gated failure); `selftest` = prove that planted bad
+ * values are caught and the real tokens.css passes (same shape as check-telemetry-pii.mjs); anything else exits 2.
  */
 
 import { readFileSync } from 'node:fs'
@@ -21,16 +17,12 @@ import process from 'node:process'
 
 const TOKENS_CSS = new URL('../src/wa.web/src/styles/tokens.css', import.meta.url)
 
-/** GATE tier (FR-016-4): body/label text — must be ≥ 4.5:1 in BOTH themes or CI fails before merge. */
+/** GATE tier (FR-016-4, AC-061-1.1): must be >= 4.5:1 in BOTH themes or CI fails before merge. */
 const GATED_PAIRS = [
   ['--fg', '--bg'],
   ['--fg', '--bg-subtle'],
   ['--fg-muted', '--bg'],
   ['--fg-muted', '--bg-subtle'],
-]
-
-/** REPORT tier: status text + weakest token — printed with OK / AA-large(<4.5) / FAIL flags, never fails CI by itself. */
-const REPORT_PAIRS = [
   ['--accent', '--bg'],
   ['--accent', '--bg-subtle'],
   ['--danger', '--bg'],
@@ -39,18 +31,21 @@ const REPORT_PAIRS = [
   ['--success', '--bg-subtle'],
   ['--warning', '--bg'],
   ['--warning', '--bg-subtle'],
+  ['--on-accent', '--accent'],
+  ['--on-accent', '--accent-hover'],
+  ['--on-danger', '--danger'],
+]
+
+/** REPORT tier: weakest token, placeholder/disabled text only — printed with flags, never fails CI by itself. */
+const REPORT_PAIRS = [
   ['--fg-faint', '--bg'],
   ['--fg-faint', '--bg-subtle'],
 ]
 
-/**
- * Hardcoded #FFFFFF button text (index.css L100–101 documented contract, T-015-03 comment): not a token pair — the script
- * carries it as a fixed exception list with measured ratios so a regression in the accent/danger TOKEN values surfaces as
- * an exception-list diff. Ratios are recomputed from tokens.css; asserted within ±0.05 of these documented values.
- */
-const EXCEPTIONS = [
-  { label: 'white on --accent (btn-primary / rp-password-submit)', fg: '#FFFFFF', bgToken: '--accent' },
-  { label: 'white on --danger (danger button text contract)', fg: '#FFFFFF', bgToken: '--danger' },
+/** [theme label, scope key from parseScopes] — ':root' is the light default. */
+const THEME_SCOPES = [
+  ['light', 'root'],
+  ['dark', 'dark'],
 ]
 
 /** WCAG 2.x relative luminance from a #RRGGBB hex string. */
@@ -65,7 +60,7 @@ function relLuminance(hex) {
   )
 }
 
-/** WCAG contrast ratio (fg on bg), always ≥ 1. */
+/** WCAG contrast ratio (fg on bg), always >= 1. */
 function contrast(fgHex, bgHex) {
   const l = [relLuminance(fgHex), relLuminance(bgHex)].sort((a, b) => a - b)
   return (l[1] + 0.05) / (l[0] + 0.05)
@@ -98,68 +93,102 @@ function parseScopes(css) {
   return scopes
 }
 
-const css = readFileSync(TOKENS_CSS, 'utf8')
-const scopes = parseScopes(css)
-// Both themes: ':root' is the light default; html[data-theme='light'] must equal it (T-015-03 parity check owns that).
-const THEMES = [
-  ['light', scopes.root],
-  ['dark', scopes.dark],
-]
-
-let failures = []
-for (const theme of ['root', 'dark']) {
-  if (!scopes[theme]) failures.push(`missing entire ${theme === 'root' ? ':root' : "html[data-theme='dark']"} block in tokens.css`)
-}
-
-// GATE tier: every core pair must be ≥ 4.5:1 in both themes (FR-016-4; US-016-03 Edge cases).
-for (const [theme, scope] of THEMES) {
-  for (const [fgToken, bgToken] of GATED_PAIRS) {
-    const fg = scope?.[fgToken]
-    const bg = scope?.[bgToken]
-    if (!fg || !bg) continue // missing tokens are check-theme-tokens.mjs's failure — don't double-report here.
-    const ratio = contrast(fg, bg)
-    if (ratio < 4.5) failures.push(`${theme}: ${fgToken} on ${bgToken} is ${ratio.toFixed(2)}:1 (< 4.5:1 gate)`)
-  }
-}
-
-// EXCEPTIONS: recompute white-on-accent/danger from tokens.css; assert within ±0.05 of the documented contract values.
-for (const [theme, scope] of THEMES) {
-  for (const ex of EXCEPTIONS) {
-    const bg = scope?.[ex.bgToken]
-    if (!bg) continue // missing token → check-theme-tokens.mjs owns that failure.
-    const ratio = contrast(ex.fg, bg)
-    const documented = theme === 'light' ? (ex.bgToken === '--accent' ? 5.73 : 4.4) : ex.bgToken === '--accent' ? 2.07 : 3.36
-    if (Math.abs(ratio - documented) > 0.05) {
-      failures.push(
-        `${theme}: ${ex.label} is ${ratio.toFixed(2)}:1 — the documented contract value is ~${documented}:1 ` +
-          `(index.css L97–101; a token change broke the measured-contrast comment or the contract needs re-documenting)`,
-      )
+/**
+ * Evaluates every gated and report pair in both themes. Pure: takes parsed scopes, returns failures (gate breaks, missing
+ * tokens/blocks) and rows (every ratio) for printing.
+ */
+function evaluate(scopes) {
+  const failures = []
+  const rows = []
+  for (const [theme, scopeName] of THEME_SCOPES) {
+    const scope = scopes[scopeName]
+    if (!scope) {
+      failures.push(`missing entire ${scopeName === 'root' ? ':root' : "html[data-theme='dark']"} block in tokens.css`)
+      continue
+    }
+    for (const [tier, pairs] of [['gate', GATED_PAIRS], ['report', REPORT_PAIRS]]) {
+      for (const [fgToken, bgToken] of pairs) {
+        const fg = scope[fgToken]
+        const bg = scope[bgToken]
+        if (!fg || !bg) {
+          if (tier === 'gate') failures.push(`${theme}: ${!fg ? fgToken : bgToken} missing (gated pair ${fgToken} on ${bgToken})`)
+          continue
+        }
+        const ratio = contrast(fg, bg)
+        rows.push({ theme, tier, fgToken, bgToken, ratio })
+        if (tier === 'gate' && ratio < 4.5) failures.push(`${theme}: ${fgToken} on ${bgToken} is ${ratio.toFixed(2)}:1 (< 4.5:1 gate)`)
+      }
     }
   }
+  return { failures, rows }
 }
 
-// Full ratio table (re-runnable audit — AC-016-4 gherkin 3).
-console.log('Contrast check (T-016-06, FR-016-4 / AC-016-4):')
-for (const [theme] of THEMES) {
-  console.log(`\n${theme === 'light' ? ':root (light default)' : "html[data-theme='dark']"} — GATE tier (≥ 4.5:1 required, CI fails below):`)
-  for (const [fgToken, bgToken] of GATED_PAIRS) {
-    const ratio = contrast(scopes[theme === 'light' ? 'root' : theme][fgToken], scopes[theme === 'light' ? 'root' : theme][bgToken])
-    console.log(`  ${fgToken.padEnd(12)} on ${bgToken.padEnd(12)} ${ratio.toFixed(2).padStart(6)}:1  OK`)
+function runCheck() {
+  const scopes = parseScopes(readFileSync(TOKENS_CSS, 'utf8'))
+  const { failures, rows } = evaluate(scopes)
+  console.log('Contrast check (T-016-06 / T-061-01-02, FR-016-4 / AC-061-1.1):')
+  for (const [theme] of THEME_SCOPES) {
+    console.log(`\n${theme === 'light' ? ':root (light default)' : "html[data-theme='dark']"} - GATE tier (>= 4.5:1 required, CI fails below):`)
+    for (const r of rows.filter((x) => x.theme === theme && x.tier === 'gate')) {
+      console.log(`  ${r.fgToken.padEnd(12)} on ${r.bgToken.padEnd(12)} ${r.ratio.toFixed(2).padStart(6)}:1  ${r.ratio >= 4.5 ? 'OK' : 'FAIL'}`)
+    }
+    console.log('REPORT tier (placeholder/disabled, not gated):')
+    for (const r of rows.filter((x) => x.theme === theme && x.tier === 'report')) {
+      const flag = r.ratio >= 4.5 ? 'OK' : r.ratio >= 3.0 ? 'AA-large(<4.5)' : 'FAIL'
+      console.log(`  ${r.fgToken.padEnd(12)} on ${r.bgToken.padEnd(12)} ${r.ratio.toFixed(2).padStart(6)}:1  ${flag}`)
+    }
   }
-  console.log(`${theme === 'light' ? ':root (light default)' : "html[data-theme='dark']"} — REPORT tier (OK / AA-large(<4.5) / FAIL flags, no CI failure):`)
-  for (const [fgToken, bgToken] of REPORT_PAIRS) {
-    const ratio = contrast(scopes[theme === 'light' ? 'root' : theme][fgToken], scopes[theme === 'light' ? 'root' : theme][bgToken])
-    const flag = ratio >= 4.5 ? 'OK' : ratio >= 3.0 ? 'AA-large(<4.5)' : 'FAIL'
-    console.log(`  ${fgToken.padEnd(12)} on ${bgToken.padEnd(12)} ${ratio.toFixed(2).padStart(6)}:1  ${flag}`)
+  if (failures.length > 0) {
+    console.error('\nFAIL - contrast gate broken:')
+    for (const f of failures) console.error(`  - ${f}`)
+    process.exit(1)
   }
+  console.log(`\nPASS - all ${GATED_PAIRS.length * THEME_SCOPES.length} gated pairs >= 4.5:1 in both themes.`)
 }
 
-if (failures.length > 0) {
-  console.error('\nFAIL — contrast gate broken:')
-  for (const f of failures) console.error(`  - ${f}`)
-  process.exit(1)
+/** Self-test: planted bad values must be reported for exactly the planted pair; the real tokens.css must pass. */
+function runSelfTest() {
+  const real = parseScopes(readFileSync(TOKENS_CSS, 'utf8'))
+  const mutate = (fn) => {
+    const copy = { root: { ...real.root }, dark: { ...real.dark }, light: { ...real.light } }
+    fn(copy)
+    return copy
+  }
+  const seeded = [
+    ['S1', mutate((c) => { c.root['--warning'] = '#C77C11' }), 'light: --warning on --bg is'],
+    ['S2', mutate((c) => { c.dark['--on-accent'] = '#FFFFFF' }), 'dark: --on-accent on --accent is'],
+    ['S3', mutate((c) => { c.root['--danger'] = '#E3645C' }), 'light: --on-danger on --danger is'],
+    ['S4', mutate((c) => { c.dark['--fg-muted'] = '#4A5260' }), 'dark: --fg-muted on --bg is'],
+    ['S5', mutate((c) => { delete c.root['--success'] }), 'light: --success missing'],
+    ['S6', mutate((c) => { delete c.dark['--on-danger'] }), 'dark: --on-danger missing'],
+  ]
+  const clean = [['C1', real]]
+  let caught = 0
+  let passed = 0
+  const problems = []
+  for (const [id, scopes, expected] of seeded) {
+    const { failures } = evaluate(scopes)
+    if (failures.some((f) => f.startsWith(expected))) caught++
+    else problems.push(`${id}: expected a failure starting '${expected}', got [${failures.join(' | ') || 'nothing'}]`)
+  }
+  for (const [id, scopes] of clean) {
+    const { failures } = evaluate(scopes)
+    if (failures.length === 0) passed++
+    else problems.push(`${id}: expected clean, got ${failures.join('; ')}`)
+  }
+  console.log(`self-test: ${caught}/${seeded.length} seeded violations caught, ${passed}/${clean.length} clean shapes passed`)
+  if (problems.length > 0) {
+    for (const p of problems) console.error(`  - ${p}`)
+    console.error('\nFAIL - self-test expectations not met.')
+    process.exit(1)
+  }
+  console.log('PASS - every seeded violation is flagged and the real tokens.css passes.')
 }
-console.log(
-  `\nPASS — all ${GATED_PAIRS.length * THEMES.length} gated core pairs ≥ 4.5:1 in both themes; ` +
-    `${EXCEPTIONS.length * THEMES.length} documented white-text exceptions match the measured ratios (±0.05).`,
-)
+
+const mode = process.argv[2]
+if (mode === undefined) runCheck()
+else if (mode === 'selftest') runSelfTest()
+else {
+  console.error(`unknown argument '${mode}' - usage: node scripts/check-contrast.mjs [selftest]`)
+  process.exit(2)
+}

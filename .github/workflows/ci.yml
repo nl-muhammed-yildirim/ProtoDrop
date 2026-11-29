@@ -108,7 +108,7 @@ jobs:
           node-version: 20
       - run: node scripts/check-theme-tokens.mjs
 
-  # AGENT.md §4 (T-016-06, FR-016-4): contrast check — WCAG ratios from tokens.css, both themes; gated core pairs ≥ 4.5:1.
+  # AGENT.md §4 (T-016-06, FR-016-4): contrast check — WCAG ratios from tokens.css, both themes; gated core + status + button-text pairs ≥ 4.5:1; selftest proves a bad value fails.
   contrast-check:
     runs-on: ubuntu-latest
     steps:
@@ -116,7 +116,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - run: node scripts/check-contrast.mjs
+      - run: node scripts/check-contrast.mjs && node scripts/check-contrast.mjs selftest
 
   # AGENT.md §4 (T-012-05, EC-012-3 / AC-012-3): telemetry PII guard — plain node script over src/**/*.cs + wa.web call sites; selftest proves seeded violations fail.
   pii-check:

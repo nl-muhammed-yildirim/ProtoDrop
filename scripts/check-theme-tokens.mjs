@@ -4,7 +4,7 @@
  *
  * Parses src/wa.web/src/styles/tokens.css and extracts the custom properties defined in each of the three scopes —
  * :root (light default), html[data-theme='dark'], html[data-theme='light'] — then asserts:
- *   1. every one of the 15 color tokens is present in ALL THREE scopes (a missing variable per theme fails, FR-015-2);
+ *   1. every one of the 16 color tokens is present in ALL THREE scopes (a missing variable per theme fails, FR-015-2);
  *   2. for every token, the dark value differs from the light value (catches copy-paste drift where a "dark"
  *      palette entry was pasted equal to its light twin).
  *   3. (T-061-01-01, AC-061-1.4) the UI-Reference §1 table matches tokens.css (:root = Light, dark = Dark) for every row.
@@ -17,7 +17,7 @@ import process from 'node:process'
 
 const TOKENS_CSS = new URL('../src/wa.web/src/styles/tokens.css', import.meta.url)
 
-/** The full 15-token set (UI-Reference §1 / F-TRF-015's UI notes — the same list tokens.css documents). */
+/** The full 16-token set (UI-Reference §1 / F-TRF-015's UI notes — the same list tokens.css documents). */
 const EXPECTED_TOKENS = [
   '--bg',
   '--bg-subtle',
@@ -34,6 +34,7 @@ const EXPECTED_TOKENS = [
   '--success',
   '--warning',
   '--on-accent', // T-061-01-01 (D-30): text on --accent
+  '--on-danger', // T-061-01-02 (D-31): text on --danger
 ]
 
 /**
