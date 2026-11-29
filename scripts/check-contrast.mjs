@@ -9,6 +9,7 @@
  *   - REPORT tier: --accent/--danger/--success/--warning (status text) + --fg-faint (weakest-token,
  *     placeholders/disabled only per F-TRF-016 UI notes) — printed with OK / AA-large(<4.5) / FAIL flags so the
  *     audit is re-runnable, not one-shot; light-theme status values below 4.5 are the known T-015-03 contract.
+ *   - (D-30, T-061-01-01: accent buttons now use --on-accent, so the white-on-accent row below is a legacy figure — 5.73 light / 2.07 dark — that T-061-01-02 removes.)
  *   - EXCEPTIONS: hardcoded #FFFFFF button text on --accent/--danger (index.css L97–101 documented contract —
  *     white-on-accent/danger, measured contrast below WCAG AA in both palettes; F-TRF-016 owns the P0-surface a11y pass) —
  *     asserted against the measured ratios so a token change that breaks the documented contract fails loudly.
@@ -127,7 +128,7 @@ for (const [theme, scope] of THEMES) {
     const bg = scope?.[ex.bgToken]
     if (!bg) continue // missing token → check-theme-tokens.mjs owns that failure.
     const ratio = contrast(ex.fg, bg)
-    const documented = theme === 'light' ? (ex.bgToken === '--accent' ? 3.57 : 4.4) : ex.bgToken === '--accent' ? 2.81 : 3.36
+    const documented = theme === 'light' ? (ex.bgToken === '--accent' ? 5.73 : 4.4) : ex.bgToken === '--accent' ? 2.07 : 3.36
     if (Math.abs(ratio - documented) > 0.05) {
       failures.push(
         `${theme}: ${ex.label} is ${ratio.toFixed(2)}:1 — the documented contract value is ~${documented}:1 ` +

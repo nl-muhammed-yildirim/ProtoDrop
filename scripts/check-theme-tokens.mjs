@@ -4,9 +4,10 @@
  *
  * Parses src/wa.web/src/styles/tokens.css and extracts the custom properties defined in each of the three scopes —
  * :root (light default), html[data-theme='dark'], html[data-theme='light'] — then asserts:
- *   1. every one of the 14 color tokens is present in ALL THREE scopes (a missing variable per theme fails, FR-015-2);
+ *   1. every one of the 15 color tokens is present in ALL THREE scopes (a missing variable per theme fails, FR-015-2);
  *   2. for every token, the dark value differs from the light value (catches copy-paste drift where a "dark"
  *      palette entry was pasted equal to its light twin).
+ *   3. (T-061-01-01, AC-061-1.4) the UI-Reference §1 table matches tokens.css (:root = Light, dark = Dark) for every row.
  * Prints a per-token table; exits 0 on pass, 1 with the missing/duplicated names on fail.
  */
 
@@ -16,7 +17,7 @@ import process from 'node:process'
 
 const TOKENS_CSS = new URL('../src/wa.web/src/styles/tokens.css', import.meta.url)
 
-/** The full 14-token set (UI-Reference §1 / F-TRF-015's UI notes — the same list tokens.css documents). */
+/** The full 15-token set (UI-Reference §1 / F-TRF-015's UI notes — the same list tokens.css documents). */
 const EXPECTED_TOKENS = [
   '--bg',
   '--bg-subtle',
@@ -32,6 +33,7 @@ const EXPECTED_TOKENS = [
   '--danger-soft',
   '--success',
   '--warning',
+  '--on-accent', // T-061-01-01 (D-30): text on --accent
 ]
 
 /**
@@ -84,6 +86,24 @@ for (const name of EXPECTED_TOKENS) {
   if (light !== undefined && dark !== undefined && light === dark) failures.push(`${name}: dark value equals light (${dark}) — copy-paste drift`)
 }
 
+// UI-Reference §1 parity (AC-061-1.4): every table row's Light/Dark hex must equal tokens.css; every expected token must be listed.
+const UI_REFERENCE = new URL('../docs/UI-Reference.md', import.meta.url)
+const uiRef = readFileSync(UI_REFERENCE, 'utf8')
+const section = uiRef.split(/^## 1\. Color tokens\s*$/m)[1]?.split(/^## /m)[0] ?? ''
+const docRows = {}
+for (const m of section.matchAll(/^\|\s*`(--[\w-]+)`\s*\|\s*`(#[0-9A-Fa-f]{6})`\s*\|\s*`(#[0-9A-Fa-f]{6})`\s*\|/gm)) docRows[m[1]] = { light: m[2], dark: m[3] }
+for (const name of EXPECTED_TOKENS) {
+  const row = docRows[name]
+  if (!row) {
+    failures.push(`UI-Reference §1: no table row for ${name}`)
+    continue
+  }
+  const root = scopes.root?.[name]
+  const dark = scopes.dark?.[name]
+  if (root && root.toUpperCase() !== row.light.toUpperCase()) failures.push(`UI-Reference §1: ${name} Light ${row.light} != tokens.css :root ${root}`)
+  if (dark && dark.toUpperCase() !== row.dark.toUpperCase()) failures.push(`UI-Reference §1: ${name} Dark ${row.dark} != tokens.css dark ${dark}`)
+}
+
 // Per-token table.
 console.log('Theme token parity check (T-015-03, FR-015-2):')
 for (const name of EXPECTED_TOKENS) {
@@ -98,4 +118,4 @@ if (failures.length > 0) {
   for (const f of failures) console.error(`  - ${f}`)
   process.exit(1)
 }
-console.log(`\nPASS — all ${EXPECTED_TOKENS.length} tokens present in :root / dark / light; no dark==light drift.`)
+console.log(`\nPASS — all ${EXPECTED_TOKENS.length} tokens present in :root / dark / light; no dark==light drift; UI-Reference §1 matches tokens.css.`)
