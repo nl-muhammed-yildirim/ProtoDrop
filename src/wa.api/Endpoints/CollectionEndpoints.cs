@@ -11,7 +11,8 @@ namespace wa.api.Endpoints;
 
 /// <summary>
 /// US-025-01 (F-COL-001): the collection routes — create (TA-4.2 #25, session user, Pro+) and the anonymous public read (TA-4.2 #27).
-/// US-026-01 (F-COL-002): the anonymous submission draft (TA-4.2 #28) and finalize (TA-4.2 #29). All sit behind the <c>feature.collect</c> phase gate (404 FEATURE_DISABLED while it is off).
+/// US-026-01 (F-COL-002): the anonymous submission draft (TA-4.2 #28) and finalize (TA-4.2 #29).
+/// US-027-01 (F-COL-003): the owner entry list (TA-4.2 #30). All sit behind the <c>feature.collect</c> phase gate (404 FEATURE_DISABLED while it is off).
 /// </summary>
 internal static class CollectionEndpoints
 {
@@ -47,6 +48,49 @@ internal static class CollectionEndpoints
             {
                 throw new BusinessException(ProblemCodes.Validation, ex.Message, ex) { Errors = [new ProblemFieldError(ex.Field, ex.Message)] };
             }
+        }).RequireFeature(FeatureGates.Collect);
+
+        // TA-4.2 #30 (FR-027-1/5, US-027-01): owner-only entry list; foreign, unknown and malformed ids share one 404 NOT_FOUND. q/status arrive with US-027-04.
+        endpoints.MapGet("/api/v1/collections/{id}/entries", async (string id, HttpContext ctx, HttpRequest request, ISender sender, CancellationToken ct) =>
+        {
+            if (ctx.Items[SessionMiddleware.SessionUserIdKey] is not Guid userId)
+                return Results.Json(ProblemWriter.Build(401, ProblemCodes.Unauthenticated, ProblemCodes.TitleOf(ProblemCodes.Unauthenticated)), statusCode: 401);
+
+            var limit = ListEntriesQuery.PageSize;
+            var limitParam = request.Query["limit"].FirstOrDefault();
+            if (limitParam is not null && (!int.TryParse(limitParam, out limit) || limit is <= 0 or > ListEntriesQuery.PageSize))
+                throw new BusinessException(ProblemCodes.Validation, "limit must be a positive integer at most 25.");
+            if (!Guid.TryParse(id, out var collectionId))
+                throw new BusinessException(ProblemCodes.NotFound, ProblemCodes.TitleOf(ProblemCodes.NotFound));
+
+            ListEntriesResult? r;
+            try { r = await sender.Send(new ListEntriesQuery(userId, collectionId, request.Query["cursor"].FirstOrDefault(), limit), ct); }
+            catch (wa.domain.Transfers.CursorFormatException ex) { throw new BusinessException(ProblemCodes.Validation, ex.Message, ex); }
+            if (r is null) throw new BusinessException(ProblemCodes.NotFound, ProblemCodes.TitleOf(ProblemCodes.NotFound));
+
+            return Results.Json(new
+            {
+                collection = new
+                {
+                    id = r.Collection.Id.ToString("n"),
+                    title = r.Collection.Title,
+                    linkId = r.Collection.LinkId,
+                    status = StatusWire(r.Collection.Status),
+                    dueAt = r.Collection.DueAtUtc is { } due ? EndpointFormatting.AsUtc(due) : (DateTime?)null
+                },
+                total = r.Total,
+                items = r.Items.Select(e => new
+                {
+                    id = e.Id.ToString("n"),
+                    senderName = e.SenderName,
+                    senderEmail = e.SenderEmail,
+                    fileCount = e.FileCount,
+                    sizeBytes = e.SizeBytes,
+                    status = EntryStatusWire(e.Status),
+                    submittedAt = EndpointFormatting.AsUtc(e.CreatedAtUtc)
+                }),
+                nextCursor = r.NextCursor
+            }, statusCode: 200);
         }).RequireFeature(FeatureGates.Collect);
 
         // TA-4.2 #27 (proposed): GET /api/v1/public/collections/{linkId} — anonymous, title + description + field setup + due state; malformed and unknown links share one 404.

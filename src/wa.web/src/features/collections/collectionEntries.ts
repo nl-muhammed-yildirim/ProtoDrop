@@ -1,0 +1,68 @@
+import i18n from '../../core/i18n/init'
+import { API_BASE } from '../../core/config/apiBase'
+import { parseProblem } from '../../core/api/errorMap'
+import { getTraceParent } from '../../core/traceparent'
+
+/**
+ * US-027-01 (F-COL-003, TA-4.2 #30): the owner's submissions of one collection, cursor-paged, newest first.
+ * A 404 (not yours, unknown, or the feature gate off) maps to notFound — "absent, never disabled".
+ */
+
+export type EntryStatus = 'received' | 'accepted' | 'declined' | 'done'
+
+export interface CollectionEntryDto {
+  id: string
+  senderName: string | null
+  senderEmail: string | null
+  fileCount: number
+  sizeBytes: number
+  status: EntryStatus
+  submittedAt: string
+}
+
+export interface CollectionHeaderDto {
+  id: string
+  title: string
+  linkId: string
+  status: 'open' | 'pastDue' | 'closed'
+  dueAt: string | null
+}
+
+export type EntriesOutcome =
+  | { kind: 'found'; collection: CollectionHeaderDto; total: number; items: CollectionEntryDto[]; nextCursor: string | null }
+  | { kind: 'notFound' }
+  | { kind: 'error'; correlationId?: string }
+
+/** Page URL; the limit is never sent (the server default of 25 applies, TA-4.1.4). */
+export function entriesUrl(id: string, cursor: string | null): string {
+  const base = `${API_BASE}/collections/${id}/entries`
+  return cursor ? `${base}?cursor=${encodeURIComponent(cursor)}` : base
+}
+
+export async function fetchCollectionEntries(id: string, cursor: string | null): Promise<EntriesOutcome> {
+  try {
+    const res = await fetch(entriesUrl(id, cursor), { credentials: 'include', headers: { traceparent: getTraceParent() } })
+    if (res.ok) {
+      const dto = (await res.json()) as { collection: CollectionHeaderDto; total: number; items?: CollectionEntryDto[]; nextCursor?: string | null }
+      return { kind: 'found', collection: dto.collection, total: dto.total, items: dto.items ?? [], nextCursor: dto.nextCursor ?? null }
+    }
+    if (res.status === 404) return { kind: 'notFound' }
+    const problem = parseProblem(await res.json().catch(() => null))
+    return { kind: 'error', correlationId: problem?.correlationId }
+  } catch {
+    return { kind: 'error' }
+  }
+}
+
+export type ChipTone = 'gray' | 'blue' | 'amber' | 'green'
+
+/** Status chip: always text plus colour (F-TRF-016). An unknown status shows its raw text in gray. */
+export function entryStatusChip(status: string): { text: string; tone: ChipTone } {
+  switch (status) {
+    case 'received': return { text: i18n.t('collect.dashboard.statusReceived'), tone: 'gray' }
+    case 'accepted': return { text: i18n.t('collect.dashboard.statusAccepted'), tone: 'blue' }
+    case 'declined': return { text: i18n.t('collect.dashboard.statusDeclined'), tone: 'amber' }
+    case 'done': return { text: i18n.t('collect.dashboard.statusDone'), tone: 'green' }
+    default: return { text: status, tone: 'gray' }
+  }
+}

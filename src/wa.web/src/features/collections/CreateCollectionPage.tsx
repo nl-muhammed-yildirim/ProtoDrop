@@ -10,6 +10,7 @@ import CollectLinkField from './CollectLinkField'
 import { COLLECTION_DESCRIPTION_MAX, COLLECTION_TITLE_MAX, normalizeDescription, normalizeTitle } from './collectionText'
 import { collectUrl, createCollection, fetchCollectEntitlement } from './createCollection'
 import type { CreatedCollection } from './createCollection'
+import { collectionDashboardPath } from './collectionsRoute'
 import { dueDateToIso } from './dueDate'
 import { DEFAULT_FIELD_SETUP } from './fieldSetup'
 import type { FieldSetup } from './fieldSetup'
@@ -116,6 +117,7 @@ export default function CreateCollectionPage(): ReactElement | null {
           <p className="cc-created-title">{created.title}</p>
           <span className="pf-label">{i18n.t('collect.created.linkLabel')}</span>
           <CollectLinkField url={collectUrl(created.linkId)} autoFocus />
+          <button type="button" className="mf-new-btn" onClick={() => navigate(collectionDashboardPath(created.id))}>{i18n.t('collect.created.viewSubmissions')}</button>
           <button type="button" className="mf-new-btn" onClick={() => navigate(FILES_PATH)}>{i18n.t('collect.created.backToFiles')}</button>
         </div>
       </div>

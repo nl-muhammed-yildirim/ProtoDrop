@@ -20,3 +20,19 @@ export function matchCollectPath(pathname: string): string | null {
   const m = pathname.match(COLLECT_PATH_RE)
   return m?.[1] ?? null
 }
+
+/**
+ * US-027-01 (F-COL-003, TA-4.3): /collections/{id} owner dashboard. The id is the 32-hex "n" form the create response returns;
+ * anything else (including /collections/new) falls through to the other routes.
+ */
+export const COLLECTION_DASHBOARD_RE = /^\/collections\/([0-9a-f]{32})$/
+
+export function matchCollectionDashboardPath(pathname: string): string | null {
+  const m = pathname.match(COLLECTION_DASHBOARD_RE)
+  return m?.[1] ?? null
+}
+
+/** The dashboard path of one collection. */
+export function collectionDashboardPath(id: string): string {
+  return `/collections/${id}`
+}
