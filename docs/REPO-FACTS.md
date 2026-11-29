@@ -30,12 +30,12 @@ transfer.created, transfer.expired, transfer.deleted, email.sent, email.failed, 
 ### PII closed list (`src/wa.domain/Privacy/ErasureScope.cs`) — **17 columns** (T-069; +2 `CollectionEntry.SenderName/SenderEmail`, US-026-01)
 `ErasureScope.AllColumns` = every `[Pii]` column (3 AccountSoftDelete, 2 TransferHardDelete, 12 Retained); `[NotPii]` only on `DownloadEvent.IpHash` and `Plan.Name`. Tests in `tests/wa.application.unit/Privacy/` pin the count and the two-way sync. Event payload keys allowed to carry a raw address (R8, `scripts/check-telemetry-pii.mjs`): **5** — `emails`, `senderEmail`, `email`, `to`, `actor`.
 
-### CSS custom properties — **23 tokens** (15 color + 8 typography/shape)
-**Colors live in `src/wa.web/src/styles/tokens.css`** (T-015-01): all 15 defined in each of `:root` (light default), `html[data-theme='dark']` and `html[data-theme='light']`; gated by `scripts/check-theme-tokens.mjs` + `check-contrast.mjs`. Typography/shape stay in `src/wa.web/src/index.css` `:root`. Light values:
+### CSS custom properties — **24 tokens** (16 color + 8 typography/shape)
+**Colors live in `src/wa.web/src/styles/tokens.css`** (T-015-01): all 16 defined in each of `:root` (light default), `html[data-theme='dark']` and `html[data-theme='light']`; gated by `scripts/check-theme-tokens.mjs` + `check-contrast.mjs`. Typography/shape stay in `src/wa.web/src/index.css` `:root`. Light values:
 Colors: `--bg #FFFFFF`, `--bg-subtle #F5F6F8`, `--bg-elevated #FFFFFF`, `--fg #101418`,
 `--fg-muted #5F6B7A`, `--fg-faint #93A0AF`, `--accent #1F5FD6`, `--accent-hover #2F6FD8`,
-`--accent-soft #EAF1FD`, `--on-accent #FFFFFF` (dark #101418, D-30), `--border #DDE2E8`, `--danger #D6453D`, `--danger-soft #FBEBEA`,
-`--success #2E9E5B`, `--warning #C77C11`.
+`--accent-soft #EAF1FD`, `--on-accent #FFFFFF` (dark #101418, D-30), `--border #DDE2E8`, `--danger #B8322B`, `--danger-soft #FBEBEA`,
+`--on-danger #FFFFFF` (dark #101418, D-31), `--success #1B7A45`, `--warning #8A5200` (light values; D-31).
 Typography/shape: `--fs-display 40px`, `--fs-h1 28px`, `--fs-body 16px`, `--fs-small 14px`,
 `--fs-tiny 12px`, `--radius-sm 6px`, `--radius-md 10px`, `--radius-lg 16px`.
 

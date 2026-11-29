@@ -20,12 +20,13 @@ Design tokens, components, and screen layouts. All UI work must conform to this 
 | `--accent-soft` | `#EAF1FD` | `#1B2A44` | selected rows, active pills |
 | `--on-accent` | `#FFFFFF` | `#101418` | text and icons on --accent (D-30) |
 | `--border` | `#DDE2E8` | `#2A2F3A` | inputs, dividers |
-| `--success` | `#2E9E5B` | `#43B978` | |
-| `--warning` | `#C77C11` | `#E0A43C` | |
-| `--danger` | `#D6453D` | `#E3645C` | |
+| `--success` | `#1B7A45` | `#43B978` | |
+| `--warning` | `#8A5200` | `#E0A43C` | |
+| `--danger` | `#B8322B` | `#E3645C` | |
 | `--danger-soft` | `#FBEBEA` | `#2B1817` | error screen bg tint |
+| `--on-danger` | `#FFFFFF` | `#101418` | text and icons on --danger (D-31) |
 
-Contrast: `--fg` on `--bg` ≥ 12:1; `--accent` on `--bg` 5.73:1 light / 9.12:1 dark; `--on-accent` on `--accent` 5.73:1 light / 8.93:1 dark (D-30; verify per WCAG on every use — F-TRF-016-4).
+Contrast: `--fg` on `--bg` ≥ 12:1; `--accent` on `--bg` 5.73:1 light / 9.12:1 dark; `--on-accent` on `--accent` 5.73:1 light / 8.93:1 dark (D-30; verify per WCAG on every use — F-TRF-016-4); status colours (`--danger`, `--success`, `--warning`) and `--accent` ≥ 4.5:1 on `--bg` and `--bg-subtle` in both themes; `--on-danger` on `--danger` 5.95:1 light / 5.50:1 dark (D-31, gated by `scripts/check-contrast.mjs`).
 
 ## 2. Type scale
 
@@ -81,7 +82,7 @@ Webfont budget (TA-8.4, T-061-02-01): `@fontsource-variable/schibsted-grotesk` 5
 - `primary`: `--accent` bg, `--on-accent` text (white in light, ink in dark — D-30), `--radius-sm`, hover `--accent-hover`.
 - `secondary`: transparent, `--border` outline, `--fg` text.
 - `ghost`: text only, `--fg-muted` → `--fg` on hover.
-- `danger`: `--danger` bg white text.
+- `danger`: `--danger` bg, `--on-danger` text (white in light, ink in dark — D-31).
 - Disabled: opacity 0.55, `cursor: default`, never `pointer-events: none` alone (tooltip still needed).
 
 ### 4.6 Error screens (F-TRF-013)

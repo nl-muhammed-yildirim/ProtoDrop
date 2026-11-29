@@ -1,6 +1,6 @@
-/* T-015-01 (F-TRF-015, TA-8.2): theme color tokens — the full 15-token light/dark pairs (--on-accent added by T-061-01-01, D-30) from UI-Reference §1 / F-TRF-015's UI notes.
+/* T-015-01 (F-TRF-015, TA-8.2): theme color tokens — the full 16-token light/dark pairs (--on-accent added by T-061-01-01, D-30; --on-danger by T-061-01-02, D-31) from UI-Reference §1 / F-TRF-015's UI notes.
    The pre-paint script in index.html always resolves [data-theme] on <html> before first paint (FR-015-3), so these blocks are the
-   only source of color tokens: :root is the light default, and each explicit scope defines ALL 15 — including --success/--warning,
+   only source of color tokens: :root is the light default, and each explicit scope defines ALL 16 — including --success/--warning,
    which T-008-07's [data-theme] overrides were missing. Font-size + radius tokens stay in index.css :root; only colors live here. */
 
 :root {
@@ -15,10 +15,11 @@
   --accent-soft: #EAF1FD;
   --on-accent: #FFFFFF; /* D-30 (T-061-01-01): text on --accent */
   --border: #DDE2E8;
-  --danger: #D6453D;
+  --danger: #B8322B;
   --danger-soft: #FBEBEA; /* T-008-03: missing UI-Reference §1 token */
-  --success: #2E9E5B;
-  --warning: #C77C11;
+  --on-danger: #FFFFFF; /* D-31 (T-061-01-02): text on --danger */
+  --success: #1B7A45;
+  --warning: #8A5200;
 }
 
 html[data-theme='dark'] :root, html[data-theme='dark'] {
@@ -35,6 +36,7 @@ html[data-theme='dark'] :root, html[data-theme='dark'] {
   --border: #2A2F3A;
   --danger: #E3645C;
   --danger-soft: #2B1817; /* T-008-03: missing UI-Reference §1 token */
+  --on-danger: #101418; /* D-31 (T-061-01-02): text on --danger */
   --success: #43B978;
   --warning: #E0A43C;
 }
@@ -51,8 +53,9 @@ html[data-theme='light'] :root, html[data-theme='light'] {
   --accent-soft: #EAF1FD;
   --on-accent: #FFFFFF; /* D-30 (T-061-01-01): text on --accent */
   --border: #DDE2E8;
-  --danger: #D6453D;
+  --danger: #B8322B;
   --danger-soft: #FBEBEA; /* T-008-03: missing UI-Reference §1 token */
-  --success: #2E9E5B;
-  --warning: #C77C11;
+  --on-danger: #FFFFFF; /* D-31 (T-061-01-02): text on --danger */
+  --success: #1B7A45;
+  --warning: #8A5200;
 }

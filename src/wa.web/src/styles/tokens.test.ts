@@ -70,3 +70,38 @@ describe('D-30 palette tokens (T-061-01-01)', () => {
     expect(accentRules).toBeGreaterThan(0)
   })
 })
+
+describe('T-061-01-02 contrast gate (D-31)', () => {
+  it('has no hardcoded white text left in index.css (AC-061-1.1)', () => {
+    expect(indexCss).not.toMatch(/#FFFFFF/i)
+    expect(indexCss).not.toMatch(/color:\s*white/i)
+  })
+
+  it('keeps status colours and accent at >= 4.5:1 on --bg and --bg-subtle, and --on-danger on --danger (AC-061-1.1)', () => {
+    for (const scope of ['root', 'light', 'dark'] as const) {
+      for (const token of ['--accent', '--danger', '--success', '--warning']) {
+        for (const bg of ['--bg', '--bg-subtle']) {
+          expect(contrast(scopes[scope][token], scopes[scope][bg]), `${scope} ${token} on ${bg}`).toBeGreaterThanOrEqual(4.5)
+        }
+      }
+      expect(contrast(scopes[scope]['--on-danger'], scopes[scope]['--danger']), `${scope} --on-danger on --danger`).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+
+  it('uses --on-danger for text on danger backgrounds in index.css (AC-061-1.1)', () => {
+    let dangerRules = 0
+    for (const rule of indexCss.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      const body = rule[2]
+      if (!/background:\s*var\(--danger\)/.test(body)) continue
+      dangerRules++
+      const color = body.match(/(?:^|[;\s])color:\s*([^;]+);/)
+      if (color) expect(color[1].trim().split(/\s+/)[0]).toBe('var(--on-danger)')
+    }
+    expect(dangerRules).toBeGreaterThan(0)
+  })
+
+  it('defines --on-danger in all three scopes with dark != light (EC-061-1.1)', () => {
+    for (const scope of ['root', 'light', 'dark'] as const) expect(scopes[scope]['--on-danger']).toBeTruthy()
+    expect(scopes.dark['--on-danger']).not.toBe(scopes.light['--on-danger'])
+  })
+})
