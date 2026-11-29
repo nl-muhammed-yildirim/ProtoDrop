@@ -1,6 +1,6 @@
 # UI Reference (design contract)
 
-**Last updated:** 2026-08-23
+**Last updated:** 2026-11-29
 Design tokens, components, and screen layouts. All UI work must conform to this file; changes are decisions (AGENT.md §7). Brand: minimal, whitespace-heavy, large type, one accent color, calm tone — no exclamation points.
 
 ---
@@ -14,17 +14,18 @@ Design tokens, components, and screen layouts. All UI work must conform to this 
 | `--bg-elevated` | `#FFFFFF` | `#1C2028` | modals, admin tables |
 | `--fg` | `#101418` | `#E8EAED` | primary text |
 | `--fg-muted` | `#5F6B7A` | `#8A94A3` | secondary text, meta |
-| `--fg-faint` | `#98A2B3` | `#5C6675` | placeholders, disabled |
-| `--accent` | `#4185F4` | `#5A9BF7` | primary buttons, links, focus (D-10) |
+| `--fg-faint` | `#93A0AF` | `#667080` | placeholders, disabled |
+| `--accent` | `#1F5FD6` | `#8FB4FF` | primary buttons, links, focus (D-30, supersedes D-10) |
 | `--accent-hover` | `#2F6FD8` | `#74ACF9` | |
 | `--accent-soft` | `#EAF1FD` | `#1B2A44` | selected rows, active pills |
+| `--on-accent` | `#FFFFFF` | `#101418` | text and icons on --accent (D-30) |
 | `--border` | `#DDE2E8` | `#2A2F3A` | inputs, dividers |
 | `--success` | `#2E9E5B` | `#43B978` | |
 | `--warning` | `#C77C11` | `#E0A43C` | |
 | `--danger` | `#D6453D` | `#E3645C` | |
-| `--danger-soft` | `#FBEAE8` | `#3A211F` | error screen bg tint |
+| `--danger-soft` | `#FBEBEA` | `#2B1817` | error screen bg tint |
 
-Contrast: `--fg` on `--bg` ≥ 12:1; `--accent` on `--bg` ≈ 4.8:1 (verify per WCAG on every use — F-TRF-016-4).
+Contrast: `--fg` on `--bg` ≥ 12:1; `--accent` on `--bg` 5.73:1 light / 9.12:1 dark; `--on-accent` on `--accent` 5.73:1 light / 8.93:1 dark (D-30; verify per WCAG on every use — F-TRF-016-4).
 
 ## 2. Type scale
 
@@ -75,7 +76,7 @@ Font stack: system stack first (`-apple-system, BlinkMacSystemFont, "Segoe UI", 
 - Read-only input with the link + **Copy** button; on success: button text → "Copied ✓" for 2 s; uses `navigator.clipboard` with `execCommand` fallback.
 
 ### 4.5 Buttons
-- `primary`: `--accent` bg, white text, `--radius-sm`, hover `--accent-hover`.
+- `primary`: `--accent` bg, `--on-accent` text (white in light, ink in dark — D-30), `--radius-sm`, hover `--accent-hover`.
 - `secondary`: transparent, `--border` outline, `--fg` text.
 - `ghost`: text only, `--fg-muted` → `--fg` on hover.
 - `danger`: `--danger` bg white text.
