@@ -176,6 +176,21 @@ describe('CreateCollectionPage (US-025-01)', () => {
     } finally { cleanup() }
   })
 
+  it('created view -> View submissions navigates to /collections/{id}', async () => {
+    const id = '0123456789abcdef0123456789abcdef'
+    stubFetch({ post: () => new Response(JSON.stringify({ id, linkId: 'abcd2345', title: 'T', description: null }), { status: 201 }) })
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      setValue(host.querySelector('#cc-title') as HTMLInputElement, 'T')
+      await submit(host)
+      const btn = Array.from(host.querySelectorAll('button')).find((b) => b.textContent === 'View submissions') as HTMLButtonElement
+      expect(btn).toBeDefined()
+      await act(async () => { btn.click() })
+      expect(window.location.pathname).toBe(`/collections/${id}`)
+    } finally { cleanup() }
+  })
+
   it('POST 403 -> gate panel', async () => {
     stubFetch({ post: () => new Response('{}', { status: 403 }) })
     const { host, cleanup } = render()

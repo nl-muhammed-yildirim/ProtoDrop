@@ -2160,3 +2160,138 @@ html[data-theme='dark'] .tb-dropdown {
   font-size: var(--fs-small);
   color: var(--accent);
 }
+
+/* US-027-01 (F-COL-003): owner submissions dashboard; table recipe from .ad-table, chips from .mf-chip. Tokens only. */
+.cd {
+  width: 100%;
+  max-width: 960px;
+}
+
+.cd-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.cd-heading {
+  margin: 0;
+  font-size: var(--fs-h1);
+  color: var(--fg);
+}
+
+.cd-count {
+  margin: 8px 0 16px;
+  font-size: var(--fs-small);
+  color: var(--fg-muted);
+}
+
+.cd-table-wrap {
+  /* The wrapper is the scroll container, so a bounded height lets the sticky thead stick while the table scrolls inside it; the page itself never scrolls sideways. */
+  max-height: 70vh;
+  overflow: auto;
+}
+
+.cd-loading {
+  margin: 8px 0 0;
+  font-size: var(--fs-small);
+  color: var(--fg-muted);
+}
+
+.cd-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.cd-table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--bg-elevated);
+  text-align: left;
+  padding: 8px 12px;
+  font-size: var(--fs-small);
+  color: var(--fg-muted);
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.cd-table tbody td {
+  padding: 8px 12px;
+  font-size: var(--fs-small);
+  color: var(--fg);
+  border-bottom: 1px solid var(--border);
+}
+
+.cd-chip {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  font-size: var(--fs-tiny);
+  white-space: nowrap;
+}
+
+/* Text + color (F-TRF-016): the text is the primary signal. */
+.cd-chip-gray  { color: var(--fg-muted); }
+.cd-chip-blue  { color: var(--accent); }
+.cd-chip-amber { color: var(--warning); }
+.cd-chip-green { color: var(--success); }
+
+.cd-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 48px 24px;
+  text-align: center;
+  color: var(--fg-muted);
+}
+
+.cd-empty-text {
+  margin: 0;
+  font-size: var(--fs-body);
+  color: var(--fg-muted);
+}
+
+.cd-copy {
+  min-height: 44px;
+}
+
+.cd-error {
+  margin: 12px 0 0;
+  font-size: var(--fs-small);
+  color: var(--danger);
+}
+
+.cd-pager {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 20px;
+}
+
+.cd-prev,
+.cd-next {
+  min-height: 44px;
+  padding: 8px 20px;
+  background: transparent;
+  color: var(--fg-muted);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-small);
+  cursor: pointer;
+}
+
+.cd-prev:hover:not(:disabled),
+.cd-next:hover:not(:disabled) {
+  color: var(--fg);
+}
+
+.cd-prev:disabled,
+.cd-next:disabled {
+  opacity: 0.55;
+  cursor: default;
+}

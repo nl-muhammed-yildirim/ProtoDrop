@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 
 import { describe, expect, it } from 'vitest'
 
-import { matchCollectPath, matchNewCollectionPath, NEW_COLLECTION_PATH } from './collectionsRoute'
+import { collectionDashboardPath, matchCollectionDashboardPath, matchCollectPath, matchNewCollectionPath, NEW_COLLECTION_PATH } from './collectionsRoute'
 
 const LINK_ID_CS = fileURLToPath(new URL('../../../../wa.domain/ValueObjects/LinkId.cs', import.meta.url))
 
@@ -41,5 +41,22 @@ describe('matchCollectPath (US-025-02)', () => {
 
   it.each(['/collect/abcd234', '/collect/abcd23456', '/collect/abcd2345/x', '/collect/', '/collect', '/collect/abcd2345/', '/t/abcd2345', '/collections/new'])('rejects %s', (p) => {
     expect(matchCollectPath(p)).toBeNull()
+  })
+})
+
+describe('matchCollectionDashboardPath (US-027-01)', () => {
+  const id = '0123456789abcdef0123456789abcdef'
+
+  it('matches a 32-hex id and round-trips through the path builder', () => {
+    expect(matchCollectionDashboardPath(`/collections/${id}`)).toBe(id)
+    expect(collectionDashboardPath(id)).toBe(`/collections/${id}`)
+  })
+
+  it.each(['/collections/new', `/collections/${id.toUpperCase()}`, `/collections/${id.slice(1)}`, `/collections/${id}/`, `/collections/${id}x`, '/collections'])('rejects %s', (p) => {
+    expect(matchCollectionDashboardPath(p)).toBeNull()
+  })
+
+  it('leaves /collections/new matching the create screen', () => {
+    expect(matchNewCollectionPath('/collections/new')).toBe(true)
   })
 })

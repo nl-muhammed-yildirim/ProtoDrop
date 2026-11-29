@@ -25,7 +25,8 @@ import FilesPage from './features/files/FilesPage'
 import { matchFilesPath } from './features/files/filesRoute'
 import CreateCollectionPage from './features/collections/CreateCollectionPage'
 import CollectPage from './features/collections/CollectPage'
-import { matchCollectPath, matchNewCollectionPath } from './features/collections/collectionsRoute'
+import CollectionDashboardPage from './features/collections/CollectionDashboardPage'
+import { matchCollectPath, matchCollectionDashboardPath, matchNewCollectionPath } from './features/collections/collectionsRoute'
 import RecipientPage from './features/recipient/RecipientPage'
 import UnsubscribePage from './features/unsubscribe/UnsubscribePage'
 import ReSendScreen from './features/sender/ReSendScreen'
@@ -77,6 +78,7 @@ export default function App() {
 
   const linkId = matchLinkPath(pathname)
   const collectLinkId = matchCollectPath(pathname)
+  const dashboardCollectionId = matchCollectionDashboardPath(pathname) // US-027-01
   const unsubscribeToken = matchUnsubscribePath(pathname)
   const magicLinkToken = matchMagicLinkRedeem(pathname, search)
   // T-010-03 (FR-010-4): re-send route — /resend/{originalTransferId}; requires a signed-in user (T-010-01 owner scope).
@@ -176,6 +178,9 @@ export default function App() {
           ) : matchNewCollectionPath(pathname) ? (
             // US-025-01 (F-COL-001): create-collection screen; a signed-out visitor gets the sign-in card.
             session ? <CreateCollectionPage /> : <AuthPage onSignedIn={handleSignedIn} />
+          ) : dashboardCollectionId !== null ? (
+            // US-027-01 (F-COL-003): the owner's submissions dashboard; a signed-out visitor gets the sign-in card.
+            session ? <CollectionDashboardPage collectionId={dashboardCollectionId} /> : <AuthPage onSignedIn={handleSignedIn} />
           ) : matchAccountPath(pathname) ? (
             // Signed-out guest keeps the sign-in card; /account/profile with no session falls
             // through here too (it still matches ACCOUNT_PATH_RE — order above is what wins).
