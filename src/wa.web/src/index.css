@@ -731,18 +731,25 @@ main:has(.sl) .dz {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 8px;
   padding: 12px 24px;
   border-bottom: 1px solid var(--border);
 }
 
 .tb-wordmark {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
   font-size: var(--fs-small);
   font-weight: 600;
   color: var(--fg);
+  text-decoration: none;
 }
 
 .tb-avatar-wrap {
   position: relative;
+  margin-left: auto;
 }
 
 .tb-avatar {
@@ -769,6 +776,49 @@ main:has(.sl) .dz {
 
 .tb-signin:hover {
   color: var(--fg);
+}
+
+.tb-nav {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.tb-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 12px;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  text-decoration: none;
+  border-radius: var(--radius-sm);
+}
+
+.tb-link:hover {
+  color: var(--fg);
+}
+
+.tb-link[aria-current='page'] {
+  color: var(--fg);
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--accent);
+  border-radius: 0;
+}
+
+.tb-new {
+  margin-left: auto;
+  color: var(--fg);
+  border: 1px solid var(--border);
+}
+
+.tb-new[aria-current='page'] {
+  box-shadow: none;
+  border-radius: var(--radius-sm);
+  border-color: var(--accent);
 }
 
 .tb-dropdown {
@@ -1940,6 +1990,18 @@ html[data-theme='dark'] .tb-dropdown {
     height: 44px;
   }
 
+  .tb {
+    padding: 12px 16px;
+  }
+
+  /* EC-060-1.1: nav takes its own full-width row so the avatar stays right-aligned on row 1 and its dropdown stays on-screen */
+  .tb-nav {
+    order: 3;
+    flex-basis: 100%;
+  }
+
+  .tb-wordmark,
+  .tb-link,
   .tb-signin,
   .tb-dropdown-row,
   .ls-copy-btn {
