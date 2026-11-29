@@ -38,7 +38,9 @@ Contrast: `--fg` on `--bg` ≥ 12:1; `--accent` on `--bg` 5.73:1 light / 9.12:1 
 | `--fs-small` | 14 / 20 | meta, file sizes, table cells |
 | `--fs-tiny` | 12 / 16 | footer, captions |
 
-Font stack: system stack first (`-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`); optional one self-hosted webfont (`font-display: swap`) for display sizes only (TA-8.4 budget).
+Font stack: body and UI text use the system stack (`-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`). Headings `h1`–`h3` use **Schibsted Grotesk** (self-hosted, SIL OFL 1.1, files and licence in `src/wa.web/public/fonts/`), fallback `"Segoe UI", Arial, sans-serif`, `font-display: swap`, tracking -0.02em (`h3` -0.01em), `text-wrap: balance`; weights 600/700 come from the variable 400–900 axis. Sizes are unchanged (table above). No font request leaves the origin (CSP `font-src 'self'`).
+
+Webfont budget (TA-8.4, T-061-02-01): `@fontsource-variable/schibsted-grotesk` 5.3.0 woff2 subsets — latin 46,752 bytes, latin-ext 20,924 bytes, total 67,676 bytes. The latin-ext file is fetched only when a page contains Latin Extended code points (`unicode-range`). woff2 is already compressed and sits outside the "index.html + JS < 300 KB gz" figure.
 
 ## 3. Spacing / radii / elevation / motion
 

@@ -47,6 +47,19 @@ describe('security headers contract (CHORE-deploy-hardening, TA-9.5)', () => {
     expect(csp).toContain('https://dc.services.visualstudio.com')
   })
 
+  // EC-061-2.3 (T-061-02-01): the self-hosted heading font needs no CSP change; no external font origin may creep in.
+  it.each(blocks.map((b) => [b.name, b.body] as const))(
+    'location %s CSP font-src is self only (EC-061-2.3)',
+    (_name, body) => {
+      const csp = body.match(/add_header Content-Security-Policy "([^"]*)"/)?.[1] ?? ''
+      const fontSrc = csp
+        .split(';')
+        .map((d) => d.trim())
+        .find((d) => d.startsWith('font-src'))
+      expect(fontSrc).toBe("font-src 'self'")
+    },
+  )
+
   it('index.html has no inline script (script-src self)', () => {
     const scripts = [...indexHtml.matchAll(/<script\b([^>]*)>/gi)]
     expect(scripts.length).toBeGreaterThan(0)
