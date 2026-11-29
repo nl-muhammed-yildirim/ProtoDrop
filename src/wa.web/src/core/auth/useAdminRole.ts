@@ -27,20 +27,7 @@ export function useAdminRole(userId: string): { isAdmin: boolean; load: () => vo
   const retryAt = useRef(0)
   const controller = useRef<AbortController | null>(null)
 
-  // An abort (unmount, user switch, StrictMode replay) releases single-flight without the retry backoff, but only for
-  // the run that is still current: an older aborted run must not reset a newer one.
-  const release = useCallback((ac: AbortController) => {
-    if (controller.current !== ac) return
-    controller.current = null
-    status.current = 'idle'
-  }, [])
-
-  useEffect(() => () => {
-    const ac = controller.current
-    if (!ac) return
-    ac.abort()
-    release(ac)
-  }, [release])
+  const resume = useRef(false)
 
   const load = useCallback(() => {
     if (status.current !== 'idle' || Date.now() < retryAt.current) return
@@ -52,17 +39,36 @@ export function useAdminRole(userId: string): { isAdmin: boolean; load: () => vo
         const res = await fetch(`${API_BASE}/auth/me`, { credentials: 'include', headers: { traceparent: getTraceParent() }, signal: ac.signal })
         if (!res.ok) throw new Error('me failed')
         const body = (await res.json()) as { userId?: unknown; role?: unknown } | null
-        if (ac.signal.aborted) return release(ac)
+        if (ac.signal.aborted) return
         status.current = 'settled'
         setIsAdmin(body?.userId === userId && isAdminRole(body?.role))
       } catch {
-        if (ac.signal.aborted) return release(ac)
+        if (ac.signal.aborted) return
         status.current = 'idle'
         retryAt.current = Date.now() + RETRY_AFTER_MS
+      } finally {
+        if (controller.current === ac) controller.current = null
       }
     }
     void run()
-  }, [userId, release])
+  }, [userId])
+
+  // The cleanup aborts a pending lookup and returns single-flight to idle (no backoff). A real unmount never runs the
+  // setup again; a StrictMode replay does, and then re-issues the aborted lookup once so an open panel still gets its answer.
+  useEffect(() => {
+    if (resume.current) {
+      resume.current = false
+      load()
+    }
+    return () => {
+      const ac = controller.current
+      if (!ac) return
+      ac.abort()
+      controller.current = null
+      status.current = 'idle'
+      resume.current = true
+    }
+  }, [load])
 
   return { isAdmin, load }
 }
