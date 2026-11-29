@@ -86,8 +86,17 @@ test.describe('AC-017-1 guest loop (device viewport)', () => {
       await expect(page.locator('.sl-progress-track').first()).toBeVisible()
       // The list unmounts into the link screen as soon as the last row is done, so "done" is asserted by that transition.
       await expect(page.locator('.ls-heading')).toHaveText(/Your link is ready/, { timeout: 60_000 })
+      // The link is offered after send: "Copy link only" activates the transfer, then the sent screen shows the URL.
+      await page.locator('.ls-copyonly-btn').tap()
+      await expect(page.locator('.ls-heading')).toHaveText(/Transfer sent/, { timeout: 30_000 })
       const url = (await page.locator('.ls-url').textContent())?.trim() ?? ''
       expect(url).toMatch(LINK_URL_RE)
+
+      // "Copy link only" already copied and shows "Copied" for 2 s: wait until the button reads "Copy" again and clear the
+      // clipboard, so the assertions below can only be met by this tap.
+      await expect(page.locator('.ls-copy-btn')).toHaveText('Copy', { timeout: 10_000 })
+      await expect(page.locator('.ls-copy-success')).toHaveCount(0)
+      if (browserName === 'chromium') await page.evaluate(() => navigator.clipboard.writeText(''))
 
       await page.locator('.ls-copy-btn').tap()
       await expect(page.locator('.ls-copy-success[role="status"]')).toContainText(/Copied/)

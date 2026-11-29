@@ -6,7 +6,6 @@ using wa.application.Ports;
 using wa.application.Telemetry;
 using wa.domain.Correlation;
 using wa.domain.Telemetry;
-using wa.domain.ValueObjects;
 
 namespace wa.application.UseCases.Transfers;
 
@@ -43,18 +42,15 @@ public sealed partial class GetDownloadAllUrlHandler(
     /// <inheritdoc />
     public async Task<DownloadAllResult> Handle(GetDownloadAllUrlQuery request, CancellationToken cancellationToken)
     {
-        var (transfer, _) = await _store.GetByLinkIdAsync(request.LinkId, cancellationToken);
-        if (transfer is not null && !IsWellFormedLinkId(request.LinkId))
-            transfer = null;
-
         // D6: status wins over credentials — terminal rows answer their canonical states before any token logic.
-        if (transfer is null || transfer.Status == 4)
+        var (state, transfer, _) = await PublicTransferLookup.ResolveAsync(_store, request.LinkId, cancellationToken);
+        if (transfer is null)
             return new DownloadAllResult(DownloadAllState.NotFound, SenderEmail: null);
 
-        if (transfer.Status == 2)
+        if (state == PublicTransferState.Expired)
             return new DownloadAllResult(DownloadAllState.Expired, SenderEmail: transfer.SenderEmail);
 
-        if (transfer.Status == 3)
+        if (state == PublicTransferState.DownloadLimit)
             return new DownloadAllResult(DownloadAllState.DownloadLimit, SenderEmail: transfer.SenderEmail);
 
         // T-003-04 (TA-9.6#1): a valid ?t= token flips the password gate; an invalid/expired/wrong-sub/junk token behaves
@@ -138,10 +134,6 @@ public sealed partial class GetDownloadAllUrlHandler(
     /// <summary>TA-9.4: User-Agent → HMAC-SHA256 lowercase hex keyed like IpHash (exactly 64 chars — fits UaHash VARCHAR(64); null stays null).</summary>
     private string? UaHash(string? userAgent) =>
         string.IsNullOrEmpty(userAgent) ? null : _telemetry.IpSlot(userAgent); // IpSlot IS the keyed HMAC-SHA256 hex slot (== PiiTransforms.UserAgent) — keeps the reporter's closed slot set unchanged
-
-    /// <summary>8 chars from the LinkId charset (TA-9.6) — same filter as GetPublicTransferHandler's private helper.</summary>
-    private static bool IsWellFormedLinkId(string linkId) =>
-        linkId.Length == LinkId.Length && Enumerable.All(linkId, c => LinkId.Charset.Contains(c));
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Wa:ZipFunction:BaseUrl not configured — cannot trigger zip generation for transfer {TransferId}")]
     private static partial void LogZipBaseUrlNotConfigured(ILogger logger, Guid transferId);

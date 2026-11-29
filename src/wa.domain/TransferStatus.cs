@@ -18,4 +18,9 @@ public static class TransferStatus
     public const byte Deleted = 4;
     /// <summary>F-PRF-002 (FR-022-4): created with a future send time — the link is live now, emails go out at the due time.</summary>
     public const byte Scheduled = 5;
+
+    /// <summary>Decides whether a transfer in this status has a public page: sent, and not deleted. Only the listed values have one.</summary>
+    /// <param name="status">The raw status value.</param>
+    /// <returns><see langword="true"/> when the public link resolves to a page (live or terminal).</returns>
+    public static bool IsPublic(byte status) => status is Active or Scheduled or Expired or DownloadLimit;
 }

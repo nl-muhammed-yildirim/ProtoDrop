@@ -396,6 +396,27 @@ describe('FilesPage (T-009-05)', () => {
     }
   })
 
+  it.each([[0, false], [1, true], [2, true], [3, true], [5, true]])(
+    'status %i row: link actions (Copy link, View) shown = %s; Re-send and Delete always present',
+    async (status, linkActions) => {
+      const captured: { calls: string[] } = { calls: [] }
+      stubFetch(captured, () => new Response(JSON.stringify({ items: [{ ...T6_BASE_ROW, status }], nextCursor: null }), { status: 200 }))
+
+      const { host, cleanup } = renderAppAtFiles()
+      try {
+        await flush()
+
+        const labels = (Array.from(host.querySelectorAll('.mf-actions button')) as HTMLButtonElement[]).map((b) => b.getAttribute('aria-label'))
+        expect(labels.includes('Copy link')).toBe(linkActions)
+        expect(labels.includes('View')).toBe(linkActions)
+        expect(labels).toContain('Re-send')
+        expect(labels).toContain('Delete')
+      } finally {
+        cleanup()
+      }
+    },
+  )
+
   it('(j) ViewLink_OpensRecipientUrl — clicking View opens /t/{linkId} in a new context (FR-009-3)', async () => {
     const captured: { calls: string[] } = { calls: [] }
     stubFetch(captured, () => {

@@ -64,7 +64,8 @@ public sealed class SendTransferHandler : IRequestHandler<SendTransferCommand, S
     {
         // 1. Load transfer; null → endpoint maps to 404 NOT_FOUND.
         var transfer = await _store.FindByIdAsync(request.TransferId, cancellationToken);
-        if (transfer is null)
+        // FR-008-7: the sender of a draft must match its owner.
+        if (transfer is null || (transfer.OwnerAppUserId is { } draftOwner && draftOwner != request.OwnerAppUserId))
             return null;
 
         // 2. Only a Draft can be sent. Double-send with a different idempotency key is an edge case → 500 INTERNAL via GlobalErrorMiddleware.
@@ -125,8 +126,7 @@ public sealed class SendTransferHandler : IRequestHandler<SendTransferCommand, S
         transfer.Status = request.ScheduledSendAtUtc is null ? TransferStatus.Active : TransferStatus.Scheduled;
 
         // T-008-08 (FR-008-7): send-time attribution — the session user id IS the owner (guest → null).
-        // Unconditional overwrite is deliberate: a guest-created draft sent while signed in becomes attributed,
-        // and a guest send stays NULL no matter how the draft was created. Lands ahead of T-022's My Files list.
+        // A guest-created draft sent while signed in becomes attributed. Lands ahead of T-022's My Files list.
         transfer.OwnerAppUserId = request.OwnerAppUserId;
 
         // T-008-08 (US-008-04 happy path step 2): "From" defaults to the display name. The per-transfer override

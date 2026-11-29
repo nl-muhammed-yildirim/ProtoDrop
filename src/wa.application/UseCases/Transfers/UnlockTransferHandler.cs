@@ -2,7 +2,6 @@ using MediatR;
 using Microsoft.Extensions.Logging;
 using wa.application.Telemetry;
 using wa.domain.Telemetry;
-using wa.domain.ValueObjects;
 
 namespace wa.application.UseCases.Transfers;
 
@@ -33,19 +32,16 @@ public sealed class UnlockTransferHandler(
         if (request.Password is null)
             throw new UnlockPasswordMissingException("A password is required to unlock this transfer.");
 
-        // Same post-query filter as endpoint 4 (TA-9.6): malformed linkIds are treated as unknown — no format-error enumeration.
-        var (transfer, _) = await _store.GetByLinkIdAsync(request.LinkId, cancellationToken);
-        if (transfer is not null && !IsWellFormedLinkId(request.LinkId))
-            transfer = null;
-
+        // Same lookup as endpoint 4 (TA-9.6).
         // D6: status check BEFORE any password logic — an expired/deleted row cannot be unlocked regardless of credentials.
-        if (transfer is null || transfer.Status == 4)
+        var (state, transfer, _) = await PublicTransferLookup.ResolveAsync(_store, request.LinkId, cancellationToken);
+        if (transfer is null)
             return new UnlockTransferResult(UnlockState.NotFound);
 
-        if (transfer.Status == 2)
+        if (state == PublicTransferState.Expired)
             return new UnlockTransferResult(UnlockState.Expired, SenderEmail: transfer.SenderEmail);
 
-        if (transfer.Status == 3)
+        if (state == PublicTransferState.DownloadLimit)
             return new UnlockTransferResult(UnlockState.DownloadLimit, SenderEmail: transfer.SenderEmail);
 
         // Active but no password set → NotFound (FR-003-9 single-body invariant — same as endpoint 4's unknown case).
@@ -67,8 +63,4 @@ public sealed class UnlockTransferHandler(
         _telemetry.LogEvent(TelemetryEvents.PasswordCorrect);
         return new UnlockTransferResult(UnlockState.Active, Token: _minter.Mint(request.LinkId));
     }
-
-    /// <summary>8 chars from the LinkId charset (TA-9.6) — same filter as GetPublicTransferHandler's private helper.</summary>
-    private static bool IsWellFormedLinkId(string linkId) =>
-        linkId.Length == LinkId.Length && Enumerable.All(linkId, c => LinkId.Charset.Contains(c));
 }

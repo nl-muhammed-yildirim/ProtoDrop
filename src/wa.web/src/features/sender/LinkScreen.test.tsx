@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, createElement } from 'react'
+import { StrictMode, act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -36,42 +36,92 @@ describe('LinkScreen', () => {
     vi.useRealTimers()
   })
 
-  it('renders "Your link is ready" heading and the full URL', () => {
+  type SendCall = { url: string; method: string; headers: Record<string, string>; body: string; credentials?: RequestCredentials }
+
+  // Local copy of the StagingList stub-fetch pattern (same harness rules — no cross-file coupling).
+  function stubSendFetch(status: number, log?: string[]): SendCall[] {
+    const calls: SendCall[] = []
+    vi.stubGlobal(
+      'fetch',
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        log?.push('send')
+        calls.push({
+          url: String(input),
+          method: typeof init?.method === 'string' ? init.method : 'GET',
+          credentials: init?.credentials,
+          headers: (init?.headers as Record<string, string>) ?? {},
+          body: typeof init?.body === 'string' ? init.body : '',
+        })
+        const problemJson = status < 400
+          ? { id: '1', linkId: 'Ab3dEf5g', status: '1', expiresAt: '2026-01-01T00:00:00Z', totalBytes: 0, fileCount: 0, recipients: [] as string[] }
+          : { type: 'about:blank', title: 'Not found', status: 404 } // Problem+JSON on the error path
+        return new Response(JSON.stringify(problemJson), { status, headers: { 'Content-Type': 'application/problem+json' } })
+      },
+    )
+    return calls
+  }
+
+  const setRecipients = (host: HTMLDivElement, value: string): void => {
+    const textarea = host.querySelector('.ls-recipients-textarea') as HTMLTextAreaElement
+    const nativeSetter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!
+    act(() => {
+      nativeSetter.call(textarea, value)
+      textarea.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+  }
+
+  const findButton = (host: HTMLDivElement, text: string): HTMLButtonElement | undefined =>
+    Array.from(host.querySelectorAll('button')).find((b) => b.textContent === text)
+
+  // The form offers no link: reach the sent screen through a real send (stubbed 201).
+  const reachSent = async (host: HTMLDivElement): Promise<void> => {
+    await act(async () => {
+      (findButton(host, 'Send transfer') as HTMLButtonElement).click()
+    })
+  }
+
+  type ExecHost = { execCommand?: unknown }
+  const originalExec = (document as unknown as ExecHost).execCommand
+  afterEach(() => {
+    (document as unknown as ExecHost).execCommand = originalExec
+  })
+
+  it('renders "Your link is ready" heading and offers no link before send', () => {
     const host = renderClient(createElement(LinkScreen, { linkId: 'Ab3dEf5g', transferId: '1' }))
     expect(host.innerHTML).toContain('Your link is ready')
-    const expectedUrl = `${window.location.origin}/t/Ab3dEf5g`
-    expect(host.innerHTML).toContain(expectedUrl)
+    expect(host.innerHTML).not.toContain(`${window.location.origin}/t/Ab3dEf5g`)
+    expect(host.querySelector('.ls-url')).toBeNull()
+    expect(host.querySelector('.ls-copy-btn')).toBeNull()
+    expect(host.querySelector('.ls-copy-success')).toBeNull()
     host.remove()
   })
 
-  it('clicking Copy puts the URL on clipboard', async () => {
+  it('clicking Copy on the sent screen puts the URL on clipboard', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined)
-    Object.defineProperty(navigator, 'clipboard', {
-      value: { writeText },
-      writable: true,
-    })
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, writable: true })
+    stubSendFetch(201)
 
     const host = renderClient(createElement(LinkScreen, { linkId: 'Ab3dEf5g', transferId: '1' }))
+    await reachSent(host)
     const btn = host.querySelector('.ls-copy-btn') as HTMLButtonElement
     expect(btn).not.toBeNull()
+    expect(writeText).not.toHaveBeenCalled()
 
     await act(async () => {
       btn.click()
     })
 
-    const expectedUrl = `${window.location.origin}/t/Ab3dEf5g`
-    expect(writeText).toHaveBeenCalledWith(expectedUrl)
+    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/t/Ab3dEf5g`)
     host.remove()
   })
 
   it('shows "Copied ✓" for 2 seconds then reverts to "Copy"', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined)
-    Object.defineProperty(navigator, 'clipboard', {
-      value: { writeText },
-      writable: true,
-    })
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, writable: true })
+    stubSendFetch(201)
 
     const host = renderClient(createElement(LinkScreen, { linkId: 'Ab3dEf5g', transferId: '1' }))
+    await reachSent(host)
     const btn = host.querySelector('.ls-copy-btn') as HTMLButtonElement
 
     await act(async () => {
@@ -92,8 +142,10 @@ describe('LinkScreen', () => {
     host.remove()
   })
 
-  it('the URL has no query parameters or tracking fragments', () => {
+  it('the sent URL has no query parameters or tracking fragments', async () => {
+    stubSendFetch(201)
     const host = renderClient(createElement(LinkScreen, { linkId: 'Xy9zWv3u', transferId: '1' }))
+    await reachSent(host)
     const urlEl = host.querySelector('.ls-url') as HTMLElement
     expect(urlEl).not.toBeNull()
     const text = urlEl.textContent!
@@ -105,9 +157,9 @@ describe('LinkScreen', () => {
     host.remove()
   })
 
-  it('mount focuses the Copy button (T-016-03 D-7)', () => {
+  it('mount focuses the heading (T-016-03 D-7)', () => {
     const host = renderClient(createElement(LinkScreen, { linkId: 'Ab3dEf5g', transferId: '1' }))
-    expect(document.activeElement).toBe(host.querySelector('.ls-copy-btn'))   // ready-state Copy is the mount-focus target.
+    expect(document.activeElement).toBe(host.querySelector('.ls-heading'))   // the form's heading is the mount-focus target.
     host.remove()
   })
 
@@ -287,42 +339,6 @@ describe('LinkScreen', () => {
 
   // ---- T-002-08: Copy link only + confirmation screen (FR-002-6/7, AC-002-3) ----
 
-  type SendCall = { url: string; method: string; headers: Record<string, string>; body: string; credentials?: RequestCredentials }
-
-  // Local copy of the StagingList stub-fetch pattern (same harness rules — no cross-file coupling).
-  function stubSendFetch(status: number): SendCall[] {
-    const calls: SendCall[] = []
-    vi.stubGlobal(
-      'fetch',
-      async (input: RequestInfo | URL, init?: RequestInit) => {
-        calls.push({
-          url: String(input),
-          method: typeof init?.method === 'string' ? init.method : 'GET',
-          credentials: init?.credentials,
-          headers: (init?.headers as Record<string, string>) ?? {},
-          body: typeof init?.body === 'string' ? init.body : '',
-        })
-        const problemJson = status < 400
-          ? { id: '1', linkId: 'Ab3dEf5g', status: '1', expiresAt: '2026-01-01T00:00:00Z', totalBytes: 0, fileCount: 0, recipients: [] as string[] }
-          : { type: 'about:blank', title: 'Not found', status: 404 } // Problem+JSON on the error path
-        return new Response(JSON.stringify(problemJson), { status, headers: { 'Content-Type': 'application/problem+json' } })
-      },
-    )
-    return calls
-  }
-
-  const setRecipients = (host: HTMLDivElement, value: string): void => {
-    const textarea = host.querySelector('.ls-recipients-textarea') as HTMLTextAreaElement
-    const nativeSetter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!
-    act(() => {
-      nativeSetter.call(textarea, value)
-      textarea.dispatchEvent(new Event('input', { bubbles: true }))
-    })
-  }
-
-  const findButton = (host: HTMLDivElement, text: string): HTMLButtonElement | undefined =>
-    Array.from(host.querySelectorAll('button')).find((b) => b.textContent === text)
-
   describe('Copy link only + confirmation', () => {
     beforeEach(() => { useUploadEngine.getState().reset() })
     afterEach(() => { useUploadEngine.getState().reset() }) // module-level store cleanup for tests 4–5.
@@ -337,9 +353,10 @@ describe('LinkScreen', () => {
     })
 
     it('AC-002-3: Copy link only POSTs emails [] with an Idempotency-Key and confirms in place', async () => {
-      const writeText = vi.fn().mockResolvedValue(undefined)
+      const log: string[] = []
+      const writeText = vi.fn().mockImplementation(() => { log.push('copy'); return Promise.resolve() })
       Object.defineProperty(navigator, 'clipboard', { value: { writeText }, writable: true })
-      const calls = stubSendFetch(201)
+      const calls = stubSendFetch(201, log)
 
       const host = renderClient(createElement(LinkScreen, { linkId: 'Ab3dEf5g', transferId: '1' }))
       const copyOnly = host.querySelector('.ls-copyonly-btn') as HTMLButtonElement
@@ -348,6 +365,7 @@ describe('LinkScreen', () => {
         copyOnly.click()
       })
 
+      expect(log).toEqual(['send', 'copy']) // activate first, copy only after the send succeeded
       expect(calls).toHaveLength(1)
       expect(calls[0].url).toBe('http://localhost:8080/api/v1/transfers/1/send')
       expect(calls[0].method).toBe('POST')
@@ -358,6 +376,7 @@ describe('LinkScreen', () => {
 
       expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/t/Ab3dEf5g`)
       expect(host.innerHTML).toContain('Transfer sent.')
+      expect((host.querySelector('.ls-copy-btn') as HTMLButtonElement).textContent).toBe('Copied ✓')
       // Form phase gone — recipients textarea (and the whole form) swapped out.
       expect(host.querySelector('#recipients-textarea')).toBeNull()
       host.remove()
@@ -452,6 +471,7 @@ describe('LinkScreen', () => {
       expect(error).not.toBeNull()
       expect(error.getAttribute('role')).toBe('alert')
       expect(host.innerHTML).not.toContain('Transfer sent.')
+      expect(writeText).not.toHaveBeenCalled() // a failed send copies nothing
       host.remove()
     })
 
@@ -470,6 +490,208 @@ describe('LinkScreen', () => {
       const error = host.querySelector('.ls-send-error[role="alert"]') as HTMLElement
       expect(error).not.toBeNull()
       expect(host.innerHTML).not.toContain('Transfer sent.')
+      expect(writeText).not.toHaveBeenCalled()
+      host.remove()
+    })
+
+    it('clipboard refused after the send (write rejects, execCommand false): sent screen shows, Copy focused, no "Copied"', async () => {
+      const writeText = vi.fn().mockRejectedValue(new Error('NotAllowedError'))
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText }, writable: true })
+      ;(document as unknown as ExecHost).execCommand = vi.fn(() => false)
+      stubSendFetch(201)
+
+      const host = renderClient(createElement(LinkScreen, { linkId: 'Ab3dEf5g', transferId: '1' }))
+      await act(async () => {
+        (host.querySelector('.ls-copyonly-btn') as HTMLButtonElement).click()
+      })
+
+      expect(host.innerHTML).toContain('Transfer sent.')
+      expect(host.querySelector('.ls-copy-success')).toBeNull()
+      const copyBtn = host.querySelector('.ls-copy-btn') as HTMLButtonElement
+      expect(copyBtn.textContent).toBe('Copy')
+      expect(document.activeElement).toBe(copyBtn)
+      expect(Array.from(document.body.querySelectorAll('textarea')).every((t) => host.contains(t))).toBe(true) // no temporary textarea left
+      host.remove()
+    })
+
+    it('clipboard write rejected but execCommand succeeds: "Copied ✓" and Copy focused', async () => {
+      const writeText = vi.fn().mockRejectedValue(new Error('NotAllowedError'))
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText }, writable: true })
+      ;(document as unknown as ExecHost).execCommand = vi.fn(() => true)
+      stubSendFetch(201)
+
+      const host = renderClient(createElement(LinkScreen, { linkId: 'Ab3dEf5g', transferId: '1' }))
+      await act(async () => {
+        (host.querySelector('.ls-copyonly-btn') as HTMLButtonElement).click()
+      })
+
+      const copyBtn = host.querySelector('.ls-copy-btn') as HTMLButtonElement
+      expect(copyBtn.textContent).toBe('Copied ✓')
+      expect(host.querySelector('.ls-copy-success')).not.toBeNull()
+      expect(document.activeElement).toBe(copyBtn)
+      host.remove()
+    })
+
+    it('clipboard fallback that moves focus: Copy ends up focused', async () => {
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: vi.fn().mockRejectedValue(new Error('NotAllowedError')) }, writable: true })
+      ;(document as unknown as ExecHost).execCommand = vi.fn(() => {
+        const temp = Array.from(document.body.querySelectorAll('textarea')).pop() as HTMLTextAreaElement
+        temp.focus() // the temporary textarea takes focus, then copyText removes it
+        return true
+      })
+      stubSendFetch(201)
+
+      const host = renderClient(createElement(LinkScreen, { linkId: 'Ab3dEf5g', transferId: '1' }))
+      await reachSent(host)
+      const copyBtn = host.querySelector('.ls-copy-btn') as HTMLButtonElement
+      await act(async () => {
+        copyBtn.click()
+      })
+
+      expect(copyBtn.textContent).toBe('Copied ✓')
+      expect(document.activeElement).toBe(copyBtn)
+      host.remove()
+    })
+
+    it('focus moved to another control while the clipboard write is pending is not pulled back', async () => {
+      let resolveWrite: () => void = () => {}
+      const writeText = vi.fn(() => new Promise<void>((resolve) => { resolveWrite = resolve }))
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText }, writable: true })
+      stubSendFetch(201)
+
+      const host = renderClient(createElement(LinkScreen, { linkId: 'Ab3dEf5g', transferId: '1' }))
+      await reachSent(host)
+      act(() => {
+        (host.querySelector('.ls-copy-btn') as HTMLButtonElement).click()
+      })
+      const sendAgain = findButton(host, 'Send again') as HTMLButtonElement
+      sendAgain.focus()
+      expect(document.activeElement).toBe(sendAgain)
+
+      await act(async () => {
+        resolveWrite()
+      })
+
+      expect(document.activeElement).toBe(sendAgain)
+      expect((host.querySelector('.ls-copy-btn') as HTMLButtonElement).textContent).toBe('Copied ✓')
+      host.remove()
+    })
+
+    it('a second copy at 1.9 s keeps "Copied" for its own full 2 s', async () => {
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: vi.fn().mockResolvedValue(undefined) }, writable: true })
+      stubSendFetch(201)
+
+      const host = renderClient(createElement(LinkScreen, { linkId: 'Ab3dEf5g', transferId: '1' }))
+      await reachSent(host)
+      const copyBtn = host.querySelector('.ls-copy-btn') as HTMLButtonElement
+      await act(async () => { copyBtn.click() })
+      act(() => { vi.advanceTimersByTime(1900) })
+      expect(copyBtn.textContent).toBe('Copied ✓')
+
+      await act(async () => { copyBtn.click() })
+      act(() => { vi.advanceTimersByTime(1900) }) // 3.8 s after the first copy, 1.9 s after the second
+      expect(copyBtn.textContent).toBe('Copied ✓')
+      act(() => { vi.advanceTimersByTime(200) })
+      expect(copyBtn.textContent).toBe('Copy')
+      host.remove()
+    })
+
+    it('unmounting leaves no timer, also when the copy resolves after the unmount', async () => {
+      let resolveWrite: () => void = () => {}
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: vi.fn(() => new Promise<void>((resolve) => { resolveWrite = resolve })) }, writable: true })
+      stubSendFetch(201)
+
+      const host = document.createElement('div')
+      document.body.appendChild(host)
+      const root = createRoot(host)
+      act(() => { root.render(createElement(LinkScreen, { linkId: 'Ab3dEf5g', transferId: '1' })) })
+      await reachSent(host)
+      const before = vi.getTimerCount()
+      act(() => { (host.querySelector('.ls-copy-btn') as HTMLButtonElement).click() })
+      act(() => { root.unmount() })
+      await act(async () => { resolveWrite() })
+
+      expect(vi.getTimerCount()).toBe(before)
+
+      host.remove()
+    })
+
+    it('unmounting while "Copied" is showing clears its live timer', async () => {
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: vi.fn().mockResolvedValue(undefined) }, writable: true })
+      stubSendFetch(201)
+
+      const host = document.createElement('div')
+      document.body.appendChild(host)
+      const root = createRoot(host)
+      act(() => { root.render(createElement(LinkScreen, { linkId: 'Ab3dEf5g', transferId: '1' })) })
+      await reachSent(host)
+      const base = vi.getTimerCount()
+      await act(async () => { (host.querySelector('.ls-copy-btn') as HTMLButtonElement).click() })
+      expect((host.querySelector('.ls-copy-btn') as HTMLButtonElement).textContent).toBe('Copied ✓')
+      expect(vi.getTimerCount()).toBeGreaterThan(base)
+
+      act(() => { root.unmount() })
+
+      expect(vi.getTimerCount()).toBe(base)
+      host.remove()
+    })
+
+    it('under React.StrictMode (mount, unmount, mount) a copy still shows "Copied ✓"', async () => {
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: vi.fn().mockResolvedValue(undefined) }, writable: true })
+      stubSendFetch(201)
+
+      const host = renderClient(createElement(StrictMode, null, createElement(LinkScreen, { linkId: 'Ab3dEf5g', transferId: '1' })))
+      await reachSent(host)
+      const copyBtn = host.querySelector('.ls-copy-btn') as HTMLButtonElement
+      await act(async () => { copyBtn.click() })
+
+      expect(copyBtn.textContent).toBe('Copied ✓')
+      act(() => { vi.advanceTimersByTime(2000) })
+      expect(copyBtn.textContent).toBe('Copy')
+      host.remove()
+    })
+
+    // ---- Double activation while the send is pending ----
+
+    function stubPendingSend(): { calls: number; resolve: () => void } {
+      const state = { calls: 0, resolve: () => {} }
+      vi.stubGlobal('fetch', () => {
+        state.calls++
+        return new Promise<Response>((resolve) => {
+          state.resolve = () => resolve(new Response(JSON.stringify({ id: '1', linkId: 'Ab3dEf5g', status: '1', expiresAt: '2026-01-01T00:00:00Z', totalBytes: 0, fileCount: 0, recipients: [] }), { status: 201 }))
+        })
+      })
+      return state
+    }
+
+    it.each([
+      ['Copy link only twice', ['copyonly', 'copyonly']],
+      ['Send transfer twice', ['send', 'send']],
+      ['one click on each', ['copyonly', 'send']],
+      ['one click on each, reversed', ['send', 'copyonly']],
+    ])('%s while the send is pending: exactly one request, no clipboard write until it resolves', async (_name, clicks) => {
+      const writeText = vi.fn().mockResolvedValue(undefined)
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText }, writable: true })
+      const pending = stubPendingSend()
+
+      const host = renderClient(createElement(LinkScreen, { linkId: 'Ab3dEf5g', transferId: '1' }))
+      for (const which of clicks) {
+        await act(async () => {
+          const btn = which === 'copyonly' ? host.querySelector('.ls-copyonly-btn') : findButton(host, 'Send transfer')
+          ;(btn as HTMLButtonElement).click()
+        })
+      }
+
+      expect(pending.calls).toBe(1)
+      expect(writeText).not.toHaveBeenCalled()
+
+      await act(async () => {
+        pending.resolve()
+      })
+
+      expect(pending.calls).toBe(1)
+      expect(host.innerHTML).toContain('Transfer sent.')
+      expect(writeText).toHaveBeenCalledTimes(clicks[0] === 'copyonly' ? 1 : 0)
       host.remove()
     })
 

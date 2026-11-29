@@ -5,7 +5,6 @@ using wa.application.Limits;
 using wa.application.Ports;
 using wa.application.Telemetry;
 using wa.domain.Telemetry;
-using wa.domain.ValueObjects;
 
 namespace wa.application.UseCases.Transfers;
 
@@ -55,24 +54,17 @@ public sealed class GetPublicTransferHandler(
         // TA-4.2#4 emits column: transfer_page_viewed on every load — the linkId hash, never the raw 8-char id (TA-9.4 style).
         _telemetry.TransferPageViewed(PiiTransforms.FileName(request.LinkId));
 
-        // D5 post-query filter: rows matched by a linkId outside the 8-char charset are treated as unknown — no ID enumeration via format errors.
-        var (transfer, files) = await _store.GetByLinkIdAsync(request.LinkId, cancellationToken);
-        if (transfer is not null && !IsWellFormedLinkId(request.LinkId))
-            transfer = null;
-
-        // Terminal-state mapping: missing / malformed / Status=4 Deleted → NotFound (same body as expired, 404 instead of 410 — FR-003-9).
-        if (transfer is null || transfer.Status == 4)
+        // One rule for every public route: a link resolves once its transfer has been sent; missing / malformed / draft / deleted → NotFound (FR-003-9).
+        var (state, transfer, files) = await PublicTransferLookup.ResolveAsync(_store, request.LinkId, cancellationToken);
+        if (transfer is null)
         {
             // transfer_not_found only on the 404 case (AC-003-4).
             _telemetry.LogEvent(TelemetryEvents.TransferNotFound);
             return new GetPublicTransferResult(PublicTransferState.NotFound, SenderEmail: null);
         }
 
-        if (transfer.Status == 2)
-            return new GetPublicTransferResult(PublicTransferState.Expired, SenderEmail: transfer.SenderEmail);
-
-        if (transfer.Status == 3)
-            return new GetPublicTransferResult(PublicTransferState.DownloadLimit, SenderEmail: transfer.SenderEmail);
+        if (state is PublicTransferState.Expired or PublicTransferState.DownloadLimit)
+            return new GetPublicTransferResult(state, SenderEmail: transfer.SenderEmail);
 
         // T-003-04 (TA-9.6#1): a valid ?t= token flips passwordRequired to false — no re-prompt on refresh.
         // An invalid/expired/wrong-sub/junk token behaves EXACTLY like an absent one (flag stays true, same body — TA-9.6 enumeration safety).
@@ -80,8 +72,7 @@ public sealed class GetPublicTransferHandler(
         var gated = transfer.PasswordHash is not null;
         var passwordRequired = gated && (_tokens.Verify(request.Token, request.LinkId) == false);
 
-        // Active — full metadata payload; no SAS minted at page view, no download consumed.
-        var limits = await _limits.Resolve(ILimitsProvider.GuestPlanCode, cancellationToken); // no auth on this endpoint → guest/free plan (TA-3.4: never a literal).
+        // The sender heading (name + org branding) is shown on both the password card and the full page.
         var branding = await SenderBranding.ResolveAsync(_branding, _features, transfer.OwnerAppUserId, cancellationToken);
         string? logoUrl = null;
         if (branding.HasLogo && transfer.OwnerAppUserId is { } ownerId)
@@ -92,6 +83,20 @@ public sealed class GetPublicTransferHandler(
                 _telemetry.LogEvent(TelemetryEvents.BrandingLogoMissing); // EC-021-2: graceful fallback to the name-only header
         }
 
+        // FR-003-6 gate view: the sender heading only; the endpoint maps this result.
+        if (passwordRequired)
+        {
+            return new GetPublicTransferResult(
+                PublicTransferState.Active,
+                From: transfer.SenderName,
+                Files: [],
+                PasswordRequired: true,
+                OrgName: branding.OrgName,
+                OrgLogoUrl: logoUrl);
+        }
+
+        // Full view — no file SAS minted at page view, no download consumed.
+        var limits = await _limits.Resolve(ILimitsProvider.GuestPlanCode, cancellationToken); // no auth on this endpoint → guest/free plan (TA-3.4: never a literal).
         var adsEnabled = await RecipientAds.ResolveAsync(_flags, _users, _features, transfer.OwnerAppUserId, cancellationToken);
 
         return new GetPublicTransferResult(
@@ -102,14 +107,10 @@ public sealed class GetPublicTransferHandler(
             HasDownloadAll: transfer.FileCount >= 2 && transfer.TotalBytes <= limits.MaxZipSize,
             // T-007-01: -1 sentinel means infinite cap for THIS transfer (FR-003-5 hides the line).
             DownloadsLeft: transfer.MaxDownloads < 0 ? null : transfer.MaxDownloads - transfer.DownloadsCount,
-            PasswordRequired: passwordRequired,
+            PasswordRequired: false,
             OrgName: branding.OrgName,
             OrgLogoUrl: logoUrl,
             ScheduledSendAtUtc: transfer.Status == wa.domain.TransferStatus.Scheduled ? transfer.ScheduledSendAtUtc : null,
             AdsEnabled: adsEnabled);
     }
-
-    /// <summary>8 chars from the LinkId charset (TA-9.6) — anything else is treated as unknown on purpose.</summary>
-    private static bool IsWellFormedLinkId(string linkId) =>
-        linkId.Length == LinkId.Length && Enumerable.All(linkId, c => LinkId.Charset.Contains(c));
 }

@@ -525,7 +525,11 @@ describe('RecipientPage (App at /t/{linkId} — T-003-02)', () => {
 })
 
 describe('RecipientPage (T-003-05 — password gate UI)', () => {
-  const gatedBody = (): PublicTransferBody => activeBody({ passwordRequired: true })
+  // TA-4.2#4 gate view: the same keys as the full view, sender heading only.
+  const gatedBody = (): PublicTransferBody => ({
+    from: 'Studio Nova', note: null, files: [], hasDownloadAll: false, downloadsLeft: null,
+    passwordRequired: true, orgName: null, orgLogoUrl: null, scheduledSendAt: null,
+  })
 
   // Dispatching stub: POST /unlock → { token }; GET endpoint 4 gated when the URL lacks ?t=, ungated with ?t=tok123.
   function stubDispatchingFetch(): void {
@@ -537,7 +541,7 @@ describe('RecipientPage (T-003-05 — password gate UI)', () => {
         }
         const url = String(input)
         const hasToken = url.includes('?t=tok123')
-        return new Response(JSON.stringify(activeBody({ passwordRequired: !hasToken })), {
+        return new Response(JSON.stringify(hasToken ? activeBody() : gatedBody()), {
           status: 200,
           headers: { 'Content-Type': 'application/json' },
         })
@@ -653,7 +657,7 @@ describe('RecipientPage (T-003-05 — password gate UI)', () => {
         if ((init?.method ?? '').toUpperCase() === 'POST') {
           return new Response(JSON.stringify({ token: 'tok123' }), { status: 200, headers: { 'Content-Type': 'application/json' } })
         }
-        return new Response(JSON.stringify(activeBody({ passwordRequired: !hasToken })), {
+        return new Response(JSON.stringify(hasToken ? activeBody() : gatedBody()), {
           status: 200,
           headers: { 'Content-Type': 'application/json' },
         })
@@ -690,7 +694,7 @@ describe('RecipientPage (T-003-05 — password gate UI)', () => {
       async (input: RequestInfo | URL) => {
         calls.push(String(input))
         const url = String(input)
-        return new Response(JSON.stringify(activeBody({ passwordRequired: !url.includes('?t=tok123') })), {
+        return new Response(JSON.stringify(url.includes('?t=tok123') ? activeBody() : gatedBody()), {
           status: 200,
           headers: { 'Content-Type': 'application/json' },
         })
@@ -790,7 +794,7 @@ describe('RecipientPage (T-003-05 — password gate UI)', () => {
           return new Response(JSON.stringify({ token: 'tok123' }), { status: 200, headers: { 'Content-Type': 'application/json' } })
         }
         const url = String(_input)
-        return new Response(JSON.stringify(activeBody({ passwordRequired: !url.includes('?t=tok123') })), {
+        return new Response(JSON.stringify(url.includes('?t=tok123') ? activeBody() : gatedBody()), {
           status: 200,
           headers: { 'Content-Type': 'application/json' },
         })
@@ -894,6 +898,21 @@ describe('RecipientPage (T-003-05 — password gate UI)', () => {
     expect(host2.querySelector('#rp-password-input')).not.toBeNull() // gate renders again — re-prompted by design
     expect(host2.querySelectorAll('.rp-row')).toHaveLength(0)
     host2.remove()
+  })
+
+  it('gate view then unlock: the store holds an empty list while gated and the full view after the re-query', async () => {
+    stubDispatchingFetch()
+    const host = await renderApp(isGatedActive)
+    expect(useRecipientStore.getState().files).toEqual([])
+    expect(useRecipientStore.getState().note).toBeNull()
+
+    await act(async () => { await useRecipientStore.getState().unlock(LINK_ID, 'secret') })
+
+    expect(isUngatedActive()).toBe(true)
+    expect(useRecipientStore.getState().downloadsLeft).toBe(9)
+    expect(host.querySelectorAll('.rp-row')).toHaveLength(2)
+    expect(host.querySelector('.rp-note')).not.toBeNull()
+    host.remove()
   })
 })
 

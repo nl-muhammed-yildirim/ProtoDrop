@@ -20,13 +20,14 @@ public sealed class PublicTransferStore(IDbContextFactory<WaDbContext> factory, 
     /// AsNoTracking: this is a read-only query — the cap flip in RecordSingleFileDownloadAsync writes via raw SQL (the guard lives in
     /// the UPDATE itself) and every call opens its own context, so no tracked copy can return stale values for that row
     /// (FR-003-9 byte identity, CapReached_410_BodyByteIdenticalToEndpoint4). No handler mutates or saves this entity, so an
-    /// untracked read is safe for all three callers (GetPublicTransfer/GetFileDownloadUrl/UnlockTransfer — status checks + email only).
+    /// untracked read is safe for all callers: the four public routes (GetPublicTransfer/GetFileDownloadUrl/GetDownloadAllUrl/UnlockTransfer), all reached through PublicTransferLookup — status checks + email only.
     /// </remarks>
     public async Task<(Transfer?, IReadOnlyList<PublicFileItem>)> GetByLinkIdAsync(string linkId, CancellationToken ct)
     {
         await using var db = await _factory.CreateDbContextAsync(ct);
         var transfer = await db.Set<Transfer>().AsNoTracking().FirstOrDefaultAsync(t => t.LinkId == linkId, ct);
         if (transfer is null) return (null, []);
+        if (!TransferStatus.IsPublic(transfer.Status)) return (transfer, []); // no page → no file rows needed (PublicTransferLookup decides)
 
         // FileItem has no navigation from Transfer — separate query, projected to plain rows (no EF entities in use cases; golden rule 8).
         var files = await db.Set<FileItem>()
