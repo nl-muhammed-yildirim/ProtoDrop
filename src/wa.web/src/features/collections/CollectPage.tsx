@@ -28,6 +28,7 @@ function navigate(path: string): void {
  * An unknown link and a switched-off gate both show the SPA not-found screen.
  * US-026-01 (F-COL-002): the files field is the landing drop zone plus the staged rows, checked against the OWNER's plan limits;
  * Send runs draft -> upload -> finalize (submission.ts) and the page swaps to the "Your files are in." confirmation.
+ * US-026-03: Send something else returns to the form with name and email kept and everything else fresh (a second submission = a new entry).
  * The upload store is global, so the page empties it on mount and unmount: files staged on the landing page never leak in.
  */
 export default function CollectPage({ linkId }: { linkId: string }): ReactElement {
@@ -60,8 +61,8 @@ export default function CollectPage({ linkId }: { linkId: string }): ReactElemen
 
   const found = phase.kind === 'found'
   useEffect(() => { // EC-016-3 precedent: focus lands on the page, never <body>.
-    if (found) sectionRef.current?.focus()
-  }, [found])
+    if (found && collectorName === null) sectionRef.current?.focus() // also after Send something else (US-026-03): the clicked button unmounts
+  }, [found, collectorName])
 
   if (phase.kind === 'loading') {
     return <p role="status">{i18n.t('collect.guest.loading')}</p>
@@ -74,11 +75,11 @@ export default function CollectPage({ linkId }: { linkId: string }): ReactElemen
   }
 
   if (collectorName !== null) {
-    const sendAnother = (): void => { // a fresh form, no reload (US-026-03 alt flow)
+    // US-026-03: a fresh submission with no reload. Name and email stay (the same person sends more, held only in state, gone on Done or unmount);
+    // files, the pending draft (new draft + idempotency key), inline errors and the problem line reset.
+    const sendAnother = (): void => {
       useUploadEngine.getState().reset()
       resetPendingSubmission()
-      setName('')
-      setEmail('')
       setErrors({})
       setProblem(null)
       setCollectorName(null)

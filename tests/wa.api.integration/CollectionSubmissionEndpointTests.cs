@@ -277,17 +277,55 @@ public class CollectionSubmissionEndpointTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task SamePersonTwice_TwoEntries() // AC-026-2
+    public async Task SamePersonTwice_TwoEntries() // AC-026-2 / US-026-03
     {
         await StartAsync();
 
         using var first = await SubmitAsync("Bo", "bo@example.com", [1]);
-        using var second = await SubmitAsync("Bo", "bo@example.com", [2]);
+        using var second = await SubmitAsync("Bo", "bo@example.com", [2, 3]);
 
         Assert.Equal(HttpStatusCode.Created, first.StatusCode);
         Assert.Equal(HttpStatusCode.Created, second.StatusCode);
-        Assert.NotEqual((await JsonOf(first)).GetProperty("entryId").GetString(), (await JsonOf(second)).GetProperty("entryId").GetString());
+        var firstId = (await JsonOf(first)).GetProperty("entryId").GetString()!;
+        var secondId = (await JsonOf(second)).GetProperty("entryId").GetString()!;
+        Assert.NotEqual(firstId, secondId);
         Assert.Equal(2, await EntryCountAsync());
+
+        // Independent files: each entry owns its own FileItem, whose blob sits under that entry's path.
+        var firstGuid = Guid.Parse(firstId);
+        var secondGuid = Guid.Parse(secondId);
+        foreach (var (entryId, size) in new[] { (firstGuid, 1L), (secondGuid, 2L) })
+        {
+            var file = await _db.Set<FileItem>().AsNoTracking().SingleAsync(f => f.CollectionEntryId == entryId);
+            Assert.Equal(size, file.SizeBytes);
+            var blobRef = await _db.Set<BlobRef>().AsNoTracking().SingleAsync(b => b.Id == file.BlobRefId);
+            Assert.Equal(BlobPaths.CollectionEntryFile(_collection.Id, entryId, file.Id), blobRef.BlobPath);
+        }
+
+        // One notification event per entry (input for the per-entry collector email).
+        var published = _factory!.Publisher.Published;
+        Assert.Equal(2, published.Count);
+        Assert.All(published, e => Assert.Equal(EventType.CollectionEntryCreated, e.Type));
+        Assert.Equal([firstId, secondId], published.Select(e => e.PartitionKey));
+
+        // Independent status: declining the first entry leaves the second Received.
+        await _db.Set<CollectionEntry>().Where(e => e.Id == firstGuid).ExecuteUpdateAsync(s => s.SetProperty(e => e.Status, CollectionEntryStatus.Declined));
+        Assert.Equal(CollectionEntryStatus.Declined, (await _db.Set<CollectionEntry>().AsNoTracking().SingleAsync(e => e.Id == firstGuid)).Status);
+        Assert.Equal(CollectionEntryStatus.Received, (await _db.Set<CollectionEntry>().AsNoTracking().SingleAsync(e => e.Id == secondGuid)).Status);
+    }
+
+    [Fact]
+    public async Task EntriesCountSeparately_DraftAtOwnerMaxAfterAnEntry_Accepted() // FR-026-4, US-026-03
+    {
+        await StartAsync();
+        using var get = await _client!.GetAsync($"/api/v1/public/collections/{_collection.LinkId}");
+        var max = (await JsonOf(get)).GetProperty("limits").GetProperty("maxTransferSize").GetInt64();
+
+        using var first = await SubmitAsync("Bo", "bo@example.com", [1]);
+        using var second = await DraftAsync(("big.bin", max)); // the existing entry is not counted against the limit
+
+        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, second.StatusCode);
     }
 
     [Fact]

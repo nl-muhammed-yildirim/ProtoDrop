@@ -21,7 +21,7 @@ The contributor side: a **guest with no account** opens the collection link, fil
 | FR-026-2 | Upload is chunked through the shared `UploadEngine` (TA-8.3): `POST /api/v1/public/collections/{linkId}/submissions/draft` (endpoint 28) → per-file `cwr` SAS (TA-3.6, 2 h) → `POST …/submissions/draft/{draftId}/finalize` (endpoint 29) creates the `CollectionEntry` + `FileItem`s (BlobRef shared). |
 | FR-026-3 | **Multiple submissions per person allowed** — no uniqueness constraint on (collection, person); each submission = new `CollectionEntry` row with its own status, its own files, its own size. |
 | FR-026-4 | Per-submission limit = **owner's plan** `MAX_TRANSFER_SIZE` (the collector's plan pays for the storage); validated at draft (server-side) and pre-checked client-side (F-TRF-007 semantics). |
-| FR-026-5 | Confirmation screen: "Your files are in." + what happens next ("{CollectorName} has been notified."). If the contributor gave an email and the collector enabled it: a confirmation email (F-COL-005 pipeline). |
+| FR-026-5 | Confirmation screen: "Your files are in." + what happens next ("{CollectorName} has been notified."). If the contributor gave an email and the collector enabled it: a confirmation email (F-COL-005 pipeline; template `collection_received`, built in T-046 — owner decision 2026-11-29). |
 | FR-026-6 | `CollectionEntry` (TA-3.2 addition, migration): `Id, CollectionId, SenderName?, SenderEmail?, SizeBytes, FileCount, Status (Received|Accepted|Declined|Done), CreatedAtUtc, DoneAtUtc?`. `FileItem` generalized: nullable `CollectionEntryId` (XOR with `TransferId`) — migration + ADR note. |
 | FR-026-7 | Staging lifecycle: same 24 h rule (TA-3.5) — abandoned drafts of collection submissions die the same way. |
 
@@ -58,7 +58,7 @@ AC-026-5: A collection that is PastDue still accepts a submission
 ## UI notes (UI-Reference §5.1/§5.3 blend)
 
 - Contributor page: header "Files for {title}" + description, field block (name/email per setup), drop zone (4.1) + file rows (4.2) + overall progress (4.2) — **identical upload UX to the landing page**.
-- Confirmation screen: single card, "Your files are in." + next step; "Send something else" ghost button (→ same collection) and "Done" (→ `/`).
+- Confirmation screen: single card, "Your files are in." + next step; "Send something else" secondary button (→ same collection; name/email stay filled in, files reset — US-026-03, owner decision 2026-11-29) and "Done" ghost (→ `/`).
 - No marketing, no "powered by" (product rule, 01-product-analysis §10).
 
 ## Technical notes
