@@ -101,7 +101,7 @@ test.describe('T-016-02 aria-live e2e', { mode: 'serial' }, () => {
         const zone = document.querySelector('.dz')
         if (!zone) throw new Error('drop zone missing')
         const evt = new DragEvent('drop', { bubbles: true, cancelable: true })
-        Object.defineProperty(evt, 'dataTransfer', { value: { files: [], entries: [{}] } }) // handler reads only length/index (DropSource).
+        Object.defineProperty(evt, 'dataTransfer', { value: { types: ['Files'], files: [], entries: [{}] } }) // handler reads types (file drag) and length/index (DropSource).
         zone.dispatchEvent(evt)
       })
       await expect(page.locator('.dz-toast[role=status]')).toHaveText('Some files were skipped')
