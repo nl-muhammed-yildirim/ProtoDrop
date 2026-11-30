@@ -202,6 +202,22 @@ public class FinalizeEndpointTests : IAsyncLifetime
         Assert.NotEqual(Guid.Empty, transferId);
     }
 
+    [Fact]
+    public async Task Finalize_Endpoint_ZeroByteFile_IsCopiedAndFinalized() // EC-001-3
+    {
+        var (draftId, fileId) = await SetupDraftAndStagedBlobAsync("empty.txt", "text/plain");
+        await UploadStagingAsync(draftId, fileId, []);
+
+        using var response = await PostFinalizeAsync(draftId, BuildPayload(fileId, "empty.txt", 0L, "text/plain"), "key-empty");
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        using var doc = JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync());
+        Assert.Equal(0, doc.RootElement.GetProperty("totalBytes").GetInt64());
+        var transferId = new Guid(doc.RootElement.GetProperty("id").GetString()!);
+        var store = new AzureBlobStore(_svc);
+        Assert.Equal(0, await store.GetSizeAsync(BlobPaths.TransferFile(transferId, fileId)));
+    }
+
     // ---- Helpers ----
 
     /// <summary>Create a draft via the existing endpoint and stage a blob at the canonical staging path. Returns (draftId, fileId).</summary>
