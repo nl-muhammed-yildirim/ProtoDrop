@@ -174,8 +174,9 @@ async function finalize(draft: PendingDraft, fields: SubmissionFields, run: Read
   // A problem body is our API: it stores only 2xx answers, so there is nothing to replay. Without one a gateway answered for it.
   if (server && parseProblem(body) === null) draft.uncertain = sent
   // 409, 429 and a refused sender field copied no blob: the next Send finalizes the same draft without uploading again. Any other 4xx
-  // cannot succeed on this draft, and past the SAS lifetime a server error may mean the staging blobs are gone.
-  const keep = server ? Date.now() < draft.expiresAt : [409, 429].includes(res.status) || failure.kind === 'invalidField'
+  // cannot succeed on this draft. Only our own problem 5xx past the SAS lifetime drops it (the staging blobs may be gone); an unknown
+  // outcome always keeps it, so the same submission replays.
+  const keep = server ? parseProblem(body) === null || Date.now() < draft.expiresAt : [409, 429].includes(res.status) || failure.kind === 'invalidField'
   if (!keep) forget()
   return failure
 }

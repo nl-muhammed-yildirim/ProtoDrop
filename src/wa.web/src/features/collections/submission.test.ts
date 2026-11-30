@@ -510,6 +510,27 @@ describe('CHORE-collection-resend: Send after an unfinished or disturbed send', 
       expect(entries).toEqual([{ draft: 'd2', email: null, files: ['a:aaa'] }])
     })
 
+    it('a bodyless 504 past the SAS lifetime is an unknown outcome: the unchanged re-Send replays, one entry', async () => {
+      afterFinalize = (n) => { if (n !== 1) return undefined; vi.setSystemTime(Date.now() + LIFETIME); return new Response('', { status: 504 }) }
+      add('a')
+      expect((await send()).kind).toBe('error')
+      expect(await send()).toEqual(submitted)
+      expect(entries).toHaveLength(1)
+      expect(drafts).toHaveLength(1)
+    })
+
+    it('a lost reply, then a bodyless 502 past the SAS lifetime: the third unchanged Send still replays, one entry', async () => {
+      afterFinalize = (n) => (n === 1 ? new TypeError('Failed to fetch') : undefined)
+      onFinalize = (n) => (n === 2 ? new Response('', { status: 502 }) : undefined)
+      add('a')
+      await send()
+      vi.setSystemTime(Date.now() + LIFETIME)
+      expect((await send()).kind).toBe('error')
+      expect(await send()).toEqual(submitted)
+      expect(entries).toHaveLength(1)
+      expect(drafts).toHaveLength(1)
+    })
+
     it.each([409, 429])('guard: a %s past the SAS lifetime keeps the draft (nothing was copied)', async (status) => {
       onFinalize = (n) => (n < 3 ? error(status) : undefined)
       add('a')
