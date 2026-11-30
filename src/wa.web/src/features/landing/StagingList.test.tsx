@@ -617,3 +617,508 @@ describe('CHORE-folder-drop: the real DropZone gates the real Send', () => {
     expect(send(host).disabled).toBe(false)
   })
 })
+
+// ---- CHORE-landing-resend: a second Send continues the kept draft; the real engine uploads through a stubbed fetch ----
+
+describe('CHORE-landing-resend: Send after an unfinished send', () => {
+  interface Call { kind: 'draft' | 'block' | 'commit' | 'finalize'; draft: string; file: string; body: { files: Array<{ fileId: string; name: string }> } | null; key: string | null }
+  type Reply = Response | Error | Promise<Response>
+  let calls: Call[] = []
+  let drafts = 0
+  let broken = new Set<string>() // file names whose block PUTs fail
+  let onDraft: (n: number) => Reply | undefined = () => undefined
+  let onFinalize: (n: number) => Reply | undefined = () => undefined
+  let onBlock: (file: string) => Promise<void> | undefined = () => undefined
+  let mounts: Array<() => void> = []
+
+  const reply = (status: number, body: unknown): Response => new Response(JSON.stringify(body), { status })
+  const problem = (status: number, code: string): Response => reply(status, { code, status })
+  const linked = (): Response => reply(201, { id: 't1', linkId: 'Ab3dEf5g', status: 'Draft', expiresAt: '2027-01-01T00:00:00Z', totalBytes: 3, files: [] })
+  const of = (kind: Call['kind'], draft?: string): Call[] => calls.filter((c) => c.kind === kind && (draft === undefined || c.draft === draft))
+  const commits = (draft: string): string[] => of('commit', draft).map((c) => c.file)
+  const finalized = (i: number): string[] => of('finalize')[i].body!.files.map((f) => f.fileId)
+  const counts = (): string => `${of('draft').length} drafts, ${of('commit').length} uploads, ${of('finalize').length} finalizes`
+  const done = (): boolean => useFinalize.getState().finalized !== null
+  const row = (name: string) => useUploadEngine.getState().files.find((f) => f.name === name)!
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-01T00:00:00Z') })
+    vi.stubGlobal('self', globalThis) // the Azure browser build reads self
+    setSleepFnForTests(async () => {})
+    calls = []
+    drafts = 0
+    broken = new Set()
+    onDraft = onFinalize = () => undefined
+    onBlock = () => undefined
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      const url = String(input)
+      const parsed = typeof init?.body === 'string' && url.includes('/api/v1/') ? JSON.parse(init.body) as Call['body'] : null
+      const settle = async (answer: Reply | undefined, fallback: () => Response): Promise<Response> => {
+        if (answer instanceof Error) throw answer
+        return answer === undefined ? fallback() : await answer
+      }
+      if (url.endsWith('/finalize')) {
+        const key = (init?.headers as Record<string, string>)['Idempotency-Key']
+        calls.push({ kind: 'finalize', draft: /draft\/(\w+)\/finalize/.exec(url)![1], file: '', body: parsed, key })
+        return settle(onFinalize(of('finalize').length), linked)
+      }
+      if (url.endsWith('/transfers/draft')) {
+        const draft = `d${drafts += 1}`
+        calls.push({ kind: 'draft', draft, file: '', body: parsed, key: null })
+        const names = parsed!.files.map((f) => f.name)
+        return settle(onDraft(drafts), () => reply(201, {
+          draftId: draft, expiresInSec: 7200,
+          files: names.map((n) => ({ fileId: `${draft}-${n}`, uploadUrl: `https://acct.blob.core.windows.net/staging/${draft}/${n}?sv=2024&sig=x` })),
+        }))
+      }
+      const [, draft, file] = /staging\/(\w+)\/([\w.]+)\?/.exec(url)!
+      const kind = url.includes('comp=blocklist') ? 'commit' : 'block'
+      if (kind === 'block') await onBlock(file)
+      if (broken.has(file)) return new Response(null, { status: 403 })
+      calls.push({ kind, draft, file, body: null, key: null })
+      return new Response(null, { status: 201 })
+    })
+  })
+
+  afterEach(() => {
+    for (const u of mounts.splice(0)) u()
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  function add(...names: string[]): void {
+    act(() => { useUploadEngine.getState().addFiles(names.map((name) => ({ name, size: 3, file: new File(['abc'], name) }))) })
+  }
+
+  function mount(): { host: HTMLElement; unmount: () => void } {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const root = createRoot(host)
+    act(() => { root.render(createElement(StagingList)) })
+    const unmount = (): void => { act(() => root.unmount()); host.remove() }
+    mounts.push(unmount)
+    return { host, unmount }
+  }
+
+  /** Lets the fetch/SDK promise chains run until nothing changes any more. */
+  async function quiet(): Promise<void> {
+    await act(async () => {
+      for (let same = 0, last = ''; same < 5;) {
+        await new Promise<void>((r) => setTimeout(r, 2))
+        const now = `${calls.length} ${JSON.stringify(useUploadEngine.getState().files)} ${done()}`
+        same = now === last ? same + 1 : 0
+        last = now
+      }
+    })
+  }
+
+  async function click(host: HTMLElement, selector = '.sl-send'): Promise<void> {
+    act(() => { (host.querySelector(selector) as HTMLButtonElement).click() })
+    await quiet()
+  }
+
+  const retry = (host: HTMLElement, name: string): Promise<void> => click(host, `[aria-label="Retry ${name}"]`)
+  const removeRow = (host: HTMLElement, name: string): Promise<void> => click(host, `[aria-label="Remove ${name}"]`)
+
+  /** a.bin uploaded and b.bin failed under draft d1. */
+  async function failB(): Promise<HTMLElement> {
+    add('a.bin', 'b.bin')
+    broken.add('b.bin')
+    const { host } = mount()
+    await click(host)
+    broken.clear()
+    expect(counts()).toBe('1 drafts, 1 uploads, 0 finalizes')
+    expect(row('b.bin').status).toBe('failed')
+    return host
+  }
+
+  it('path 1: finalize 500 -> Try again re-finalizes the same draft with the same key, no PUT', async () => {
+    onFinalize = (n) => (n === 1 ? problem(500, 'INTERNAL') : undefined)
+    add('a.bin', 'b.bin')
+    const { host } = mount()
+    await click(host)
+    expect(host.textContent).toContain('Try again')
+    await click(host)
+    expect(counts()).toBe('1 drafts, 2 uploads, 2 finalizes')
+    expect(of('finalize').map((c) => c.key)).toEqual(['finalize-d1', 'finalize-d1'])
+    expect(of('finalize')[1].body).toEqual(of('finalize')[0].body)
+    expect(done()).toBe(true)
+  })
+
+  it('path 2: failed row -> Retry -> Send', async () => {
+    const host = await failB()
+    await retry(host, 'b.bin')
+    await click(host)
+    expect(counts()).toBe('1 drafts, 2 uploads, 1 finalizes')
+    expect(finalized(0)).toEqual(['d1-a.bin', 'd1-b.bin'])
+    expect(done()).toBe(true)
+  })
+
+  it('path 3: failed row -> Send again (still failing) mints nothing -> Retry -> Send', async () => {
+    const host = await failB()
+    broken.add('b.bin')
+    await click(host)
+    expect(counts()).toBe('1 drafts, 1 uploads, 0 finalizes')
+    broken.clear()
+    await retry(host, 'b.bin')
+    await click(host)
+    expect(counts()).toBe('1 drafts, 2 uploads, 1 finalizes')
+    expect(done()).toBe(true)
+  })
+
+  it('Send alone retries the failed row on the kept draft, then finalizes', async () => {
+    const host = await failB()
+    await click(host)
+    expect(counts()).toBe('1 drafts, 2 uploads, 1 finalizes')
+    expect(commits('d1')).toEqual(['a.bin', 'b.bin'])
+    expect(done()).toBe(true)
+  })
+
+  it('path 4: failed row -> remove it -> Send finalizes the rest', async () => {
+    const host = await failB()
+    await removeRow(host, 'b.bin')
+    await click(host)
+    expect(counts()).toBe('1 drafts, 1 uploads, 1 finalizes')
+    expect(finalized(0)).toEqual(['d1-a.bin'])
+    expect(done()).toBe(true)
+  })
+
+  it('path 5: failed row -> remove the done one -> Retry -> Send', async () => {
+    const host = await failB()
+    await removeRow(host, 'a.bin')
+    await retry(host, 'b.bin')
+    await click(host)
+    expect(counts()).toBe('1 drafts, 2 uploads, 1 finalizes')
+    expect(finalized(0)).toEqual(['d1-b.bin'])
+    expect(done()).toBe(true)
+  })
+
+  it('path 6: failed row -> Retry -> add a file -> Send uploads every row to the new draft', async () => {
+    const host = await failB()
+    await retry(host, 'b.bin')
+    add('c.bin')
+    await click(host)
+    expect(counts()).toBe('2 drafts, 5 uploads, 1 finalizes')
+    expect(commits('d2')).toEqual(['a.bin', 'b.bin', 'c.bin'])
+    expect(of('block', 'd2')).toHaveLength(3)
+    expect(finalized(0)).toEqual(['d2-a.bin', 'd2-b.bin', 'd2-c.bin'])
+    expect(of('finalize')[0].draft).toBe('d2')
+    expect(done()).toBe(true)
+  })
+
+  it('a refused or failed new draft leaves the kept one: remove the added file -> Send re-finalizes d1', async () => {
+    const host = await failB()
+    await retry(host, 'b.bin')
+    add('c.bin')
+    onDraft = () => problem(422, 'TRANSFER_SIZE_EXCEEDED')
+    await click(host)
+    onDraft = () => new TypeError('Failed to fetch')
+    await click(host)
+    expect(row('a.bin').status).toBe('done')
+    await removeRow(host, 'c.bin')
+    await click(host)
+    expect(counts()).toBe('3 drafts, 2 uploads, 1 finalizes')
+    expect(of('finalize')[0].draft).toBe('d1')
+    expect(done()).toBe(true)
+  })
+
+  it('network down on the first draft POST: no unhandled rejection, the row stays queued, Send works again', async () => {
+    const seen: unknown[] = []
+    const onReject = (e: unknown): void => { seen.push(e) }
+    const saved = process.listeners('unhandledRejection')
+    process.removeAllListeners('unhandledRejection')
+    process.on('unhandledRejection', onReject)
+    try {
+      onDraft = (n) => (n === 1 ? new TypeError('Failed to fetch') : undefined)
+      add('a.bin')
+      const { host } = mount()
+      await click(host)
+      expect(row('a.bin').status).toBe('queued')
+      await click(host)
+      expect(counts()).toBe('2 drafts, 1 uploads, 1 finalizes')
+    } finally {
+      process.removeAllListeners('unhandledRejection')
+      for (const l of saved) process.on('unhandledRejection', l)
+    }
+    expect(seen).toEqual([])
+  })
+
+  it('network down on finalize shows Try again, which re-finalizes the same draft', async () => {
+    onFinalize = (n) => (n === 1 ? new TypeError('Failed to fetch') : undefined)
+    add('a.bin')
+    const { host } = mount()
+    await click(host)
+    expect(host.textContent).toContain('Try again')
+    await click(host)
+    expect(counts()).toBe('1 drafts, 1 uploads, 2 finalizes')
+    expect(done()).toBe(true)
+  })
+
+  it.each([
+    ['409 ACTIVE_TRANSFERS_EXCEEDED', 409, 'ACTIVE_TRANSFERS_EXCEEDED'],
+    ['507 STORAGE_QUOTA_EXCEEDED', 507, 'STORAGE_QUOTA_EXCEEDED'],
+    ['429 RATE_LIMITED', 429, 'RATE_LIMITED'],
+  ])('%s keeps the draft, also for a smaller selection', async (_name, status, code) => {
+    onFinalize = (n) => (n === 1 ? problem(status, code) : undefined)
+    add('a.bin', 'b.bin')
+    const { host } = mount()
+    await click(host)
+    await removeRow(host, 'b.bin')
+    await click(host)
+    expect(counts()).toBe('1 drafts, 2 uploads, 2 finalizes')
+    expect(finalized(1)).toEqual(['d1-a.bin'])
+    expect(done()).toBe(true)
+  })
+
+  it.each([400, 401, 403, 404, 422])('a permanent %i drops the draft: Try again uploads everything to a new one', async (status) => {
+    onFinalize = (n) => (n === 1 ? problem(status, 'VALIDATION') : undefined)
+    add('a.bin')
+    const { host } = mount()
+    await click(host)
+    await click(host)
+    expect(counts()).toBe('2 drafts, 2 uploads, 2 finalizes')
+    expect(commits('d2')).toEqual(['a.bin'])
+    expect(done()).toBe(true)
+  })
+
+  it('the finalize-error state keeps the rows removable; removing the last one clears the error', async () => {
+    onFinalize = () => problem(400, 'VALIDATION')
+    add('a.bin')
+    const { host, unmount } = mount()
+    await click(host)
+    expect(host.textContent).toContain('Try again')
+    await removeRow(host, 'a.bin')
+    unmount() // App unmounts the list when no row is left
+    mounts = []
+    add('b.bin')
+    expect(mount().host.textContent).not.toContain('Try again')
+  })
+
+  it('an unknown finalize outcome is never replayed for a different selection', async () => {
+    onFinalize = (n) => (n === 1 ? problem(500, 'INTERNAL') : undefined)
+    add('a.bin', 'b.bin')
+    const { host } = mount()
+    await click(host)
+    await removeRow(host, 'b.bin')
+    await click(host)
+    expect(counts()).toBe('2 drafts, 3 uploads, 2 finalizes')
+    expect(of('finalize')[1].draft).toBe('d2')
+    expect(finalized(1)).toEqual(['d2-a.bin'])
+  })
+
+  it('a 2xx without a usable link shows Try again, which starts a new draft', async () => {
+    onFinalize = (n) => (n === 1 ? reply(201, { TransferId: 't1', LinkId: 'Ab3dEf5g' }) : undefined)
+    add('a.bin')
+    const { host } = mount()
+    await click(host)
+    expect(host.textContent).toContain('Try again')
+    await click(host)
+    expect(counts()).toBe('2 drafts, 2 uploads, 2 finalizes')
+    expect(done()).toBe(true)
+  })
+
+  it('expired SAS with a failed row: Send mints a new draft and uploads every row', async () => {
+    const host = await failB()
+    vi.setSystemTime(Date.now() + 7200 * 1000)
+    await click(host)
+    expect(counts()).toBe('2 drafts, 3 uploads, 1 finalizes')
+    expect(commits('d2')).toEqual(['a.bin', 'b.bin'])
+    expect(done()).toBe(true)
+  })
+
+  it('one millisecond before expiry the kept draft is still used', async () => {
+    const host = await failB()
+    vi.setSystemTime(Date.now() + 7200 * 1000 - 1)
+    await click(host)
+    expect(counts()).toBe('1 drafts, 2 uploads, 1 finalizes')
+  })
+
+  it('expired draft, all rows done: one re-finalize is tried, a 5xx then drops it and the next Send re-uploads', async () => {
+    onFinalize = (n) => (n <= 2 ? problem(500, 'INTERNAL') : undefined)
+    add('a.bin')
+    const { host } = mount()
+    await click(host)
+    vi.setSystemTime(Date.now() + 7200 * 1000)
+    await click(host)
+    expect(counts()).toBe('1 drafts, 1 uploads, 2 finalizes')
+    await click(host)
+    expect(counts()).toBe('2 drafts, 2 uploads, 3 finalizes')
+    expect(done()).toBe(true)
+  })
+
+  it('expired draft, all rows done: the re-finalize may simply succeed without an upload', async () => {
+    onFinalize = (n) => (n === 1 ? problem(503, 'INTERNAL') : undefined)
+    add('a.bin')
+    const { host } = mount()
+    await click(host)
+    vi.setSystemTime(Date.now() + 3 * 7200 * 1000)
+    await click(host)
+    expect(counts()).toBe('1 drafts, 1 uploads, 2 finalizes')
+    expect(done()).toBe(true)
+  })
+
+  it('the kept draft survives a remount (route change)', async () => {
+    await failB()
+    for (const u of mounts.splice(0)) u()
+    const { host } = mount()
+    await retry(host, 'b.bin')
+    await click(host)
+    expect(counts()).toBe('1 drafts, 2 uploads, 1 finalizes')
+    expect(done()).toBe(true)
+  })
+
+  it('an engine reset (Send again, collection page) makes the kept draft unusable: new rows get a new draft', async () => {
+    const host = await failB()
+    act(() => { useUploadEngine.getState().reset() })
+    add('a.bin')
+    await click(host)
+    expect(counts()).toBe('2 drafts, 2 uploads, 1 finalizes')
+    expect(finalized(0)).toEqual(['d2-a.bin'])
+  })
+
+  it('done rows the landing has no draft for are uploaded, never finalized as they are', async () => {
+    add('a.bin', 'b.bin')
+    act(() => { useUploadEngine.setState((s) => ({ files: s.files.map((f, i) => (i === 0 ? { ...f, status: 'done' as const, progress: 1 } : f)) })) })
+    const { host } = mount()
+    await click(host)
+    expect(counts()).toBe('1 drafts, 2 uploads, 1 finalizes')
+    expect(commits('d1')).toEqual(['a.bin', 'b.bin'])
+  })
+
+  it('two rapid clicks in one tick: one draft, one upload, one finalize', async () => {
+    add('a.bin')
+    const { host } = mount()
+    const button = host.querySelector('.sl-send') as HTMLButtonElement
+    act(() => { button.click(); button.click() })
+    await quiet()
+    expect(counts()).toBe('1 drafts, 1 uploads, 1 finalizes')
+  })
+
+  it('two rapid clicks on Try again: one finalize', async () => {
+    onFinalize = (n) => (n === 1 ? problem(500, 'INTERNAL') : undefined)
+    add('a.bin')
+    const { host } = mount()
+    await click(host)
+    const button = host.querySelector('.sl-send') as HTMLButtonElement
+    act(() => { button.click(); button.click() })
+    await quiet()
+    expect(counts()).toBe('1 drafts, 1 uploads, 2 finalizes')
+  })
+
+  it('Send while a remounted list still has the first send running does nothing', async () => {
+    const held = gate()
+    onBlock = () => held.wait
+    add('a.bin')
+    const first = mount()
+    await click(first.host)
+    first.unmount()
+    mounts = []
+    const again = mount()
+    await click(again.host)
+    held.release()
+    await quiet()
+    expect(counts()).toBe('1 drafts, 1 uploads, 1 finalizes')
+    expect(done()).toBe(true)
+  })
+
+  it('a row in flight through Retry blocks a new draft; Send works once it settles', async () => {
+    const host = await failB()
+    const held = gate()
+    onBlock = (file) => (file === 'b.bin' ? held.wait : undefined)
+    await retry(host, 'b.bin')
+    add('c.bin')
+    await click(host)
+    expect(counts()).toBe('1 drafts, 1 uploads, 0 finalizes')
+    held.release()
+    await quiet()
+    onBlock = () => undefined
+    await click(host)
+    expect(counts()).toBe('2 drafts, 5 uploads, 1 finalizes')
+    expect(done()).toBe(true)
+  })
+
+  it('a Retry started while the new draft is being minted is not requeued underneath', async () => {
+    const host = await failB()
+    add('c.bin')
+    const draftHeld = gate()
+    const blockHeld = gate()
+    onDraft = (n) => (n === 2 ? draftHeld.wait.then(() => reply(201, { draftId: 'd2', expiresInSec: 7200, files: ['a', 'b', 'c'].map((n2) => ({ fileId: n2, uploadUrl: `https://acct.blob.core.windows.net/staging/d2/${n2}.bin?sig=x` })) })) : undefined)
+    onBlock = () => blockHeld.wait
+    await click(host)
+    await retry(host, 'b.bin')
+    draftHeld.release()
+    await quiet()
+    expect(row('b.bin').status).toBe('uploading')
+    expect(of('block', 'd2')).toHaveLength(0)
+    blockHeld.release()
+    await quiet()
+    expect(row('b.bin').status).toBe('done')
+    expect(of('finalize')).toHaveLength(0)
+  })
+
+  it('a row removed while the draft is minted: each remaining row uploads to its own URL', async () => {
+    const held = gate()
+    onDraft = () => held.wait.then(() => reply(201, { draftId: 'd1', expiresInSec: 7200, files: ['a.bin', 'b.bin'].map((n) => ({ fileId: `d1-${n}`, uploadUrl: `https://acct.blob.core.windows.net/staging/d1/${n}?sig=x` })) }))
+    add('a.bin', 'b.bin')
+    const { host } = mount()
+    await click(host)
+    await removeRow(host, 'a.bin')
+    held.release()
+    await quiet()
+    expect(commits('d1')).toEqual(['b.bin'])
+    expect(finalized(0)).toEqual(['d1-b.bin'])
+  })
+
+  it('a row added while the draft is minted gets a draft of its own covering every row', async () => {
+    const held = gate()
+    onDraft = (n) => (n === 1 ? held.wait.then(() => reply(201, { draftId: 'd1', expiresInSec: 7200, files: [{ fileId: 'x', uploadUrl: 'https://acct.blob.core.windows.net/staging/d1/a.bin?sig=x' }] })) : undefined)
+    add('a.bin')
+    const { host } = mount()
+    await click(host)
+    add('b.bin')
+    held.release()
+    await quiet()
+    expect(counts()).toBe('2 drafts, 2 uploads, 1 finalizes')
+    expect(commits('d2')).toEqual(['a.bin', 'b.bin'])
+    expect(done()).toBe(true)
+  })
+
+  it('rows staged after a reset while the draft was being minted are not sent without a click', async () => {
+    const held = gate()
+    onDraft = (n) => (n === 1 ? held.wait.then(() => reply(201, { draftId: 'd1', expiresInSec: 7200, files: [{ fileId: 'x', uploadUrl: 'https://acct.blob.core.windows.net/staging/d1/a.bin?sig=x' }] })) : undefined)
+    add('a.bin')
+    const { host } = mount()
+    await click(host)
+    act(() => { useUploadEngine.getState().reset() })
+    add('b.bin')
+    held.release()
+    await quiet()
+    expect(counts()).toBe('1 drafts, 0 uploads, 0 finalizes')
+    expect(row('b.bin').status).toBe('queued')
+    await click(host)
+    expect(finalized(0)).toEqual(['d2-b.bin'])
+  })
+
+  it('a row removed during the upload is left out of the finalize; an engine reset during it finalizes nothing', async () => {
+    const held = gate()
+    onBlock = () => held.wait
+    add('a.bin', 'b.bin')
+    const { host } = mount()
+    await click(host)
+    await removeRow(host, 'b.bin')
+    held.release()
+    await quiet()
+    expect(finalized(0)).toEqual(['d1-a.bin'])
+
+    act(() => { useFinalize.getState().clear(); useUploadEngine.getState().reset() })
+    const second = gate()
+    onBlock = () => second.wait
+    add('c.bin')
+    await click(host)
+    act(() => { useUploadEngine.getState().reset() })
+    second.release()
+    await quiet()
+    expect(of('finalize')).toHaveLength(1)
+    expect(done()).toBe(false)
+  })
+})

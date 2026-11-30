@@ -1,20 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 
-import { API_BASE } from '../../core/config/apiBase'
 import i18n from '../../core/i18n/init'
 import { useAriaLive } from '../../core/ui/useAriaLive'
 import { ProgressThrottle } from '../../core/ui/ariaLiveThrottle'
 import { toastRole } from '../../core/ui/toastRole'
-import { useUploadEngine, stagedHandles, type Draft } from '../../core/upload/UploadEngine'
-import { getTraceParent } from '../../core/traceparent'
+import { useUploadEngine } from '../../core/upload/UploadEngine'
 import { formatBytes } from '../../core/upload/formatBytes'
 import { checkLimits, getPlanLimits, limitMessage } from '../../core/upload/planLimits'
-import { ACTIVE_TRANSFERS_EXCEEDED, parseProblem } from '../../core/api/errorMap'
 import ActiveTransfersLimit from '../sender/ActiveTransfersLimit'
 import LinkScreen from '../sender/LinkScreen'
-import { buildFinalizePayload, finalizeKey, type MintedFile } from './finalize'
 import { useFinalize } from './finalizeState'
-import { toBrowserBlobUrl } from '../../core/blob/azuriteSas'
+import { sendTransfer } from './sendTransfer'
 import StagingRows from './StagingRows'
 import { useFolderDrop } from './folderDrop'
 
@@ -29,44 +25,14 @@ import { useFolderDrop } from './folderDrop'
  * uploading or done, and a `--success` check on completed rows — all read live from
  * the store, no polling. T-001-08 adds row-local failure (FR-001-6): rows whose file failed
  * all per-block retries turn `--danger` — name + "Upload failed — retry" text and a Retry button
- * that re-enters the engine from the last completed block (T-001-09). Send. now posts every staged file to
- * /api/v1/transfers/draft in row order and hands the minted draft to the engine's start().
+ * that re-enters the engine from the last completed block (T-001-09). Send. runs sendTransfer
+ * (draft, upload, finalize) and shows its outcome.
  */
-
- // T-001-09 (Send wiring): base from VITE_WA_API_BASE (local default is cross-origin :8080; staging is same-origin /api/v1).
- const DRAFT_ENDPOINT = `${API_BASE}/transfers/draft`
- // T-001-10 (TA-4.2#2): finalize — server-side blob copy staging→transfers + mint linkId; {draftId} filled per send().
- const FINALIZE_ENDPOINT = `${API_BASE}/transfers/draft/{draftId}/finalize`
-
- /**
-  * T-001-10 (TA-4.2#2): finalize response wire shape — mirrors Program.cs L229 exactly (id in 'n'-form, status "Draft").
-  * linkId + id are what LinkScreen needs to render the public URL and activate endpoint 3 on send.
-  */
- type FinalizeResult = {
-   id: string
-   linkId: string
-   status: string
-   expiresAt: string
-   totalBytes: number
-   files: Array<{ id: string; name: string }>
- }
-
- /**
-  * Maps each minted uploadUrl through `toBrowserBlobUrl`: re-signed for a plain-HTTP browser leg against local Azurite only;
-  * production (real Azure Blob) URLs pass through untouched. Minted values are otherwise untouched.
-  */
- const reSignForHttp = async (draft: Draft): Promise<Draft> => {
-   const files = await Promise.all(
-     draft.files.map(async (f) => ({ ...f, uploadUrl: await toBrowserBlobUrl(f.uploadUrl) })),
-   )
-   return { ...draft, files }
- }
 
 export function StagingList() {
   const files = useUploadEngine((s) => s.files)
   const overall = useUploadEngine((s) => s.overall)
   const reading = useFolderDrop((s) => s.reading > 0) // a dropped folder is still being read: Send waits so its files are not left out
-  const [sending, setSending] = useState(false) // double-click guard — start() itself serializes files (TA-8.3).
   const [activeLimit, setActiveLimit] = useState<{ details?: string } | null>(null) // US-020-02: ACTIVE_TRANSFERS_EXCEEDED paywall (finalize 409)
   // T-001-10 handoff: shared store so App can hide the DropZone once LinkScreen is showing (see finalizeState.ts).
   const finalized = useFinalize((s) => s.finalized)
@@ -100,6 +66,9 @@ export function StagingList() {
     prevFailedIdsRef.current = current
   }, [files])
 
+  // Removing the last row unmounts this list: its finalize error must not greet the next file.
+  useEffect(() => () => { if (useUploadEngine.getState().files.length === 0) setFinalizeError(false) }, [setFinalizeError])
+
   // "Send again" (LinkScreen sent-phase): reset finalize + staged files so staging reappears for the next transfer.
   const handleSendAgain = (): void => {
     clearFinalize()
@@ -110,57 +79,15 @@ export function StagingList() {
   const limits = getPlanLimits()
   const check = checkLimits(files, limits)
   const message = limitMessage(files, check, limits)
-  // T-001-09 (Send wiring): post the whole staged selection in row order — start() mints uploadUrls by position.
-  // T-001-10: capture each file's minted fileId as it uploads so finalize can build its payload; after all files are
-  // done, POST /finalize with an Idempotency-Key (EC-002-1) and swap the staging list for LinkScreen.
+  // T-001-09/T-001-10: the sequence and its double-click guard live in sendTransfer; here only the outcome is shown.
   const send = async () => {
-    if (sending || finalized !== null || useFolderDrop.getState().reading > 0) return
-    setSending(true)
+    if (finalized !== null || useFolderDrop.getState().reading > 0) return
     setFinalizeError(false)
     setActiveLimit(null)
-    try {
-      const rows = files.map((f) => ({
-        name: f.name,
-        sizeBytes: f.size,
-        contentType: stagedHandles.get(f.id)?.type || null,
-      }))
-      const res = await fetch(DRAFT_ENDPOINT, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json', traceparent: getTraceParent() },
-        body: JSON.stringify({ files: rows }),
-      })
-      if (!res.ok) return // 422 Problem+JSON (TRANSFER_SIZE_EXCEEDED): the limit message already explains it; keep minimal.
-      const draft = (await res.json()) as Draft
-      // Minted fileIds by staged-row position — Program.cs L213 Guid.Parse's each one against this list.
-      const minted: MintedFile[] = files.map((f, i) => ({
-        stagedId: f.id,
-        name: f.name,
-        sizeBytes: f.size,
-        fileId: draft.files[i]?.fileId ?? '',
-      }))
-      await useUploadEngine.getState().start(await reSignForHttp(draft))
-      // start() never rejects — per-file failures surface as 'failed' status. Finalize only when every file is done;
-      // a failed row means the user retries it (T-001-08) before finalize, so don't mint a partial transfer.
-      const allDone = files.length > 0 && useUploadEngine.getState().files.every((f) => f.status === 'done')
-      if (!allDone) return
-      const finRes = await fetch(FINALIZE_ENDPOINT.replace('{draftId}', draft.draftId), {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': finalizeKey(draft.draftId), traceparent: getTraceParent() },
-        body: JSON.stringify(buildFinalizePayload(minted)),
-      })
-      if (!finRes.ok) {
-        const problem = parseProblem(await finRes.json().catch(() => null))
-        if (problem?.code === ACTIVE_TRANSFERS_EXCEEDED) { setActiveLimit({ details: problem.details }); return } // FR-020-6: exact number + Upgrade CTA, no pointless retry
-        setFinalizeError(true)
-        return
-      } // inline error below — the blobs are staged; retry re-finalizes (EC-002-1).
-      const result = (await finRes.json()) as FinalizeResult
-      setFinalized(result)
-    } finally {
-      setSending(false)
-    }
+    const outcome = await sendTransfer()
+    if (outcome.kind === 'sent') setFinalized(outcome.result)
+    else if (outcome.kind === 'activeLimit') setActiveLimit({ details: outcome.details }) // FR-020-6: exact number + Upgrade CTA, no pointless retry
+    else if (outcome.kind === 'finalizeFailed') setFinalizeError(true)
   }
 
   if (finalized !== null) {
@@ -170,11 +97,12 @@ export function StagingList() {
   }
 
   if (finalizeError) {
-    // EC-002-1: finalize failed — blobs are staged, so retrying re-finalizes with the same key; no half-filled form.
+    // EC-002-1: finalize failed — Try again continues the kept draft; the rows stay removable, a refusal may be about one of them.
     return (
       <section className="sl" aria-label={i18n.t('landing.staging.finalizeFailed')}>
         {/* T-016-02: the error toast's role comes from the single-source mapping (FR-016-3). */}
         <p role={toastRole('error')} className="sl-limit-msg">{i18n.t('landing.staging.finalizeFailedMsg')}</p>
+        <StagingRows files={files} overFileIds={check.overFileIds} />
         <div className="sl-footer">
           <button type="button" className="btn-primary sl-send" onClick={() => void send()} disabled={reading}>{i18n.t('landing.staging.tryAgain')}</button>
         </div>
