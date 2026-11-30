@@ -3,7 +3,7 @@ import { parseProblem } from '../../core/api/errorMap'
 import { toBrowserBlobUrl } from '../../core/blob/azuriteSas'
 import { getTraceParent } from '../../core/traceparent'
 import { stagedHandles, useUploadEngine } from '../../core/upload/UploadEngine'
-import type { Draft } from '../../core/upload/UploadEngine'
+import type { Draft, StagedFile } from '../../core/upload/UploadEngine'
 import { buildFinalizePayload } from '../landing/finalize'
 import type { FinalizeFileRow, MintedFile } from '../landing/finalize'
 
@@ -31,14 +31,19 @@ export type SubmissionOutcome =
   | { kind: 'uploadIncomplete' }
   | { kind: 'error'; correlationId?: string }
 
-/** The draft of a submission whose upload or finalize did not finish, kept so a re-send continues it instead of minting a second draft (Retry uploads to the first draft's URLs). */
-interface PendingDraft { linkId: string; draftId: string; stagedIds: string[]; minted: MintedFile[] }
+/**
+ * The draft of a submission that did not finish, kept so the next Send continues it: its blobs exist only under that draft. `fileIds` maps
+ * staged id to fileId. `uncertain` = the body of a finalize whose outcome is unknown: the server may replay exactly that submission.
+ */
+interface PendingDraft { linkId: string; draftId: string; expiresAt: number; fileIds: Map<string, string>; uncertain: string | null }
 
 let pending: PendingDraft | null = null
+let running: ReadonlySet<string> | null = null // staged ids at the Send in progress; null = none, or its page is gone
 
-/** Forgets the kept draft (page mount/unmount, Send something else). */
+/** Forgets the kept draft and cuts off a Send in progress (page mount/unmount, Send something else). */
 export function resetPendingSubmission(): void {
   pending = null
+  running = null
 }
 
 /** EC-002-1 precedent (finalize.ts): derived from the draft id, so a retried finalize replays instead of creating a second entry. */
@@ -52,15 +57,8 @@ export function buildSubmissionPayload(minted: MintedFile[], fields: SubmissionF
   return { senderName: orNull(fields.name), senderEmail: orNull(fields.email)?.toLowerCase() ?? null, ...buildFinalizePayload(minted) }
 }
 
-/** Re-addresses each minted upload URL for the browser leg (local Azurite only; real Azure URLs pass through). */
-async function reSign(draft: Draft): Promise<Draft> {
-  const files = await Promise.all(draft.files.map(async (f) => ({ ...f, uploadUrl: await toBrowserBlobUrl(f.uploadUrl) })))
-  return { ...draft, files }
-}
-
 /** Maps a non-2xx response to its outcome: 422 over the owner's limit, 403 closed, 404 gone, anything else a generic error. */
-async function failureOutcome(res: Response): Promise<SubmissionOutcome> {
-  const body: unknown = await res.json().catch(() => null)
+function failureOutcome(res: Response, body: unknown): SubmissionOutcome {
   const problem = parseProblem(body)
   if (res.status === 400) { // US-026-02: a refused sender field keeps the page on the form, under that field
     const first = (body as { errors?: { field?: unknown; message?: unknown }[] } | null)?.errors?.[0]
@@ -74,61 +72,110 @@ async function failureOutcome(res: Response): Promise<SubmissionOutcome> {
   return { kind: 'error', correlationId: problem?.correlationId }
 }
 
+const INCOMPLETE: SubmissionOutcome = { kind: 'uploadIncomplete' }
+const engine = () => useUploadEngine.getState()
+const anyUploading = (rows: StagedFile[]): boolean => rows.some((f) => f.status === 'uploading')
+const bodyOf = (draft: PendingDraft, rows: StagedFile[], fields: SubmissionFields): string =>
+  JSON.stringify(buildSubmissionPayload(rows.map((f) => ({ stagedId: f.id, name: f.name, sizeBytes: f.size, fileId: draft.fileIds.get(f.id)! })), fields))
+
 /**
- * Runs the whole submission for the files staged in the upload store: draft, upload (skipped when nothing is staged), finalize.
- * Resolves with an outcome and never rejects; a failed upload row leaves the store for the contributor to retry (T-001-08).
+ * Runs the whole submission for the files staged in the upload store: continues the kept draft when it can, else draft and upload (skipped
+ * when nothing is staged); then finalize. Resolves with an outcome and never rejects; a failed upload row leaves the store for the contributor
+ * to retry (T-001-08). A second Send while one runs, and a Send whose page is gone, end in the silent uploadIncomplete.
  */
 export async function submitToCollection(linkId: string, fields: SubmissionFields): Promise<SubmissionOutcome> {
+  if (running !== null) return INCOMPLETE
+  const run: ReadonlySet<string> = new Set(engine().files.map((f) => f.id))
+  running = run
+  let outcome: SubmissionOutcome
   try {
-    const files = useUploadEngine.getState().files
-    const kept = pending !== null && pending.linkId === linkId ? pending : null
-    let draftId: string
-    let minted: MintedFile[]
-    if (kept !== null && files.every((f) => kept.stagedIds.includes(f.id))) {
-      // The staged files are those of the unfinished attempt or a subset of them (rows removed since): they were uploaded or retried
-      // against that draft, so finalize it with the rows still staged once every one is done. The draft is stateless, a subset is valid.
-      draftId = kept.draftId
-      minted = files.map((f) => kept.minted.find((m) => m.stagedId === f.id)!)
-      if (!files.every((f) => f.status === 'done')) return { kind: 'uploadIncomplete' }
-    } else {
-      pending = null
-      // A new draft needs every blob at its own staging paths: rows uploaded (or half uploaded) for the old draft would never get there.
-      if (kept !== null) useUploadEngine.getState().requeueAll()
-      const rows = files.map((f) => ({ name: f.name, sizeBytes: f.size, contentType: stagedHandles.get(f.id)?.type || null }))
-      const draftRes = await fetch(draftPath(linkId), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', traceparent: getTraceParent() },
-        body: JSON.stringify({ files: rows }),
-      })
-      if (!draftRes.ok) return await failureOutcome(draftRes)
-      const draft = (await draftRes.json()) as Draft
-      draftId = draft.draftId
-      minted = files.map((f, i) => ({ stagedId: f.id, name: f.name, sizeBytes: f.size, fileId: draft.files[i]?.fileId ?? '' }))
-      pending = { linkId, draftId, stagedIds: files.map((f) => f.id), minted }
-      if (files.length > 0) {
-        await useUploadEngine.getState().start(await reSign(draft))
-        // start() never rejects — per-file failures surface as 'failed' rows; finalize only when every file is done.
-        if (!useUploadEngine.getState().files.every((f) => f.status === 'done')) return { kind: 'uploadIncomplete' }
-      }
-    }
-
-    const finRes = await fetch(finalizePath(linkId, draftId), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Idempotency-Key': submissionKey(draftId), traceparent: getTraceParent() },
-      body: JSON.stringify(buildSubmissionPayload(minted, fields)),
-    })
-    if (!finRes.ok) {
-      const failure = await failureOutcome(finRes)
-      // The draft cannot succeed any more (limit, closed, gone, or a permanent 4xx); only a transient failure keeps it for a retry.
-      const transient = finRes.status >= 500 || [408, 409, 429].includes(finRes.status)
-      // A refused sender field copied no blob, so the corrected re-send finalizes the same draft without uploading again.
-      if (!transient && failure.kind !== 'invalidField') pending = null
-      return failure
-    }
-    pending = null
-    const result = (await finRes.json()) as { collectorName?: string }
-    return { kind: 'submitted', collectorName: result.collectorName ?? '' }
+    const draft = reusable(linkId, fields) ?? await uploadToNewDraft(linkId, run)
+    outcome = 'kind' in draft ? draft : await finalize(draft, fields, run)
   } catch {
+    outcome = { kind: 'error' } // the draft request or its reply failed: no row was touched
+  }
+  if (running !== run) return INCOMPLETE
+  running = null
+  return outcome
+}
+
+/** The kept draft when it covers every row (a subset is valid), could not replay a different submission, and (with bytes still to send) its SAS is alive. */
+function reusable(linkId: string, fields: SubmissionFields): PendingDraft | null {
+  const draft = pending
+  const rows = engine().files
+  if (draft === null || draft.linkId !== linkId || !rows.every((f) => draft.fileIds.has(f.id))) return null
+  if (draft.uncertain !== null && draft.uncertain !== bodyOf(draft, rows, fields)) return null
+  return rows.every((f) => f.status === 'done') || Date.now() < draft.expiresAt ? draft : null
+}
+
+/** Mints a draft and uploads every row to it. Resolves to the draft, or to the outcome that ends this Send. */
+async function uploadToNewDraft(linkId: string, run: ReadonlySet<string>): Promise<PendingDraft | SubmissionOutcome> {
+  for (;;) {
+    const rows = engine().files
+    if (anyUploading(rows)) return INCOMPLETE // in flight to its old draft: requeueing it would let that upload mark it done for the new one
+    const asked = Date.now()
+    const res = await fetch(draftPath(linkId), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', traceparent: getTraceParent() },
+      body: JSON.stringify({ files: rows.map((f) => ({ name: f.name, sizeBytes: f.size, contentType: stagedHandles.get(f.id)?.type || null })) }),
+    })
+    if (!res.ok) return failureOutcome(res, await res.json().catch(() => null))
+    const minted = (await res.json()) as Draft
+    if (minted.files.length !== rows.length) return { kind: 'error' }
+    const files = await Promise.all(minted.files.map(async (f) => ({ ...f, uploadUrl: await toBrowserBlobUrl(f.uploadUrl) }))) // re-signed for local Azurite only
+    const byRow = new Map(files.map((f, i) => [rows[i].id, f]))
+
+    // From here to start() nothing awaits. The page or its rows may have changed meanwhile and start() maps URLs by position: re-align them.
+    const now = engine().files
+    if (running !== run || anyUploading(now)) return INCOMPLETE
+    if (run.size > 0 && !now.some((f) => run.has(f.id))) return INCOMPLETE // every file of this Send was removed: that is not an empty submission
+    if (!now.every((f) => byRow.has(f.id))) continue // a row was added: it needs a URL of its own
+    if (now.some((f) => f.status !== 'queued')) engine().requeueAll() // a new draft needs every blob at its own paths
+    const aligned = now.map((f) => byRow.get(f.id)!)
+    const draft: PendingDraft = {
+      linkId,
+      draftId: minted.draftId,
+      expiresAt: asked + minted.expiresInSec * 1000,
+      fileIds: new Map(now.map((f, i) => [f.id, aligned[i].fileId])),
+      uncertain: null,
+    }
+    pending = draft
+    if (now.length > 0) await engine().start({ ...minted, files: aligned }) // never rejects: per-file failures surface as 'failed' rows
+    return draft
+  }
+}
+
+/** Finalizes the draft with the rows staged now, only when each of them is done under it. */
+async function finalize(draft: PendingDraft, fields: SubmissionFields, run: ReadonlySet<string>): Promise<SubmissionOutcome> {
+  const rows = engine().files
+  if (running !== run || (rows.length === 0 && run.size > 0)) return INCOMPLETE // left, or every file removed, during the upload
+  if (!rows.every((f) => f.status === 'done')) return INCOMPLETE // failed, or added during the upload
+  const sent = bodyOf(draft, rows, fields)
+  let res: Response
+  let body: unknown
+  try {
+    res = await fetch(finalizePath(draft.linkId, draft.draftId), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Idempotency-Key': submissionKey(draft.draftId), traceparent: getTraceParent() },
+      body: sent,
+    })
+    body = await res.json().catch((e: unknown) => { if (res.ok) throw e; return null })
+  } catch {
+    draft.uncertain = sent // it may have been committed (request or reply lost): the same submission replays it (EC-002-1)
     return { kind: 'error' }
   }
+  const forget = (): void => { if (pending === draft) pending = null }
+  if (res.ok) {
+    forget()
+    return { kind: 'submitted', collectorName: (body as { collectorName?: string } | null)?.collectorName ?? '' }
+  }
+  const failure = failureOutcome(res, body)
+  const server = res.status >= 500 || res.status === 408
+  // A problem body is our API: it stores only 2xx answers, so there is nothing to replay. Without one a gateway answered for it.
+  if (server && parseProblem(body) === null) draft.uncertain = sent
+  // 409, 429 and a refused sender field copied no blob: the next Send finalizes the same draft without uploading again. Any other 4xx
+  // cannot succeed on this draft, and past the SAS lifetime a server error may mean the staging blobs are gone.
+  const keep = server ? Date.now() < draft.expiresAt : [409, 429].includes(res.status) || failure.kind === 'invalidField'
+  if (!keep) forget()
+  return failure
 }
