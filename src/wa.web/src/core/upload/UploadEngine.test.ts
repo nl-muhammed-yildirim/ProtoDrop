@@ -10,7 +10,7 @@ import { formatBytes } from './formatBytes'
 const state = () => useUploadEngine.getState()
 
 // ── T-001-06 harness: capture every request the real BlockBlobClient makes against a stubbed fetch. ───────────────
-interface CaptureEntry { method: string; url: string; bodyBytes: number | null }
+interface CaptureEntry { method: string; url: string; bodyBytes: number | null; blobType: string | null }
 
 let entries: CaptureEntry[] = []
 function stageUrl(url: string): boolean { return url.includes('comp=block') && !url.includes('comp=blocklist') }
@@ -34,7 +34,7 @@ function stubFetch(responder?: (req: Request) => Response): void {
         const buf = await req.arrayBuffer()
         bodyBytes = buf.byteLength
       }
-      entries.push({ method: req.method, url: req.url, bodyBytes })
+      entries.push({ method: req.method, url: req.url, bodyBytes, blobType: req.headers.get('x-ms-blob-type') })
       return responder ? responder(req) : new Response(null, { status: 201 })
     },
   )
@@ -359,6 +359,117 @@ describe('UploadEngine blob-down detection (T-013-03)', () => {
     blobDown = false // storage back — the retry re-arms the flag (T-013-03) so a later non-blob failure is not mislabeled.
     await state().retry(id)
     expect(state().files[0].status).toBe('done')
+  })
+})
+
+// ── 0-byte files (EC-001-3): one empty Put Blob through the same attempt loop. ────────────────────────────────────
+describe('UploadEngine 0-byte file (EC-001-3)', () => {
+  const emptyUrl = 'https://host/c/empty?sv=2024&sp=cwr'
+  const stageEmpty = () => state().addFiles([{ name: 'empty.bin', size: 0, file: new File([], 'empty.bin') }])
+  const toEmpty = () => entries.filter((e) => e.url.includes('/empty?'))
+
+  it('sends exactly one empty BlockBlob PUT to the minted URL, then the row is done', async () => {
+    stubFetch()
+    stageEmpty()
+
+    await state().start(makeDraft([emptyUrl]))
+
+    expect(entries).toHaveLength(1)
+    expect(entries[0].method).toBe('PUT')
+    expect(entries[0].url).toBe(emptyUrl) // no comp= parameter: neither a block nor a block list
+    expect(entries[0].blobType).toBe('BlockBlob')
+    expect(entries[0].bodyBytes ?? 0).toBe(0)
+    expect(state().files[0]).toMatchObject({ status: 'done', progress: 1 })
+    expect(state().overall).toEqual({ sentBytes: 0, totalBytes: 0 })
+  })
+
+  it('uploads next to a non-empty file: one PUT for the empty file, the block path for the other', async () => {
+    stubFetch()
+    stageEmpty()
+    state().addFiles([{ name: 'five.bin', size: 5, file: new File(['12345'], 'five.bin') }])
+
+    await state().start(makeDraft([emptyUrl, 'https://host/c/five?sv=2024&sp=cwr']))
+
+    expect(toEmpty()).toHaveLength(1)
+    const five = entries.filter((e) => e.url.includes('/five?'))
+    expect(five.filter((e) => stageUrl(e.url))).toHaveLength(1)
+    expect(five.filter((e) => commitUrl(e.url))).toHaveLength(1)
+    expect(five).toHaveLength(2)
+    expect(state().files.map((f) => f.status)).toEqual(['done', 'done'])
+    expect(state().overall).toEqual({ sentBytes: 5, totalBytes: 5 })
+  })
+
+  it('retries with the block backoff, then fails the row and emits upload_failed once; Retry uploads it', async () => {
+    const waits: number[] = []
+    setSleepFnForTests(async (ms) => { waits.push(ms) })
+    clientTelemetryLog.splice(0)
+    let down = true
+    stubFetch(() => new Response(null, { status: down ? 404 : 201 }))
+    const [id] = stageEmpty()
+
+    await state().start(makeDraft([emptyUrl]))
+
+    expect(entries).toHaveLength(MAX_ATTEMPTS)
+    expect(waits).toEqual([...RETRY_BACKOFF_MS])
+    expect(state().files[0]).toMatchObject({ status: 'failed', progress: 0, isBlobUnavailable: false })
+    expect(fileAttempts.get(id)?.retries).toBe(MAX_ATTEMPTS - 1)
+    expect(clientTelemetryLog.filter((e) => e.event === 'upload_failed').map((e) => e.props)).toEqual([{ fileId: id, retries: MAX_ATTEMPTS - 1 }])
+
+    down = false
+    await state().retry(id)
+
+    expect(entries).toHaveLength(MAX_ATTEMPTS + 1)
+    expect(entries[MAX_ATTEMPTS].url).toBe(emptyUrl)
+    expect(state().files[0]).toMatchObject({ status: 'done', progress: 1 })
+    expect(fileAttempts.get(id)?.retries).toBe(0)
+  })
+
+  it('a blob 503 on the empty PUT sets the degraded flag and the blob_unavailable reason', async () => {
+    clientTelemetryLog.splice(0)
+    stubFetch(() => new Response('blob down', { status: 503 }))
+    const [id] = stageEmpty()
+
+    await state().start(makeDraft([emptyUrl]))
+
+    expect(entries).toHaveLength(MAX_ATTEMPTS)
+    expect(state().files[0]).toMatchObject({ status: 'failed', isBlobUnavailable: true })
+    expect(clientTelemetryLog.filter((e) => e.event === 'upload_failed').map((e) => e.props)).toEqual([{ fileId: id, retries: MAX_ATTEMPTS - 1, reason: 'blob_unavailable' }])
+  })
+
+  it('a transient failure is retried within the same run', async () => {
+    let calls = 0
+    stubFetch(() => new Response(null, { status: (calls += 1) === 1 ? 408 : 201 }))
+    const [id] = stageEmpty()
+
+    await state().start(makeDraft([emptyUrl]))
+
+    expect(entries).toHaveLength(2)
+    expect(state().files[0].status).toBe('done')
+    expect(fileAttempts.get(id)?.retries).toBe(1)
+  })
+
+  it('requeueAll + a new draft uploads the empty file again, to the new URL', async () => {
+    stubFetch()
+    stageEmpty()
+    await state().start(makeDraft([emptyUrl]))
+
+    state().requeueAll()
+    await state().start(makeDraft(['https://host/c/empty2?sv=2024&sp=cwr']))
+
+    expect(entries.map((e) => new URL(e.url).pathname)).toEqual(['/c/empty', '/c/empty2'])
+    expect(state().files[0].status).toBe('done')
+  })
+
+  it('without a File or a minted URL the row fails with no request', async () => {
+    stubFetch()
+    state().addFiles([{ name: 'nofile.bin', size: 0 }])
+    stageEmpty()
+    state().addFiles([{ name: 'five.bin', size: 5, file: new File(['12345'], 'five.bin') }])
+
+    await state().start(makeDraft(['https://host/c/nofile?sv=2024&sp=cwr'])) // rows 2 and 3 got no URL
+
+    expect(entries).toHaveLength(0)
+    expect(state().files.map((f) => f.status)).toEqual(['failed', 'failed', 'failed'])
   })
 })
 

@@ -95,7 +95,9 @@ function setBlobUnavailable(id: string, value: boolean): void {
   useUploadEngine.setState({ files, overall: totals(files) })
 }
 
+/** Offsets to send; an empty file is one empty part at offset 0, so it runs through the same attempt loop (EC-001-3). */
 function blockOffsets(size: number): number[] {
+  if (size === 0) return [0]
   const offsets: number[] = []
   for (let off = 0; off < size; off += BLOCK_SIZE_BYTES) offsets.push(off)
   return offsets
@@ -121,12 +123,10 @@ async function uploadFile(
   size: number,
   url: string | undefined,
 ): Promise<boolean> {
-  if (size === 0) { setStatus(id, 'done'); setProgress(id, 1); return true } // Azure rejects an empty blocklist — no client call needed
-
   const done = completedOffsets.get(id) ?? new Set<number>()
   completedOffsets.set(id, done)
   const offsets = blockOffsets(size).filter((off) => !done.has(off))
-  if (file == null || url == null) { setStatus(id, 'failed'); return false } // nothing to send with
+  if (file == null || !url) { setStatus(id, 'failed'); return false } // nothing to send with
 
   const client = new BlockBlobClient(url, undefined, { retryOptions: { maxTries: 1 } })
   let nextIndex = 0 // shared cursor — atomic between awaits in single-threaded JS (TA-8.3 pool)
@@ -140,7 +140,8 @@ async function uploadFile(
       let staged = false
       for (let attempt = 0; attempt < MAX_ATTEMPTS && !staged; attempt += 1) {
         try {
-          await client.stageBlock(blockId(size, off), file.slice(off, off + len), len)
+          if (size === 0) await client.upload('', 0) // EC-001-3: one empty Put Blob; finalize copies this blob
+          else await client.stageBlock(blockId(size, off), file.slice(off, off + len), len)
           done.add(off)
           setProgress(id, progressFor(id, size)) // bytes uploaded so far (TA-8.3 — bytes-based)
           staged = true
@@ -175,7 +176,8 @@ async function uploadFile(
   }
 
   try {
-    await client.commitBlockList(blockOffsets(size).map((off) => blockId(size, off)))
+    // An empty file is complete after its single PUT: there are no blocks to commit.
+    if (size > 0) await client.commitBlockList(blockOffsets(size).map((off) => blockId(size, off)))
   } catch {
     setStatus(id, 'failed') // staged blocks stay resumable; progress frozen (FR-001-5)
     setBlobUnavailable(id, false) // T-013-04: a commit failure is not a blob-503 degradation — the row keeps the generic copy.

@@ -277,6 +277,24 @@ public class CollectionSubmissionEndpointTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task GuestSubmitsZeroByteFile_EntryReceived_BlobCopied() // EC-001-3
+    {
+        await StartAsync();
+
+        using var response = await SubmitAsync("Bo", null, Array.Empty<byte>());
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var body = await JsonOf(response);
+        Assert.Equal("received", body.GetProperty("status").GetString());
+        Assert.Equal(1, body.GetProperty("fileCount").GetInt32());
+        Assert.Equal(0, body.GetProperty("sizeBytes").GetInt64());
+        var blobRef = await _db.Set<BlobRef>().AsNoTracking().SingleAsync();
+        var cut = blobRef.BlobPath.IndexOf('/');
+        var blob = _svc.GetBlobContainerClient(blobRef.BlobPath[..cut]).GetBlobClient(blobRef.BlobPath[(cut + 1)..]);
+        Assert.Equal(0, (await blob.GetPropertiesAsync()).Value.ContentLength);
+    }
+
+    [Fact]
     public async Task SamePersonTwice_TwoEntries() // AC-026-2 / US-026-03
     {
         await StartAsync();
