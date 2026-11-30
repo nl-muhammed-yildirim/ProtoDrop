@@ -510,13 +510,24 @@ describe('CHORE-collection-resend: Send after an unfinished or disturbed send', 
       expect(entries).toEqual([{ draft: 'd2', email: null, files: ['a:aaa'] }])
     })
 
-    it('a bodyless 504 past the SAS lifetime is an unknown outcome: the unchanged re-Send replays, one entry', async () => {
-      afterFinalize = (n) => { if (n !== 1) return undefined; vi.setSystemTime(Date.now() + LIFETIME); return new Response('', { status: 504 }) }
+    it('a 504 with a non-problem body past the SAS lifetime is an unknown outcome: the unchanged re-Send replays, one entry', async () => {
+      afterFinalize = (n) => { if (n !== 1) return undefined; vi.setSystemTime(Date.now() + LIFETIME); return new Response('{"message":"x"}', { status: 504 }) }
       add('a')
       expect((await send()).kind).toBe('error')
       expect(await send()).toEqual(submitted)
       expect(entries).toHaveLength(1)
       expect(drafts).toHaveLength(1)
+    })
+
+    it('guard: unknown, nothing stored, staging purged past the SAS lifetime: our problem 500 drops the draft, the next unchanged Send delivers', async () => {
+      onFinalize = (n) => (n === 1 ? new TypeError('Failed to fetch') : undefined)
+      add('a')
+      await send()
+      vi.setSystemTime(Date.now() + LIFETIME)
+      blobs.clear()
+      expect((await send()).kind).toBe('error')
+      expect(await send()).toEqual(submitted)
+      expect(entries).toEqual([{ draft: 'd2', email: null, files: ['a:aaa'] }])
     })
 
     it('a lost reply, then a bodyless 502 past the SAS lifetime: the third unchanged Send still replays, one entry', async () => {
