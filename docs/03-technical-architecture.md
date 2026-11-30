@@ -733,7 +733,7 @@ No function — **Blob lifecycle rule** on `staging/*` (24 h) is primary (TA-3.5
 
 1. Browser: user selects files → `POST /transfers/draft` (metadata only) → gets per-file SAS URLs.
 2. Browser: `BlockBlobClient` per file; 8 MiB blocks; `maxParallel=4` per file, files serialized; progress = uploaded bytes.
-3. All files 100 % → `POST .../finalize` with `Idempotency-Key`.
+3. All files 100 % → `POST .../finalize` with `Idempotency-Key`. After a failed row or finalize, the next Send of the same files continues the same draft (done rows are not re-uploaded, failed rows are retried first); a new draft re-uploads every row.
 4. API (transaction): create `Transfer(Status=0)` + `FileItem`s + `BlobRef(RefCount=1)`; **server-side blob copy** `staging/… → transfers/{id}/files/{fileId}` per file (metadata-only ops); `TotalBytes`, `FileCount` set.
 5. UI shows link screen → `POST /transfers/{id}/send` → status `1`, `ExpiresAtUtc = now + RETENTION_DAYS`, `EmailRecipient` rows, emit `transfer.created`, redirect to `/t/{linkId}/sent`.
 

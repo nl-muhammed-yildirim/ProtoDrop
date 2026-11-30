@@ -24,6 +24,7 @@
 
 - **Collision (astronomically unlikely):** the server regenerates the ID once; a second collision → 500 + `INTERNAL` telemetry (AC-002-4).
 - **Double-click / double-POST finalize:** the second request carries the same `Idempotency-Key` and returns the *original* transfer — no second link is minted (EC-002-1).
+- **Finalize fails:** after a 409, 408, 429, 5xx, network error or unreadable 2xx, Try again (or Send) with the same files re-finalizes the same draft with the same key. After any other 4xx, a readable 2xx without a link, a 408/5xx (not 507) past the SAS lifetime, an added file, or a changed selection when the outcome is unknown, it mints a new draft and uploads every row again.
 
 ## Acceptance criteria
 
