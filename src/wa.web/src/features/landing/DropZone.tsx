@@ -89,8 +89,11 @@ export function DropZone({ toast, titleAs: Title = 'h1' }: { toast?: string | nu
       useFolderDrop.setState((s) => ({ reading: s.reading + 1 }))
       void walk.then(({ entries, skipped }) => {
         if (unmounted.signal.aborted) return // the page moved on: these rows would land in a later transfer
-        stageFiles(entries)
-        useFolderDrop.setState((s) => ({ reading: s.reading - 1 }))
+        try {
+          stageFiles(entries)
+        } finally {
+          useFolderDrop.setState((s) => ({ reading: s.reading - 1 })) // a throw from staging must not leave Send disabled
+        }
         if (skipped > 0) setLocalToast(i18n.t('landing.dropzone.skipToast'))
       })
     }
