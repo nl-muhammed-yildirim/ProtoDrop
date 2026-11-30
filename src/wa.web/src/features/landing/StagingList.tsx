@@ -84,10 +84,11 @@ export function StagingList() {
     if (finalized !== null || useFolderDrop.getState().reading > 0) return
     setFinalizeError(false)
     setActiveLimit(null)
+    const sent = new Set(files.map((f) => f.id))
     const outcome = await sendTransfer()
     if (outcome.kind === 'sent') setFinalized(outcome.result)
     else if (outcome.kind === 'activeLimit') setActiveLimit({ details: outcome.details }) // FR-020-6: exact number + Upgrade CTA, no pointless retry
-    else if (outcome.kind === 'finalizeFailed' && useUploadEngine.getState().files.length > 0) setFinalizeError(true) // not for rows removed meanwhile: the error would greet the next file
+    else if (outcome.kind === 'finalizeFailed' && useUploadEngine.getState().files.some((f) => sent.has(f.id))) setFinalizeError(true) // only while a row of this send is staged: else the error would greet the next file
   }
 
   if (finalized !== null) {

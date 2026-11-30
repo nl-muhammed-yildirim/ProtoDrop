@@ -1215,4 +1215,57 @@ describe('CHORE-landing-resend: Send after an unfinished send', () => {
     await quiet()
     expect(of('finalize')).toHaveLength(1)
   })
+
+  it('review 2: an unreadable 2xx is never replayed for a different selection', async () => {
+    onFinalize = (n) => (n === 1 ? new Response('<html>', { status: 201 }) : undefined)
+    add('a.bin', 'b.bin')
+    const { host } = mount()
+    await click(host)
+    await removeRow(host, 'b.bin')
+    await click(host)
+    expect(counts()).toBe('2 drafts, 3 uploads, 2 finalizes')
+    expect(finalized(1)).toEqual(['d2-a.bin'])
+    expect(done()).toBe(true)
+  })
+
+  it('review 2: a Send for a new row while the old send is still minting is not disturbed by the old one ending', async () => {
+    const first = gate()
+    const second = gate()
+    onDraft = (n) => (n === 1 ? first.wait.then(() => reply(201, { draftId: 'd1', expiresInSec: 7200, files: [{ fileId: 'x', uploadUrl: 'https://acct.blob.core.windows.net/staging/d1/a.bin?sig=x' }] })) : n === 2 ? second.wait.then(() => twoFiles('d2')) : undefined)
+    add('a.bin')
+    const { host } = mount()
+    await click(host)
+    add('b.bin')
+    first.release()
+    await quiet() // the old send re-mints for a and b
+    await removeRow(host, 'a.bin')
+    await click(host) // a Send for b alone, before the second draft answers
+    second.release()
+    await quiet()
+    expect(counts()).toBe('3 drafts, 1 uploads, 1 finalizes')
+    expect(commits('d3')).toEqual(['b.bin'])
+  })
+
+  it('review 2: a finalize failure of a send whose rows are gone does not mark the rows staged since', async () => {
+    const held = gate()
+    onFinalize = (n) => (n === 1 ? held.wait.then(() => problem(500, 'INTERNAL')) : undefined)
+    add('a.bin')
+    const { host } = mount()
+    await click(host)
+    await removeRow(host, 'a.bin')
+    add('b.bin')
+    held.release()
+    await quiet()
+    expect(host.textContent).not.toContain('Try again')
+    expect(host.textContent).toContain('b.bin')
+  })
+
+  it('review 2: the finalize-error view has exactly one polite live region', async () => {
+    onFinalize = () => problem(400, 'VALIDATION')
+    add('a.bin')
+    const { host } = mount()
+    await click(host)
+    expect(host.textContent).toContain('Try again')
+    expect(host.querySelectorAll('[role="status"][aria-live="polite"]')).toHaveLength(1)
+  })
 })
