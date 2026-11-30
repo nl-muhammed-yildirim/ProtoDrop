@@ -24,7 +24,7 @@
 
 - **Paste:** an image on the clipboard is added as one file (name derived, e.g. `pasted-image.png`).
 - **Click-to-browse:** native file picker; multi-select; on mobile this is the primary path (F-TRF-017-1).
-- **Drag a folder:** files inside are flattened; empty folders are skipped with a toast "Some files were skipped" (EC-001-4).
+- **Drag a folder:** files inside are flattened; empty folders are skipped with a toast "Some files were skipped" (AC-001-4).
 
 ## Acceptance criteria
 
@@ -58,7 +58,7 @@ Then both appear in the staging list
 ## Technical notes
 
 - Staging is client-side only; files are not uploaded until "Send." (progress engine `UploadEngine`, TA-8.3).
-- Folder flattening via `webkitRelativePath` (no `webkitGetAsEntry` required).
+- Folder flattening via `DataTransferItem.webkitGetAsEntry`, read synchronously in the drop event (CHORE-folder-drop).
 - Telemetry `upload_started` is emitted at *draft creation* (first "Send."), not at selection.
 
 ## Links
