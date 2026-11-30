@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 
+import { centre, drag, makeTree } from './drop-helpers'
 import { captureDraft, isStagePut, makeSparseFiles } from './helpers'
 
 /**
@@ -89,6 +90,7 @@ test.describe('T-016-02 aria-live e2e', { mode: 'serial' }, () => {
       { name: 'c.bin', sizeBytes: 2 * 1073_741_824 },
     ])
 
+    const emptyFolder = makeTree({ empty: null })
     try {
       installAriaRecorder(page)
       await page.goto('/')
@@ -96,17 +98,14 @@ test.describe('T-016-02 aria-live e2e', { mode: 'serial' }, () => {
       // The over-limit message is an assertive alert (pinned by AC-001-2's selector — role from toastRole('error')).
       await expect(page.locator('.sl-limit-msg[role=alert]')).toBeVisible()
 
-      // Success/info toasts are polite status regions: trigger the skip-toast via an empty-folder drop (AC-001-4 shape).
-      await page.evaluate(() => {
-        const zone = document.querySelector('.dz')
-        if (!zone) throw new Error('drop zone missing')
-        const evt = new DragEvent('drop', { bubbles: true, cancelable: true })
-        Object.defineProperty(evt, 'dataTransfer', { value: { types: ['Files'], files: [], entries: [{}] } }) // handler reads types (file drag) and length/index (DropSource).
-        zone.dispatchEvent(evt)
-      })
+      // Success/info toasts are polite status regions: trigger the skip-toast with a trusted empty-folder drop (AC-001-4 shape).
+      await page.locator('.dz').scrollIntoViewIfNeeded()
+      const point = await centre(page, '.dz')
+      await drag(page, point.x, point.y, [emptyFolder.path('empty')], ['dragEnter', 'dragOver', 'drop'])
       await expect(page.locator('.dz-toast[role=status]')).toHaveText('Some files were skipped')
     } finally {
       fixtures.cleanup()
+      emptyFolder.cleanup()
     }
   })
 })

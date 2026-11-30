@@ -5,34 +5,22 @@ import DropZone, { collectFiles, pastedImages } from './DropZone'
 function file(name: string, size = 0): File { return new File(['a'.repeat(size)], name, { type: 'application/octet-stream', lastModified: 1 }) }
 
 describe('collectFiles', () => {
-  it('stages every dropped file with correct names and sizes; no skips', () => {
+  it('stages every dropped file in drop order with correct names and sizes', () => {
     const a = file('a.bin', 3)
     const b = file('b.txt', 7)
-    const result = collectFiles({ files: [a, b], entries: [0, 1] })
-    expect(result.entries).toEqual([
+    expect(collectFiles([a, b])).toEqual([
       { name: 'a.bin', size: 3, file: a },
       { name: 'b.txt', size: 7, file: b },
     ])
-    expect(result.skipped).toBe(0)
   })
 
-  it('reports an empty folder drop as skipped (AC-001-4 signal)', () => {
-    const result = collectFiles({ files: [], entries: [0] })
-    expect(result.entries).toEqual([])
-    expect(result.skipped).toBe(1)
+  it('keeps a 0-byte file (EC-001-3)', () => {
+    const z = file('z.dat', 0)
+    expect(collectFiles([z])).toEqual([{ name: 'z.dat', size: 0, file: z }])
   })
 
-  it('plain file drops have no entries → zero skipped', () => {
-    const c = file('c.dat', 42)
-    const result = collectFiles({ files: [c] })
-    expect(result.entries).toEqual([{ name: 'c.dat', size: 42, file: c }])
-    expect(result.skipped).toBe(0)
-  })
-
-  it('empty drop is empty with no skip', () => {
-    const result = collectFiles({ files: [] })
-    expect(result.entries).toEqual([])
-    expect(result.skipped).toBe(0)
+  it('an empty drop is empty', () => {
+    expect(collectFiles([])).toEqual([])
   })
 })
 

@@ -5,6 +5,7 @@ import { act } from 'react-dom/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { useUploadEngine } from '../../core/upload/UploadEngine'
+import { useFolderDrop } from '../landing/folderDrop'
 import CollectPage from './CollectPage'
 import type { FieldSetup } from './fieldSetup'
 
@@ -47,6 +48,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
   useUploadEngine.setState({ start: realStart }) // fakeUploadDone() replaces it per test
   useUploadEngine.getState().reset()
+  useFolderDrop.setState({ reading: 0 })
 })
 
 describe('CollectPage (US-025-02)', () => {
@@ -505,6 +507,199 @@ describe('CollectPage repeat submissions (US-026-03)', () => {
       expect(done.classList.contains('cp-confirm-done')).toBe(true)
       expect(done.classList.contains('btn-primary')).toBe(false)
       expect(another.classList.contains('cp-confirm-another')).toBe(true)
+    } finally { cleanup() }
+  })
+})
+
+// ---- CHORE-folder-drop: Send waits for a running folder walk ----
+
+describe('CollectPage folder walk gate (CHORE-folder-drop)', () => {
+  it('Send is disabled while a folder walk runs and enabled again when it ends', async () => {
+    stubFetch({ ...submitHandlers(), abcd2345: withSetup({ requireName: false, requireFiles: false }) })
+    const { host, cleanup } = render('abcd2345')
+    try {
+      await flush()
+      const send = host.querySelector('.cp-submit') as HTMLButtonElement
+      expect(send.disabled).toBe(false)
+      act(() => { useFolderDrop.setState({ reading: 1 }) })
+      expect(send.disabled).toBe(true)
+      act(() => { useFolderDrop.setState({ reading: 0 }) })
+      expect(send.disabled).toBe(false)
+    } finally { cleanup() }
+  })
+
+  it('a submit during a walk sends no draft request and shows no confirmation', async () => {
+    const { urls } = stubFetch({ ...submitHandlers(), abcd2345: withSetup({ requireName: false, requireFiles: false }) })
+    fakeUploadDone()
+    const { host, cleanup } = render('abcd2345')
+    try {
+      await flush()
+      act(() => { useFolderDrop.setState({ reading: 1 }) })
+      await act(async () => { host.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })) })
+      await flush()
+      expect(urls).toHaveLength(1) // only the GET of the collection
+      expect(host.querySelector('h1')!.textContent).toBe('Files for Client onboarding')
+    } finally { cleanup() }
+  })
+})
+
+// ---- CHORE-folder-drop review round 1: the real DropZone on the page drives the real Send ----
+
+interface DropEntryLike {
+  name: string
+  isDirectory: boolean
+  file?(ok: (file: File) => void, fail: (error: unknown) => void): void
+  createReader?(): { readEntries(ok: (entries: DropEntryLike[]) => void, fail: (error: unknown) => void): void }
+}
+
+/** A held callback: the walk waits on `wait` until the test calls `release`. */
+function gate(): { wait: Promise<void>; release: () => void } {
+  let release = (): void => {}
+  const wait = new Promise<void>((resolve) => { release = resolve })
+  return { wait, release }
+}
+
+const later = (fn: () => void): void => queueMicrotask(fn)
+
+function leaf(name: string, held?: { wait: Promise<void> }): DropEntryLike {
+  return {
+    name,
+    isDirectory: false,
+    file(ok) {
+      const reply = (): void => later(() => ok(new File(['x'], name)))
+      if (held) void held.wait.then(reply)
+      else reply()
+    },
+  }
+}
+
+/** A folder; `held` delays its first readEntries reply. */
+function folder(name: string, children: DropEntryLike[], held?: { wait: Promise<void> }): DropEntryLike {
+  return {
+    name,
+    isDirectory: true,
+    createReader() {
+      let call = 0
+      return {
+        readEntries(ok) {
+          const first = call++ === 0
+          const reply = (): void => later(() => ok(first ? children : []))
+          if (held && first) void held.wait.then(reply)
+          else reply()
+        },
+      }
+    },
+  }
+}
+
+function dropFolder(entry: DropEntryLike): void {
+  const event = new Event('drop', { bubbles: true, cancelable: true })
+  const items = [{ kind: 'file', getAsFile: () => new File([], entry.name), webkitGetAsEntry: () => entry }]
+  Object.defineProperty(event, 'dataTransfer', { value: { types: ['Files'], files: [new File([], entry.name)], dropEffect: 'none', items } })
+  act(() => { document.body.dispatchEvent(event) })
+}
+
+async function settle(): Promise<void> {
+  await act(async () => { await new Promise<void>((resolve) => setTimeout(resolve, 0)) })
+}
+
+describe('CollectPage: the real DropZone gates the real Send (CHORE-folder-drop)', () => {
+  const optionalFiles = (): Record<string, Handler> => ({ ...submitHandlers(), abcd2345: withSetup({ requireName: false, requireFiles: false }) })
+  const send = (host: HTMLElement): HTMLButtonElement => host.querySelector('.cp-submit') as HTMLButtonElement
+  const rowCount = (): number => useUploadEngine.getState().files.length
+  const submit = async (host: HTMLElement): Promise<void> => {
+    await act(async () => { host.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })) })
+    await flush()
+  }
+
+  it('a held walk disables Send and a submit sends no draft; its end shows the row and enables Send', async () => {
+    const { urls } = stubFetch(optionalFiles())
+    fakeUploadDone()
+    const { host, cleanup } = render('abcd2345')
+    try {
+      await flush()
+      expect(send(host).disabled).toBe(false)
+      const held = gate()
+      dropFolder(folder('d', [leaf('inner.txt')], held))
+      expect(send(host).disabled).toBe(true)
+      await submit(host)
+      expect(urls).toHaveLength(1) // only the GET of the collection
+      held.release()
+      await settle()
+      expect(host.querySelectorAll('.sl-row')).toHaveLength(1)
+      expect(host.querySelector('.sl-name')!.textContent).toBe('inner.txt')
+      expect(send(host).disabled).toBe(false)
+      expect(useFolderDrop.getState().reading).toBe(0)
+    } finally { cleanup() }
+  })
+
+  it('two overlapping walks: Send stays disabled until the last one ends', async () => {
+    stubFetch(optionalFiles())
+    const { host, cleanup } = render('abcd2345')
+    try {
+      await flush()
+      const first = gate()
+      const second = gate()
+      dropFolder(folder('one', [leaf('1.txt')], first))
+      dropFolder(folder('two', [leaf('2.txt')], second))
+      first.release()
+      await settle()
+      expect(rowCount()).toBe(1)
+      expect(send(host).disabled).toBe(true)
+      second.release()
+      await settle()
+      expect(rowCount()).toBe(2)
+      expect(send(host).disabled).toBe(false)
+    } finally { cleanup() }
+  })
+
+  it('unmounting the page mid-walk frees Send after a remount; the old walk adds nothing and never goes below zero', async () => {
+    stubFetch(optionalFiles())
+    const first = render('abcd2345')
+    await flush()
+    const held = gate()
+    dropFolder(folder('d', [leaf('inner.txt')], held))
+    first.cleanup()
+    const again = render('abcd2345')
+    try {
+      await flush()
+      expect(send(again.host).disabled).toBe(false)
+      held.release()
+      await settle()
+      expect(rowCount()).toBe(0)
+      expect(send(again.host).disabled).toBe(false)
+      expect(useFolderDrop.getState().reading).toBe(0)
+    } finally { again.cleanup() }
+  })
+
+  it('a file read finishing after the unmount stages nothing and leaves reading at zero', async () => {
+    stubFetch(optionalFiles())
+    const first = render('abcd2345')
+    await flush()
+    const held = gate()
+    dropFolder(folder('d', [leaf('inner.txt', held)])) // the folder is fully listed; only the last file() is pending
+    await settle()
+    expect(useFolderDrop.getState().reading).toBe(1)
+    first.cleanup()
+    held.release()
+    await settle()
+    expect(rowCount()).toBe(0)
+    expect(useFolderDrop.getState().reading).toBe(0)
+  })
+
+  it('a submit while a walk runs is refused by the handler itself, with the button still enabled in the DOM', async () => {
+    const { urls } = stubFetch(optionalFiles())
+    fakeUploadDone()
+    const { host, cleanup } = render('abcd2345')
+    try {
+      await flush()
+      act(() => {
+        useFolderDrop.setState({ reading: 1 })
+        expect(send(host).disabled).toBe(false)
+        host.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+      })
+      await flush()
+      expect(urls).toHaveLength(1)
     } finally { cleanup() }
   })
 })

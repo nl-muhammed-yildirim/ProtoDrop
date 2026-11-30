@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
+import { centre, drag, makeTree } from './drop-helpers'
 import { captureDraft, isStagePut, makeSparseFiles } from './helpers'
 
 /**
@@ -116,18 +117,18 @@ test.describe('T-001-09 staging e2e', { mode: 'serial' }, () => {
     }
   })
 
-  // AC-001-4: an empty folder drop (entries present, zero files) stages nothing and shows the skip toast.
+  // AC-001-4: an empty folder drop (a trusted drop whose folder holds no files) stages nothing and shows the skip toast.
   test('AC-001-4 — dropping an empty folder skips without staging rows', async ({ page }) => {
-    await page.goto('/')
-    await page.evaluate(() => {
-      const zone = document.querySelector('.dz')
-      if (!zone) throw new Error('drop zone missing')
-      // Chromium brand-checks init.dataTransfer — construct without it and attach the plain shape afterwards.
-      const evt = new DragEvent('drop', { bubbles: true, cancelable: true })
-      Object.defineProperty(evt, 'dataTransfer', { value: { types: ['Files'], files: [], entries: [{}] } }) // handler reads types (file drag) and length/index (DropSource).
-      zone.dispatchEvent(evt)
-    })
-    await expect(page.locator('.dz-toast[role=status]')).toHaveText('Some files were skipped')
-    await expect(page.locator('.sl-row')).toHaveCount(0)
+    const emptyFolder = makeTree({ empty: null })
+    try {
+      await page.goto('/')
+      await page.locator('.dz').scrollIntoViewIfNeeded()
+      const point = await centre(page, '.dz')
+      await drag(page, point.x, point.y, [emptyFolder.path('empty')], ['dragEnter', 'dragOver', 'drop'])
+      await expect(page.locator('.dz-toast[role=status]')).toHaveText('Some files were skipped')
+      await expect(page.locator('.sl-row')).toHaveCount(0)
+    } finally {
+      emptyFolder.cleanup()
+    }
   })
 })

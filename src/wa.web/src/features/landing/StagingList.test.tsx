@@ -1,14 +1,16 @@
 // @vitest-environment jsdom
-import { createElement } from 'react'
+import { createElement, Fragment } from 'react'
 import { createRoot } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import DropZone from './DropZone'
 import StagingList from './StagingList'
 import { useUploadEngine, setSleepFnForTests, type Draft } from '../../core/upload/UploadEngine'
 import { formatBytes } from '../../core/upload/formatBytes'
 import { resetPlanLimits, setPlanLimits } from '../../core/upload/planLimits'
 import { useFinalize } from './finalizeState'
+import { useFolderDrop } from './folderDrop'
 
 ;(globalThis as unknown as Record<string, boolean>).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -48,6 +50,11 @@ function makeDraft(urls: string[]): Draft {
 beforeEach(() => {
   useUploadEngine.getState().reset()
   resetPlanLimits() // back to the Free guest defaults between tests.
+})
+
+afterEach(() => {
+  useFolderDrop.setState({ reading: 0 })
+  useFinalize.getState().clear()
 })
 
 describe('StagingList', () => {
@@ -365,5 +372,248 @@ describe('StagingList', () => {
         useUploadEngine.setState({ start: realStart })
       }
     })
+  })
+
+  describe('CHORE-folder-drop: Send waits for a running folder walk', () => {
+    function mountLive(): { host: HTMLElement; unmount: () => void } {
+      const host = document.createElement('div')
+      document.body.appendChild(host)
+      const root = createRoot(host)
+      act(() => { root.render(createElement(StagingList)) })
+      return { host, unmount: () => { act(() => root.unmount()); host.remove() } }
+    }
+
+    it('Send. is disabled while a walk runs and enabled again at zero', () => {
+      stage('a.bin', 3)
+      const { host, unmount } = mountLive()
+      try {
+        const send = host.querySelector('.sl-send') as HTMLButtonElement
+        expect(send.disabled).toBe(false)
+        act(() => { useFolderDrop.setState({ reading: 1 }) })
+        expect(send.disabled).toBe(true)
+        act(() => { useFolderDrop.setState({ reading: 0 }) })
+        expect(send.disabled).toBe(false)
+      } finally { unmount() }
+    })
+
+    it('Try again is disabled in the finalize-error state while a walk runs', () => {
+      stage('a.bin', 3)
+      act(() => { useFinalize.getState().setFinalizeError(true) })
+      const { host, unmount } = mountLive()
+      try {
+        const retry = host.querySelector('.sl-send') as HTMLButtonElement
+        expect(retry.textContent).toBe('Try again')
+        expect(retry.disabled).toBe(false)
+        act(() => { useFolderDrop.setState({ reading: 2 }) })
+        expect(retry.disabled).toBe(true)
+        act(() => { useFolderDrop.setState({ reading: 0 }) })
+        expect(retry.disabled).toBe(false)
+      } finally { unmount() }
+    })
+  })
+})
+
+// ---- CHORE-folder-drop review round 1: the real DropZone drives the real Send gate ----
+
+interface DropEntryLike {
+  name: string
+  isDirectory: boolean
+  file?(ok: (file: File) => void, fail: (error: unknown) => void): void
+  createReader?(): { readEntries(ok: (entries: DropEntryLike[]) => void, fail: (error: unknown) => void): void }
+}
+
+/** A held callback: the walk waits on `wait` until the test calls `release`. */
+function gate(): { wait: Promise<void>; release: () => void } {
+  let release = (): void => {}
+  const wait = new Promise<void>((resolve) => { release = resolve })
+  return { wait, release }
+}
+
+const later = (fn: () => void): void => queueMicrotask(fn)
+
+function leaf(name: string, held?: { wait: Promise<void> }): DropEntryLike {
+  return {
+    name,
+    isDirectory: false,
+    file(ok) {
+      const reply = (): void => later(() => ok(new File(['x'], name)))
+      if (held) void held.wait.then(reply)
+      else reply()
+    },
+  }
+}
+
+/** A folder; `held` delays its first readEntries reply. */
+function folder(name: string, children: DropEntryLike[], held?: { wait: Promise<void> }): DropEntryLike {
+  return {
+    name,
+    isDirectory: true,
+    createReader() {
+      let call = 0
+      return {
+        readEntries(ok) {
+          const first = call++ === 0
+          const reply = (): void => later(() => ok(first ? children : []))
+          if (held && first) void held.wait.then(reply)
+          else reply()
+        },
+      }
+    },
+  }
+}
+
+function dropFolder(entry: DropEntryLike): void {
+  const event = new Event('drop', { bubbles: true, cancelable: true })
+  const items = [{ kind: 'file', getAsFile: () => new File([], entry.name), webkitGetAsEntry: () => entry }]
+  Object.defineProperty(event, 'dataTransfer', { value: { types: ['Files'], files: [new File([], entry.name)], dropEffect: 'none', items } })
+  act(() => { document.body.dispatchEvent(event) })
+}
+
+async function settle(): Promise<void> {
+  await act(async () => { await new Promise<void>((resolve) => setTimeout(resolve, 0)) })
+}
+
+describe('CHORE-folder-drop: the real DropZone gates the real Send', () => {
+  const mounted: Array<() => void> = []
+
+  function mountBoth(): { host: HTMLElement; unmount: () => void } {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const root = createRoot(host)
+    act(() => { root.render(createElement(Fragment, null, createElement(DropZone), createElement(StagingList))) })
+    let done = false
+    const unmount = (): void => {
+      if (done) return
+      done = true
+      act(() => root.unmount())
+      host.remove()
+    }
+    mounted.push(unmount)
+    return { host, unmount }
+  }
+
+  afterEach(() => {
+    for (const u of mounted.splice(0)) u()
+    vi.unstubAllGlobals()
+    useFolderDrop.setState({ reading: 0 })
+  })
+
+  const send = (host: HTMLElement): HTMLButtonElement => host.querySelector('.sl-send') as HTMLButtonElement
+  const rowCount = (): number => useUploadEngine.getState().files.length
+
+  it('a held walk disables Send; its end stages the rows and enables Send', async () => {
+    stage('a.bin', 3)
+    const { host } = mountBoth()
+    expect(send(host).disabled).toBe(false)
+    const held = gate()
+    dropFolder(folder('d', [leaf('inner.txt')], held))
+    expect(send(host).disabled).toBe(true)
+    held.release()
+    await settle()
+    expect(rowCount()).toBe(2)
+    expect(send(host).disabled).toBe(false)
+    expect(useFolderDrop.getState().reading).toBe(0)
+  })
+
+  it('two overlapping walks: Send stays disabled until the last one ends', async () => {
+    stage('a.bin', 3)
+    const { host } = mountBoth()
+    const first = gate()
+    const second = gate()
+    dropFolder(folder('one', [leaf('1.txt')], first))
+    dropFolder(folder('two', [leaf('2.txt')], second))
+    first.release()
+    await settle()
+    expect(rowCount()).toBe(2)
+    expect(send(host).disabled).toBe(true)
+    second.release()
+    await settle()
+    expect(rowCount()).toBe(3)
+    expect(send(host).disabled).toBe(false)
+  })
+
+  it('unmounting mid-walk frees Send after a remount; the old walk adds nothing and never goes below zero', async () => {
+    stage('a.bin', 3)
+    const first = mountBoth()
+    const held = gate()
+    dropFolder(folder('d', [leaf('inner.txt')], held))
+    first.unmount()
+    const again = mountBoth()
+    expect(send(again.host).disabled).toBe(false)
+    held.release()
+    await settle()
+    expect(rowCount()).toBe(1)
+    expect(send(again.host).disabled).toBe(false)
+    expect(useFolderDrop.getState().reading).toBe(0)
+  })
+
+  it('a file read finishing after the unmount stages nothing and leaves reading at zero', async () => {
+    stage('a.bin', 3)
+    const first = mountBoth()
+    const held = gate()
+    dropFolder(folder('d', [leaf('inner.txt', held)])) // the folder is fully listed; only the last file() is pending
+    await settle()
+    expect(useFolderDrop.getState().reading).toBe(1)
+    first.unmount()
+    held.release()
+    await settle()
+    expect(rowCount()).toBe(1)
+    expect(useFolderDrop.getState().reading).toBe(0)
+  })
+
+  it('send() itself refuses while a walk runs, even when the DOM button is still enabled', () => {
+    stage('a.bin', 3)
+    const fetchSpy = vi.fn(async () => new Response(null, { status: 500 }))
+    vi.stubGlobal('fetch', fetchSpy)
+    const { host } = mountBoth()
+    act(() => { // the walk starts and the click lands in the same tick, before React re-renders the button
+      useFolderDrop.setState({ reading: 1 })
+      expect(send(host).disabled).toBe(false)
+      send(host).click()
+    })
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it('Try again refuses the same way in the finalize-error state', () => {
+    stage('a.bin', 3)
+    act(() => { useFinalize.getState().setFinalizeError(true) })
+    const fetchSpy = vi.fn(async () => new Response(null, { status: 500 }))
+    vi.stubGlobal('fetch', fetchSpy)
+    const { host } = mountBoth()
+    act(() => {
+      useFolderDrop.setState({ reading: 1 })
+      expect(send(host).disabled).toBe(false)
+      send(host).click()
+    })
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it('a throw while staging still ends the walk: reading returns to zero and Send is enabled', async () => {
+    stage('a.bin', 3)
+    const { host } = mountBoth()
+    const realAdd = useUploadEngine.getState().addFiles
+    let thrown = false
+    useUploadEngine.setState({
+      addFiles: (entries) => {
+        if (!thrown) { thrown = true; throw new Error('staging failed') }
+        return realAdd(entries)
+      },
+    })
+    const seen: unknown[] = []
+    const saved = process.listeners('unhandledRejection')
+    process.removeAllListeners('unhandledRejection') // the rejection is deliberate; production leaves it to the global handler
+    process.on('unhandledRejection', (reason) => { seen.push(reason) })
+    try {
+      dropFolder(folder('d', [leaf('inner.txt')]))
+      await settle()
+      await settle()
+    } finally {
+      process.removeAllListeners('unhandledRejection')
+      for (const l of saved) process.on('unhandledRejection', l)
+      useUploadEngine.setState({ addFiles: realAdd })
+    }
+    expect(seen).toHaveLength(1)
+    expect(useFolderDrop.getState().reading).toBe(0)
+    expect(send(host).disabled).toBe(false)
   })
 })

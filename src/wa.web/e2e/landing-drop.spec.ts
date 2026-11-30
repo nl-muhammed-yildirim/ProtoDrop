@@ -1,28 +1,17 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
+import { centre, drag } from './drop-helpers'
 import { makeSparseFiles } from './helpers'
 
 // CHORE-landing-drop (FR-001-1): files dropped anywhere in the window stage exactly once and never navigate away.
 // Trusted drag events via CDP: a synthetic `drop` hides the missing dragover cancel that stops a real browser firing drop.
 
-async function drag(page: Page, x: number, y: number, path: string, types: Array<'dragEnter' | 'dragOver' | 'drop'>): Promise<void> {
-  const cdp = await page.context().newCDPSession(page)
-  for (const type of types) await cdp.send('Input.dispatchDragEvent', { type, x, y, data: { items: [], files: [path], dragOperationsMask: 1 } })
-  await cdp.detach()
-}
-
-async function centre(page: Page, selector: string): Promise<{ x: number; y: number }> {
-  const box = await page.locator(selector).boundingBox()
-  if (!box) throw new Error(`no box for ${selector}`)
-  return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
-}
-
 async function dropAt(page: Page, point: { x: number; y: number }, path: string, name: string): Promise<void> {
   const url = page.url()
-  await drag(page, point.x, point.y, path, ['dragEnter', 'dragOver'])
+  await drag(page, point.x, point.y, [path], ['dragEnter', 'dragOver'])
   await expect(page.locator('.dz-dragover')).toHaveCount(1)
-  await drag(page, point.x, point.y, path, ['drop'])
+  await drag(page, point.x, point.y, [path], ['drop'])
   await expect(page.locator('.sl-row')).toHaveCount(1)
   await expect(page.locator('.sl-row')).toContainText(name)
   await expect(page.locator('.dz-dragover')).toHaveCount(0)
