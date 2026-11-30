@@ -5,6 +5,8 @@ import { useUploadEngine } from '../../core/upload/UploadEngine'
 import type { Draft } from '../../core/upload/UploadEngine'
 import { buildSubmissionPayload, resetPendingSubmission, submissionKey, submitToCollection } from './submission'
 
+const realStart = useUploadEngine.getState().start // captured before any test replaces it
+
 const LINK = 'abcd2345'
 const DRAFT = 'd'.repeat(32)
 const FILE_A = 'a'.repeat(32)
@@ -84,6 +86,23 @@ describe('submitToCollection (US-026-01)', () => {
       senderEmail: 'bo@example.com',
       files: [{ fileId: FILE_A, name: 'a.txt', sizeBytes: 3, contentType: null, retries: 0 }],
     })
+  })
+
+  it('a 0-byte file is stored by an empty PUT before the finalize call (EC-001-3)', async () => {
+    useUploadEngine.setState({ start: realStart })
+    useUploadEngine.getState().addFiles([{ name: 'empty.txt', size: 0, file: new File([], 'empty.txt') }])
+    const fetchFn = stubFetch(json(201, draftBody(1)), new Response(null, { status: 201 }))
+    fetchFn.mockResolvedValueOnce(json(201, { collectorName: 'Ana' }))
+
+    expect(await submitToCollection(LINK, { name: 'Bo', email: '' })).toEqual({ kind: 'submitted', collectorName: 'Ana' })
+
+    const urls = fetchFn.mock.calls.map((call) => String(call[0]))
+    expect(urls).toEqual([
+      `${API_BASE}/public/collections/${LINK}/submissions/draft`,
+      draftBody(1).files[0].uploadUrl,
+      `${API_BASE}/public/collections/${LINK}/submissions/draft/${DRAFT}/finalize`,
+    ])
+    expect((fetchFn.mock.calls[1][1] as RequestInit).method).toBe('PUT')
   })
 
   it('after uploadIncomplete, a re-send finalizes the SAME draft once the retried rows are done (no second draft)', async () => {
