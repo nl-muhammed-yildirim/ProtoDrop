@@ -36,7 +36,8 @@ On the guest collection page every Send ends in an entry with exactly the rows a
 | 400 on senderName/senderEmail | keep, nothing copied | invalidField |
 | 409, 429 | keep, nothing copied | error |
 | rejected request, unreadable 2xx | keep, unknown | error |
-| 5xx, 408 | keep until the SAS lifetime ends, then drop | error |
+| 5xx, 408 without a problem body | keep, unknown (also past the SAS lifetime: an unchanged re-Send must replay) | error |
+| 5xx, 408 with a problem body | keep until the SAS lifetime ends, then drop | error |
 | any other 4xx | drop: the next Send uploads to a new draft | as today |
 | readable 2xx | drop | submitted |
 
@@ -897,6 +898,10 @@ describe('CollectPage while sending (CHORE-collection-resend)', () => {
 ```
 
 ## 5. Open Questions / Risks
+
+- **Review round 1:** past the SAS lifetime the code as planned also dropped an unknown outcome (bodyless 5xx/408), so an unchanged re-Send made a second entry. Fixed in the D7 table and in submission.ts; the submission.ts listing and the counts above are those of the first commit.
+- **Residual (pre-existing):** name and email are read at the click; a correction typed during the upload is not sent. A malformed upload URL makes the engine throw outside its own try and leaves the row uploading.
+- **Follow-up:** sendTransfer.ts drops an unknown outcome past the SAS lifetime in the same way.
 
 - **Residual:** a second entry after an unknown outcome plus an edit (D5). An invalidField answer after an unknown outcome also mints and re-uploads.
 - **Residual (pre-existing):** rows and fields stay editable during the finalize request; what is removed then is still in the entry, what is added then is not. Leaving the page during it does not recall it.

@@ -40,6 +40,10 @@ Then it says my files are in and the collector has been notified
 
 - Abandoned draft → 24 h staging lifecycle (TA-3.5, EC-026-4).
 - Limit = owner's plan `MAX_TRANSFER_SIZE` (FR-026-4, pre-check client-side, server at draft).
+- What is staged when finalize is called is what is submitted; a file removed during the upload is not in the entry. If every file of the Send was removed, nothing is submitted.
+- After a failed row or finalize, the next Send of the same or fewer files continues the same draft while it can still succeed (the row's own Retry re-uploads a failed row); not after a permanent refusal, nor once its upload links have expired with bytes still to send or the API failed. A new draft re-uploads every row.
+- After a finalize with an unknown outcome, the same files and fields replay (one entry). Changed files, name or email use a new draft: if the first finalize was stored, the collector gets two entries, the later one correct.
+- Leaving the page before finalize cancels the Send; a finalize already on the wire is not recalled.
 
 ## UI notes
 

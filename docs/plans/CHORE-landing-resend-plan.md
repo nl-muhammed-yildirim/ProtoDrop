@@ -858,7 +858,7 @@ describe('CHORE-landing-resend: Send after an unfinished send', () => {
 - **Docs step later:** US-001-05 happy path 6 and TA-7.1 step 3: add "a re-Send continues the kept draft; a new draft re-uploads every row". US-001-05 edge case "a failed and removed file ... the draft is created from the remaining files" becomes "the kept draft is finalized with the remaining files". US-002-01 alternative flows: which finalize failures keep the draft. PROGRESS entry.
 - **Follow-ups (not here):**
   1. Server: FinalizeTransferHandler stores its result with default (Pascal) names; if the client disconnects before the middleware overwrites the row, the replay has no linkId. D6's last row makes it harmless for the SPA. Read from code, not reproduced.
-  2. `src/wa.web/src/features/collections/submission.ts` has the same gaps handled here: network throw and changed selection after an uncertain finalize, expiry, requeue only when a draft is kept, a row uploading during requeue, URL shift on removal, removed rows in the first finalize.
+  2. `src/wa.web/src/features/collections/submission.ts` has the same gaps handled here: network throw and changed selection after an uncertain finalize, expiry, requeue only when a draft is kept, a row uploading during requeue, URL shift on removal, removed rows in the first finalize. Closed by CHORE-collection-resend.
   3. The draft POST failure is silent on the landing page (needs an i18n key).
   4. A visit to a collection page resets the rows but not a finalize error on the landing page: the next staged file shows it. Try again works.
   5. "Paused" overall state and first-failure toast of US-001-05 are not implemented.
