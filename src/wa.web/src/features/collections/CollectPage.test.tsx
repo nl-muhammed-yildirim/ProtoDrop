@@ -703,3 +703,116 @@ describe('CollectPage: the real DropZone gates the real Send (CHORE-folder-drop)
     } finally { cleanup() }
   })
 })
+
+// ---- CHORE-collection-resend: what a contributor can do on the page while a Send runs ----
+
+describe('CollectPage while sending (CHORE-collection-resend)', () => {
+  const add = (...names: string[]): void => { act(() => { useUploadEngine.getState().addFiles(names.map((name) => ({ name, size: 3 }))) }) }
+  const send = async (host: HTMLElement): Promise<void> => {
+    await act(async () => { (host.querySelector('.cp-submit') as HTMLButtonElement).click() })
+    await flush()
+  }
+
+  /** Answers the page read and the drafts; the first draft waits for `hold`. */
+  function serve(hold?: Promise<void>): { finalized: string[][] } {
+    let drafts = 0
+    const finalized: string[][] = []
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      const url = String(input)
+      const names = typeof init?.body === 'string' ? (JSON.parse(init.body) as { files: Array<{ name: string }> }).files.map((f) => f.name) : []
+      if (url.endsWith('/finalize')) {
+        finalized.push(names)
+        return new Response(JSON.stringify({ collectorName: 'Ana' }), { status: 201 })
+      }
+      if (!url.endsWith('/draft')) return withSetup({ requireName: false, requireFiles: false })()
+      const n = drafts += 1
+      if (n === 1) await hold
+      return new Response(JSON.stringify({ draftId: `d${n}`, expiresInSec: 7200, files: names.map((name) => ({ fileId: `d${n}-${name}`, uploadUrl: 'https://stub.blob.local/x' })) }), { status: 201 })
+    })
+    return { finalized }
+  }
+
+  function gate(): { wait: Promise<void>; open: () => void } {
+    let open = (): void => {}
+    const wait = new Promise<void>((r) => { open = r })
+    return { wait, open }
+  }
+
+  it('leaving during the draft request and coming back: the file staged on the new page is not sent until its own Send', async () => {
+    const held = gate()
+    const { finalized } = serve(held.wait)
+    fakeUploadDone()
+    const first = render('abcd2345')
+    await flush()
+    add('old.txt')
+    await send(first.host)
+    first.cleanup()
+    const again = render('abcd2345')
+    try {
+      await flush()
+      add('new.txt')
+      held.open()
+      await flush()
+      await flush()
+      expect(finalized).toEqual([])
+      expect(useUploadEngine.getState().files[0].status).toBe('queued')
+      await send(again.host)
+      expect(finalized).toEqual([['new.txt']])
+      expect(again.host.textContent).toContain('Your files are in.')
+    } finally { again.cleanup() }
+  })
+
+  it('a row removed with its ✕ during the upload is not sent', async () => {
+    const { finalized } = serve()
+    const held = gate()
+    useUploadEngine.setState({
+      start: async () => {
+        await held.wait
+        useUploadEngine.setState((s) => ({ files: s.files.map((f) => ({ ...f, status: 'done' as const })) }))
+      },
+    })
+    const { host, cleanup } = render('abcd2345')
+    try {
+      await flush()
+      add('a.txt', 'b.txt')
+      await send(host)
+      act(() => { (host.querySelector('[aria-label="Remove a.txt"]') as HTMLButtonElement).click() })
+      held.open()
+      await flush()
+      await flush()
+      expect(finalized).toEqual([['b.txt']])
+    } finally { cleanup() }
+  })
+
+  it('every row removed with its ✕ during the upload: the form stays, nothing is submitted', async () => {
+    const { finalized } = serve()
+    const held = gate()
+    useUploadEngine.setState({ start: () => held.wait })
+    const { host, cleanup } = render('abcd2345')
+    try {
+      await flush()
+      add('a.txt')
+      await send(host)
+      act(() => { (host.querySelector('[aria-label="Remove a.txt"]') as HTMLButtonElement).click() })
+      held.open()
+      await flush()
+      await flush()
+      expect(finalized).toEqual([])
+      expect((host.querySelector('.cp-submit') as HTMLButtonElement).disabled).toBe(false)
+    } finally { cleanup() }
+  })
+
+  it('two submits in one tick create one entry', async () => {
+    const { finalized } = serve()
+    const { host, cleanup } = render('abcd2345')
+    try {
+      await flush()
+      const form = host.querySelector('form')!
+      act(() => { for (let i = 0; i < 2; i += 1) form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })) })
+      await flush()
+      await flush()
+      expect(finalized).toEqual([[]])
+      expect(host.textContent).toContain('Your files are in.')
+    } finally { cleanup() }
+  })
+})

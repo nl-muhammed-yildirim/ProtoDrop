@@ -67,6 +67,7 @@ Resolved via the approved production fix: `AsNoTracking` on `PlansStore.GetAsync
 
 | Task | Done | Notes |
 |---|---|---|
+| CHORE-collection-resend (F-COL-002) — done 2026-11-30 | A collection Send delivers what is on the page, once: kept-draft guards as on the landing page (unknown outcome, SAS expiry, requeue, URL alignment, rows at finalize, leaving, double Send); plan b2e4191, feat 15ecd7a, fix 994a4b2 + round 2 (tests); wa.web only, no .NET change |  |
 | T-060-02-01 (F-UXR-001; US-060-02 complete) — done 2026-11-29 | Account menu disclosure, keyboard/focus contract, Admin row from /auth/me; plan b6d9ff1, feat 405ac12, fix b12ac5b + 3519144; reviewer PASS (3 + 4 minors and one mount race found in the browser pass, all fixed; final review 0 findings) |
 | US-027-03 (F-COL-003, T-044 part) — done 2026-11-29 | Set submission status: PATCH entries/{entryId} (31), Done terminal, row lock, collection.entry.status_changed + collection_status_changed, row actions + Done confirm dialog; plan 194c971, feat 05de30b, fix 7c9a243; reviewer PASS (4 minors fixed). Iteration W-49-26 complete |
 | US-027-01 (F-COL-003, T-044 part) — done 2026-11-29 | Submissions dashboard: GET /collections/{id}/entries (30, owner-only, cursor 25) + /collections/{id} page (chips, paging, empty state, sticky header), View submissions link; plan 2972a25, feat a22d006, fix dfe3473; reviewer PASS (2 minors fixed) |

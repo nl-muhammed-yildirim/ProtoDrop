@@ -36,6 +36,7 @@ And the two entries have independent status and files
 
 - No (collection, person) uniqueness (FR-026-3, documented).
 - Each entry counts separately against the per-submission limit (owner plan, FR-026-4).
+- A double Send of one page is one submission, so one entry.
 
 ## UI notes
 

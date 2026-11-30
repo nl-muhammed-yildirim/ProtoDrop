@@ -39,6 +39,7 @@ Then the entry is stored and no confirmation email is attempted
 
 - Email normalization (trim, lowercase, dedup not applicable — one field).
 - "Anonymous" fallback only when name was not required and not given.
+- The server refuses a sender field at finalize → the draft is kept; the corrected re-Send does not upload again (unless an earlier finalize of it had an unknown outcome).
 
 ## UI notes
 
