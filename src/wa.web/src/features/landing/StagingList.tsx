@@ -16,6 +16,7 @@ import { buildFinalizePayload, finalizeKey, type MintedFile } from './finalize'
 import { useFinalize } from './finalizeState'
 import { toBrowserBlobUrl } from '../../core/blob/azuriteSas'
 import StagingRows from './StagingRows'
+import { useFolderDrop } from './folderDrop'
 
 /**
  * Staging list (T-001-03): one row per staged file — icon, name (truncated, `title`),
@@ -64,6 +65,7 @@ import StagingRows from './StagingRows'
 export function StagingList() {
   const files = useUploadEngine((s) => s.files)
   const overall = useUploadEngine((s) => s.overall)
+  const reading = useFolderDrop((s) => s.reading > 0) // a dropped folder is still being read: Send waits so its files are not left out
   const [sending, setSending] = useState(false) // double-click guard — start() itself serializes files (TA-8.3).
   const [activeLimit, setActiveLimit] = useState<{ details?: string } | null>(null) // US-020-02: ACTIVE_TRANSFERS_EXCEEDED paywall (finalize 409)
   // T-001-10 handoff: shared store so App can hide the DropZone once LinkScreen is showing (see finalizeState.ts).
@@ -112,7 +114,7 @@ export function StagingList() {
   // T-001-10: capture each file's minted fileId as it uploads so finalize can build its payload; after all files are
   // done, POST /finalize with an Idempotency-Key (EC-002-1) and swap the staging list for LinkScreen.
   const send = async () => {
-    if (sending || finalized !== null) return
+    if (sending || finalized !== null || useFolderDrop.getState().reading > 0) return
     setSending(true)
     setFinalizeError(false)
     setActiveLimit(null)
@@ -174,7 +176,7 @@ export function StagingList() {
         {/* T-016-02: the error toast's role comes from the single-source mapping (FR-016-3). */}
         <p role={toastRole('error')} className="sl-limit-msg">{i18n.t('landing.staging.finalizeFailedMsg')}</p>
         <div className="sl-footer">
-          <button type="button" className="btn-primary sl-send" onClick={() => void send()}>{i18n.t('landing.staging.tryAgain')}</button>
+          <button type="button" className="btn-primary sl-send" onClick={() => void send()} disabled={reading}>{i18n.t('landing.staging.tryAgain')}</button>
         </div>
       </section>
     )
@@ -201,7 +203,7 @@ export function StagingList() {
         )}
         {/* Disabled buttons don't fire their own mouse events — the span wrapper carries title. */}
         <span className="sl-send-wrap" title={message ?? undefined}>
-          <button type="button" className="btn-primary sl-send" onClick={() => void send()} disabled={files.length === 0 || message !== null}>{i18n.t('landing.staging.send')}</button>
+          <button type="button" className="btn-primary sl-send" onClick={() => void send()} disabled={files.length === 0 || message !== null || reading}>{i18n.t('landing.staging.send')}</button>
         </span>
       </div>
     </section>

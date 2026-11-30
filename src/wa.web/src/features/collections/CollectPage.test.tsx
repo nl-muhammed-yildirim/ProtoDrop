@@ -5,6 +5,7 @@ import { act } from 'react-dom/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { useUploadEngine } from '../../core/upload/UploadEngine'
+import { useFolderDrop } from '../landing/folderDrop'
 import CollectPage from './CollectPage'
 import type { FieldSetup } from './fieldSetup'
 
@@ -47,6 +48,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
   useUploadEngine.setState({ start: realStart }) // fakeUploadDone() replaces it per test
   useUploadEngine.getState().reset()
+  useFolderDrop.setState({ reading: 0 })
 })
 
 describe('CollectPage (US-025-02)', () => {
@@ -505,6 +507,38 @@ describe('CollectPage repeat submissions (US-026-03)', () => {
       expect(done.classList.contains('cp-confirm-done')).toBe(true)
       expect(done.classList.contains('btn-primary')).toBe(false)
       expect(another.classList.contains('cp-confirm-another')).toBe(true)
+    } finally { cleanup() }
+  })
+})
+
+// ---- CHORE-folder-drop: Send waits for a running folder walk ----
+
+describe('CollectPage folder walk gate (CHORE-folder-drop)', () => {
+  it('Send is disabled while a folder walk runs and enabled again when it ends', async () => {
+    stubFetch({ ...submitHandlers(), abcd2345: withSetup({ requireName: false, requireFiles: false }) })
+    const { host, cleanup } = render('abcd2345')
+    try {
+      await flush()
+      const send = host.querySelector('.cp-submit') as HTMLButtonElement
+      expect(send.disabled).toBe(false)
+      act(() => { useFolderDrop.setState({ reading: 1 }) })
+      expect(send.disabled).toBe(true)
+      act(() => { useFolderDrop.setState({ reading: 0 }) })
+      expect(send.disabled).toBe(false)
+    } finally { cleanup() }
+  })
+
+  it('a submit during a walk sends no draft request and shows no confirmation', async () => {
+    const { urls } = stubFetch({ ...submitHandlers(), abcd2345: withSetup({ requireName: false, requireFiles: false }) })
+    fakeUploadDone()
+    const { host, cleanup } = render('abcd2345')
+    try {
+      await flush()
+      act(() => { useFolderDrop.setState({ reading: 1 }) })
+      await act(async () => { host.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })) })
+      await flush()
+      expect(urls).toHaveLength(1) // only the GET of the collection
+      expect(host.querySelector('h1')!.textContent).toBe('Files for Client onboarding')
     } finally { cleanup() }
   })
 })

@@ -4,31 +4,13 @@ import type { FormEvent } from 'react'
 import { useUploadEngine } from '../../core/upload/UploadEngine'
 import i18n from '../../core/i18n/init'
 import { toastRole } from '../../core/ui/toastRole'
+import { readFolderDrop, useFolderDrop } from './folderDrop'
 
 interface Entry { name: string; size: number; file?: File }
 
-/**
- * Boundary shape for drop sources. lib.dom's DataTransfer satisfies it directly
- * (FileList is ArrayLike<File> via its index signature), so the handler passes
- * `dt` with no cast. `entries` is Chromium-only and absent from lib.dom — plain
- * file drops have none; folder drops carry FileSystemEntry objects whose file
- * contents are already flattened into `files`.
- */
-interface DropSource {
-  files: ArrayLike<File>
-  entries?: ArrayLike<unknown>
-}
-
-/** Stage every dropped file; empty folders (entries with no files) count as skipped. */
-export function collectFiles(source: DropSource): { entries: Entry[]; skipped: number } {
-  const staged: Entry[] = []
-  for (let i = 0; i < source.files.length; i++) {
-    const file = source.files[i]
-    staged.push({ name: file.name, size: file.size, file })
-  }
-  // AC-001-4 signal: folder drop with no files inside → entries present but zero files.
-  const skipped = staged.length ? 0 : (source.entries?.length ?? 0)
-  return { entries: staged, skipped }
+/** The plain-file path: every dropped File, in drop order. */
+export function collectFiles(files: ArrayLike<File>): Entry[] {
+  return Array.from(files, (file) => ({ name: file.name, size: file.size, file }))
 }
 
 /** Boundary shape for clipboard slots; lib.dom's DataTransferItem satisfies it (single unchecked cast at the read below). */
@@ -82,6 +64,7 @@ export function DropZone({ toast, titleAs: Title = 'h1' }: { toast?: string | nu
   // FR-001-1: the whole window is the drop surface. Browsers fire drop only when dragover was cancelled, and a file dropped on an
   // uncancelled spot (or on an overlay such as an open menu's backdrop) would navigate away and lose the staged rows.
   useEffect(() => {
+    const unmounted = new AbortController() // cancels a running folder walk: its rows would land in a later transfer
     let lastTarget: EventTarget | null = null // a child's dragenter precedes its parent's dragleave: only leaving the last target leaves the window
     function onDragOver(e: DragEvent): void { // dragenter and dragover
       if (!isFileDrag(e)) return
@@ -101,15 +84,23 @@ export function DropZone({ toast, titleAs: Title = 'h1' }: { toast?: string | nu
       setDragOver(false)
       if (e.defaultPrevented || !isFileDrag(e) || !e.dataTransfer) return
       e.preventDefault()
-      const result = collectFiles(e.dataTransfer) // DataTransfer is structurally a DropSource (no cast).
-      stageFiles(result.entries)
-      if (result.skipped > 0) setLocalToast(i18n.t('landing.dropzone.skipToast'))
+      const walk = readFolderDrop(e.dataTransfer, unmounted.signal) // DataTransfer is structurally a DropSource (no cast).
+      if (!walk) { stageFiles(collectFiles(e.dataTransfer.files)); return } // no folder: stays synchronous
+      useFolderDrop.setState((s) => ({ reading: s.reading + 1 }))
+      void walk.then(({ entries, skipped }) => {
+        if (unmounted.signal.aborted) return // the page moved on: these rows would land in a later transfer
+        stageFiles(entries)
+        useFolderDrop.setState((s) => ({ reading: s.reading - 1 }))
+        if (skipped > 0) setLocalToast(i18n.t('landing.dropzone.skipToast'))
+      })
     }
     window.addEventListener('dragenter', onDragOver)
     window.addEventListener('dragover', onDragOver)
     window.addEventListener('dragleave', onDragLeave)
     window.addEventListener('drop', onDrop)
     return () => {
+      unmounted.abort()
+      useFolderDrop.setState({ reading: 0 })
       window.removeEventListener('dragenter', onDragOver)
       window.removeEventListener('dragover', onDragOver)
       window.removeEventListener('dragleave', onDragLeave)

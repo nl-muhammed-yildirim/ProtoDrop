@@ -2,13 +2,14 @@
 import { createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import StagingList from './StagingList'
 import { useUploadEngine, setSleepFnForTests, type Draft } from '../../core/upload/UploadEngine'
 import { formatBytes } from '../../core/upload/formatBytes'
 import { resetPlanLimits, setPlanLimits } from '../../core/upload/planLimits'
 import { useFinalize } from './finalizeState'
+import { useFolderDrop } from './folderDrop'
 
 ;(globalThis as unknown as Record<string, boolean>).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -48,6 +49,11 @@ function makeDraft(urls: string[]): Draft {
 beforeEach(() => {
   useUploadEngine.getState().reset()
   resetPlanLimits() // back to the Free guest defaults between tests.
+})
+
+afterEach(() => {
+  useFolderDrop.setState({ reading: 0 })
+  useFinalize.getState().clear()
 })
 
 describe('StagingList', () => {
@@ -364,6 +370,44 @@ describe('StagingList', () => {
       } finally {
         useUploadEngine.setState({ start: realStart })
       }
+    })
+  })
+
+  describe('CHORE-folder-drop: Send waits for a running folder walk', () => {
+    function mountLive(): { host: HTMLElement; unmount: () => void } {
+      const host = document.createElement('div')
+      document.body.appendChild(host)
+      const root = createRoot(host)
+      act(() => { root.render(createElement(StagingList)) })
+      return { host, unmount: () => { act(() => root.unmount()); host.remove() } }
+    }
+
+    it('Send. is disabled while a walk runs and enabled again at zero', () => {
+      stage('a.bin', 3)
+      const { host, unmount } = mountLive()
+      try {
+        const send = host.querySelector('.sl-send') as HTMLButtonElement
+        expect(send.disabled).toBe(false)
+        act(() => { useFolderDrop.setState({ reading: 1 }) })
+        expect(send.disabled).toBe(true)
+        act(() => { useFolderDrop.setState({ reading: 0 }) })
+        expect(send.disabled).toBe(false)
+      } finally { unmount() }
+    })
+
+    it('Try again is disabled in the finalize-error state while a walk runs', () => {
+      stage('a.bin', 3)
+      act(() => { useFinalize.getState().setFinalizeError(true) })
+      const { host, unmount } = mountLive()
+      try {
+        const retry = host.querySelector('.sl-send') as HTMLButtonElement
+        expect(retry.textContent).toBe('Try again')
+        expect(retry.disabled).toBe(false)
+        act(() => { useFolderDrop.setState({ reading: 2 }) })
+        expect(retry.disabled).toBe(true)
+        act(() => { useFolderDrop.setState({ reading: 0 }) })
+        expect(retry.disabled).toBe(false)
+      } finally { unmount() }
     })
   })
 })

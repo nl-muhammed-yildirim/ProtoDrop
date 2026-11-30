@@ -8,6 +8,7 @@ import { useUploadEngine } from '../../core/upload/UploadEngine'
 import ErrorScreen from '../errors/ErrorScreen'
 import DropZone from '../landing/DropZone'
 import StagingRows from '../landing/StagingRows'
+import { useFolderDrop } from '../landing/folderDrop'
 import { contributorFields, validateContributor } from './fieldSetup'
 import type { ContributorErrors } from './fieldSetup'
 import { fetchPublicCollection } from './publicCollection'
@@ -43,6 +44,7 @@ export default function CollectPage({ linkId }: { linkId: string }): ReactElemen
   const sectionRef = useRef<HTMLElement>(null)
   const files = useUploadEngine((s) => s.files)
   const overall = useUploadEngine((s) => s.overall)
+  const reading = useFolderDrop((s) => s.reading > 0) // a dropped folder is still being read: Send waits so its files are not left out
 
   useEffect(() => {
     useUploadEngine.getState().reset()
@@ -101,7 +103,7 @@ export default function CollectPage({ linkId }: { linkId: string }): ReactElemen
 
   const send = async (e: FormEvent<HTMLFormElement>): Promise<void> => {
     e.preventDefault()
-    if (sending || message !== null || filesMissing) return
+    if (sending || message !== null || filesMissing || useFolderDrop.getState().reading > 0) return
     // US-026-02 (EC-026-5): the same rules as the server, checked before the draft so nothing uploads for a form that would be refused.
     const found = validateContributor(phase.fieldSetup, { name, email })
     const next: Partial<Record<'name' | 'email', string>> = {}
@@ -185,7 +187,7 @@ export default function CollectPage({ linkId }: { linkId: string }): ReactElemen
             {sending && files.length > 0 && (
               <p className="sl-overall" role="status">{i18n.t('landing.staging.uploading', { done: formatBytes(overall.sentBytes), total: formatBytes(overall.totalBytes) })}</p>
             )}
-            <button type="submit" className="btn-primary sl-send cp-submit" disabled={sending || message !== null || filesMissing}>{i18n.t('collect.guest.send')}</button>
+            <button type="submit" className="btn-primary sl-send cp-submit" disabled={sending || message !== null || filesMissing || reading}>{i18n.t('collect.guest.send')}</button>
           </div>
         </form>
       </div>
