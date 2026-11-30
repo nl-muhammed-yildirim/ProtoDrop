@@ -49,7 +49,7 @@ export async function sendTransfer(): Promise<SendOutcome> {
     }
     return draft ? await finalize(draft) : STOPPED
   } catch {
-    return STOPPED // the draft request failed (network); no row was touched
+    return STOPPED // the draft request or its reply failed (network, unreadable body): nothing was requeued or started; start() and retry() never reject
   } finally {
     if (running === run) running = null
   }
@@ -83,7 +83,7 @@ async function uploadToNewDraft(run: ReadonlySet<string>): Promise<KeptDraft | n
 
     // From here to start() nothing awaits. The rows may have changed meanwhile and start() maps URLs by position: re-align them.
     const now = engine().files
-    if (now.length === 0 || anyUploading(now)) return null
+    if (!now.some((f) => run.has(f.id)) || anyUploading(now)) return null // every row of this send is gone, or one is in flight
     if (!now.every((f) => byRow.has(f.id))) continue // a row was added: it needs a URL of its own
     if (now.some((f) => f.status !== 'queued')) engine().requeueAll() // a new draft needs every blob at its own paths
     const aligned = now.map((f) => byRow.get(f.id)!)
@@ -116,7 +116,13 @@ async function finalize(draft: KeptDraft): Promise<SendOutcome> {
     draft.uncertain = rowKey(rows) // it may have been committed: the same rows replay it (EC-002-1)
     return { kind: 'finalizeFailed' }
   }
-  const body: unknown = await res.json().catch(() => null)
+  let body: unknown = null
+  let unreadable = false
+  try { body = await res.json() } catch { unreadable = true }
+  if (res.ok && unreadable) { // committed on the server, reply lost: like a rejected fetch, the same rows replay it
+    draft.uncertain = rowKey(rows)
+    return { kind: 'finalizeFailed' }
+  }
   if (res.ok) {
     forget()
     const result = body as Partial<FinalizeResult> | null

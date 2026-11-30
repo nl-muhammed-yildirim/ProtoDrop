@@ -87,7 +87,7 @@ export function StagingList() {
     const outcome = await sendTransfer()
     if (outcome.kind === 'sent') setFinalized(outcome.result)
     else if (outcome.kind === 'activeLimit') setActiveLimit({ details: outcome.details }) // FR-020-6: exact number + Upgrade CTA, no pointless retry
-    else if (outcome.kind === 'finalizeFailed') setFinalizeError(true)
+    else if (outcome.kind === 'finalizeFailed' && useUploadEngine.getState().files.length > 0) setFinalizeError(true) // not for rows removed meanwhile: the error would greet the next file
   }
 
   if (finalized !== null) {
@@ -100,11 +100,15 @@ export function StagingList() {
     // EC-002-1: finalize failed — Try again continues the kept draft; the rows stay removable, a refusal may be about one of them.
     return (
       <section className="sl" aria-label={i18n.t('landing.staging.finalizeFailed')}>
+        {progressLive}
         {/* T-016-02: the error toast's role comes from the single-source mapping (FR-016-3). */}
         <p role={toastRole('error')} className="sl-limit-msg">{i18n.t('landing.staging.finalizeFailedMsg')}</p>
         <StagingRows files={files} overFileIds={check.overFileIds} />
+        {message && <p className="sl-limit-msg" role="alert">{message}</p>}
         <div className="sl-footer">
-          <button type="button" className="btn-primary sl-send" onClick={() => void send()} disabled={reading}>{i18n.t('landing.staging.tryAgain')}</button>
+          <span className="sl-send-wrap" title={message ?? undefined}>
+            <button type="button" className="btn-primary sl-send" onClick={() => void send()} disabled={message !== null || reading}>{i18n.t('landing.staging.tryAgain')}</button>
+          </span>
         </div>
       </section>
     )

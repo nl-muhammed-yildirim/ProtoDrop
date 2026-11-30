@@ -1121,4 +1121,98 @@ describe('CHORE-landing-resend: Send after an unfinished send', () => {
     expect(of('finalize')).toHaveLength(1)
     expect(done()).toBe(false)
   })
+
+  const twoFiles = (draft: string) => reply(201, { draftId: draft, expiresInSec: 7200, files: ['a.bin', 'b.bin'].map((n) => ({ fileId: `${draft}-${n}`, uploadUrl: `https://acct.blob.core.windows.net/staging/${draft}/${n}?sig=x` })) })
+
+  it('review: a send whose rows were all removed while it re-minted uploads and finalizes nothing; a Send for the new row then finalizes once', async () => {
+    const first = gate()
+    const second = gate()
+    onDraft = (n) => (n === 1 ? first.wait.then(() => reply(201, { draftId: 'd1', expiresInSec: 7200, files: [{ fileId: 'x', uploadUrl: 'https://acct.blob.core.windows.net/staging/d1/a.bin?sig=x' }] })) : n === 2 ? second.wait.then(() => twoFiles('d2')) : undefined)
+    add('a.bin')
+    const { host } = mount()
+    await click(host)
+    add('b.bin')
+    first.release() // the first draft covers only a: the loop mints again for both rows
+    await quiet()
+    await removeRow(host, 'a.bin')
+    second.release()
+    await quiet()
+    expect(counts()).toBe('2 drafts, 0 uploads, 0 finalizes')
+    await click(host)
+    expect(counts()).toBe('3 drafts, 1 uploads, 1 finalizes')
+    expect(commits('d3')).toEqual(['b.bin'])
+    expect(done()).toBe(true)
+  })
+
+  it('review: a 2xx finalize whose body cannot be read keeps the draft; Try again replays the same key without an upload', async () => {
+    onFinalize = (n) => (n === 1 ? new Response('<html>', { status: 201, headers: { 'Content-Type': 'text/html' } }) : undefined)
+    add('a.bin')
+    const { host } = mount()
+    await click(host)
+    expect(host.textContent).toContain('Try again')
+    await click(host)
+    expect(counts()).toBe('1 drafts, 1 uploads, 2 finalizes')
+    expect(of('finalize').map((c) => c.key)).toEqual(['finalize-d1', 'finalize-d1'])
+    expect(done()).toBe(true)
+  })
+
+  it('review: the last row removed while a finalize fails does not leave the error for the next file', async () => {
+    const held = gate()
+    onFinalize = (n) => (n === 1 ? held.wait.then(() => problem(500, 'INTERNAL')) : undefined)
+    add('a.bin')
+    const { host } = mount()
+    await click(host)
+    await removeRow(host, 'a.bin')
+    held.release()
+    await quiet()
+    add('b.bin')
+    expect(host.textContent).not.toContain('Try again')
+  })
+
+  it('review: the finalize-error view shows the limit message and disables Try again while one stands', async () => {
+    onFinalize = () => problem(400, 'VALIDATION')
+    add('a.bin')
+    const { host } = mount()
+    await click(host)
+    expect(host.querySelectorAll('.sl-limit-msg')).toHaveLength(1)
+    setPlanLimits({ maxTransferSize: 5368709120, maxSingleFile: 2 })
+    add('b.bin')
+    expect(host.querySelectorAll('.sl-limit-msg')).toHaveLength(2)
+    expect((host.querySelector('.sl-send') as HTMLButtonElement).disabled).toBe(true)
+    expect(host.querySelector('.sl-send-wrap')?.getAttribute('title')).toBeTruthy()
+  })
+
+  it('review: a done row the draft does not cover blocks the finalize', async () => {
+    const held = gate()
+    onBlock = () => held.wait
+    add('a.bin')
+    const { host } = mount()
+    await click(host)
+    // another feature's upload finished a row of its own while this one was still sending
+    add('c.bin')
+    act(() => { useUploadEngine.setState((s) => ({ files: s.files.map((f) => (f.name === 'c.bin' ? { ...f, status: 'done' as const, progress: 1 } : f)) })) })
+    held.release()
+    await quiet()
+    expect(of('finalize')).toHaveLength(0)
+  })
+
+  it('review: a send that ends after a reset does not unlock the newer send that is still running', async () => {
+    const block = gate()
+    const mint = gate()
+    onBlock = () => block.wait
+    onDraft = (n) => (n === 2 ? mint.wait.then(() => reply(201, { draftId: 'd2', expiresInSec: 7200, files: [{ fileId: 'd2-b', uploadUrl: 'https://acct.blob.core.windows.net/staging/d2/b.bin?sig=x' }] })) : undefined)
+    add('a.bin')
+    const { host } = mount()
+    await click(host) // run 1 waits in its upload
+    act(() => { useUploadEngine.getState().reset() })
+    add('b.bin')
+    await click(host) // run 2 waits for its draft
+    block.release()
+    await quiet() // run 1 ends while run 2 still runs
+    await click(host)
+    expect(of('draft')).toHaveLength(2)
+    mint.release()
+    await quiet()
+    expect(of('finalize')).toHaveLength(1)
+  })
 })
