@@ -849,7 +849,9 @@ describe('CHORE-landing-resend: Send after an unfinished send', () => {
 
 ## 5. Open Questions / Risks
 
-- **Residual:** a 5xx that is deterministic for another reason keeps the draft until it expires (2 h); changing the selection or reloading leaves it. Dropping earlier would re-upload gigabytes on every brief outage.
+- **Residual:** a 5xx that is deterministic for another reason keeps the draft until it expires (2 h); changing the selection or reloading leaves it. Dropping earlier would re-upload gigabytes on every brief outage. The same holds for a 2xx whose body is never readable: the draft is kept and uncertain.
+- **Residual (pre-existing):** rows stay removable and addable during the finalize request. One removed then is still in the link; one added then is not.
+- **Residual:** D6 does not hold for a finalize that was committed with its answer lost: the idempotency replay runs before the session is read, so after a sign-in or sign-out Try again shows the first owner's transfer and its send is refused. No cross-account send is possible. Read from code.
 - **Before PR 854** a 0-byte row still makes finalize fail (no blob), now removable in the error state.
 - Orphan drafts remain possible (row added while minting, Retry during minting); they are stateless and expire with staging.
 - Each new draft emits the upload_started event again, as today.

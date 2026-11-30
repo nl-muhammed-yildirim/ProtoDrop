@@ -19,7 +19,7 @@
 3. If a retry succeeds, the file continues normally — the user may not even notice.
 4. If all 5 fail, the file row turns `--danger` ("Upload failed — retry") with a **Retry** button; other files keep uploading.
 5. **Retry** resumes the file from the last completed block (successful blocks are kept — block-level resume within session).
-6. After all files are done (or re-tried to done), the flow advances as in US-001-04.
+6. After all files are done (or re-tried to done), the flow advances as in US-001-04. A re-Send continues the kept draft (retrying failed rows on it); when a new draft is needed, every row is uploaded to it.
 
 ## Alternative flows
 
@@ -48,7 +48,7 @@ Then the overall state is "paused" and each row offers Retry
 ## Edge cases
 
 - Retry counter and backoff are per block, per file: 5 attempts → 0.5 s, 1 s, 2 s, 4 s, 8 s (capped).
-- A file that failed *and* was removed from staging is dropped from the plan; the draft is created from the remaining files (if any).
+- A file that failed *and* was removed from staging is dropped from the plan; the kept draft is finalized with the remaining files (if any).
 - Telemetry: `upload_failed` per file with `retries` and last error code (TA-10.2).
 
 ## UI notes
