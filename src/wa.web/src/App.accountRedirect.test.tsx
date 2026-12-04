@@ -6,7 +6,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 
 import App from './App'
 import i18n from './core/i18n/init'
-import { clearSession, writeSession } from './core/auth/session'
+import { clearSession, readSession, writeSession } from './core/auth/session'
 import { installMatchMediaStub } from './test/matchMediaStub'
 import { useRecipientStore } from './features/recipient/RecipientStore'
 
@@ -154,5 +154,39 @@ describe('signed-in /account redirect (T-060-04-01)', () => {
     expect(host.querySelector('.pf')).toBeNull()
     expect(window.location.pathname).toBe('/auth')
     expect(replaceSpy).not.toHaveBeenCalledWith(expect.anything(), '', '/account/profile')
+  })
+  it('expired admin session reaches the sign-in form, not the profile (r1 finding)', async () => {
+    signIn()
+    vi.stubGlobal('fetch', (input: RequestInfo | URL) =>
+      String(input).includes('/auth/me')
+        ? Promise.resolve(new Response(JSON.stringify({ code: 'UNAUTHENTICATED' }), { status: 401 }))
+        : new Promise<never>(() => {}))
+    window.history.pushState('', '', '/admin/overview')
+    const replaceSpy = vi.spyOn(window.history, 'replaceState')
+    const host = mountApp()
+    await act(async () => { await Promise.resolve() })
+    await act(async () => { await Promise.resolve() })
+    act(() => { (host.querySelector('.au-ghost-btn') as HTMLButtonElement).click() })
+    expect(window.location.pathname).toBe('/account')
+    expect(host.querySelector('section.au')).not.toBeNull()
+    expect(host.querySelector('section.au[aria-busy="true"]')).toBeNull()
+    expect(host.querySelector('.pf')).toBeNull()
+    expect(readSession()).toBeNull()
+    expect(document.title).toBe('Sign in - ProtoDrop')
+    expect(replaceSpy).not.toHaveBeenCalledWith(expect.anything(), '', '/account/profile')
+  })
+
+  it('redeem-failure button with a live session lands on the profile on purpose (D-6)', async () => {
+    signIn()
+    vi.stubGlobal('fetch', () =>
+      Promise.resolve(new Response(JSON.stringify({ code: 'LINK_EXPIRED', status: 410, title: 'This link has expired', details: 'This link has expired' }), { status: 410 })))
+    window.history.pushState('', '', '/auth?ml=tok-expired')
+    const replaceSpy = vi.spyOn(window.history, 'replaceState')
+    const host = mountApp()
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+    act(() => { (host.querySelector('.au-ghost-btn') as HTMLButtonElement).click() })
+    expect(window.location.pathname).toBe('/account/profile')
+    expect(replaceSpy).toHaveBeenCalledWith(expect.anything(), '', '/account/profile')
+    expect(readSession()).not.toBeNull()
   })
 })

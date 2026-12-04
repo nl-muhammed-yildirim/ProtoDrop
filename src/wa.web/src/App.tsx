@@ -92,6 +92,7 @@ export default function App() {
   // history entry, so Back never bounces). The render chain already shows ProfilePage for this case — nothing flashes.
   useEffect(() => {
     if (!redirectAccountRoot || !matchAccountRoot(window.location.pathname)) return
+    // D-8: any ?query/#hash on /account is dropped on purpose — nothing on /account or the profile reads them.
     window.history.replaceState(window.history.state, '', PROFILE_PATH)
     setPathname(window.location.pathname)
     setSearch(window.location.search)
@@ -139,6 +140,13 @@ export default function App() {
     clearSession()
     setSession(null)
     goHome()
+  }
+
+  // T-060-04-01 (D-7): the server said the session is gone (admin 401/404) — drop the local copy only (no POST /auth/logout),
+  // so the following navigate('/account') shows the sign-in form instead of redirecting to a profile built from stale data.
+  const handleSessionExpired = () => {
+    clearSession()
+    setSession(null)
   }
 
   const handleDeleteAccount = () => {
@@ -195,7 +203,7 @@ export default function App() {
             <ReSendScreen originalTransferId={resendTransferId} onUpload={goHome} />
           ) : session && adminScreen !== null ? (
             // T-011-10 (FR-011-2): admin console — gated on session like files/profile; role gating inside AdminShell via /auth/me.
-            <AdminShell screen={adminScreen} />
+            <AdminShell screen={adminScreen} onSessionExpired={handleSessionExpired} />
           ) : matchNewCollectionPath(pathname) ? (
             // US-025-01 (F-COL-001): create-collection screen; a signed-out visitor gets the sign-in card.
             session ? <CreateCollectionPage /> : <AuthPage onSignedIn={handleSignedIn} />
