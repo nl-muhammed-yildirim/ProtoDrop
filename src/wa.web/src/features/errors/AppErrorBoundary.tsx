@@ -6,6 +6,7 @@
  */
 
 import { Component, type ReactNode } from 'react'
+import { DocumentTitle } from '../../core/i18n/useDocumentTitle'
 import ErrorScreen from './ErrorScreen'
 
 interface AppErrorBoundaryProps {
@@ -31,11 +32,14 @@ export class AppErrorBoundary extends Component<AppErrorBoundaryProps, AppErrorB
   render(): ReactNode {
     if (this.state.hasError) {
       return (
-        <ErrorScreen
-          titleKey="somethingWrongTitle"
-          actionLabelKey="tryAgain"
-          onAction={() => window.location.reload()}
-        />
+        <>
+          <DocumentTitle titleKey="app.title.error" />
+          <ErrorScreen
+            titleKey="somethingWrongTitle"
+            actionLabelKey="tryAgain"
+            onAction={() => window.location.reload()}
+          />
+        </>
       )
     }
     return this.props.children

@@ -35,6 +35,7 @@ import AdminShell from './features/admin/AdminShell'
 import { matchAdminPath } from './features/admin/adminRoute'
 import { matchLinkPath } from './features/recipient/recipientRoute'
 import { matchUnsubscribePath } from './features/unsubscribe/unsubscribeRoute'
+import { RouteTitle } from './routeTitle'
 import AppErrorBoundary from './features/errors/AppErrorBoundary'
 import ErrorScreen from './features/errors/ErrorScreen'
 
@@ -154,6 +155,7 @@ export default function App() {
   return (
     <AppErrorBoundary>
       <>
+        <RouteTitle pathname={pathname} search={search} signedIn={session !== null} />
         <TopBar
           profile={session}
           pathname={pathname}
