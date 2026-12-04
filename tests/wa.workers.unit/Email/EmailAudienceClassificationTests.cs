@@ -3,6 +3,7 @@ using Xunit;
 using wa.application.Ports;
 using wa.application.UseCases.Auth;
 using wa.application.UseCases.Billing;
+using wa.application.UseCases.Collections;
 using wa.application.UseCases.EmailSettings;
 using wa.application.UseCases.Transfers;
 using wa.domain;
@@ -27,6 +28,7 @@ public class EmailAudienceClassificationTests
         [typeof(SendMagicLinkEmailHandler)] = Auth,
         [typeof(SendForgotPasswordEmailHandler)] = Auth,
         [typeof(SendBillingEmailHandler)] = Billing,
+        [typeof(SendCollectionStatusEmailHandler)] = Recipient,
     };
 
     private static readonly Dictionary<string, string> TemplateFolders = new()
@@ -36,6 +38,7 @@ public class EmailAudienceClassificationTests
         ["forgot-password"] = Auth,
         ["billing-payment-failed"] = Billing,
         ["billing-grace-ended"] = Billing,
+        ["collection-done"] = Recipient,
     };
 
     // Tripwire: EmailEnvelopeDispatcher.DispatchAsync's switch is private — this table forces a decision per new EventType member.
@@ -56,7 +59,7 @@ public class EmailAudienceClassificationTests
         [EventType.BillingEmailRequested] = Billing,
         [EventType.CollectionCreated] = None,
         [EventType.CollectionEntryCreated] = None, // US-026-01: the collector email ships with T-046 (F-COL-005)
-        [EventType.CollectionEntryStatusChanged] = None, // US-027-03: accepted/declined/done emails ship with T-046 (F-COL-005)
+        [EventType.CollectionEntryStatusChanged] = Recipient, // T-029-02: done email; accepted/declined follow (T-029-03, FR-029-3)
     };
 
     [Fact]

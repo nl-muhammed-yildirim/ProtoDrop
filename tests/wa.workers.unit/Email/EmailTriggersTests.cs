@@ -131,7 +131,7 @@ public class EmailTriggersTests
     [Fact]
     public async Task Dispatcher_UnroutedEventType_AndNullEnvelope_CompleteWithoutHandlers()
     {
-        var dispatcher = new EmailEnvelopeDispatcher(null!, null!, null!, null!, NullLogger<EmailEnvelopeDispatcher>.Instance);
+        var dispatcher = new EmailEnvelopeDispatcher(null!, null!, null!, null!, null!, NullLogger<EmailEnvelopeDispatcher>.Instance);
         var emailSent = JsonSerializer.Serialize(new EventEnvelope
         {
             EventId = Guid.NewGuid(),

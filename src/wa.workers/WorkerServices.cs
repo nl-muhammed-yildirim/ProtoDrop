@@ -7,6 +7,7 @@ using wa.application.Limits;
 using wa.application.Ports;
 using wa.application.UseCases.Auth;
 using wa.application.UseCases.Billing;
+using wa.application.UseCases.Collections;
 using wa.application.UseCases.DataExport;
 using wa.application.UseCases.EmailSettings;
 using wa.application.UseCases.Gdpr;
@@ -209,10 +210,23 @@ public static class WorkerServices
             sp.GetRequiredService<ILogger<SendBillingEmailHandler>>(),
             Path.Combine(AppContext.BaseDirectory, "Emails", "templates"), sp.GetRequiredService<TimeProvider>()));
 
+        // T-029-02 (F-COL-005): contributor status emails (collection_done) — templates from Emails/templates/collection-done/.
+        services.AddSingleton<ICollectionEmailStore>(sp => new CollectionEmailStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
+        services.AddSingleton<SendCollectionStatusEmailHandler>(sp => new SendCollectionStatusEmailHandler(
+            sp.GetRequiredService<ICollectionEmailStore>(),
+            sp.GetRequiredService<IEmailStore>(),
+            sp.GetRequiredService<IEmailSender>(),
+            sp.GetRequiredService<IEventPublisher>(),
+            sp.GetRequiredService<IConfiguration>(),
+            sp.GetRequiredService<wa.application.Telemetry.WaTelemetryReporter>(),
+            sp.GetRequiredService<ILogger<SendCollectionStatusEmailHandler>>(),
+            Path.Combine(AppContext.BaseDirectory, "Emails", "templates"), sp.GetRequiredService<TimeProvider>()));
+
         // CHORE-local-email: both email triggers (f-email Service Bus, f-email-handoff HTTP) share this one dispatch path.
         services.AddSingleton<IEmailEnvelopeDispatcher>(sp => new EmailEnvelopeDispatcher(
             sp.GetRequiredService<SendNotificationEmailsHandler>(), sp.GetRequiredService<SendMagicLinkEmailHandler>(),
             sp.GetRequiredService<SendForgotPasswordEmailHandler>(), sp.GetRequiredService<SendBillingEmailHandler>(),
+            sp.GetRequiredService<SendCollectionStatusEmailHandler>(),
             sp.GetRequiredService<ILogger<EmailEnvelopeDispatcher>>()));
 
         return services;

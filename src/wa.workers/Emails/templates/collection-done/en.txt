@@ -1,0 +1,13 @@
+Hi,
+
+Your submission to {{CollectionTitle}} is complete.
+
+It has been marked as done, so there is nothing more you need to do.
+
+Open {{CollectionTitle}}:
+{{CtaUrl}}
+{{#Unsubscribe}}
+
+Unsubscribe:
+{{UnsubscribeUrl}}
+{{/Unsubscribe}}
