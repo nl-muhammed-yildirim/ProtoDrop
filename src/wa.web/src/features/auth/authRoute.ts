@@ -10,6 +10,13 @@ export function matchAccountPath(pathname: string): boolean {
   return ACCOUNT_PATH_RE.test(pathname)
 }
 
+/** T-060-04-01 (FR-060-4): the account root — a signed-in visitor is sent on to the profile (App + routeTitle). */
+export const ACCOUNT_ROOT_RE = /^\/account\/?$/
+
+export function matchAccountRoot(pathname: string): boolean {
+  return ACCOUNT_ROOT_RE.test(pathname)
+}
+
 /** CHORE-magic-link-redeem (FR-008-1, EC-008-3): emailed link path — {origin}/auth?ml={token}. */
 export const MAGIC_LINK_PATH = '/auth'
 

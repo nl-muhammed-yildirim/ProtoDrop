@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { ACCOUNT_PATH_RE, matchAccountPath, matchMagicLinkRedeem } from './authRoute'
+import { ACCOUNT_PATH_RE, matchAccountPath, matchAccountRoot, matchMagicLinkRedeem } from './authRoute'
 
 describe('matchAccountPath — /account route wiring', () => {
   it('matches exact /account and any /account/* (catch-all until T-008-07)', () => {
@@ -17,6 +17,17 @@ describe('matchAccountPath — /account route wiring', () => {
   it('re-matches ACCOUNT_PATH_RE so matcher and regex stay in sync', () => {
     expect(ACCOUNT_PATH_RE.test('/account')).toBe(true) // direct re-match.
     expect(ACCOUNT_PATH_RE.test('/account/profile')).toBe(true)
+  })
+})
+
+describe('matchAccountRoot', () => {
+  it('matches only /account and /account/', () => {
+    expect(matchAccountRoot('/account')).toBe(true)
+    expect(matchAccountRoot('/account/')).toBe(true)
+  })
+
+  it('rejects deeper, look-alike and other paths', () => {
+    for (const p of ['/account/profile', '/account/plan', '/accounting', '/', '/auth']) expect(matchAccountRoot(p)).toBe(false)
   })
 })
 

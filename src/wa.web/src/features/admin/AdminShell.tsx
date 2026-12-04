@@ -13,6 +13,8 @@ import { getTraceParent } from '../../core/traceparent'
 
 interface AdminShellProps {
   screen: AdminScreen
+  /** T-060-04-01: called before "Go to sign in" navigates, so App drops its stale local session (else /account would redirect to the profile). */
+  onSessionExpired?: () => void
 }
 
 // T-011-03 (FR-011-2): fixed local port, no proxy, base from VITE_WA_API_BASE (CHORE-deploy-hardening) (AuthPage + FilesPage precedent).
@@ -28,7 +30,7 @@ type RoleState =
  * Role comes ONLY from GET /auth/me (T-011-01 gate) — the client session has NO role field.
  * Non-admins hitting /admin/* land on "Not an admin" instead of breaking the account fallback chain.
  */
-export function AdminShell({ screen }: AdminShellProps) {
+export function AdminShell({ screen, onSessionExpired }: AdminShellProps) {
   const [roleState, setRoleState] = useState<RoleState>({ kind: 'loading' })
 
   useEffect(() => {
@@ -73,7 +75,7 @@ export function AdminShell({ screen }: AdminShellProps) {
       <section className="ad-prompt" aria-label="Sign in required">
         <h1 className="ad-prompt-h1">Sign in to continue</h1>
         <p className="ad-prompt-text">Your session has expired. Please sign in again to access the admin console.</p>
-        <button type="button" className="au-ghost-btn" onClick={() => navigate('/account')}>
+        <button type="button" className="au-ghost-btn" onClick={() => { onSessionExpired?.(); navigate('/account') }}>
           Go to sign in
         </button>
       </section>

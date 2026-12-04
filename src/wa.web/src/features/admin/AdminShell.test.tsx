@@ -65,12 +65,12 @@ function makeOverviewPayload(overrides?: Partial<Record<string, unknown>>): stri
   return JSON.stringify({ ...base, ...overrides })
 }
 
-function renderShell(screen: AdminScreen): { host: HTMLElement; cleanup: () => void } {
+function renderShell(screen: AdminScreen, onSessionExpired?: () => void): { host: HTMLElement; cleanup: () => void } {
   const host = document.createElement('div')
   document.body.appendChild(host)
   const root = createRoot(host)
   act(() => {
-    void root.render(createElement(AdminShell, { screen }))
+    void root.render(createElement(AdminShell, { screen, onSessionExpired }))
   })
   return { host, cleanup: () => { root.unmount(); host.remove() } }
 }
@@ -204,6 +204,38 @@ describe('AdminShell (T-011-10)', () => {
       expect(host.querySelector('.ad-prompt-h1')!.textContent).toBe('Sign in to continue')
     } finally {
       cleanup()
+    }
+  })
+
+  it('NotSignedIn_GoToSignIn_CallsOnSessionExpiredThenNavigates', async () => {
+    const captured: { calls: string[] } = { calls: [] }
+    stubFetch(captured, new Response(JSON.stringify({ code: 'UNAUTHENTICATED' }), { status: 401 }), new Response(makeOverviewPayload(), { status: 200 }))
+    const onSessionExpired = vi.fn()
+    const pushSpy = vi.spyOn(window.history, 'pushState')
+    const { host, cleanup } = renderShell('overview', onSessionExpired)
+    try {
+      await flush()
+      act(() => { (host.querySelector('.au-ghost-btn') as HTMLButtonElement).click() })
+      expect(onSessionExpired).toHaveBeenCalledTimes(1)
+      expect(onSessionExpired.mock.invocationCallOrder[0]).toBeLessThan(pushSpy.mock.invocationCallOrder[0])
+      expect(window.location.pathname).toBe('/account')
+    } finally {
+      cleanup()
+      window.history.replaceState(null, '', '/')
+    }
+  })
+
+  it('NotSignedIn_GoToSignIn_StillNavigatesWithoutCallback', async () => {
+    const captured: { calls: string[] } = { calls: [] }
+    stubFetch(captured, new Response(JSON.stringify({ code: 'UNAUTHENTICATED' }), { status: 401 }), new Response(makeOverviewPayload(), { status: 200 }))
+    const { host, cleanup } = renderShell('overview')
+    try {
+      await flush()
+      act(() => { (host.querySelector('.au-ghost-btn') as HTMLButtonElement).click() })
+      expect(window.location.pathname).toBe('/account')
+    } finally {
+      cleanup()
+      window.history.replaceState(null, '', '/')
     }
   })
 
