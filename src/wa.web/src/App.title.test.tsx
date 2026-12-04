@@ -27,10 +27,12 @@ beforeAll(() => {
 })
 
 const roots: Array<ReturnType<typeof createRoot>> = []
+const hosts: HTMLElement[] = []
 
 function mountApp(): void {
   const host = document.createElement('div')
   document.body.appendChild(host)
+  hosts.push(host)
   const root = createRoot(host)
   roots.push(root)
   act(() => { root.render(createElement(App)) })
@@ -51,6 +53,7 @@ beforeEach(() => {
 
 afterEach(async () => {
   for (const root of roots.splice(0)) act(() => { root.unmount() })
+  for (const host of hosts.splice(0)) host.remove()
   useRecipientStore.getState().reset()
   window.history.replaceState(null, '', '/')
   vi.unstubAllGlobals()
@@ -90,6 +93,7 @@ describe('App document title (T-060-03-01)', () => {
     )
     const host = document.createElement('div')
     document.body.appendChild(host)
+  hosts.push(host)
     const root = createRoot(host)
     roots.push(root)
     await act(async () => {
