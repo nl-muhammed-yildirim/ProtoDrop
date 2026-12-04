@@ -47,6 +47,13 @@ function navigateTo(path: string): void {
   })
 }
 
+// Same shape as MagicLinkRedeemPage.test.tsx's helper, plus the problem+json content-type the API sends.
+const problem = (status: number, code: string, details: string) =>
+  new Response(JSON.stringify({ code, status, title: details, details }), {
+    status,
+    headers: { 'content-type': 'application/problem+json' },
+  })
+
 function signIn(): void {
   writeSession({ userId: 'u1', email: 'a@b.c', displayName: 'Ada Lovelace', theme: 'system', planCode: 'free' })
 }
@@ -155,6 +162,7 @@ describe('signed-in /account redirect (T-060-04-01)', () => {
     expect(window.location.pathname).toBe('/auth')
     expect(replaceSpy).not.toHaveBeenCalledWith(expect.anything(), '', '/account/profile')
   })
+
   it('expired admin session reaches the sign-in form, not the profile (r1 finding)', async () => {
     signIn()
     vi.stubGlobal('fetch', (input: RequestInfo | URL) =>
@@ -179,7 +187,7 @@ describe('signed-in /account redirect (T-060-04-01)', () => {
   it('redeem-failure button with a live session lands on the profile on purpose (D-6)', async () => {
     signIn()
     vi.stubGlobal('fetch', () =>
-      Promise.resolve(new Response(JSON.stringify({ code: 'LINK_EXPIRED', status: 410, title: 'This link has expired', details: 'This link has expired' }), { status: 410 })))
+      Promise.resolve(problem(410, 'LINK_EXPIRED', 'This link has expired')))
     window.history.pushState('', '', '/auth?ml=tok-expired')
     const replaceSpy = vi.spyOn(window.history, 'replaceState')
     const host = mountApp()
