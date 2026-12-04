@@ -155,14 +155,19 @@ export default function CollectionDashboardPage({ collectionId }: { collectionId
       onPreparing: () => setAnnounce(i18n.t('collect.dashboard.zipPreparing')),
     })
     if (outcome.kind === 'aborted' || controller.signal.aborted) return
-    if (outcome.kind === 'ready') {
-      const href = await toBrowserBlobUrl(outcome.url, AZURITE_LOOPBACK_ORIGIN)
-      if (controller.signal.aborted) return
-      window.location.href = href
-    } else {
-      setZipError(outcome.kind === 'tooLarge' ? 'tooLarge' : 'failed')
+    try {
+      if (outcome.kind === 'ready') {
+        const href = await toBrowserBlobUrl(outcome.url, AZURITE_LOOPBACK_ORIGIN)
+        if (controller.signal.aborted) return
+        window.location.href = href
+      } else {
+        setZipError(outcome.kind === 'tooLarge' ? 'tooLarge' : 'failed')
+      }
+    } catch {
+      if (!controller.signal.aborted) setZipError('failed')
+    } finally {
+      if (!controller.signal.aborted) setZipId(null)
     }
-    setZipId(null)
   }
 
   /** Refetches the current page so the rows show the server's truth (two-tab case). */

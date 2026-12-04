@@ -6,6 +6,16 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import CollectionDashboardPage from './CollectionDashboardPage'
 
+/** Real implementation by default; a test sets `blobUrlFailure` to make the Azurite crypto.subtle path reject. */
+let blobUrlFailure: Error | null = null
+vi.mock('../../core/blob/azuriteSas', async (importActual) => {
+  const actual = await importActual<typeof import('../../core/blob/azuriteSas')>()
+  return {
+    ...actual,
+    toBrowserBlobUrl: (url: string, origin?: string) => (blobUrlFailure ? Promise.reject(blobUrlFailure) : actual.toBrowserBlobUrl(url, origin)),
+  }
+})
+
 ;(globalThis as unknown as Record<string, boolean>).IS_REACT_ACT_ENVIRONMENT = true
 
 const ID = '0123456789abcdef0123456789abcdef'
@@ -563,6 +573,21 @@ describe('CollectionDashboardPage zip (US-027-02)', () => {
       expect(host.querySelector('[role="alert"]')?.textContent).toBe("Couldn't prepare the zip. Try again.")
       expect(zipButtons(host)[0].disabled).toBe(false)
     } finally { cleanup() }
+  })
+
+  it('a rejected blob-url rewrite shows the zip alert and re-enables every Zip button', async () => {
+    blobUrlFailure = new Error('crypto.subtle unavailable')
+    const nav = captureNavigation()
+    stubZipApi([item(1), item(2)], [() => new Response(JSON.stringify({ url: ZIP_URL }), { status: 200 })])
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      await act(async () => { zipButtons(host)[0].click() })
+      await flush()
+      expect(host.querySelector('[role="alert"]')?.textContent).toBe("Couldn't prepare the zip. Try again.")
+      expect(zipButtons(host).map((b) => b.disabled)).toEqual([false, false])
+      expect(nav.hrefs).toHaveLength(0)
+    } finally { cleanup(); nav.restore(); blobUrlFailure = null }
   })
 
   it('unmount aborts the poll: no fetch after unmount', async () => {

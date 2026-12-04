@@ -2485,11 +2485,6 @@ html[data-theme='dark'] .tb-dropdown {
   padding: 12px 12px;
 }
 
-.cd-zip:disabled {
-  opacity: 0.55;
-  cursor: default;
-}
-
 /* Inline spinner for the preparing label - currentColor only, rotation gated on reduced-motion (recipient.css .rp-spinner precedent). */
 .cd-spinner {
   display: inline-block;
