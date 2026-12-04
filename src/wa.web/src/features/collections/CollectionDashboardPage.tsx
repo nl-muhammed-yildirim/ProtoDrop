@@ -3,6 +3,7 @@ import type { ReactElement } from 'react'
 
 import i18n from '../../core/i18n/init'
 import { formatDate } from '../../core/i18n/format'
+import { AZURITE_LOOPBACK_ORIGIN, toBrowserBlobUrl } from '../../core/blob/azuriteSas'
 import { copyText } from '../../core/ui/copyText'
 import { formatBytes } from '../../core/upload/formatBytes'
 import ErrorScreen from '../errors/ErrorScreen'
@@ -10,6 +11,7 @@ import { entryActions, entryStatusChip, fetchCollectionEntries, setEntryStatus }
 import type { CollectionEntryDto, CollectionHeaderDto, EntryAction } from './collectionEntries'
 import { collectUrl } from './createCollection'
 import DoneConfirmDialog from './DoneConfirmDialog'
+import { pollEntryZip } from './entryZip'
 
 const COPIED_MS = 2000
 
@@ -44,6 +46,9 @@ function navigate(path: string): void {
  * US-027-03 (FR-027-3): per-row ghost actions Accept / Decline / Mark done. Not optimistic: the row changes only on the server's 200;
  * any failure shows an alert and refetches the page. Mark done asks for confirmation first (it cannot be undone).
  * US-029-01: a Done row dims its meta (not the chip or actions).
+ * US-027-02 (FR-027-2): a Zip ghost button on every row with files. One zip runs at a time (every Zip button is disabled meanwhile);
+ * the active one shows a spinner and "Preparing zip…" while f-zip builds it, then the browser navigates to the zip. Too large and
+ * failure each show an alert. Unmounting aborts the poll.
  */
 export default function CollectionDashboardPage({ collectionId }: { collectionId: string }): ReactElement {
   const [phase, setPhase] = useState<Phase>({ kind: 'loading' })
@@ -62,6 +67,9 @@ export default function CollectionDashboardPage({ collectionId }: { collectionId
   const [statusError, setStatusError] = useState(false)
   const [announce, setAnnounce] = useState('')
   const [focusAfter, setFocusAfter] = useState<string | null>(null)
+  const [zipId, setZipId] = useState<string | null>(null)
+  const [zipError, setZipError] = useState<'tooLarge' | 'failed' | null>(null)
+  const zipAbort = useRef<AbortController | null>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
   // cursorsRef[i] is the opaque cursor that loads page i; page 0 is always null.
   const cursorsRef = useRef<(string | null)[]>([null])
@@ -90,6 +98,7 @@ export default function CollectionDashboardPage({ collectionId }: { collectionId
   }, [collectionId, attempt])
 
   useEffect(() => () => window.clearTimeout(copiedTimer.current), [])
+  useEffect(() => () => zipAbort.current?.abort(), [])
 
   // WCAG 2.4.3: the clicked button may be gone after a change; move focus to the row's first action, else the heading.
   useEffect(() => {
@@ -132,6 +141,33 @@ export default function CollectionDashboardPage({ collectionId }: { collectionId
     if (confirmId !== null) setConfirmFailed(true)
     else setStatusError(true)
     void resyncPage()
+  }
+
+  /** US-027-02: builds (or fetches the cached) zip of one person's files, then navigates the tab to it like a per-file download. */
+  async function startZip(row: CollectionEntryDto): Promise<void> {
+    zipAbort.current?.abort()
+    const controller = new AbortController()
+    zipAbort.current = controller
+    setZipError(null)
+    setZipId(row.id)
+    const outcome = await pollEntryZip(collectionId, row.id, {
+      signal: controller.signal,
+      onPreparing: () => setAnnounce(i18n.t('collect.dashboard.zipPreparing')),
+    })
+    if (outcome.kind === 'aborted' || controller.signal.aborted) return
+    try {
+      if (outcome.kind === 'ready') {
+        const href = await toBrowserBlobUrl(outcome.url, AZURITE_LOOPBACK_ORIGIN)
+        if (controller.signal.aborted) return
+        window.location.href = href
+      } else {
+        setZipError(outcome.kind === 'tooLarge' ? 'tooLarge' : 'failed')
+      }
+    } catch {
+      if (!controller.signal.aborted) setZipError('failed')
+    } finally {
+      if (!controller.signal.aborted) setZipId(null)
+    }
   }
 
   /** Refetches the current page so the rows show the server's truth (two-tab case). */
@@ -235,6 +271,20 @@ export default function CollectionDashboardPage({ collectionId }: { collectionId
                             {i18n.t(ACTION_LABEL[action])}
                           </button>
                         ))}
+                        {row.fileCount > 0 && (
+                          <button
+                            type="button"
+                            className="au-ghost-btn cd-zip"
+                            disabled={zipId !== null}
+                            aria-busy={zipId === row.id}
+                            aria-label={i18n.t('collect.dashboard.actionZipFor', { name })}
+                            onClick={() => { void startZip(row) }}
+                          >
+                            {zipId === row.id
+                              ? <><span className="cd-spinner" aria-hidden="true" />{i18n.t('collect.dashboard.zipPreparing')}</>
+                              : i18n.t('collect.dashboard.actionZip')}
+                          </button>
+                        )}
                       </td>
                     </tr>
                   )
@@ -245,6 +295,8 @@ export default function CollectionDashboardPage({ collectionId }: { collectionId
           <p className="cd-loading" role="status">{loading ? i18n.t('collect.dashboard.loading') : announce}</p>
           {pageError && <p className="cd-error" role="alert">{i18n.t('collect.dashboard.loadFailed')}</p>}
           {statusError && <p className="cd-error" role="alert">{i18n.t('collect.dashboard.statusFailed')}</p>}
+          {zipError === 'tooLarge' && <p className="cd-error" role="alert">{i18n.t('collect.dashboard.zipTooLarge')}</p>}
+          {zipError === 'failed' && <p className="cd-error" role="alert">{i18n.t('collect.dashboard.zipFailed')}</p>}
           <div className="cd-pager">
             <button type="button" className="cd-prev" disabled={pageIndex === 0 || loading} onClick={() => { void goToPage(pageIndex - 1) }}>
               {i18n.t('collect.dashboard.prev')}

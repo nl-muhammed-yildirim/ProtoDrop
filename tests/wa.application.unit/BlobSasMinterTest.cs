@@ -115,6 +115,29 @@ public class BlobSasMinterTest : IDisposable
     }
 
     [Fact]
+    public void CollectionEntryZip_SAS_pins_r_scope_30min_window_no_st_and_attachment_rscd()
+    {
+        var collectionId = Guid.Parse("5e6f7a8b-9c0d-1e2f-3a4b-5c6d7e8f9a0b");
+        var entryId = Guid.Parse("6f7a8b9c-0d1e-2f3a-4b5c-6d7e8f9a0b1c");
+        var url = _minter.MintCollectionEntryZip(collectionId, entryId).ToString();
+        var q = Query(url);
+        Assert.Equal("r", q["sp"]);                          // TA-3.6 collector entry zip: same values as the recipient zip
+        Assert.Equal("2024", q["sv"]);
+        Assert.Equal(Now.AddMinutes(30).ToString("yyyy-MM-ddTHH:mm:ssZ"), q["se"]);
+        Assert.False(q.ContainsKey("st"));
+        Assert.Equal("attachment;filename*=UTF-8''all.zip", q["rscd"]);
+
+        var path = $"collections/{collectionId:N}/entries/{entryId:N}/all.zip";
+        Assert.Contains("/" + path + "?", url);
+        var sst = Sign(
+            permissions: q["sp"], start: "", expiry: q["se"],
+            path: $"/blob/blob.local.test.example/{path}",
+            ipRange: q.GetValueOrDefault("sip", ""), protocol: "https", resourceType: "b",
+            accountKey: _accountKey, respContentDisposition: q["rscd"]);
+        Assert.Equal(Convert.ToBase64String(sst), q["sig"]);
+    }
+
+    [Fact]
     public void Export_SAS_pins_r_scope_24h_window_no_st_and_attachment_rscd()
     {
         var userId = Guid.Parse("3c4d5e6f-7a8b-9c0d-1e2f-3a4b5c6d7e8f");

@@ -2,7 +2,7 @@
 
 **Purpose:** Architect reads this instead of exploring from scratch. Coder cites it. Reviewer checks against it.
 **Rule:** any API shape below that changes MUST change here in the same commit; `verify_plan.py` fails on drift between plans and these facts.
-**Last updated:** 2026-11-29 (US-027-03 set entry status: +1 endpoint, +collection_status_changed, +collection.entry.status_changed; US-027-01 submissions dashboard: +1 endpoint; US-026-01 guest submission: +2 endpoints, +collection_submitted, +collection.entry.created, +2 PII columns, +collections container; US-025-01 create collection: +2 endpoints, +collection_created; 2026-11-19: F-PRF-001 branding close-out; 2026-11-17: Phase 0 gap sweep: endpoint table, telemetry count, token location; T-014-05 accountLocale key)
+**Last updated:** 2026-12-04 (US-027-02 per-entry zip: +1 endpoint, +f-zip entry trigger, +collections entry zip blob; US-027-03 set entry status: +1 endpoint, +collection_status_changed, +collection.entry.status_changed; US-027-01 submissions dashboard: +1 endpoint; US-026-01 guest submission: +2 endpoints, +collection_submitted, +collection.entry.created, +2 PII columns, +collections container; US-025-01 create collection: +2 endpoints, +collection_created; 2026-11-19: F-PRF-001 branding close-out; 2026-11-17: Phase 0 gap sweep: endpoint table, telemetry count, token location; T-014-05 accountLocale key)
 
 ## 1. Closed sets (counts are load-bearing — cite them, don't re-enumerate in plans)
 
@@ -39,7 +39,7 @@ Colors: `--bg #FFFFFF`, `--bg-subtle #F5F6F8`, `--bg-elevated #FFFFFF`, `--fg #1
 Typography/shape: `--fs-display 40px`, `--fs-h1 28px`, `--fs-body 16px`, `--fs-small 14px`,
 `--fs-tiny 12px`, `--radius-sm 6px`, `--radius-md 10px`, `--radius-lg 16px`.
 
-## 2. API surface (`src/wa.api/Endpoints/*Endpoints.cs`, mapped from `Program.cs` since CHORE-code-style-2; DI in `ApiServices.cs`) — **53 route+method mappings** (52 always-on + 1 Development-only; recounted from `Map*` calls 2026-11-28 — the earlier 45 had drifted and the table lacked `GET /features`, `GET /transfers/{id}/analytics`, `GET`+`POST /auth/me/export`, `GET /admin/erasures`. History: end of Phase 0 = 36; +3 F-BIL-002: checkout, portal, Stripe webhook; +1 F-BIL-003 US-020-03: `GET /billing/plan`; 39 always-on + 1 Development-only; +3 F-PRF-001 US-021-04: `GET/PUT/DELETE /auth/me/logo` = 42 always-on + 1 Development-only; +2 F-COL-001 US-025-01: `POST /collections`, `GET /public/collections/{linkId}`; +2 F-COL-002 US-026-01: submission draft + finalize)
+## 2. API surface (`src/wa.api/Endpoints/*Endpoints.cs`, mapped from `Program.cs` since CHORE-code-style-2; DI in `ApiServices.cs`) — **54 route+method mappings** (53 always-on + 1 Development-only; recounted from `Map*` calls 2026-11-28 — the earlier 45 had drifted and the table lacked `GET /features`, `GET /transfers/{id}/analytics`, `GET`+`POST /auth/me/export`, `GET /admin/erasures`. History: end of Phase 0 = 36; +3 F-BIL-002: checkout, portal, Stripe webhook; +1 F-BIL-003 US-020-03: `GET /billing/plan`; 39 always-on + 1 Development-only; +3 F-PRF-001 US-021-04: `GET/PUT/DELETE /auth/me/logo` = 42 always-on + 1 Development-only; +2 F-COL-001 US-025-01: `POST /collections`, `GET /public/collections/{linkId}`; +2 F-COL-002 US-026-01: submission draft + finalize)
 
 | Area | Route | Method |
 |---|---|---|
@@ -60,6 +60,7 @@ Typography/shape: `--fs-display 40px`, `--fs-h1 28px`, `--fs-body 16px`, `--fs-s
 | Collections | `/api/v1/collections` (Pro+, `feature.collect` gate) | POST |
 | | `/api/v1/collections/{id}/entries` (owner, `feature.collect` gate; cursor paging, limit ≤ 25) | GET |
 | | `/api/v1/collections/{id}/entries/{entryId}` (owner, `feature.collect` gate; body `{ status }`) | PATCH |
+| | `/api/v1/collections/{id}/entries/{entryId}/download-all-url` (owner, `feature.collect` gate; 200 `{ url }` / 202 `{ pollAfterSec }`) | GET |
 | | `/api/v1/public/collections/{linkId}` (`feature.collect` gate; returns owner-plan `limits`) | GET |
 | | `/api/v1/public/collections/{linkId}/submissions/draft` (anonymous, `feature.collect` gate) | POST |
 | | `/api/v1/public/collections/{linkId}/submissions/draft/{draftId}/finalize` (anonymous, `feature.collect` gate, `Idempotency-Key`) | POST |

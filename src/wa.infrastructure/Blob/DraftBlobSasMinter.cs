@@ -3,7 +3,7 @@ using wa.application.Ports;
 namespace wa.infrastructure.Blob;
 
 /// <summary>TA-3.6 — DI adapter over <see cref="BlobSasMinter"/>: the only production implementation of <see cref="IBlobSasMinter"/>.</summary>
-public sealed class DraftBlobSasMinter : IBlobSasMinter, IExportSasMinter, IOrgLogoSasMinter
+public sealed class DraftBlobSasMinter : IBlobSasMinter, IExportSasMinter, IOrgLogoSasMinter, ICollectionZipSasMinter
 {
     private readonly BlobSasMinter _inner;
 
@@ -26,6 +26,12 @@ public sealed class DraftBlobSasMinter : IBlobSasMinter, IExportSasMinter, IOrgL
     /// <param name="transferId">Transfer id, compact "N" form.</param>
     /// <returns>An absolute read-only SAS URL for the transfer zip, valid for 30 minutes.</returns>
     public Uri MintRecipientZip(string transferId) => _inner.MintRecipientZip(transferId);
+
+    /// <summary>US-027-02: 30-minute attachment read SAS on one collection entry's zip (collections container).</summary>
+    /// <param name="collectionId">The collection that received the entry.</param>
+    /// <param name="entryId">The entry whose zip is read.</param>
+    /// <returns>An absolute read-only SAS URL for the entry zip, valid for 30 minutes.</returns>
+    public Uri MintCollectionEntryZip(Guid collectionId, Guid entryId) => _inner.MintCollectionEntryZip(collectionId, entryId);
 
     /// <summary>US-047-01: 24 h read SAS on one data-export zip (exports container).</summary>
     /// <param name="userId">The user the export belongs to.</param>

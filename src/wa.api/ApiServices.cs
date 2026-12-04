@@ -63,6 +63,7 @@ public static class ApiServices
         services.AddSingleton<wa.application.UseCases.Collections.ICollectionStore>(sp => new wa.infrastructure.Persistence.CollectionStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
         // US-027-01 (F-COL-003): owner-side collection entry list port.
         services.AddSingleton<wa.application.UseCases.Collections.ICollectionEntryStore>(sp => new wa.infrastructure.Persistence.CollectionEntryStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
+        services.AddSingleton<wa.application.UseCases.Collections.ICollectionEntryZipSource>(sp => new wa.infrastructure.Persistence.CollectionEntryZipSource(sp.GetRequiredService<IDbContextFactory<WaDbContext>>())); // US-027-02
         // US-026-01 (F-COL-002): contributor submission persistence port + the owner-plan limits it checks against (FR-026-4).
         services.AddSingleton<wa.application.UseCases.Collections.ISubmissionStore>(sp => new wa.infrastructure.Persistence.SubmissionStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
         services.AddSingleton<wa.application.UseCases.Collections.IOwnerPlanLimits>(sp => new wa.application.UseCases.Collections.OwnerPlanLimits(sp.GetRequiredService<wa.application.Ports.IUserPlanStore>(), sp.GetRequiredService<wa.application.Limits.ILimitsProvider>()));
@@ -119,6 +120,7 @@ public static class ApiServices
         services.AddSingleton<IBlobSasMinter>(sasMinter);
         services.AddSingleton<IExportSasMinter>(sasMinter); // US-047-01: export download SAS (TA-3.6)
         services.AddSingleton<IOrgLogoSasMinter>(sasMinter); // US-021-04: org logo read SAS (TA-3.6)
+        services.AddSingleton<ICollectionZipSasMinter>(sasMinter); // US-027-02: collector entry zip SAS (TA-3.6)
         services.AddSingleton<wa.application.UseCases.DataExport.IDataExportStore>(sp => new wa.infrastructure.Persistence.DataExportStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
         // TA-9.5 second line (T-056-03): AspNetCoreRateLimit frozen at 5.0.0, in-memory store — per-instance state is correct at M0 scale; a distributed store would be an ADR change.
         services.AddMemoryCache(); // the package's MemoryCache* stores need IMemoryCache, which this app does not register by default (DI validation caught it)

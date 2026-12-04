@@ -69,6 +69,7 @@ public static class WorkerServices
 
         // Zip file source
         services.AddSingleton<IZipFileSource>(sp => new ZipFileSource(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
+        services.AddSingleton<wa.application.UseCases.Collections.ICollectionEntryZipSource>(sp => new CollectionEntryZipSource(sp.GetRequiredService<IDbContextFactory<WaDbContext>>())); // US-027-02: f-zip entry trigger
 
         // Telemetry reporter
         var hmacKey = System.Text.Encoding.UTF8.GetBytes(configuration[JwtSecretKey] ?? "");

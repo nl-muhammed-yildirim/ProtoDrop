@@ -1,6 +1,6 @@
 # US-027-02 — Download one person's files together
 
-**Feature:** F-COL-003 — Submissions Dashboard | **Status:** pending
+**Feature:** F-COL-003 — Submissions Dashboard | **Status:** done (2026-12-04)
 
 ---
 

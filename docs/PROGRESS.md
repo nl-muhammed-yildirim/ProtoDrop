@@ -1,6 +1,6 @@
 # PROGRESS.md — Session State (read at every session start)
 
-**Last updated:** 2026-12-04 (T-029-01, #454, done — mark a submission as done; see §2) | previous: 2026-12-04 (T-060-03-01, #746, done — localized document titles; see §2)
+**Last updated:** 2026-12-04 (US-027-02, #440, done — per-entry zip download; see §2) | previous: 2026-12-04 (T-029-01, #454, done — mark a submission as done; see §2)
 
 ## 1. Current task
 
@@ -71,6 +71,7 @@ Resolved via the approved production fix: `AsNoTracking` on `PlansStore.GetAsync
 
 | Task | Done | Notes |
 |---|---|---|
+| US-027-02 (F-COL-003, T-044 part; board T-027-02) — done 2026-12-04 | Per-entry zip: GET /collections/{id}/entries/{entryId}/download-all-url (33, owner-only, feature.collect, 202 poll → 200 SAS, 422 over owner-plan MAX_ZIP_SIZE), f-zip entry trigger `ZipEntry` with shared ZipBlobWriter (transfer zip unchanged), Zip row action with spinner/poll; plan 84ff5f8, feat fe99904, fix 1d1ee3a; reviewer PASS (3 minors: 1 accepted deviation InMemoryBlobStore.cs, 2 fixed), re-review clean PASS. Open spec questions: zip.generated as telemetry only (no TA-5.3 envelope, same as transfers); x-zip-sign is a static shared secret (no route binding) per TA-6.6 |
 | T-029-01 (F-COL-005, T-046 part) — done 2026-12-04 | Mark a submission as done: Done-row meta dimming (colour mix, chip + actions undimmed), received/accepted/declined→done integration coverage with DoneAtUtc; plan e3092b0, feat c4d9077, fix 2c59dbe; reviewer PASS (1 minor fixed) |
 | T-060-03-01 (F-UXR-001; US-060-03 complete) — done 2026-12-04 | Localized document titles per route, 404/error titles, no PII in recipient titles, language switch without reload; plan 69f8049, feat 1ee3aa3, fix 249c40a + 6d8fdf4 (reviewer minors: test host cleanup, indent); reviewer PASS |
 | CHORE-collection-resend (F-COL-002) — done 2026-11-30 | A collection Send delivers what is on the page, once: kept-draft guards as on the landing page (unknown outcome, SAS expiry, requeue, URL alignment, rows at finalize, leaving, double Send); plan b2e4191, feat 15ecd7a, fix 994a4b2 + round 2 (tests); wa.web only, no .NET change |  |

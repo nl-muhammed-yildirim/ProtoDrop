@@ -6,6 +6,16 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import CollectionDashboardPage from './CollectionDashboardPage'
 
+/** Real implementation by default; a test sets `blobUrlFailure` to make the Azurite crypto.subtle path reject. */
+let blobUrlFailure: Error | null = null
+vi.mock('../../core/blob/azuriteSas', async (importActual) => {
+  const actual = await importActual<typeof import('../../core/blob/azuriteSas')>()
+  return {
+    ...actual,
+    toBrowserBlobUrl: (url: string, origin?: string) => (blobUrlFailure ? Promise.reject(blobUrlFailure) : actual.toBrowserBlobUrl(url, origin)),
+  }
+})
+
 ;(globalThis as unknown as Record<string, boolean>).IS_REACT_ACT_ENVIRONMENT = true
 
 const ID = '0123456789abcdef0123456789abcdef'
@@ -434,5 +444,164 @@ describe('CollectionDashboardPage Done rows (US-029-01)', () => {
       expect(e2.classList.contains('cd-row-done')).toBe(false)
       expect(e1.querySelector('.cd-action')).toBeNull()
     } finally { cleanup() }
+  })
+})
+
+/** URL-aware stub: GETs ending in /download-all-url are zip calls (answered by `zip`, the last handler repeats); every other GET is the page. */
+function stubZipApi(items: Item[], zip: (() => Response)[]): { zipUrls: string[] } {
+  const zipUrls: string[] = []
+  vi.stubGlobal('fetch', async (input: RequestInfo | URL): Promise<Response> => {
+    const url = String(input)
+    if (url.endsWith('/download-all-url')) {
+      zipUrls.push(url)
+      const h = zip.length > 1 ? zip.shift()! : zip[0]
+      return h()
+    }
+    return page(items)
+  })
+  return { zipUrls }
+}
+
+/** jsdom cannot navigate: capture window.location.href through a getter/setter (RecipientStore.test.ts idiom). */
+function captureNavigation(): { hrefs: string[]; restore: () => void } {
+  const hrefs: string[] = []
+  const realLocation = window.location as unknown
+  const fake: Record<string, unknown> = {}
+  Object.defineProperty(fake, 'href', { configurable: true, get: () => '', set: (v: string) => { hrefs.push(v) } })
+  const real = window.location as unknown as Location
+  Object.defineProperty(fake, 'origin', { configurable: true, get: () => real.origin })
+  Object.defineProperty(fake, 'pathname', { configurable: true, get: () => real.pathname })
+  Object.defineProperty(window, 'location', { configurable: true, get: () => fake })
+  return { hrefs, restore: () => { Object.defineProperty(window, 'location', { configurable: true, value: realLocation }) } }
+}
+
+function zipButtons(host: HTMLElement): HTMLButtonElement[] { return Array.from(host.querySelectorAll('tbody tr .cd-zip')) as HTMLButtonElement[] }
+
+const ZIP_URL = 'https://acct.blob.core.windows.net/collections/c/entries/e1/all.zip?sig=x'
+
+describe('CollectionDashboardPage zip (US-027-02)', () => {
+  it('AC-027-2: Zip polls through 202, shows the spinner, and navigates to the zip url', async () => {
+    vi.useFakeTimers()
+    const nav = captureNavigation()
+    const { zipUrls } = stubZipApi([item(1)], [
+      () => new Response(JSON.stringify({ pollAfterSec: 2 }), { status: 202 }),
+      () => new Response(JSON.stringify({ url: ZIP_URL }), { status: 200 }),
+    ])
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      const zip = btn(host, /Zip: submission from Sender 1/)
+      expect(zip.textContent).toBe('Zip')
+      await act(async () => { zip.click() })
+      await flush()
+      expect(zipUrls).toHaveLength(1)
+      expect(zipUrls[0]).toContain('/collections/')
+      expect(zipUrls[0]).toContain('/entries/e1/download-all-url')
+      expect(zip.getAttribute('aria-busy')).toBe('true')
+      expect(zip.disabled).toBe(true)
+      expect(zip.querySelector('.cd-spinner')).not.toBeNull()
+      expect(zip.textContent).toBe('Preparing zip…')
+      expect(host.querySelector('.cd-loading')?.textContent).toBe('Preparing zip…')
+      expect(nav.hrefs).toHaveLength(0)
+
+      await act(async () => { await vi.advanceTimersByTimeAsync(2000) })
+      await flush()
+
+      expect(zipUrls).toHaveLength(2)
+      expect(nav.hrefs).toEqual([ZIP_URL])
+      expect(zip.getAttribute('aria-busy')).toBe('false')
+      expect(zip.disabled).toBe(false)
+      expect(zip.textContent).toBe('Zip')
+    } finally { cleanup(); nav.restore(); vi.useRealTimers() }
+  })
+
+  it('EC-027-1: a one-file row offers Zip; a zero-file row does not', async () => {
+    stubZipApi([item(1, { fileCount: 1, sizeBytes: 0 }), item(2, { fileCount: 0, sizeBytes: 0 })], [() => new Response('{}', { status: 404 })])
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      const rows = host.querySelectorAll('tbody tr')
+      expect(rows[0].querySelector('.cd-zip')).not.toBeNull()
+      expect(rows[1].querySelector('.cd-zip')).toBeNull()
+    } finally { cleanup() }
+  })
+
+  it('Zip does not take part in status-action focus', async () => {
+    stubZipApi([item(1)], [() => new Response('{}', { status: 404 })])
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      expect(actionTexts(host)).toEqual(['Accept', 'Decline', 'Mark done'])
+      const zip = zipButtons(host)[0]
+      expect(zip.classList.contains('cd-action')).toBe(false)
+      expect(zip.classList.contains('au-ghost-btn')).toBe(true)
+    } finally { cleanup() }
+  })
+
+  it('every Zip button is disabled while one zip prepares', async () => {
+    stubZipApi([item(1), item(2)], [() => new Response(JSON.stringify({ pollAfterSec: 2 }), { status: 202 })])
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      expect(zipButtons(host).map((b) => b.disabled)).toEqual([false, false])
+      await act(async () => { zipButtons(host)[0].click() })
+      await flush()
+      expect(zipButtons(host).map((b) => b.disabled)).toEqual([true, true])
+      expect(zipButtons(host).map((b) => b.getAttribute('aria-busy'))).toEqual(['true', 'false'])
+    } finally { cleanup() }
+  })
+
+  it('422 shows the too-large alert and re-enables Zip', async () => {
+    stubZipApi([item(1)], [() => new Response(JSON.stringify({ code: 'TRANSFER_SIZE_EXCEEDED', title: 'x', status: 422 }), { status: 422 })])
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      await act(async () => { zipButtons(host)[0].click() })
+      await flush()
+      expect(host.querySelector('[role="alert"]')?.textContent).toBe('This submission is too large to download as one zip.')
+      expect(zipButtons(host)[0].disabled).toBe(false)
+    } finally { cleanup() }
+  })
+
+  it('a failure shows the zip alert and re-enables Zip', async () => {
+    stubZipApi([item(1)], [() => new Response(JSON.stringify({ code: 'INTERNAL', title: 'x', status: 500 }), { status: 500 })])
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      await act(async () => { zipButtons(host)[0].click() })
+      await flush()
+      expect(host.querySelector('[role="alert"]')?.textContent).toBe("Couldn't prepare the zip. Try again.")
+      expect(zipButtons(host)[0].disabled).toBe(false)
+    } finally { cleanup() }
+  })
+
+  it('a rejected blob-url rewrite shows the zip alert and re-enables every Zip button', async () => {
+    blobUrlFailure = new Error('crypto.subtle unavailable')
+    const nav = captureNavigation()
+    stubZipApi([item(1), item(2)], [() => new Response(JSON.stringify({ url: ZIP_URL }), { status: 200 })])
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      await act(async () => { zipButtons(host)[0].click() })
+      await flush()
+      expect(host.querySelector('[role="alert"]')?.textContent).toBe("Couldn't prepare the zip. Try again.")
+      expect(zipButtons(host).map((b) => b.disabled)).toEqual([false, false])
+      expect(nav.hrefs).toHaveLength(0)
+    } finally { cleanup(); nav.restore(); blobUrlFailure = null }
+  })
+
+  it('unmount aborts the poll: no fetch after unmount', async () => {
+    vi.useFakeTimers()
+    const { zipUrls } = stubZipApi([item(1)], [() => new Response(JSON.stringify({ pollAfterSec: 2 }), { status: 202 })])
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      await act(async () => { zipButtons(host)[0].click() })
+      await flush()
+      expect(zipUrls).toHaveLength(1)
+    } finally { cleanup() }
+    await act(async () => { await vi.advanceTimersByTimeAsync(10_000) })
+    vi.useRealTimers()
+    expect(zipUrls).toHaveLength(1)
   })
 })
