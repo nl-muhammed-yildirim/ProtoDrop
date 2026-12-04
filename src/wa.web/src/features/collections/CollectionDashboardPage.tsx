@@ -43,6 +43,7 @@ function navigate(path: string): void {
  * A 404 (not yours, unknown or gate off) shows the SPA not-found screen.
  * US-027-03 (FR-027-3): per-row ghost actions Accept / Decline / Mark done. Not optimistic: the row changes only on the server's 200;
  * any failure shows an alert and refetches the page. Mark done asks for confirmation first (it cannot be undone).
+ * US-029-01: a Done row dims its meta (not the chip or actions).
  */
 export default function CollectionDashboardPage({ collectionId }: { collectionId: string }): ReactElement {
   const [phase, setPhase] = useState<Phase>({ kind: 'loading' })
@@ -214,12 +215,12 @@ export default function CollectionDashboardPage({ collectionId }: { collectionId
                   const chip = entryStatusChip(row.status)
                   const name = row.senderName ?? i18n.t('collect.dashboard.anonymous')
                   return (
-                    <tr key={row.id} data-entry-id={row.id} aria-busy={pendingId === row.id}>
+                    <tr key={row.id} data-entry-id={row.id} aria-busy={pendingId === row.id} className={row.status === 'done' ? 'cd-row-done' : undefined}>
                       <td>{name}</td>
                       <td>{row.senderEmail ?? ''}</td>
                       <td>{row.fileCount}</td>
                       <td>{formatBytes(row.sizeBytes)}</td>
-                      <td><span className={`cd-chip cd-chip-${chip.tone}`}>{chip.text}</span></td>
+                      <td className="cd-status"><span className={`cd-chip cd-chip-${chip.tone}`}>{chip.text}</span></td>
                       <td>{formatDate(row.submittedAt, { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</td>
                       <td className="cd-actions">
                         {entryActions(row.status).map((action) => (

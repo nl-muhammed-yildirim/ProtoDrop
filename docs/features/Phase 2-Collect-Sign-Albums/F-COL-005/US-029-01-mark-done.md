@@ -1,6 +1,6 @@
 # US-029-01 — Mark a submission as done
 
-**Feature:** F-COL-005 — Completion & Contributor Notification | **Status:** pending
+**Feature:** F-COL-005 — Completion & Contributor Notification | **Status:** done (2026-12-04)
 
 ---
 
