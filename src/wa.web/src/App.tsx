@@ -16,7 +16,7 @@ import StagingList from './features/landing/StagingList'
 import { useFinalize } from './features/landing/finalizeState'
 import AuthPage from './features/auth/AuthPage'
 import MagicLinkRedeemPage from './features/auth/MagicLinkRedeemPage'
-import { matchAccountPath, matchMagicLinkRedeem } from './features/auth/authRoute'
+import { matchAccountPath, matchAccountRoot, matchMagicLinkRedeem } from './features/auth/authRoute'
 import ProfilePage from './features/profile/ProfilePage'
 import { matchProfilePath, PROFILE_PATH } from './features/profile/profileRoute'
 import PlanPage from './features/billing/PlanPage'
@@ -86,6 +86,16 @@ export default function App() {
   const resendTransferId = matchResendPath(pathname)
   // T-011-10 (FR-011-2): admin console — /admin/{screen}; role gating happens inside AdminShell via /auth/me.
   const adminScreen = matchAdminPath(pathname)
+  // T-060-04-01 (FR-060-4): a signed-in visitor on the account root is sent on to the profile.
+  const redirectAccountRoot = session !== null && matchAccountRoot(pathname)
+  // T-060-04-01 (AC-060-4.1, EC-060-4.2): signed-in /account → /account/profile in place (replaceState: no extra
+  // history entry, so Back never bounces). The render chain already shows ProfilePage for this case — nothing flashes.
+  useEffect(() => {
+    if (!redirectAccountRoot || !matchAccountRoot(window.location.pathname)) return
+    window.history.replaceState(window.history.state, '', PROFILE_PATH)
+    setPathname(window.location.pathname)
+    setSearch(window.location.search)
+  }, [redirectAccountRoot])
   const hasFiles = useUploadEngine((s) => s.files.length > 0)
   // T-001-10 handoff: once finalize mints the linkId, hide the DropZone so LinkScreen is the only surface (no upload area above it).
   const finalized = useFinalize((s) => s.finalized)
@@ -173,7 +183,8 @@ export default function App() {
           ) : magicLinkToken !== null ? (
             // CHORE-magic-link-redeem (FR-008-1, EC-008-3): emailed /auth?ml= link — redeems regardless of current session.
             <MagicLinkRedeemPage token={magicLinkToken} onSignedIn={handleRedeemed} />
-          ) : session && matchProfilePath(pathname) ? (
+          ) : session && (matchProfilePath(pathname) || matchAccountRoot(pathname)) ? (
+            // T-060-04-01: the account root renders the profile at once; the effect above syncs the URL.
             <ProfilePage profile={session} onSignedIn={setSession} onThemeChange={handleThemeChange} onDeleteAccount={handleDeleteAccount} />
           ) : session && matchPlanPath(pathname) ? (
             <PlanPage />
@@ -194,6 +205,7 @@ export default function App() {
           ) : matchAccountPath(pathname) ? (
             // Signed-out guest keeps the sign-in card; /account/profile with no session falls
             // through here too (it still matches ACCOUNT_PATH_RE — order above is what wins).
+            // A signed-in /account no longer reaches this branch (T-060-04-01).
             <AuthPage onSignedIn={handleSignedIn} />
           ) : collectLinkId !== null ? (
             // US-025-02 (AC-025-2): guest collection page — no session needed.

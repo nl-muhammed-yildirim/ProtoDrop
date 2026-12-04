@@ -5,7 +5,7 @@
  */
 
 import { useDocumentTitle } from './core/i18n/useDocumentTitle'
-import { matchAccountPath, matchMagicLinkRedeem } from './features/auth/authRoute'
+import { matchAccountPath, matchAccountRoot, matchMagicLinkRedeem } from './features/auth/authRoute'
 import { matchProfilePath } from './features/profile/profileRoute'
 import { matchPlanPath } from './features/billing/planRoute'
 import { matchFilesPath } from './features/files/filesRoute'
@@ -51,7 +51,7 @@ const ADMIN_TITLE_KEYS: Record<AdminScreen, RouteTitleKey> = {
 export function titleKeyForRoute(pathname: string, search: string, signedIn: boolean): RouteTitleKey {
   if (matchUnsubscribePath(pathname) !== null) return 'app.title.unsubscribe'
   if (matchMagicLinkRedeem(pathname, search) !== null) return 'app.title.signIn'
-  if (signedIn && matchProfilePath(pathname)) return 'app.title.profile'
+  if (signedIn && (matchProfilePath(pathname) || matchAccountRoot(pathname))) return 'app.title.profile'
   if (signedIn && matchPlanPath(pathname)) return 'app.title.plan'
   if (signedIn && matchFilesPath(pathname)) return 'app.title.files'
   if (signedIn && matchResendPath(pathname) !== null) return 'app.title.resend'
