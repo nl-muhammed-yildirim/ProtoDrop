@@ -398,3 +398,41 @@ describe('CollectionDashboardPage row actions (US-027-03)', () => {
     } finally { cleanup() }
   })
 })
+
+describe('CollectionDashboardPage Done rows (US-029-01)', () => {
+  it('US-029-01: Done on a declined row confirms, sends done and dims the row', async () => {
+    const { patches } = stubApi([() => page([item(1, { status: 'declined' })])], ok('done'))
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      await act(async () => { btn(host, /Mark done: submission from Sender 1/).click() })
+      const dialog = host.querySelector('[role="dialog"]') as HTMLElement
+      expect(dialog.textContent).toContain('Mark as done?')
+      expect(dialog.textContent).toContain('The contributor will be notified.')
+      expect(patches).toHaveLength(0)
+
+      const confirm = Array.from(dialog.querySelectorAll('button')).find((b) => b.textContent === 'Mark done') as HTMLButtonElement
+      await act(async () => { confirm.click() })
+      await flush()
+      expect(patches).toHaveLength(1)
+      expect(patches[0].body).toBe('{"status":"done"}')
+      expect(chip(host).textContent).toBe('Done')
+      expect(chip(host).className).toContain('cd-chip-green')
+      expect(host.querySelector('tbody tr')!.classList.contains('cd-row-done')).toBe(true)
+      expect(chip(host).closest('td')!.classList.contains('cd-status')).toBe(true)
+    } finally { cleanup() }
+  })
+
+  it('US-029-01: only done rows carry cd-row-done', async () => {
+    stubApi([() => page([item(1, { status: 'done' }), item(2, { status: 'declined' })])], ok('done'))
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      const e1 = host.querySelector('tr[data-entry-id="e1"]') as HTMLElement
+      const e2 = host.querySelector('tr[data-entry-id="e2"]') as HTMLElement
+      expect(e1.classList.contains('cd-row-done')).toBe(true)
+      expect(e2.classList.contains('cd-row-done')).toBe(false)
+      expect(e1.querySelector('.cd-action')).toBeNull()
+    } finally { cleanup() }
+  })
+})

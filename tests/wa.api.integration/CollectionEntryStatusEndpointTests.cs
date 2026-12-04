@@ -17,7 +17,7 @@ using wa.infrastructure.Persistence;
 namespace wa.api.integration;
 
 /// <summary>
-/// US-027-03 (FR-027-3, AC-027-4, EC-027-3, EC-029-2): PATCH /api/v1/collections/{id}/entries/{entryId} over a real host.
+/// US-027-03 (FR-027-3, AC-027-4, EC-027-3, EC-029-2), US-029-01 (AC-029-1): PATCH /api/v1/collections/{id}/entries/{entryId} over a real host.
 /// Fresh Azurite + SQL 2022 per fact; the host starts after the feature.collect gate row is set.
 /// </summary>
 public class CollectionEntryStatusEndpointTests : IAsyncLifetime
@@ -241,6 +241,34 @@ public class CollectionEntryStatusEndpointTests : IAsyncLifetime
         Assert.Equal(CollectionEntryStatus.Done, after.Status);
         Assert.Equal(doneRow.DoneAtUtc, after.DoneAtUtc);
         Assert.Single(Envelopes());
+    }
+
+    [Theory]
+    [InlineData(CollectionEntryStatus.Received, "received")]
+    [InlineData(CollectionEntryStatus.Accepted, "accepted")]
+    [InlineData(CollectionEntryStatus.Declined, "declined")]
+    public async Task WorkingEntry_MarkedDone_TerminalWithDoneAtUtc(byte from, string fromWire) // AC-029-1 server half, US-029-01 alt flows
+    {
+        await StartAsync(gateOn: true);
+        var cid = await SeedCollectionAsync(_proUserId, "abcd2345");
+        var eid = await SeedEntryAsync(cid, from);
+        var before = DateTime.UtcNow.AddSeconds(-1);
+
+        using var response = await SendAsync(Patch(_proUserId, EntryPath(cid, eid), Body("done")));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("done", (await JsonOf(response)).GetProperty("status").GetString());
+        var row = await ReadEntryAsync(eid);
+        Assert.Equal(CollectionEntryStatus.Done, row.Status);
+        Assert.NotNull(row.DoneAtUtc);
+        Assert.True(row.DoneAtUtc >= before);
+        var env = Assert.Single(Envelopes());
+        Assert.Equal(fromWire, PayloadString(env, "from"));
+        Assert.Equal("done", PayloadString(env, "to"));
+
+        using var again = await SendAsync(Patch(_proUserId, EntryPath(cid, eid), Body("accepted")));
+        Assert.Equal(HttpStatusCode.BadRequest, again.StatusCode);
+        Assert.Equal(CollectionEntryStatus.Done, (await ReadEntryAsync(eid)).Status);
     }
 
     [Fact]

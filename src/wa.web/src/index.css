@@ -2474,3 +2474,8 @@ html[data-theme='dark'] .tb-dropdown {
 .cd-action {
   padding: 12px 12px;
 }
+
+/* US-029-01: a Done row dims its meta; the chip text "Done" stays the signal (F-TRF-016) and row actions (zip, T-027-02) stay undimmed. */
+.cd-row-done > td:not(.cd-status):not(.cd-actions) {
+  opacity: 0.75;
+}
