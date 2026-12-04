@@ -62,6 +62,7 @@ public class WorkerServicesTests
         Assert.Null(sp.GetService<wa.infrastructure.Persistence.WaDbContext>());
         Assert.NotNull(sp.GetService<IDbContextFactory<wa.infrastructure.Persistence.WaDbContext>>());
         Assert.NotNull(sp.GetService<wa.application.UseCases.Transfers.IZipFileSource>());
+        Assert.NotNull(sp.GetService<wa.application.UseCases.Collections.ICollectionEntryZipSource>());
         Assert.NotNull(sp.GetService<wa.application.UseCases.Transfers.IExpiryStore>());
         Assert.NotNull(sp.GetService<wa.application.UseCases.Transfers.IExpiryDeletionStore>());
         Assert.NotNull(sp.GetService<wa.application.UseCases.Transfers.IBlobDeletionStore>());

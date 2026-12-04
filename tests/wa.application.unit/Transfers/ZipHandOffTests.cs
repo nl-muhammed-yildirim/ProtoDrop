@@ -34,6 +34,25 @@ public class ZipHandOffTests
     }
 
     [Fact]
+    public void BuildEntryTriggerUrl_AppendsApiPrefixAndNFormatIds()
+    {
+        var entryId = Guid.Parse("fedcba9876543210fedcba9876543210");
+
+        var url = ZipHandOff.BuildEntryTriggerUrl("http://h:8081", Id, entryId);
+        var trimmed = ZipHandOff.BuildEntryTriggerUrl("http://h:8081/", Id, entryId);
+
+        const string expected = "http://h:8081/api/zip/collections/0123456789abcdef0123456789abcdef/entries/fedcba9876543210fedcba9876543210";
+        Assert.Equal(expected, url);
+        Assert.Equal(expected, trimmed);
+    }
+
+    [Fact]
+    public void EntryRoute_IsTemplate()
+    {
+        Assert.Equal("zip/collections/{collectionId}/entries/{entryId}", ZipHandOff.EntryRoute);
+    }
+
+    [Fact]
     public void Route_IsZipTransferIdTemplate()
     {
         Assert.Equal("zip/{transferId}", ZipHandOff.Route);

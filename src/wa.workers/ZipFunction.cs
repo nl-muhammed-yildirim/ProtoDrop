@@ -1,4 +1,3 @@
-using System.IO.Compression;
 using System.Net;
 using System.Security.Cryptography;
 using Microsoft.Azure.Functions.Worker;
@@ -95,33 +94,10 @@ public partial class ZipFunction(
 
         // Generate the zip (streaming)
         var stopwatch = System.Diagnostics.Stopwatch.StartNew();
-        string? tempPath = null;
         try
         {
-            tempPath = Path.GetTempFileName();
-            using (var stream = new FileStream(tempPath, FileMode.Open, FileAccess.ReadWrite))
-            using (var zip = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
-            {
-                var usedNames = new HashSet<string>(StringComparer.Ordinal);
-
-                foreach (var file in files)
-                {
-                    var filePath = BlobPaths.TransferFile(id, file.FileId);
-                    using var fileStream = await _blobStore.DownloadAsync(filePath, default);
-
-                    var entryName = DeduplicateName(file.Name, usedNames);
-                    var entry = zip.CreateEntry(entryName);
-
-                    using var entryStream = entry.Open();
-                    await fileStream.CopyToAsync(entryStream, 4 * 1024 * 1024); // 4MB buffer
-                }
-            }
-
-            // Upload the temp file to blob
-            using (var uploadStream = new FileStream(tempPath, FileMode.Open))
-            {
-                await _blobStore.UploadAsync(zipPath, uploadStream, default);
-            }
+            var sources = files.Select(f => new ZipBlobSource(BlobPaths.TransferFile(id, f.FileId), f.Name)).ToList();
+            await ZipBlobWriter.WriteAsync(_blobStore, zipPath, sources, _logger, default);
 
             stopwatch.Stop();
             _telemetry.ZipGenerated(totalSize, stopwatch.ElapsedMilliseconds);
@@ -146,21 +122,6 @@ public partial class ZipFunction(
 
             return CreateProblemResponse(req, 500, ProblemCodes.Internal, "Failed to generate zip.");
         }
-        finally
-        {
-            // Delete the temp file
-            if (tempPath is not null && File.Exists(tempPath))
-            {
-                try
-                {
-                    File.Delete(tempPath);
-                }
-                catch (Exception ex)
-                {
-                    LogTempFileDeleteFailed(_logger, ex, tempPath);
-                }
-            }
-        }
     }
 
     /// <summary>FR-004-5: de-dup algorithm for zip entry names — deterministic, ordered by SortOrder.</summary>
@@ -182,7 +143,7 @@ public partial class ZipFunction(
         }
     }
 
-    private static bool VerifySignature(bool hasHeader, string? providedSign, string expectedSign)
+    internal static bool VerifySignature(bool hasHeader, string? providedSign, string expectedSign)
     {
         if (!hasHeader || providedSign is null || providedSign.Length == 0)
             return false;
@@ -193,7 +154,7 @@ public partial class ZipFunction(
         return CryptographicOperations.FixedTimeEquals(providedBytes, expectedBytes);
     }
 
-    private static HttpResponseData CreateProblemResponse(Microsoft.Azure.Functions.Worker.Http.HttpRequestData req, int status, string code, string details)
+    internal static HttpResponseData CreateProblemResponse(Microsoft.Azure.Functions.Worker.Http.HttpRequestData req, int status, string code, string details)
     {
         var payload = new
         {
@@ -226,7 +187,4 @@ public partial class ZipFunction(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to delete partial zip for transfer {TransferId}")]
     private static partial void LogPartialZipDeleteFailed(ILogger logger, Exception exception, Guid transferId);
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to delete temp file {TempPath}")]
-    private static partial void LogTempFileDeleteFailed(ILogger logger, Exception exception, string tempPath);
 }

@@ -59,6 +59,15 @@ public static class BlobPaths
         => $"collections/{collectionId:N}/entries/{entryId:N}/files/{fileId:N}";
 
     /// <summary>
+    /// TA-3.5 collections row (US-027-02): the per-entry zip produced by the zip function so the owner downloads one person's files together. Lifetime: with the entry (no lifecycle rule).
+    /// </summary>
+    /// <param name="collectionId">The collection that received the entry.</param>
+    /// <param name="entryId">The submitted entry whose files are zipped.</param>
+    /// <returns>The blob path <c>collections/{collectionId}/entries/{entryId}/all.zip</c> (GUIDs in compact "N" form).</returns>
+    public static string CollectionEntryZip(Guid collectionId, Guid entryId)
+        => $"collections/{collectionId:N}/entries/{entryId:N}/all.zip";
+
+    /// <summary>
     /// TA-3.5 transfer-zip row: the whole-transfer zip produced by the zip function (T-017). Lifetime: with the transfer (job).
     /// </summary>
     /// <param name="transferId">The transfer whose files are zipped.</param>

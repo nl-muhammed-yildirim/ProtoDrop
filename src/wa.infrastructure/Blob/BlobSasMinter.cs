@@ -124,6 +124,21 @@ public sealed class BlobSasMinter
             startsOn: null,
             respContentDisposition: ZipContentDisposition);
 
+    /// <summary>
+    /// US-027-02 (TA-3.6 collector entry zip row, <c>collections</c> container): the same values as the recipient zip — permissions <c>r</c>,
+    /// 30 min, no start bound, signed attachment all.zip (the filename stays generic so no PII reaches the signed query).
+    /// </summary>
+    /// <param name="collectionId">The collection that received the entry.</param>
+    /// <param name="entryId">The entry whose zip is read.</param>
+    /// <returns>An absolute read-only SAS URL for the entry zip, valid for <see cref="RecipientTtl"/>.</returns>
+    public Uri MintCollectionEntryZip(Guid collectionId, Guid entryId)
+        => Mint(
+            BlobPaths.CollectionEntryZip(collectionId, entryId),
+            permissions: "r",
+            expiresOn: _now().Add(RecipientTtl),
+            startsOn: null,
+            respContentDisposition: ZipContentDisposition);
+
     private const string ExportContentDisposition = "attachment;filename*=UTF-8''my-data.zip";
 
     /// <summary>US-047-01 (TA-3.6 export row): <c>exports</c> container, permissions <c>r</c>, 24 h, no start bound, attachment my-data.zip.</summary>
