@@ -93,7 +93,7 @@ describe('App document title (T-060-03-01)', () => {
     )
     const host = document.createElement('div')
     document.body.appendChild(host)
-  hosts.push(host)
+    hosts.push(host)
     const root = createRoot(host)
     roots.push(root)
     await act(async () => {
