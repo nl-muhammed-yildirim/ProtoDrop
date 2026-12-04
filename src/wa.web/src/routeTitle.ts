@@ -1,0 +1,76 @@
+/**
+ * T-060-03-01 (FR-060-3): route -> i18n title key. Mirrors App.tsx's page chain ORDER and session conditions so the
+ * tab title names the page that is actually rendered — change both together (routeTitle.test.ts and App.title.test.tsx
+ * are the tripwire). No user data can reach a title: keys are a closed union and resolve without interpolation (AC-060-3.3).
+ */
+
+import { useDocumentTitle } from './core/i18n/useDocumentTitle'
+import { matchAccountPath, matchMagicLinkRedeem } from './features/auth/authRoute'
+import { matchProfilePath } from './features/profile/profileRoute'
+import { matchPlanPath } from './features/billing/planRoute'
+import { matchFilesPath } from './features/files/filesRoute'
+import { matchCollectPath, matchCollectionDashboardPath, matchNewCollectionPath } from './features/collections/collectionsRoute'
+import { matchResendPath } from './features/sender/resendRoute'
+import { matchAdminPath, type AdminScreen } from './features/admin/adminRoute'
+import { matchLinkPath } from './features/recipient/recipientRoute'
+import { matchUnsubscribePath } from './features/unsubscribe/unsubscribeRoute'
+
+export const ROUTE_TITLE_KEYS = [
+  'app.title.home',
+  'app.title.signIn',
+  'app.title.profile',
+  'app.title.plan',
+  'app.title.files',
+  'app.title.resend',
+  'app.title.adminOverview',
+  'app.title.adminTransfers',
+  'app.title.adminUsers',
+  'app.title.adminFlags',
+  'app.title.adminSuppressions',
+  'app.title.adminErasures',
+  'app.title.newCollection',
+  'app.title.collection',
+  'app.title.collect',
+  'app.title.recipient',
+  'app.title.unsubscribe',
+  'app.title.notFound',
+  'app.title.error',
+] as const
+
+export type RouteTitleKey = (typeof ROUTE_TITLE_KEYS)[number]
+
+const ADMIN_TITLE_KEYS: Record<AdminScreen, RouteTitleKey> = {
+  overview: 'app.title.adminOverview',
+  transfers: 'app.title.adminTransfers',
+  users: 'app.title.adminUsers',
+  flags: 'app.title.adminFlags',
+  suppressions: 'app.title.adminSuppressions',
+  erasures: 'app.title.adminErasures',
+}
+
+export function titleKeyForRoute(pathname: string, search: string, signedIn: boolean): RouteTitleKey {
+  if (matchUnsubscribePath(pathname) !== null) return 'app.title.unsubscribe'
+  if (matchMagicLinkRedeem(pathname, search) !== null) return 'app.title.signIn'
+  if (signedIn && matchProfilePath(pathname)) return 'app.title.profile'
+  if (signedIn && matchPlanPath(pathname)) return 'app.title.plan'
+  if (signedIn && matchFilesPath(pathname)) return 'app.title.files'
+  if (signedIn && matchResendPath(pathname) !== null) return 'app.title.resend'
+  const adminScreen = matchAdminPath(pathname)
+  if (signedIn && adminScreen !== null) return ADMIN_TITLE_KEYS[adminScreen]
+  if (matchNewCollectionPath(pathname)) return signedIn ? 'app.title.newCollection' : 'app.title.signIn'
+  if (matchCollectionDashboardPath(pathname) !== null) return signedIn ? 'app.title.collection' : 'app.title.signIn'
+  if (matchAccountPath(pathname)) return 'app.title.signIn'
+  if (matchCollectPath(pathname) !== null) return 'app.title.collect'
+  if (matchLinkPath(pathname) !== null) return 'app.title.recipient'
+  if (pathname === '/') return 'app.title.home'
+  return 'app.title.notFound'
+}
+
+export function useRouteTitle(pathname: string, search: string, signedIn: boolean): void {
+  useDocumentTitle(titleKeyForRoute(pathname, search, signedIn))
+}
+
+export function RouteTitle(props: { pathname: string; search: string; signedIn: boolean }): null {
+  useRouteTitle(props.pathname, props.search, props.signedIn)
+  return null
+}
