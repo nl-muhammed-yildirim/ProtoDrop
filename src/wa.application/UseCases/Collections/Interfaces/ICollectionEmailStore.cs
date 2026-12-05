@@ -1,6 +1,6 @@
 namespace wa.application.UseCases.Collections;
 
-/// <summary>F-COL-005: reads the contributor-email context of an entry and keeps the durable "already emailed" marker per (entry, status).</summary>
+/// <summary>F-COL-005: reads the contributor-email context of an entry and keeps the durable "already emailed" marker per transition (key policy: <see cref="CollectionStatusEmails.NotifiedJobKey"/>).</summary>
 public interface ICollectionEmailStore
 {
     /// <summary>Loads the entry with its collection and owner.</summary>
@@ -10,17 +10,15 @@ public interface ICollectionEmailStore
     /// <returns>The context; null when the entry is not in that collection or the owner row is missing.</returns>
     Task<CollectionEntryEmailContext?> GetAsync(Guid collectionId, Guid entryId, CancellationToken ct);
 
-    /// <summary>Checks whether the (entry, status) email was already sent.</summary>
-    /// <param name="entryId">The entry.</param>
-    /// <param name="status">The <see cref="wa.domain.CollectionEntryStatus"/> byte.</param>
+    /// <summary>Checks whether the email behind the marker key was already sent.</summary>
+    /// <param name="markerKey">The key from <see cref="CollectionStatusEmails.NotifiedJobKey"/>.</param>
     /// <param name="ct">Token that cancels the operation.</param>
     /// <returns>True when the marker exists.</returns>
-    Task<bool> WasNotifiedAsync(Guid entryId, byte status, CancellationToken ct);
+    Task<bool> WasNotifiedAsync(string markerKey, CancellationToken ct);
 
-    /// <summary>Records that the (entry, status) email was sent. Idempotent: a second mark is a no-op.</summary>
-    /// <param name="entryId">The entry.</param>
-    /// <param name="status">The <see cref="wa.domain.CollectionEntryStatus"/> byte.</param>
+    /// <summary>Records that the email behind the marker key was sent. Idempotent: a second mark is a no-op.</summary>
+    /// <param name="markerKey">The key from <see cref="CollectionStatusEmails.NotifiedJobKey"/>.</param>
     /// <param name="nowUtc">UTC instant stored as the lock and finish time of the marker.</param>
     /// <param name="ct">Token that cancels the operation.</param>
-    Task MarkNotifiedAsync(Guid entryId, byte status, DateTime nowUtc, CancellationToken ct);
+    Task MarkNotifiedAsync(string markerKey, DateTime nowUtc, CancellationToken ct);
 }

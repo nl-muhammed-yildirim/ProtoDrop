@@ -12,7 +12,7 @@ namespace wa.application.unit.Collections;
 
 /// <summary>
 /// US-029-02 (FR-029-2/5/6, AC-029-1/3/4/5, EC-029-2): SendCollectionStatusEmailHandler — the contributor "submission complete" email,
-/// durable per-(entry, status) dedup, collector-scoped suppression, unsubscribe link and the retry / final-failure path.
+/// durable per-transition dedup (US-029-03: declined / accepted too), collector-scoped suppression, unsubscribe link and the retry / final-failure path.
 /// </summary>
 public sealed partial class SendCollectionStatusEmailHandlerTests : IDisposable
 {
@@ -25,12 +25,23 @@ public sealed partial class SendCollectionStatusEmailHandlerTests : IDisposable
 
     public SendCollectionStatusEmailHandlerTests()
     {
-        var dir = Path.Combine(_root, "collection-done");
-        Directory.CreateDirectory(dir);
-        File.WriteAllText(Path.Combine(dir, "en.html"),
-            "<p>{{CollectionTitle}}</p><a href=\"{{CtaUrl}}\">Open {{CollectionTitle}}</a>{{#Unsubscribe}}<a href=\"{{UnsubscribeUrl}}\">Unsubscribe</a>{{/Unsubscribe}}");
-        File.WriteAllText(Path.Combine(dir, "en.txt"),
+        Write("collection-done",
+            "<p>{{CollectionTitle}}</p><a href=\"{{CtaUrl}}\">Open {{CollectionTitle}}</a>{{#Unsubscribe}}<a href=\"{{UnsubscribeUrl}}\">Unsubscribe</a>{{/Unsubscribe}}",
             "{{CollectionTitle}} {{CtaUrl}}{{#Unsubscribe}} Unsubscribe: {{UnsubscribeUrl}}{{/Unsubscribe}}");
+        Write("collection-declined",
+            "<p>{{CollectionTitle}}</p><a href=\"{{CtaUrl}}\">Resubmit</a>{{#Unsubscribe}}<a href=\"{{UnsubscribeUrl}}\">Unsubscribe</a>{{/Unsubscribe}}",
+            "{{CollectionTitle}} Resubmit: {{CtaUrl}}{{#Unsubscribe}} Unsubscribe: {{UnsubscribeUrl}}{{/Unsubscribe}}");
+        Write("collection-accepted",
+            "<p>{{CollectionTitle}}</p>{{#Unsubscribe}}<a href=\"{{UnsubscribeUrl}}\">Unsubscribe</a>{{/Unsubscribe}}",
+            "{{CollectionTitle}}{{#Unsubscribe}} Unsubscribe: {{UnsubscribeUrl}}{{/Unsubscribe}}");
+    }
+
+    private void Write(string folder, string html, string txt)
+    {
+        var dir = Path.Combine(_root, folder);
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "en.html"), html);
+        File.WriteAllText(Path.Combine(dir, "en.txt"), txt);
     }
 
     public void Dispose()
@@ -97,7 +108,7 @@ public sealed partial class SendCollectionStatusEmailHandlerTests : IDisposable
         Assert.Contains("Open Client onboarding", sent.HtmlBody);
         Assert.DoesNotContain('!', sent.Subject);
         Assert.DoesNotContain('!', sent.TextBody);
-        Assert.Contains((_entryId, CollectionEntryStatus.Done), rig.Store.Marked);
+        Assert.Contains(CollectionStatusEmails.NotifiedJobKey(_entryId, CollectionEntryStatus.Done, Guid.Empty), rig.Store.Marked);
 
         var env = Assert.Single(rig.Events.Published);
         Assert.Equal(EventType.EmailSent, env.Type);
@@ -162,17 +173,94 @@ public sealed partial class SendCollectionStatusEmailHandlerTests : IDisposable
         Assert.Equal(Owner, rig.Suppressions.LastSenderEmail);
     }
 
-    [Theory]
-    [InlineData("accepted")]
-    [InlineData("declined")]
-    public async Task AcceptedOrDeclined_NoEmailYet(string to)
+    [Fact]
+    public async Task Declined_SendsResubmitEmail()
     {
-        var rig = new Rig { Store = { Context = Context() } };
+        var rig = new Rig { Store = { Context = Context(status: CollectionEntryStatus.Declined) } };
+        var envelope = Envelope("declined");
 
-        await rig.Handler(_root).HandleAsync(Envelope(to), 1, 5, default);
+        await rig.Handler(_root).HandleAsync(envelope, 1, 5, default);
+
+        var sent = Assert.Single(rig.Sender.Sent);
+        Assert.Equal("Your submission to Client onboarding was declined — you can resubmit.", sent.Subject);
+        Assert.Contains("https://protodrop.com/collect/abcd2345?resubmit", sent.HtmlBody);
+        Assert.Contains("https://protodrop.com/collect/abcd2345?resubmit", sent.TextBody);
+        Assert.Contains(">Resubmit<", sent.HtmlBody);
+        Assert.DoesNotContain('!', sent.Subject);
+        Assert.DoesNotContain('!', sent.TextBody);
+        Assert.Contains(CollectionStatusEmails.NotifiedJobKey(_entryId, CollectionEntryStatus.Declined, envelope.EventId), rig.Store.Marked);
+        var env = Assert.Single(rig.Events.Published);
+        Assert.Equal("collection_declined", Payload(env).GetProperty("kind").GetString());
+    }
+
+    [Fact]
+    public async Task Accepted_SendsInformationalEmail_WithoutCta()
+    {
+        var rig = new Rig { Store = { Context = Context(status: CollectionEntryStatus.Accepted) } };
+
+        await rig.Handler(_root).HandleAsync(Envelope("accepted"), 1, 5, default);
+
+        var sent = Assert.Single(rig.Sender.Sent);
+        Assert.Equal("Your submission to Client onboarding was accepted.", sent.Subject);
+        Assert.DoesNotContain("/collect/", sent.HtmlBody);
+        var env = Assert.Single(rig.Events.Published);
+        Assert.Equal("collection_accepted", Payload(env).GetProperty("kind").GetString());
+    }
+
+    [Fact]
+    public async Task Declined_ReplaySameEnvelope_NewHandler_SendsOnce()
+    {
+        var rig = new Rig { Store = { Context = Context(status: CollectionEntryStatus.Declined) } };
+        var envelope = Envelope("declined");
+
+        await rig.Handler(_root).HandleAsync(envelope, 1, 5, default);
+        await rig.Handler(_root).HandleAsync(envelope, 1, 5, default);
+
+        Assert.Single(rig.Sender.Sent);
+    }
+
+    [Fact]
+    public async Task DeclineAcceptDecline_EachTransitionInto_EmailsOnce()
+    {
+        var rig = new Rig { Store = { Context = Context(status: CollectionEntryStatus.Declined) } };
+        var handler = rig.Handler(_root);
+        var env1 = Envelope("declined");
+        var env2 = Envelope("accepted");
+        var env3 = Envelope("declined");
+
+        await handler.HandleAsync(env1, 1, 5, default);
+        Assert.Single(rig.Sender.Sent);
+
+        rig.Store.Context = Context(status: CollectionEntryStatus.Accepted);
+        await handler.HandleAsync(env2, 1, 5, default);
+        Assert.Equal(2, rig.Sender.Sent.Count);
+
+        rig.Store.Context = Context(status: CollectionEntryStatus.Declined);
+        await handler.HandleAsync(env3, 1, 5, default);
+        Assert.Equal(3, rig.Sender.Sent.Count);
+
+        await handler.HandleAsync(env3, 1, 5, default);
+        await handler.HandleAsync(env1, 1, 5, default);
+        Assert.Equal(3, rig.Sender.Sent.Count);
+
+        Assert.Equal(
+            [
+                "Your submission to Client onboarding was declined — you can resubmit.",
+                "Your submission to Client onboarding was accepted.",
+                "Your submission to Client onboarding was declined — you can resubmit."
+            ],
+            rig.Sender.Sent.Select(m => m.Subject));
+    }
+
+    [Fact]
+    public async Task DeclinedEvent_AfterEntryAccepted_Skipped()
+    {
+        var rig = new Rig { Store = { Context = Context(status: CollectionEntryStatus.Accepted) } };
+
+        await rig.Handler(_root).HandleAsync(Envelope("declined"), 1, 5, default);
 
         Assert.Empty(rig.Sender.Sent);
-        Assert.Equal(0, rig.Store.GetCalls);
+        Assert.Empty(rig.Store.Marked);
     }
 
     [Fact]
@@ -293,7 +381,7 @@ public sealed partial class SendCollectionStatusEmailHandlerTests : IDisposable
     private sealed class StubCollectionEmailStore : ICollectionEmailStore
     {
         public CollectionEntryEmailContext? Context { get; set; }
-        public HashSet<(Guid EntryId, byte Status)> Marked { get; } = [];
+        public HashSet<string> Marked { get; } = [];
         public int GetCalls { get; private set; }
 
         public Task<CollectionEntryEmailContext?> GetAsync(Guid collectionId, Guid entryId, CancellationToken ct)
@@ -302,12 +390,12 @@ public sealed partial class SendCollectionStatusEmailHandlerTests : IDisposable
             return Task.FromResult(Context);
         }
 
-        public Task<bool> WasNotifiedAsync(Guid entryId, byte status, CancellationToken ct) =>
-            Task.FromResult(Marked.Contains((entryId, status)));
+        public Task<bool> WasNotifiedAsync(string markerKey, CancellationToken ct) =>
+            Task.FromResult(Marked.Contains(markerKey));
 
-        public Task MarkNotifiedAsync(Guid entryId, byte status, DateTime nowUtc, CancellationToken ct)
+        public Task MarkNotifiedAsync(string markerKey, DateTime nowUtc, CancellationToken ct)
         {
-            Marked.Add((entryId, status));
+            Marked.Add(markerKey);
             return Task.CompletedTask;
         }
     }

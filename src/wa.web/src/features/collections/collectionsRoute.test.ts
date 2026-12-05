@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 
 import { describe, expect, it } from 'vitest'
 
-import { collectionDashboardPath, matchCollectionDashboardPath, matchCollectPath, matchNewCollectionPath, NEW_COLLECTION_PATH } from './collectionsRoute'
+import { collectionDashboardPath, isResubmit, matchCollectionDashboardPath, matchCollectPath, matchNewCollectionPath, NEW_COLLECTION_PATH } from './collectionsRoute'
 
 const LINK_ID_CS = fileURLToPath(new URL('../../../../wa.domain/ValueObjects/LinkId.cs', import.meta.url))
 
@@ -58,5 +58,15 @@ describe('matchCollectionDashboardPath (US-027-01)', () => {
 
   it('leaves /collections/new matching the create screen', () => {
     expect(matchNewCollectionPath('/collections/new')).toBe(true)
+  })
+})
+
+describe('isResubmit (US-029-03)', () => {
+  it.each(['?resubmit', '?resubmit=', '?a=1&resubmit'])('true for %s', (q) => {
+    expect(isResubmit(q)).toBe(true)
+  })
+
+  it.each(['', '?resub', '?x=resubmit'])('false for "%s"', (q) => {
+    expect(isResubmit(q)).toBe(false)
   })
 })

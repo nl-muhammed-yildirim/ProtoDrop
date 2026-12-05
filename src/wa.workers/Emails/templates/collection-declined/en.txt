@@ -1,0 +1,13 @@
+Hi,
+
+Your submission to {{CollectionTitle}} was declined — you can resubmit.
+
+If you resubmit, it arrives as a new submission. Your earlier one stays as it is.
+
+Resubmit:
+{{CtaUrl}}
+{{#Unsubscribe}}
+
+Unsubscribe:
+{{UnsubscribeUrl}}
+{{/Unsubscribe}}
