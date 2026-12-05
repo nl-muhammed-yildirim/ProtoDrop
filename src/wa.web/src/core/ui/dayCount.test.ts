@@ -114,6 +114,55 @@ describe('countDays', () => {
     })
   })
 
+  describe('EC-061-4.4: DST starting at local midnight', () => {
+    const dayOf = (i: Date, tz: string) => new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(i)
+    const cases: [string, string][] = [
+      ['America/Santiago', '2026-09-05T16:00:00Z'],
+      ['America/Santiago', '2026-09-06T03:30:00Z'],
+      ['America/Havana', '2026-03-08T04:30:00Z'],
+      ['America/Havana', '2026-03-07T20:00:00Z'],
+    ]
+    it.each(cases)('%s now=%s: nextChange is after now and on a later local day', (tz, nowIso) => {
+      const now = d(nowIso)
+      const end = d('2027-01-01T12:00:00Z')
+      const r = countDays(d('2026-01-01T12:00:00Z'), end, now, tz)
+      expect(r.nextChange).not.toBeNull()
+      const next = r.nextChange as Date
+      expect(next.getTime()).toBeGreaterThan(now.getTime())
+      expect(dayOf(next, tz) > dayOf(now, tz)).toBe(true)
+    })
+
+    it('falls on the expiry when it comes first', () => {
+      const now = d('2026-09-06T03:30:00Z')
+      const end = d('2026-09-06T03:45:00Z')
+      const r = countDays(d('2026-09-01T12:00:00Z'), end, now, 'America/Santiago')
+      expect(r.nextChange?.getTime()).toBe(end.getTime())
+    })
+  })
+
+  it('D6: invalid start yields one cell', () => {
+    const r = countDays(new Date('x'), d('2026-12-06T10:00:00Z'), d('2026-12-01T10:00:00Z'), TZ)
+    expect(r.cells).toHaveLength(1)
+    expect(r.expired).toBe(false)
+  })
+
+  it('D6: invalid now is treated as expired', () => {
+    const r = countDays(d('2026-11-29T10:00:00Z'), d('2026-12-06T10:00:00Z'), new Date(NaN), TZ)
+    expect(r.expired).toBe(true)
+    expect(r.nextChange).toBeNull()
+    expect(r.cells.every((c) => c === 'past')).toBe(true)
+  })
+
+  it('default zone (no timeZone) keeps zone-independent invariants', () => {
+    const start = d('2026-11-20T12:00:00Z')
+    const end = d('2026-12-20T12:00:00Z')
+    const live = countDays(start, end, d('2026-12-01T09:00:00Z'))
+    expect(live.cells).toHaveLength(MAX_DAY_CELLS)
+    expect(live.expired).toBe(false)
+    expect(live.nextChange?.getTime() ?? 0).toBeGreaterThan(d('2026-12-01T09:00:00Z').getTime())
+    expect(countDays(start, end, d('2027-02-01T00:00:00Z')).expired).toBe(true)
+  })
+
   it('D6: invalid input never throws', () => {
     const start = d('2026-12-01T10:00:00Z')
     expect(countDays(start, d('2026-11-30T10:00:00Z'), d('2026-11-29T10:00:00Z'), TZ).cells).toHaveLength(1)

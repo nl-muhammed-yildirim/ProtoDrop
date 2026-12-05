@@ -72,6 +72,11 @@ function nextMidnight(now: Date, timeZone: string | undefined): Date {
   const candidate = now.getTime() - wallMsSinceMidnight(now, timeZone) + MS_PER_DAY
   const w = wallMsSinceMidnight(new Date(candidate), timeZone)
   const corrected = w < 12 * MS_PER_HOUR ? candidate - w : candidate + (MS_PER_DAY - w)
+  // Zones whose DST starts at local midnight have no 00:00; the correction then lands on 23:00 of the previous day.
+  // Keep the candidate (the first instant of the next local day) unless the correction is later than now and on a later day.
+  if (corrected <= now.getTime() || dayNumber(new Date(corrected), timeZone) <= dayNumber(now, timeZone)) {
+    return new Date(candidate)
+  }
   return new Date(corrected)
 }
 
