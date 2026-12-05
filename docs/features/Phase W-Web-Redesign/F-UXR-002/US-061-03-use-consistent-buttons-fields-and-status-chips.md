@@ -1,6 +1,6 @@
 # US-061-03 — Use consistent buttons, fields and status chips
 
-**Feature:** F-UXR-002 — Visual Foundation | **Status:** pending
+**Feature:** F-UXR-002 — Visual Foundation | **Status:** done (2026-12-05)
 
 ---
 
