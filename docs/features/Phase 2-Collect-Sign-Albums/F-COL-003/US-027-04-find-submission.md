@@ -1,6 +1,6 @@
 # US-027-04 — Find a specific person's submission
 
-**Feature:** F-COL-003 — Submissions Dashboard | **Status:** pending
+**Feature:** F-COL-003 — Submissions Dashboard | **Status:** done (2026-12-05)
 
 ---
 

@@ -1,6 +1,6 @@
 # PROGRESS.md — Session State (read at every session start)
 
-**Last updated:** 2026-12-05 (T-029-02, #456, done — contributor notified on Done; see §2) | previous: 2026-12-04 (T-060-04-01, #748, done — redirect /account for signed-in users; see §2)
+**Last updated:** 2026-12-05 (US-027-04, #444, done — find a specific person's submission; see §2) | previous: 2026-12-05 (T-029-02, #456, done — contributor notified on Done; see §2)
 
 ## 1. Current task
 
@@ -75,6 +75,7 @@ Resolved via the approved production fix: `AsNoTracking` on `PlansStore.GetAsync
 
 | Task | Done | Notes |
 |---|---|---|
+| US-027-04 (F-COL-003; board T-027-04) — done 2026-12-05 | Find a specific person's submission: `q` (name/email escaped LIKE, F-XCT-002 SearchTerm, ranked exact email > name > email partial > newest, term-bound search cursor) + `status` filter on endpoint 30 (no new route), live filter bar on the dashboard (300 ms debounce, no-match text, 8 locales); plan 294d302, feat 7f2bdb3, fix 401a251 + 09c99fc (reviewer minors: stale rows after a failed filter fetch, no-match text beside the load error); re-review clean PASS. Open PO question: partial-email matches rank below name matches (spec names only exact email > name > recency) |
 | T-029-02 (F-COL-005, T-046 part) — done 2026-12-05 | Contributor "complete" email on Done via f-email (`SendCollectionStatusEmailHandler`, template collection-done, JobRun replay dedup, suppression, unsubscribe); plan f84e18a, feat de89b57, fix e00b69d; reviewer PASS (1 minor fixed) |
 | US-027-02 (F-COL-003, T-044 part; board T-027-02) — done 2026-12-04 | Per-entry zip: GET /collections/{id}/entries/{entryId}/download-all-url (33, owner-only, feature.collect, 202 poll → 200 SAS, 422 over owner-plan MAX_ZIP_SIZE), f-zip entry trigger `ZipEntry` with shared ZipBlobWriter (transfer zip unchanged), Zip row action with spinner/poll; plan 84ff5f8, feat fe99904, fix 1d1ee3a; reviewer PASS (3 minors: 1 accepted deviation InMemoryBlobStore.cs, 2 fixed), re-review clean PASS. Open spec questions: zip.generated as telemetry only (no TA-5.3 envelope, same as transfers); x-zip-sign is a static shared secret (no route binding) per TA-6.6 |
 | T-029-01 (F-COL-005, T-046 part) — done 2026-12-04 | Mark a submission as done: Done-row meta dimming (colour mix, chip + actions undimmed), received/accepted/declined→done integration coverage with DoneAtUtc; plan e3092b0, feat c4d9077, fix 2c59dbe; reviewer PASS (1 minor fixed) |
