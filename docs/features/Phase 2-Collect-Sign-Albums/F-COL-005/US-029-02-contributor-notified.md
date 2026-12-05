@@ -1,6 +1,6 @@
 # US-029-02 — Let the contributor know when their submission is finished
 
-**Feature:** F-COL-005 — Completion & Contributor Notification | **Status:** pending
+**Feature:** F-COL-005 — Completion & Contributor Notification | **Status:** done (2026-12-05)
 
 ---
 

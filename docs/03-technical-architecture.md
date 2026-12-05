@@ -651,7 +651,7 @@ Producers: `wa-api` via the `IEventPublisher` adapter (in tests: in-memory fake)
 | `transfer.created` | transferId | `{ transferId, linkId, totalBytes, fileCount, emails:[], senderEmail?, scheduledSendAt? }` | `SendTransferCommand` |
 | `transfer.expired` | transferId | `{ transferId }` | f-expire |
 | `transfer.deleted` | transferId | `{ transferId, reason: "expiry-grace"\|"user"\|"admin"\|"download-limit" }` | f-delete / API |
-| `email.sent` / `email.failed` | address | `{ transferId, to, attempt, reason? }` | f-email |
+| `email.sent` / `email.failed` | address | `{ transferId, to, attempt, reason? }`; collection status emails (T-029-02): `{ collectionId, entryId, to, attempt, kind, reason? }`, partition entryId | f-email |
 | `download.completed` | transferId | `{ transferId, fileId?, ipHash, country, uaHash }` | API (at SAS mint) |
 | `zip.generated` | transferId | `{ transferId, sizeBytes, durationMs }` | f-zip |
 | `user.created` / `account.deleted` | userId | `{ userId }` | API |
@@ -659,7 +659,7 @@ Producers: `wa-api` via the `IEventPublisher` adapter (in tests: in-memory fake)
 | `billing.email_requested` | userId | `{ userId, email, subscriptionId, kind, step }` | f-expire billing sub-steps (F-BIL-002 US-019-04/05; D-3 option A, approved 2026-11-18) |
 | `collection.created` | collectionId | `{ collectionId, linkId, ownerId }` | `CreateCollectionCommand` (F-COL-001 US-025-01; 14th member) |
 | `collection.entry.created` | entryId | `{ collectionId, entryId, senderEmail?, sizeBytes, fileCount }` — `senderEmail` is null when the contributor gave none → no contributor confirmation email (EC-026-1, US-026-02; template T-046) | `FinalizeSubmissionCommand` (F-COL-002 US-026-01; 15th member) |
-| `collection.entry.status_changed` | entryId | `{ collectionId, entryId, from, to }` — `from`/`to` are status wire names (received/accepted/declined/done), never an address; contributor emails (accepted/declined/done) fan out in T-046, which must read the address from the entry | `SetEntryStatusCommand` (F-COL-003 US-027-03; 16th member) |
+| `collection.entry.status_changed` | entryId | `{ collectionId, entryId, from, to }` — `from`/`to` are status wire names (received/accepted/declined/done), never an address; contributor emails (accepted/declined/done) fan out in T-046, which must read the address from the entry — done email shipped (T-029-02, `SendCollectionStatusEmailHandler`, template `collection-done`) | `SetEntryStatusCommand` (F-COL-003 US-027-03; 16th member) |
 | `admin.action` | actor | `{ actor, action, entityType, entityId, details }` | admin endpoints |
 
 ---
@@ -724,6 +724,7 @@ Single-row claim in `JobRun`: `INSERT (JobKey, RunAtUtc=trunc(now,15m), LockUnti
 5. Failure → retry with backoff per SB MaxDeliveryCount; last attempt emits `email.failed` (alert).
 6. Unsubscribe: link `/unsubscribe/{token}` (token = HMAC(suppressionId)) → insert `EmailSuppression`, redirect to `/` with success toast.
 7. Owner email setting (F-XCT-003, FR-046-3/4): only owner-notification emails consult `AppUser.EmailNotificationsEnabled`, through `OwnerNotificationGate.MaySendAsync` at send time. Recipient (transfer created), auth (magic link / forgot password) and billing (billing email requested, every kind) handlers never take the gate — pinned by `tests/wa.workers.unit/Email/EmailAudienceClassificationTests.cs`. No owner-notification email exists yet; a new one must call the gate before sending. The column is read per message (no cache), so a toggle misses at most the one message already being processed — the one-in-flight-message window (EC-046-1).
+8. Collection status emails (F-COL-005, T-029-02): `collection.entry.status_changed` → `SendCollectionStatusEmailHandler` (recipient audience). Status → template map `CollectionStatusEmails` (Done → `collection-done` today; declined/accepted add one line + one folder). Skips silently when the entry has no contributor email, the entry moved on, or the address is suppressed for (contributor, collector email). Dedup per (entry, status) via a durable `JobRun` marker `collection-notify:{entryId}:{status}` written after a successful send (not the in-memory EventDeduplicator, so an SB redelivery still retries). Unsubscribe link uses the transfer-email token scheme; Reply-To empty; English only (no contributor language stored).
 
 ### TA-6.8 Blob staging cleanup
 
