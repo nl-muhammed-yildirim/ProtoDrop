@@ -1,6 +1,6 @@
 # US-029-03 — Tell a contributor their submission was declined
 
-**Feature:** F-COL-005 — Completion & Contributor Notification | **Status:** pending
+**Feature:** F-COL-005 — Completion & Contributor Notification | **Status:** done (2026-12-05)
 
 ---
 
