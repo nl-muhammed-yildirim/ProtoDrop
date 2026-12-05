@@ -59,3 +59,11 @@ describe('T-017-01 mobile upload surface CSS contract', () => {
     expect(name).toContain('text-overflow: ellipsis')
   })
 })
+
+describe('T-062-01-01 landing drop zone CSS contract', () => {
+  it('.dz.dz-landing fills the first screen (EC-062-1.3)', () => {
+    const at = css.indexOf('.dz.dz-landing {')
+    expect(at).toBeGreaterThanOrEqual(0)
+    expect(css.slice(at, css.indexOf('}', at))).toContain('min-height: 100%')
+  })
+})

@@ -1,9 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 
 import { useUploadEngine } from '../../core/upload/UploadEngine'
 import i18n from '../../core/i18n/init'
 import { toastRole } from '../../core/ui/toastRole'
+import { DayStrip } from '../../core/ui/DayStrip'
+import { formatBytes } from '../../core/upload/formatBytes'
+import type { PlanLimits } from '../../core/upload/planLimits'
 import { readFolderDrop, useFolderDrop } from './folderDrop'
 
 interface Entry { name: string; size: number; file?: File }
@@ -42,11 +45,21 @@ function isFileDrag(e: DragEvent): boolean {
   return e.dataTransfer?.types?.includes('Files') ?? false
 }
 
-export function DropZone({ toast, titleAs: Title = 'h1' }: { toast?: string | null; titleAs?: 'h1' | 'h2' }) {   // US-026-01: the collection page owns the page's single h1, so it renders the title as an h2   // T-008-09: app-level post-delete toast (App state survives the unmount)
+/** Milliseconds per day: the same arithmetic as the server's ExpiresAtUtc = now.AddDays(RetentionDays). */
+const DAY_MS = 86_400_000
+
+/**
+ * The landing drop surface. With `limits` (US-062-01) it renders the redesigned first screen: the size limit line, Choose files
+ * and a day strip with the calculated close date; without it, the compact markup the collection page uses.
+ */
+export function DropZone({ toast, titleAs: Title = 'h1', limits }: { toast?: string | null; titleAs?: 'h1' | 'h2'; limits?: PlanLimits }) {   // US-026-01: the collection page owns the page's single h1, so it renders the title as an h2   // T-008-09: app-level post-delete toast (App state survives the unmount)
   const [dragOver, setDragOver] = useState(false)
   const [localToast, setLocalToast] = useState<Toast>(null)
   const timerRef = useRef<number | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const leadId = useId()
+  const stripId = useId()
+  const [opened] = useState(() => Date.now()) // stable start so DayStrip's prop-change refresh does not fire on every render
 
   useEffect(() => {
     function onPaste(e: Event): void {
@@ -126,27 +139,47 @@ export function DropZone({ toast, titleAs: Title = 'h1' }: { toast?: string | nu
 
   return (
     <div
-      className={`dz${dragOver ? ' dz-dragover' : ''}`}
+      className={`dz${limits ? ' dz-landing' : ''}${dragOver ? ' dz-dragover' : ''}`}
       role="button"
       aria-label={i18n.t('landing.dropzone.ariaLabel')}
+      aria-describedby={limits ? `${leadId} ${stripId}` : undefined} // children of role=button are presentational: expose the limit and the close date here
       onClick={() => fileInputRef.current?.click()}
     >
-      <div className="dz-icon" aria-hidden="true">
-        {/* upload icon: arrow into tray */}
-        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M12 3v12" />
-          <path d="m7 8 5-5 5 5" />
-          <path d="M4 15h3l1.5 4H9.5L8 15H4Z" />
-          <path d="M4 20h16" />
-        </svg>
-      </div>
-      <Title className="dz-title">{i18n.t('landing.dropzone.title')}</Title>
-      <p className="dz-secondary">{i18n.t('landing.dropzone.orChooseFiles')}</p>
-      <button
-        type="button"
-        className="btn-primary dz-button"
-        onClick={(e) => { e.stopPropagation(); fileInputRef.current?.click() }}
-      >{i18n.t('landing.dropzone.chooseFiles')}</button>
+      {limits ? (
+        <>
+          <Title className="dz-title">{i18n.t('landing.dropzone.title')}</Title>
+          <div className="dz-row">
+            <p id={leadId} className="dz-lead">{i18n.t('landing.dropzone.limitLine', { limit: formatBytes(limits.maxTransferSize) })}</p>
+            <button
+              type="button"
+              className="btn-primary dz-button"
+              onClick={(e) => { e.stopPropagation(); fileInputRef.current?.click() }}
+            >{i18n.t('landing.dropzone.chooseFiles')}</button>
+          </div>
+          <div id={stripId}>
+            <DayStrip start={new Date(opened)} end={new Date(opened + limits.retentionDays * DAY_MS)} className="dz-days" />
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="dz-icon" aria-hidden="true">
+            {/* upload icon: arrow into tray */}
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M12 3v12" />
+              <path d="m7 8 5-5 5 5" />
+              <path d="M4 15h3l1.5 4H9.5L8 15H4Z" />
+              <path d="M4 20h16" />
+            </svg>
+          </div>
+          <Title className="dz-title">{i18n.t('landing.dropzone.title')}</Title>
+          <p className="dz-secondary">{i18n.t('landing.dropzone.orChooseFiles')}</p>
+          <button
+            type="button"
+            className="btn-primary dz-button"
+            onClick={(e) => { e.stopPropagation(); fileInputRef.current?.click() }}
+          >{i18n.t('landing.dropzone.chooseFiles')}</button>
+        </>
+      )}
       <input
         ref={fileInputRef}
         type="file"

@@ -8,7 +8,7 @@ import DropZone from './DropZone'
 import StagingList from './StagingList'
 import { useUploadEngine, setSleepFnForTests, type Draft } from '../../core/upload/UploadEngine'
 import { formatBytes } from '../../core/upload/formatBytes'
-import { resetPlanLimits, setPlanLimits } from '../../core/upload/planLimits'
+import { getPlanLimits, resetPlanLimits, setPlanLimits } from '../../core/upload/planLimits'
 import { useFinalize } from './finalizeState'
 import { useFolderDrop } from './folderDrop'
 
@@ -130,7 +130,7 @@ describe('StagingList', () => {
     })
 
     it('a single oversized row is marked and the per-file limit is named (exit check 2)', () => {
-      setPlanLimits({ maxTransferSize: 5368709120, maxSingleFile: 4 * 1024 ** 3 }) // a stricter per-file cap.
+      setPlanLimits({ ...getPlanLimits(), maxTransferSize: 5368709120, maxSingleFile: 4 * 1024 ** 3 }) // a stricter per-file cap.
       stage('big.bin', 5 * 1024 ** 3) // over the per-file limit only (total still in range).
 
       const html = renderClient(createElement(StagingList))
@@ -1175,7 +1175,7 @@ describe('CHORE-landing-resend: Send after an unfinished send', () => {
     const { host } = mount()
     await click(host)
     expect(host.querySelectorAll('.sl-limit-msg')).toHaveLength(1)
-    setPlanLimits({ maxTransferSize: 5368709120, maxSingleFile: 2 })
+    setPlanLimits({ ...getPlanLimits(), maxTransferSize: 5368709120, maxSingleFile: 2 })
     add('b.bin')
     expect(host.querySelectorAll('.sl-limit-msg')).toHaveLength(2)
     expect((host.querySelector('.sl-send') as HTMLButtonElement).disabled).toBe(true)

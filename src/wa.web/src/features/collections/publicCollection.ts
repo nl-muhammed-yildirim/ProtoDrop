@@ -23,7 +23,7 @@ export type PublicCollectionOutcome =
 function readLimits(dto: { maxTransferSize?: unknown; maxSingleFile?: unknown } | undefined): PlanLimits {
   const fallback = getPlanLimits()
   const pick = (v: unknown, d: number): number => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : d)
-  return { maxTransferSize: pick(dto?.maxTransferSize, fallback.maxTransferSize), maxSingleFile: pick(dto?.maxSingleFile, fallback.maxSingleFile) }
+  return { maxTransferSize: pick(dto?.maxTransferSize, fallback.maxTransferSize), maxSingleFile: pick(dto?.maxSingleFile, fallback.maxSingleFile), retentionDays: fallback.retentionDays }
 }
 
 export async function fetchPublicCollection(linkId: string): Promise<PublicCollectionOutcome> {

@@ -92,6 +92,7 @@ public class PlanUsageEndpointTests : IAsyncLifetime
         Assert.Equal(limits.ActiveTransfersMax, root.GetProperty("activeTransfers").GetProperty("allowed").GetInt32());
         Assert.Equal(5368709120L, root.GetProperty("limits").GetProperty("maxTransferSize").GetInt64());
         Assert.Equal(5368709120L, root.GetProperty("limits").GetProperty("maxSingleFile").GetInt64());
+        Assert.Equal(limits.RetentionDays, root.GetProperty("limits").GetProperty("retentionDays").GetInt32());
     }
 
     [Fact]

@@ -17,6 +17,8 @@ export interface PlanLimits {
   maxTransferSize: number
   /** MAX_SINGLE_FILE, bytes (LimitsRecord.maxSingleFile). */
   maxSingleFile: number
+  /** RETENTION_DAYS, days a transfer stays available (LimitsRecord.retentionDays). */
+  retentionDays: number
 }
 
 /** Free-plan seed (Part 2 / LimitsRecord): guests resolve to "free" by default. */
@@ -24,6 +26,7 @@ const FREE_LIMITS: PlanLimits = {
   // D-06 default-accepted (Open-Decisions Part 1) — mirrors the seeded LimitsJson.
   maxTransferSize: 5368709120, // MAX_TRANSFER_SIZE free (TA-3.4 Part 2).
   maxSingleFile: 5368709120,   // MAX_SINGLE_FILE free (= transfer size for all plans).
+  retentionDays: 7,            // RETENTION_DAYS free (Open-Decisions Part 2); guest default, EC-062-1.2.
 }
 
 let limits = FREE_LIMITS

@@ -34,7 +34,7 @@ describe('fetchPublicCollection (US-025-02)', () => {
   it('200 with limits -> the owner plan limits are read (US-026-01, FR-026-4)', async () => {
     stub(new Response(JSON.stringify({ title: 'T', description: null, limits: { maxTransferSize: 10737418240, maxSingleFile: 5368709120 } }), { status: 200 }))
     const outcome = await fetchPublicCollection('abcd2345')
-    expect(outcome.kind === 'found' && outcome.limits).toEqual({ maxTransferSize: 10737418240, maxSingleFile: 5368709120 })
+    expect(outcome.kind === 'found' && outcome.limits).toEqual({ maxTransferSize: 10737418240, maxSingleFile: 5368709120, retentionDays: getPlanLimits().retentionDays })
   })
 
   it.each([undefined, {}, { maxTransferSize: 'x', maxSingleFile: -1 }])('200 with missing or invalid limits %j -> the default limits', async (limits) => {
