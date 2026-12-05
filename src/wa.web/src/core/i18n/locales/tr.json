@@ -400,5 +400,10 @@
   "collect.confirm.title": "Dosyaların ulaştı.",
   "collect.confirm.notified": "{{collectorName}} bilgilendirildi.",
   "collect.confirm.sendAnother": "Başka bir şey gönder",
-  "collect.confirm.done": "Bitti"
+  "collect.confirm.done": "Bitti",
+  "ui.dayStrip.daysLeft_one": "1 gün kaldı",
+  "ui.dayStrip.daysLeft_other": "{{count}} gün kaldı",
+  "ui.dayStrip.closesToday": "Bugün kapanıyor",
+  "ui.dayStrip.closesOn": "{{date}} tarihinde kapanıyor",
+  "ui.dayStrip.closedOn": "{{date}} tarihinde kapandı"
 }
