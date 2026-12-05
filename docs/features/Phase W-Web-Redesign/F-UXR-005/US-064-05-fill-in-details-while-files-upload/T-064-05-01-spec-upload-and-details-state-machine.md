@@ -17,7 +17,7 @@
 
 ## Blocked by
 
-- [ ] proposed D-35: start uploading and fill in recipient details at the same time (flow change)
+- [x] D-35 (confirmed 2026-12-05): start uploading and fill in recipient details at the same time (flow change)
 - [ ] US-064-01
 - [ ] US-064-02
 

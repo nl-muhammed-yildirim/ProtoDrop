@@ -50,7 +50,7 @@ Recipients see who sent what, how long they have, and one clear action.
 
 ## Decisions needed before planning
 
-- [ ] proposed D-32: add the expiry instant to the public transfer response
+- [x] D-32 (confirmed 2026-12-05): add the expiry instant to the public transfer response
 
 ## Rules
 

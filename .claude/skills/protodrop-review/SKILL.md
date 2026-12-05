@@ -27,11 +27,15 @@ The child starts blank. Prompt carries: repo root, issue # + PR # + URLs, story/
 2. `python scripts/verify_plan.py --done <plan>`;
 3..n. one item per AC/EC: wiring + a test that encodes it;
 then golden rules (`docs/AGENT.md` §3), role gating / CSS tokens / reuse as relevant;
+then, when the diff changes a screen in `src/wa.web` (always for `Phase W-Web-Redesign` tasks): **design fidelity** — the reviewer's check 7 (screenshots of every named state at 1280x800 and 375x812, light and dark, next to the task's mockup in `docs/design/web-redesign/`; unjustified visible deviation = major);
 last: re-run the per-task gates from `docs/AGENT.md` §4 that the diff touches (skip `tests/wa.api.integration` unless the diff touches api/infrastructure — then run it, Docker must be up).
 On a re-review (round ≥ 2) add the previous review file and: "verify every earlier finding is fixed; flag anything new".
 Ask for the usual PASS/FAIL + blocker/major/minor (`file:line`) + AC coverage table.
 
 Also check the PR's CI yourself: `"$GH" pr checks <pr> -R nl-muhammed-yildirim/ProtoDrop`. A failing required check counts as a finding.
+
+## 2b. Screenshots — always, PASS or FAIL
+When the reviewer ran the design-fidelity check, commit its PNGs on `feature/<ID>`: `git add docs/reviews/screens/<ID>/` → `git commit -m "docs: <ID> review round <N> screenshots"` → push (3b step 2 recipe). Post a PR comment with a table per state — build vs mockup, 1280 and 375, light and dark — using `https://github.com/nl-muhammed-yildirim/ProtoDrop/blob/<pushed sha>/docs/reviews/screens/<ID>/<file>.png?raw=true` image links, so the owner sees the applied design on the PR. Do this before 3a/3b (the merge then carries the screenshots).
 
 ## 3a. Clean PASS → merge
 Only when the verdict is PASS with **zero** findings and CI is green (or has no checks):

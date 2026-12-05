@@ -18,7 +18,7 @@
 
 ## Blocked by
 
-- [ ] proposed D-32: add the expiry instant to the public transfer response
+- [x] D-32 (confirmed 2026-12-05): add the expiry instant to the public transfer response
 
 ## Exit check
 

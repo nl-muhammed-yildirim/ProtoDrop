@@ -98,7 +98,7 @@ Webfont budget (TA-8.4, T-061-02-01): `@fontsource-variable/schibsted-grotesk` 5
 ### 5.1 Landing (`/`)
 - Top bar: logo (wordmark "ProtoDrop", left), right: `Files` (if signed in), `Sign in` / avatar.
 - Center: drop zone (4.1). Below (in-list state): file rows, total size line ("3 files · 2.1 GB"), footer row: **Send.** primary button.
-- Zero decoration: no hero, no feature grid (product analysis §10).
+- The drop zone is the whole first screen: no hero, no decoration above it. Below the fold (D-36, 2026-12-05): lifecycle with the day strip, recipient preview, plan table, Collect section (gated), FAQ, footer with the guest language picker — per mockups `docs/design/web-redesign/Main.dc.html` and `LandingMobile.dc.html`.
 
 ### 5.2 Link screen (`/t/{linkId}/sent` flow, pre-send)
 - Card (max-width 560 px): "Your link is ready", copy field (4.4).

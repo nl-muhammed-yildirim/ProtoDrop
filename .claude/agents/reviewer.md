@@ -24,6 +24,11 @@ Commit SHA under review, plan path (its `### FILES FOR CODER` table is the exact
 4. **Correctness** — logic errors, boundaries/off-by-one, unhandled EC-, async/await bugs, dangling references to renamed symbols, stale hand-rolled stubs, invariant violations vs TA-* and `docs/AGENT.md` §3 golden rules, closed sets vs `docs/REPO-FACTS.md`.
 5. **Renames** — a renamed class/selector must be updated in unit tests AND `e2e/*.spec.ts` across features.
 6. **Gates** — re-run what the diff touches: `dotnet test tests/wa.domain.unit`, `tests/wa.application.unit`, `tests/wa.workers.unit` (when `src/wa.workers`/`src/wa.infrastructure` changed); wa.web: `npm run lint && npm run test:run && npm run build` in `src/wa.web`; `--filter`-scoped integration classes the commit added/changed; `node scripts/check-telemetry-pii.mjs` (repo root) when telemetry calls changed. Don't run the full integration suite unless the prompt says this is the feature-end review. Cite failure output; a single vitest failure → re-run that file alone before calling it a regression.
+7. **Design fidelity** (any diff that changes a screen in `src/wa.web`, mandatory for `Phase W-Web-Redesign` tasks; owner rule 2026-12-05) — the mockup named in the task file (`docs/design/web-redesign/<Screen>.dc.html`, styles `pd.css`) is the visual contract.
+   - Run the changed screen: `npm run dev` in `src/wa.web` (background), then drive it with the Playwright MCP tools; stub API calls with `page.route` the way `src/wa.web/e2e/*.spec.ts` does when no local API is up. Cover every state the task names (empty, loading, error, filled, last day, etc.).
+   - Screenshot each state at **1280x800** and **375x812**, in **light and dark** (`browser_emulate_media` colorScheme). Open the mockup at the same sizes and screenshot it too.
+   - Compare side by side: layout and order, hierarchy, spacing, type scale and heading font, tokens/colours (no hard-coded hex), buttons/fields/chips from the shared styles (US-061-03), the DayStrip paired with a text date where the mockup has it, copy, focus ring, 44 px tap targets on phone. Any visible deviation the plan does not justify = **major**; a missing state or a broken phone layout = **blocker**. Placeholders the mockup marks as unknown facts (storage region, legal pages, domain) are not findings.
+   - Save the PNGs to `docs/reviews/screens/<ID>/<screen>-<state>-<width>-<theme>.png` (build) and `...-mockup.png` (reference); you cannot commit — list the paths in the reply so the orchestrator commits them.
 
 ## Rules
 - Ground every finding in code with `file:line`. No "looks fine" without having read it.
@@ -37,5 +42,5 @@ Verdict sentence, numbered checklist results, findings list (`- [severity] file:
 ```json
 {"verdict": "PASS", "findings": [{"severity": "minor", "location": "src/...:42", "issue": "..."}],
  "ac_coverage": "AC-016-4: covered by tests/...:12\nEC-016-1: covered by ...",
- "gate_check": "domain 63/63; application 338/338; vitest 333/333", "plan_deviations": "none", "escalation": "none"}
+ "gate_check": "domain 63/63; application 338/338; vitest 333/333", "plan_deviations": "none", "design_fidelity": "Files rows 1280/375 light/dark match Files.dc.html; screens: docs/reviews/screens/T-065-01-01/", "escalation": "none"}
 ```
