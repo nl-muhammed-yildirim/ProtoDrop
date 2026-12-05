@@ -126,6 +126,7 @@ describe('OrgNameSection (F-PRF-001 FR-021-1)', () => {
     await flush()
 
     setValue(host.querySelector('#pf-org-name') as HTMLInputElement, 'Studio')
+    expect((host.querySelector('#pf-org-name') as HTMLInputElement).getAttribute('aria-describedby')).toBeNull()
     await act(async () => {
       ;(host.querySelector('.pf-save-btn') as HTMLButtonElement).dispatchEvent(new MouseEvent('click', { bubbles: true }))
       await Promise.resolve()
@@ -134,6 +135,8 @@ describe('OrgNameSection (F-PRF-001 FR-021-1)', () => {
     })
 
     expect(host.querySelector('[role="alert"]')).not.toBeNull()
+    expect((host.querySelector('#pf-org-name') as HTMLInputElement).getAttribute('aria-describedby')).toBe('pf-org-name-error')
+    expect(host.querySelector('#pf-org-name-error')?.getAttribute('role')).toBe('alert')
     unmount()
   })
 
