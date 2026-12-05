@@ -400,5 +400,10 @@
   "collect.confirm.title": "Vos fichiers sont bien reçus.",
   "collect.confirm.notified": "{{collectorName}} a été prévenu.",
   "collect.confirm.sendAnother": "Envoyer autre chose",
-  "collect.confirm.done": "Terminé"
+  "collect.confirm.done": "Terminé",
+  "ui.dayStrip.daysLeft_one": "1 jour restant",
+  "ui.dayStrip.daysLeft_other": "{{count}} jours restants",
+  "ui.dayStrip.closesToday": "Ferme aujourd'hui",
+  "ui.dayStrip.closesOn": "Ferme le {{date}}",
+  "ui.dayStrip.closedOn": "Fermé le {{date}}"
 }

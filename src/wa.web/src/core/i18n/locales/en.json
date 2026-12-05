@@ -400,5 +400,10 @@
   "collect.confirm.title": "Your files are in.",
   "collect.confirm.notified": "{{collectorName}} has been notified.",
   "collect.confirm.sendAnother": "Send something else",
-  "collect.confirm.done": "Done"
+  "collect.confirm.done": "Done",
+  "ui.dayStrip.daysLeft_one": "1 day left",
+  "ui.dayStrip.daysLeft_other": "{{count}} days left",
+  "ui.dayStrip.closesToday": "Closes today",
+  "ui.dayStrip.closesOn": "Closes {{date}}",
+  "ui.dayStrip.closedOn": "Closed {{date}}"
 }

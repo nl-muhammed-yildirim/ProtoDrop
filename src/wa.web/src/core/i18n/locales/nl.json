@@ -400,5 +400,10 @@
   "collect.confirm.title": "Je bestanden zijn binnen.",
   "collect.confirm.notified": "{{collectorName}} is op de hoogte gebracht.",
   "collect.confirm.sendAnother": "Nog iets sturen",
-  "collect.confirm.done": "Klaar"
+  "collect.confirm.done": "Klaar",
+  "ui.dayStrip.daysLeft_one": "Nog 1 dag",
+  "ui.dayStrip.daysLeft_other": "Nog {{count}} dagen",
+  "ui.dayStrip.closesToday": "Sluit vandaag",
+  "ui.dayStrip.closesOn": "Sluit op {{date}}",
+  "ui.dayStrip.closedOn": "Gesloten op {{date}}"
 }

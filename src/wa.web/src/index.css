@@ -2196,6 +2196,40 @@ html[data-theme='dark'] .tb-dropdown {
   to { transform: rotate(360deg); }
 }
 
+/* T-061-04-02 day strip (US-061-04): pd.css .days mapped to tokens.css. */
+.day-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.day-strip-large { gap: 10px; }
+.day-strip-compact { width: 120px; max-width: 100%; gap: 4px; }
+.day-strip-cells {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+}
+.day-strip-compact .day-strip-cells { gap: 2px; }
+.day-strip-cell {
+  flex: 1;
+  min-width: 0;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.day-strip-large .day-strip-cell { height: 56px; border-radius: 6px; }
+.day-strip-compact .day-strip-cell { height: 8px; }
+.day-strip-cell.is-past { background: var(--border); }
+.day-strip-cell.is-last { background: var(--warning); }
+.day-strip-text {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--fg);
+  overflow-wrap: anywhere;
+}
+.day-strip-large .day-strip-text { font-size: var(--fs-body); }
+
 /* T-061-03-01 shared controls (US-061-03, FR-061-3): mockup pd.css .b/.f/.in/.chip mapped to tokens.css.
    Existing component classes are grouped here (markup unchanged); their own rules keep layout only. Keep this block last. */
 .btn,
