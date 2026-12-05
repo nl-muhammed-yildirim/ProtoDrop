@@ -1,6 +1,6 @@
 # T-061-03-01 — Shared button, field and chip styles
 
-**Feature:** F-UXR-002 — Visual Foundation | **Story:** US-061-03 — Use consistent buttons, fields and status chips | **Status:** pending | **Estimate:** 5
+**Feature:** F-UXR-002 — Visual Foundation | **Story:** US-061-03 — Use consistent buttons, fields and status chips | **Status:** done (2026-12-05) | **Estimate:** 5
 
 ---
 
