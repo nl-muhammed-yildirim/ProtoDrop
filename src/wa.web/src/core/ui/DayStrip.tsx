@@ -41,6 +41,13 @@ export function DayStrip({ start, end, size = 'normal', timeZone, className }: D
   const startMs = start.getTime()
   const endMs = end.getTime()
 
+  // New start/end props: refresh the clock so a strip with no pending timer (expired) never reuses a stale `now`.
+  const [seen, setSeen] = useState({ startMs, endMs })
+  if (seen.startMs !== startMs || seen.endMs !== endMs) {
+    setSeen({ startMs, endMs })
+    setNow(new Date())
+  }
+
   const result = useMemo(
     () => countDays(new Date(startMs), new Date(endMs), now, timeZone),
     [startMs, endMs, now, timeZone],
@@ -52,7 +59,8 @@ export function DayStrip({ start, end, size = 'normal', timeZone, className }: D
     const delay = Math.max(0, nextChangeMs - Date.now()) + 1
     const id = setTimeout(() => setNow(new Date()), delay)
     return () => clearTimeout(id)
-  }, [nextChangeMs])
+    // `now` is a dependency so a tick that fired early (clock moved back) re-arms the timer.
+  }, [nextChangeMs, now])
 
   const dateText = Number.isNaN(endMs)
     ? ''

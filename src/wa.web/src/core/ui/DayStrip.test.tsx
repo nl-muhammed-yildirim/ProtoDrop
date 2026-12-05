@@ -98,6 +98,45 @@ describe('DayStrip', () => {
     expect(cellClasses(host).filter((c) => c === 'is-past')).toHaveLength(3)
   })
 
+  it('refreshes now when start/end props change on an expired strip', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-07T09:00:00Z'))
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const root = createRoot(host)
+    roots.push(root)
+    act(() => {
+      root.render(createElement(DayStrip, { start: START, end: END, timeZone: TZ }))
+    })
+    expect(text(host)).toContain('Closed')
+    vi.setSystemTime(new Date('2026-12-08T09:00:00Z'))
+    act(() => {
+      root.render(
+        createElement(DayStrip, {
+          start: new Date('2026-12-08T08:00:00Z'),
+          end: new Date('2026-12-13T08:00:00Z'),
+          timeZone: TZ,
+        }),
+      )
+    })
+    expect(text(host)).not.toContain('Closed')
+    expect(text(host)).toContain('5 days left')
+  })
+
+  it('re-arms the timer when a tick fires before the boundary (clock moved back)', () => {
+    const host = renderStrip('2026-12-01T22:59:00Z')
+    expect(text(host)).toContain('5 days left')
+    vi.setSystemTime(new Date('2026-12-01T22:00:00Z'))
+    act(() => {
+      vi.advanceTimersByTime(2 * 60_000)
+    })
+    expect(text(host)).toContain('5 days left')
+    act(() => {
+      vi.advanceTimersByTime(59 * 60_000)
+    })
+    expect(text(host)).toContain('4 days left')
+  })
+
   it('sizes: large and compact classes, compact shows the headline only, default is normal', () => {
     const large = renderStrip('2026-12-01T09:00:00Z', { size: 'large' })
     expect(large.querySelector('.day-strip')?.classList.contains('day-strip-large')).toBe(true)
