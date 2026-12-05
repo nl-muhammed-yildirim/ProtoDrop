@@ -6,7 +6,7 @@ import type { Root } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { formatBytes } from '../../core/upload/formatBytes'
+import { formatBytes, formatBytesShort } from '../../core/upload/formatBytes'
 import { getPlanLimits, resetPlanLimits } from '../../core/upload/planLimits'
 import type { PlanLimits } from '../../core/upload/planLimits'
 import DropZone, { collectFiles, pastedImages } from './DropZone'
@@ -105,7 +105,7 @@ describe('DropZone landing variant (US-062-01)', () => {
   it('AC-062-1.1: shows the size limit and a day strip with one cell per retention day', () => {
     const limits = getPlanLimits()
     mount(limits)
-    expect(host.querySelector('.dz-lead')?.textContent).toContain(formatBytes(limits.maxTransferSize))
+    expect(host.querySelector('.dz-lead')?.textContent).toContain(formatBytesShort(limits.maxTransferSize))
     expect(host.querySelectorAll('.dz .day-strip-cell')).toHaveLength(limits.retentionDays)
     expect(host.querySelector('.day-strip-text')?.textContent).toContain('7 days left')
   })
@@ -114,8 +114,24 @@ describe('DropZone landing variant (US-062-01)', () => {
     const free = getPlanLimits()
     mount(free)
     mount({ ...free, maxTransferSize: free.maxTransferSize * 2, retentionDays: 30 })
-    expect(host.querySelector('.dz-lead')?.textContent).toContain(formatBytes(free.maxTransferSize * 2))
+    expect(host.querySelector('.dz-lead')?.textContent).toContain(formatBytesShort(free.maxTransferSize * 2))
     expect(host.querySelector('.day-strip-text')?.textContent).toContain('30 days left')
+  })
+
+  it('the limit line has no trailing zeros', () => {
+    mount(getPlanLimits())
+    expect(host.querySelector('.dz-lead')?.textContent).toContain('up to 5 GB here')
+    expect(formatBytes(getPlanLimits().maxTransferSize)).toBe('5.00 GB')
+  })
+
+  it('a page left open across midnight slides the close date and still shows 7 days left', () => {
+    mount(getPlanLimits())
+    const before = host.querySelector('.day-strip-text')?.textContent
+    expect(before).toContain('7 days left')
+    act(() => { vi.advanceTimersByTime(24 * 3600 * 1000) })
+    const after = host.querySelector('.day-strip-text')?.textContent
+    expect(after).toContain('7 days left')
+    expect(after).not.toBe(before) // the close date moved one day on
   })
 
   it('EC-062-1.1: every locale carries the limit as a placeholder, never a number', () => {
@@ -132,7 +148,7 @@ describe('DropZone landing variant (US-062-01)', () => {
   it('EC-062-1.2: with the guest defaults the Free limit and retention show', () => {
     resetPlanLimits()
     mount(getPlanLimits())
-    expect(host.querySelector('.dz-lead')?.textContent).toContain(formatBytes(getPlanLimits().maxTransferSize))
+    expect(host.querySelector('.dz-lead')?.textContent).toContain(formatBytesShort(getPlanLimits().maxTransferSize))
     expect(host.querySelectorAll('.day-strip-cell')).toHaveLength(getPlanLimits().retentionDays)
   })
 

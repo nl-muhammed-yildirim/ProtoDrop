@@ -5,7 +5,7 @@ import { useUploadEngine } from '../../core/upload/UploadEngine'
 import i18n from '../../core/i18n/init'
 import { toastRole } from '../../core/ui/toastRole'
 import { DayStrip } from '../../core/ui/DayStrip'
-import { formatBytes } from '../../core/upload/formatBytes'
+import { formatBytesShort } from '../../core/upload/formatBytes'
 import type { PlanLimits } from '../../core/upload/planLimits'
 import { readFolderDrop, useFolderDrop } from './folderDrop'
 
@@ -59,7 +59,23 @@ export function DropZone({ toast, titleAs: Title = 'h1', limits }: { toast?: str
   const fileInputRef = useRef<HTMLInputElement>(null)
   const leadId = useId()
   const stripId = useId()
-  const [opened] = useState(() => Date.now()) // stable start so DayStrip's prop-change refresh does not fire on every render
+  const [opened, setOpened] = useState(() => Date.now()) // stable start so DayStrip's prop-change refresh does not fire on every render
+
+  // The close date is "now + retention": slide the start to the current time at each local day boundary (and when a hidden tab
+  // returns), so a page left open overnight still shows the date an upload made now would get (AC-062-1.1).
+  useEffect(() => {
+    const nextMidnight = new Date(opened)
+    nextMidnight.setHours(24, 0, 0, 0)
+    const timer = window.setTimeout(() => setOpened(Date.now()), Math.max(0, nextMidnight.getTime() - Date.now()) + 1)
+    function onVisible(): void {
+      if (document.visibilityState === 'visible' && Date.now() >= nextMidnight.getTime()) setOpened(Date.now())
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [opened])
 
   useEffect(() => {
     function onPaste(e: Event): void {
@@ -149,7 +165,7 @@ export function DropZone({ toast, titleAs: Title = 'h1', limits }: { toast?: str
         <>
           <Title className="dz-title">{i18n.t('landing.dropzone.title')}</Title>
           <div className="dz-row">
-            <p id={leadId} className="dz-lead">{i18n.t('landing.dropzone.limitLine', { limit: formatBytes(limits.maxTransferSize) })}</p>
+            <p id={leadId} className="dz-lead">{i18n.t('landing.dropzone.limitLine', { limit: formatBytesShort(limits.maxTransferSize) })}</p>
             <button
               type="button"
               className="btn-primary dz-button"
