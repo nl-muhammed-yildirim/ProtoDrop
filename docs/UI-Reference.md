@@ -78,12 +78,16 @@ Webfont budget (TA-8.4, T-061-02-01): `@fontsource-variable/schibsted-grotesk` 5
 ### 4.4 Copy field
 - Read-only input with the link + **Copy** button; on success: button text → "Copied ✓" for 2 s; uses `navigator.clipboard` with `execCommand` fallback.
 
-### 4.5 Buttons
-- `primary`: `--accent` bg, `--on-accent` text (white in light, ink in dark — D-30), `--radius-sm`, hover `--accent-hover`.
-- `secondary`: transparent, `--border` outline, `--fg` text.
-- `ghost`: text only, `--fg-muted` → `--fg` on hover.
-- `danger`: `--danger` bg, `--on-danger` text (white in light, ink in dark — D-31).
+### 4.5 Buttons, fields and chips (T-061-03-01, FR-061-3)
+Shared classes live at the end of `src/wa.web/src/index.css`; existing component classes are grouped into them.
+- All buttons: 44 px min height, 8 px radius, weight 600, `--fs-body`. Focus = the global `:focus-visible` ring (the block never sets `outline`). Transitions only under `prefers-reduced-motion: no-preference`.
+- `primary`: `--accent` bg, `--on-accent` text (white in light, ink in dark — D-30), hover `--accent-hover`.
+- `secondary`: `--bg-elevated` bg, `--fg` text, `--fg-muted` border, hover `--bg-subtle`.
+- `quiet`: transparent, `--accent` text, hover `--accent-soft`.
+- `danger`: transparent, `--danger` text and border; hover solid `--danger` with `--on-danger` text (white in light, ink in dark — D-31).
 - Disabled: opacity 0.55, `cursor: default`, never `pointer-events: none` alone (tooltip still needed).
+- Fields: label weight 600 `--fs-small` `--fg`; help `--fg-muted`; error `--danger`, linked to its input with `aria-describedby`; input 44 px, `--fs-body`, border `--fg-muted`, `--bg-elevated`; `aria-invalid="true"` gives a `--danger` border.
+- Chips: text plus color on `--bg-subtle` (ok `--success`, warn `--warning`, bad `--danger`, info `--accent`, off `--fg-muted`); a chip always carries text.
 
 ### 4.6 Error screens (F-TRF-013)
 - Full page, centered, one icon, one line (`--fs-h2`), one action (button), and `Ref: {id8}` in `--fs-tiny` `--fg-muted`.

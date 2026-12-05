@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useUploadEngine } from '../../core/upload/UploadEngine'
-import { parseRecipients, validateAddress } from './recipients'
+import { MAX_EMAILS, parseRecipients, validateAddress } from './recipients'
 import { resetFeatureGates, useFeatureGateStore } from '../../core/features/featureGates'
 import { toUtcIso } from './schedule'
 import LinkScreen from './LinkScreen'
@@ -206,6 +206,41 @@ describe('LinkScreen', () => {
     expect(summary.getAttribute('role')).toBe('alert')
     expect(summary.textContent!.trim()).toContain('1 recipient address(es) have errors')   // count interpolated (en default).
     expect(textarea.getAttribute('aria-describedby')).toBe('recipients-error-summary')
+    host.remove()
+  })
+
+  it('links the note-too-long error to the note textarea (T-061-03-01 AC-061-3.2)', () => {
+    const host = renderClient(createElement(LinkScreen, { linkId: 'Ab3dEf5g', transferId: '1' }))
+    const note = host.querySelector('#note-textarea') as HTMLTextAreaElement
+    expect(note.getAttribute('aria-describedby')).toBeNull()
+
+    const nativeSetter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!
+    act(() => {
+      nativeSetter.call(note, 'x'.repeat(501))
+      note.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+
+    expect(host.querySelector('#note-error')).not.toBeNull()
+    expect(note.getAttribute('aria-describedby')).toBe('note-error')
+    host.remove()
+  })
+
+  it('links the recipients cap error to the recipients textarea (T-061-03-01 AC-061-3.2)', () => {
+    const host = renderClient(createElement(LinkScreen, { linkId: 'Ab3dEf5g', transferId: '1' }))
+    const textarea = host.querySelector('#recipients-textarea') as HTMLTextAreaElement
+
+    const nativeSetter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!
+    const many = Array.from({ length: MAX_EMAILS + 1 }, (_, i) => `a${i}@x.com`).join(',')
+    act(() => {
+      nativeSetter.call(textarea, many)
+      textarea.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    act(() => {
+      textarea.dispatchEvent(new FocusEvent('blur'))
+    })
+
+    expect(host.querySelector('#recipients-cap-error')).not.toBeNull()
+    expect(textarea.getAttribute('aria-describedby')).toContain('recipients-cap-error')
     host.remove()
   })
 

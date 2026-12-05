@@ -124,21 +124,6 @@ main > * {
 }
 
 /* §4.5 Buttons */
-.btn-primary {
-  min-height: 44px;
-  padding: 12px 24px;
-  background: var(--accent);
-  color: var(--on-accent); /* D-30 (T-061-01-01): AA on --accent in both themes */
-  border: none;
-  border-radius: var(--radius-sm);
-  font-size: var(--fs-body);
-  cursor: pointer;
-}
-
-.btn-primary:hover {
-  background: var(--accent-hover);
-}
-
 /* T-016-05 (FR-016-4): single global focus ring — outline (not box-shadow) so it survives OS
    high-contrast/forced-colors palettes. :focus-visible only, never bare :focus for mouse.
    Replaces the six per-component blocks deleted in this task (AC-016-3). */
@@ -320,11 +305,6 @@ input[type='file'] {
   color: var(--fg);
 }
 
-.btn-primary:disabled {
-  opacity: 0.55;
-  cursor: default;
-}
-
 /* In-list state: shrink the drop zone so list + rows fit on screen */
 main:has(.sl) .dz {
   min-height: auto;
@@ -435,21 +415,6 @@ main:has(.sl) .dz {
   white-space: nowrap;
 }
 
-.ls-copy-btn {
-  min-height: 36px;
-  padding: 8px 16px;
-  background: var(--accent);
-  color: var(--on-accent); /* D-30 (T-061-01-01): AA on --accent in both themes */
-  border: none;
-  border-radius: var(--radius-sm);
-  font-size: var(--fs-small);
-  cursor: pointer;
-}
-
-.ls-copy-btn:hover {
-  background: var(--accent-hover);
-}
-
 .ls-copy-success {
   color: var(--success);
   font-size: var(--fs-small);
@@ -464,32 +429,15 @@ main:has(.sl) .dz {
   gap: 4px;
 }
 
-.ls-recipients-label {
-  font-size: var(--fs-small);
-  color: var(--fg-muted);
-}
-
 .ls-recipients-textarea {
   width: 100%;
-  min-height: 72px;
-  padding: 8px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  font-size: var(--fs-small);
-  background: var(--bg-subtle);
-  color: var(--fg);
-  resize: vertical;
 }
 
 .ls-recipients-helper {
-  font-size: var(--fs-tiny);
-  color: var(--fg-muted);
   margin-top: 4px;
 }
 
 .ls-recipients-error {
-  color: var(--danger);
-  font-size: var(--fs-small);
   margin-top: 4px;
 }
 
@@ -500,31 +448,12 @@ main:has(.sl) .dz {
   gap: 4px;
 }
 
-.ls-sender-label {
-  font-size: var(--fs-small);
-  color: var(--fg-muted);
-}
-
 .ls-sender-input {
   width: 100%;
-  padding: 8px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  font-size: var(--fs-small);
-  background: var(--bg-subtle);
-  color: var(--fg);
 }
 
 .ls-note-textarea {
   width: 100%;
-  min-height: 72px;
-  padding: 8px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  font-size: var(--fs-small);
-  background: var(--bg-subtle);
-  color: var(--fg);
-  resize: vertical;
 }
 
 .ls-char-counter {
@@ -535,11 +464,6 @@ main:has(.sl) .dz {
 
 .ls-char-counter--warning {
   color: var(--warning);
-}
-
-.ls-sender-error {
-  color: var(--danger);
-  font-size: var(--fs-small);
 }
 
 /* T-010-03 (EC-010-3): re-send banner — --accent-soft, one line above the form (UI-Reference §5.2). */
@@ -566,12 +490,6 @@ main:has(.sl) .dz {
 
 .ls-password-input {
   width: 100%;
-  padding: 8px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  font-size: var(--fs-small);
-  background: var(--bg-subtle);
-  color: var(--fg);
 }
 
 .ls-password-toggle {
@@ -630,58 +548,11 @@ main:has(.sl) .dz {
   text-align: center;
 }
 
-.rs-error-retry {
-  min-height: 44px;
-  padding: 12px 24px;
-  background: var(--accent);
-  color: var(--on-accent); /* D-30 (T-061-01-01): AA on --accent in both themes */
-  border: none;
-  border-radius: var(--radius-sm);
-  font-size: var(--fs-body);
-  cursor: pointer;
-}
-
 /* T-002-08: Send transfer + Copy link only row, and the in-place "Transfer sent." confirmation */
 .ls-actions {
   display: flex;
   justify-content: center;
   gap: 8px;
-}
-
-.ls-send-btn {
-  min-height: 44px;
-  padding: 12px 24px;
-  background: var(--accent);
-  color: var(--on-accent); /* D-30 (T-061-01-01): AA on --accent in both themes */
-  border: none;
-  border-radius: var(--radius-sm);
-  font-size: var(--fs-body);
-  cursor: pointer;
-}
-
-.ls-send-btn:hover {
-  background: var(--accent-hover);
-}
-
-.ls-copyonly-btn {
-  min-height: 44px;
-  padding: 12px 24px;
-  background: transparent;
-  color: var(--fg-muted);
-  border: none;
-  border-radius: var(--radius-sm);
-  font-size: var(--fs-body);
-  cursor: pointer;
-}
-
-.ls-copyonly-btn:hover {
-  color: var(--fg);
-}
-
-.ls-copyonly-btn:disabled,
-.ls-send-btn:disabled {
-  opacity: 0.55;
-  cursor: default;
 }
 
 /* US-022-01 (FR-022-1): Send now / Schedule toggle + datetime picker (UI-Reference §4.5 secondary button; accent as .ls-password-toggle). */
@@ -1016,25 +887,15 @@ main:has(.sl) .dz {
 }
 
 .au-label {
-  font-size: var(--fs-small);
-  color: var(--fg-muted);
   text-align: left;
 }
 
 .au-input {
   width: 100%;
-  padding: 8px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  font-size: var(--fs-small);
-  background: var(--bg-subtle);
-  color: var(--fg);
 }
 
 .au-helper {
   margin: 4px 0 0;
-  font-size: var(--fs-tiny);
-  color: var(--fg-muted);
   text-align: left;
 }
 
@@ -1048,42 +909,7 @@ main:has(.sl) .dz {
   text-align: left;
 }
 
-.au-continue-btn {
-  min-height: 44px; /* F-TRF-017-4 touch targets */
-  padding: 12px 24px;
-  background: var(--accent);
-  color: var(--on-accent); /* D-30 (T-061-01-01): AA on --accent in both themes */
-  border: none;
-  border-radius: var(--radius-sm);
-  font-size: var(--fs-body);
-  cursor: pointer;
-}
-
-.au-continue-btn:hover {
-  background: var(--accent-hover);
-}
-
 /* Ghost button — reuses the existing ghost visual (ls-copyonly), no third variant */
-.au-ghost-btn {
-  min-height: 44px; /* F-TRF-017-4 touch targets */
-  padding: 12px 24px;
-  background: transparent;
-  color: var(--fg-muted);
-  border: none;
-  border-radius: var(--radius-sm);
-  font-size: var(--fs-small);
-  cursor: pointer;
-}
-
-.au-ghost-btn:hover:not(:disabled) {
-  color: var(--fg);
-}
-
-.au-ghost-btn:disabled {
-  opacity: 0.55;
-  cursor: default;
-}
-
 /* T-008-07 (UI-Reference §5.5): profile screen — mirrors .au-card */
 .pf {
   width: 100%;
@@ -1099,52 +925,20 @@ main:has(.sl) .dz {
 }
 
 .pf-label {
-  display: block;
   margin-bottom: 4px;
-  font-size: var(--fs-small);
-  color: var(--fg-muted);
   text-align: left;
 }
 
 .pf-input {
   width: 100%;
-  padding: 8px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  font-size: var(--fs-small);
-  background: var(--bg-subtle);
-  color: var(--fg);
 }
 
 .pf-save-btn {
-  min-height: 44px; /* F-TRF-017-4 touch targets */
   margin-top: 8px;
-  padding: 12px 24px;
-  background: var(--accent);
-  color: var(--on-accent); /* D-30 (T-061-01-01): AA on --accent in both themes */
-  border: none;
-  border-radius: var(--radius-sm);
-  font-size: var(--fs-small);
-  cursor: pointer;
-}
-
-.pf-save-btn:hover {
-  background: var(--accent-hover);
-}
-
-.pf-save-btn:disabled {
-  opacity: 0.55;
-  cursor: default;
 }
 
 .pf-theme-select {
   width: 100%;
-  padding: 8px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  font-size: var(--fs-small);
-  background: var(--bg-subtle);
-  color: var(--fg);
 }
 
 .pf-plan {
@@ -1193,22 +987,6 @@ main:has(.sl) .dz {
 }
 
 /* T-008-09 (FR-008-8, UI-Reference §5.5 danger zone): ghost-danger button + confirm modal */
-.pf-delete-btn {
-  min-height: 44px; /* F-TRF-017-4 touch targets — mirrors .au-ghost-btn */
-  padding: 12px 24px;
-  background: var(--danger-soft);
-  color: var(--danger);
-  border: none;
-  border-radius: var(--radius-sm);
-  font-size: var(--fs-small);
-  cursor: pointer;
-}
-
-.pf-delete-btn:hover {
-  color: var(--on-danger); /* T-061-01-02 (D-31): AA on --danger in both themes */
-  background: var(--danger);   /* red-tinted → solid on hover (ghost-danger) */
-}
-
 .pf-modal-backdrop {
   position: fixed;
   inset: 0;
@@ -1259,42 +1037,6 @@ main:has(.sl) .dz {
 }
 
 /* Cancel = ghost (au-ghost-btn pattern); Confirm = danger solid. */
-.pf-modal-cancel {
-  min-height: 44px; /* F-TRF-017-4 touch targets — mirrors .au-ghost-btn */
-  padding: 12px 24px;
-  background: transparent;
-  color: var(--fg-muted);
-  border: none;
-  border-radius: var(--radius-sm);
-  font-size: var(--fs-small);
-  cursor: pointer;
-}
-
-.pf-modal-cancel:hover:not(:disabled) {
-  color: var(--fg);
-}
-
-.pf-modal-confirm {
-  min-height: 44px; /* F-TRF-017-4 touch targets */
-  padding: 12px 24px;
-  background: var(--danger);
-  color: var(--on-danger); /* T-061-01-02 (D-31): AA on --danger in both themes */
-  border: none;
-  border-radius: var(--radius-sm);
-  font-size: var(--fs-small);
-  cursor: pointer;
-}
-
-.pf-modal-confirm:hover:not(:disabled) {
-  opacity: 0.9;
-}
-
-.pf-modal-cancel:disabled,
-.pf-modal-confirm:disabled {
-  opacity: 0.55;
-  cursor: default;
-}
-
 /* ===== T-009-05 (UI-Reference §5.4): My Files screen at /files — mf- prefix (collision-free) ===== */
 
 .mf {
@@ -1315,26 +1057,6 @@ main:has(.sl) .dz {
   font-size: var(--fs-h1);
   margin: 0;
   color: var(--fg);
-}
-
-.mf-new-btn {
-  min-height: 44px; /* F-TRF-017-4 touch targets */
-  padding: 12px 24px;
-  background: var(--accent);
-  color: var(--on-accent); /* D-30 (T-061-01-01): AA on --accent in both themes */
-  border: none;
-  border-radius: var(--radius-md);
-  font-size: var(--fs-small);
-  cursor: pointer;
-}
-
-.mf-new-btn:hover {
-  background: var(--accent-hover);
-}
-
-.mf-new-btn:disabled {
-  opacity: 0.55;
-  cursor: default;
 }
 
 /* US-025-01 (F-COL-001): Collections section above the transfer list; the button reuses .mf-new-btn (44 px floor). */
@@ -1388,19 +1110,6 @@ main:has(.sl) .dz {
 
 .cc-input {
   width: 100%;
-  min-height: 44px; /* F-TRF-017-4 touch targets */
-  padding: 8px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  font-size: var(--fs-body); /* 16 px floor: no iOS focus zoom */
-  font-family: inherit;
-  background: var(--bg-subtle);
-  color: var(--fg);
-}
-
-.cc-textarea {
-  min-height: 96px;
-  resize: vertical;
 }
 
 .cc-gate,
@@ -1429,8 +1138,6 @@ main:has(.sl) .dz {
 
 .cc-helper {
   margin: 0;
-  font-size: var(--fs-small);
-  color: var(--fg-muted);
 }
 
 /* US-025-02 (F-COL-001): guest collection page; mirrors .cc-card. */
@@ -1492,8 +1199,6 @@ main:has(.sl) .dz {
 /* US-026-02: the inline error under a contributor field. */
 .cp-field-error {
   margin: 0;
-  color: var(--danger);
-  font-size: var(--fs-small);
 }
 
 .cp-field .cc-input[aria-invalid='true'] {
@@ -1598,13 +1303,6 @@ main:has(.sl) .dz {
 .mf-search-input {
   flex: 1;
   min-width: 0;
-  min-height: 44px;
-  padding: 8px 12px;
-  font-size: var(--fs-body);
-  border: 1px solid var(--border);   /* copied from .mf-pill — identical declaration. */
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: inherit;
 }
 
 .mf-search-clear {
@@ -1766,18 +1464,9 @@ main:has(.sl) .dz {
 
 .mf-chip {
   flex: none;
-  padding: 4px 10px;
-  border-radius: var(--radius-sm);
-  background: var(--bg-subtle);
-  font-size: var(--fs-tiny);
-  white-space: nowrap;
 }
 
 /* Text + color (F-TRF-016): the text is the primary signal, bg stays neutral. */
-.mf-chip-green { color: var(--success); }
-.mf-chip-amber { color: var(--warning); }
-.mf-chip-gray  { color: var(--fg-muted); /* T-016-06: --fg-faint is placeholders/disabled only (F-TRF-016 UI notes); gray chip text needs 4.5:1 */ }
-
 .mf-countdown {
   flex: none;
   min-width: 120px;
@@ -1984,18 +1673,6 @@ main:has(.sl) .dz {
 }
 
 /* Text + color (F-TRF-016): the text is the primary signal, bg stays neutral. */
-.ad-chip {
-  padding: 4px 10px;
-  border-radius: var(--radius-sm);
-  background: var(--bg-subtle);
-  font-size: var(--fs-tiny);
-  white-space: nowrap;
-}
-
-.ad-chip-green { color: var(--success); }
-.ad-chip-amber { color: var(--warning); }
-.ad-chip-gray  { color: var(--fg-muted); /* T-016-06: --fg-faint is placeholders/disabled only (F-TRF-016 UI notes); gray chip text needs 4.5:1 */ }
-
 .ad-loading {
   padding: 32px 24px;
   color: var(--fg-muted);
@@ -2433,21 +2110,7 @@ html[data-theme='dark'] .tb-dropdown {
   border-bottom: 1px solid var(--border);
 }
 
-.cd-chip {
-  display: inline-block;
-  padding: 4px 10px;
-  border-radius: var(--radius-sm);
-  background: var(--bg-subtle);
-  font-size: var(--fs-tiny);
-  white-space: nowrap;
-}
-
 /* Text + color (F-TRF-016): the text is the primary signal. */
-.cd-chip-gray  { color: var(--fg-muted); }
-.cd-chip-blue  { color: var(--accent); }
-.cd-chip-amber { color: var(--warning); }
-.cd-chip-green { color: var(--success); }
-
 .cd-empty {
   display: flex;
   flex-direction: column;
@@ -2543,4 +2206,256 @@ html[data-theme='dark'] .tb-dropdown {
 
 @keyframes cd-spin {
   to { transform: rotate(360deg); }
+}
+
+/* T-061-03-01 shared controls (US-061-03, FR-061-3): mockup pd.css .b/.f/.in/.chip mapped to tokens.css.
+   Existing component classes are grouped here (markup unchanged); their own rules keep layout only. Keep this block last. */
+.btn,
+.btn-primary,
+.ls-send-btn,
+.ls-copy-btn,
+.au-continue-btn,
+.pf-save-btn,
+.mf-new-btn,
+.rs-error-retry,
+.btn-secondary,
+.btn-quiet,
+.ls-copyonly-btn,
+.au-ghost-btn,
+.pf-modal-cancel,
+.btn-danger,
+.pf-delete-btn,
+.pf-modal-confirm {
+  min-height: 44px;
+  padding: 10px 20px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: var(--fs-body);
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.btn,
+.btn-primary,
+.ls-send-btn,
+.ls-copy-btn,
+.au-continue-btn,
+.pf-save-btn,
+.mf-new-btn,
+.rs-error-retry {
+  background: var(--accent);
+  color: var(--on-accent); /* D-30 */
+}
+
+.btn:hover:not(:disabled),
+.btn-primary:hover:not(:disabled),
+.ls-send-btn:hover:not(:disabled),
+.ls-copy-btn:hover:not(:disabled),
+.au-continue-btn:hover:not(:disabled),
+.pf-save-btn:hover:not(:disabled),
+.mf-new-btn:hover:not(:disabled),
+.rs-error-retry:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.btn-secondary {
+  background: var(--bg-elevated);
+  color: var(--fg);
+  border-color: var(--fg-muted);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background: var(--bg-subtle);
+}
+
+.btn-quiet,
+.ls-copyonly-btn,
+.au-ghost-btn,
+.pf-modal-cancel {
+  background: transparent;
+  color: var(--accent);
+}
+
+.btn-quiet:hover:not(:disabled),
+.ls-copyonly-btn:hover:not(:disabled),
+.au-ghost-btn:hover:not(:disabled),
+.pf-modal-cancel:hover:not(:disabled) {
+  background: var(--accent-soft);
+}
+
+.btn-danger,
+.pf-delete-btn,
+.pf-modal-confirm {
+  background: transparent;
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+.btn-danger:hover:not(:disabled),
+.pf-delete-btn:hover:not(:disabled),
+.pf-modal-confirm:hover:not(:disabled) {
+  background: var(--danger);
+  color: var(--on-danger); /* D-31 */
+}
+
+.btn:disabled,
+.btn-primary:disabled,
+.ls-send-btn:disabled,
+.ls-copy-btn:disabled,
+.au-continue-btn:disabled,
+.pf-save-btn:disabled,
+.mf-new-btn:disabled,
+.rs-error-retry:disabled,
+.btn-secondary:disabled,
+.btn-quiet:disabled,
+.ls-copyonly-btn:disabled,
+.au-ghost-btn:disabled,
+.pf-modal-cancel:disabled,
+.btn-danger:disabled,
+.pf-delete-btn:disabled,
+.pf-modal-confirm:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .btn,
+  .btn-primary,
+  .ls-send-btn,
+  .ls-copy-btn,
+  .au-continue-btn,
+  .pf-save-btn,
+  .mf-new-btn,
+  .rs-error-retry,
+  .btn-secondary,
+  .btn-quiet,
+  .ls-copyonly-btn,
+  .au-ghost-btn,
+  .pf-modal-cancel,
+  .btn-danger,
+  .pf-delete-btn,
+  .pf-modal-confirm {
+    transition: background-color 120ms ease-out, color 120ms ease-out;
+  }
+}
+
+.field,
+.ls-sender {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field-label,
+.ls-recipients-label,
+.ls-sender-label,
+.au-label,
+.pf-label {
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.field-help,
+.ls-recipients-helper,
+.au-helper,
+.cc-helper {
+  font-size: var(--fs-small);
+  color: var(--fg-muted);
+}
+
+.field-error,
+.ls-recipients-error,
+.ls-sender-error,
+.cp-field-error {
+  font-size: var(--fs-small);
+  color: var(--danger);
+}
+
+.input,
+.au-input,
+.pf-input,
+.pf-theme-select,
+.ls-sender-input,
+.ls-password-input,
+.ls-recipients-textarea,
+.ls-note-textarea,
+.cc-input,
+.mf-search-input {
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid var(--fg-muted);
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  color: var(--fg);
+  font-family: inherit;
+  font-size: var(--fs-body);
+}
+
+textarea.input,
+.ls-recipients-textarea,
+.ls-note-textarea,
+.cc-textarea {
+  min-height: 96px;
+  resize: vertical;
+}
+
+.input[aria-invalid='true'],
+.au-input[aria-invalid='true'],
+.pf-input[aria-invalid='true'],
+.pf-theme-select[aria-invalid='true'],
+.ls-sender-input[aria-invalid='true'],
+.ls-password-input[aria-invalid='true'],
+.ls-recipients-textarea[aria-invalid='true'],
+.ls-note-textarea[aria-invalid='true'],
+.cc-input[aria-invalid='true'],
+.mf-search-input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+.chip,
+.mf-chip,
+.ad-chip,
+.cd-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.chip-ok,
+.mf-chip-green,
+.ad-chip-green,
+.cd-chip-green {
+  color: var(--success);
+}
+
+.chip-warn,
+.mf-chip-amber,
+.ad-chip-amber,
+.cd-chip-amber {
+  color: var(--warning);
+}
+
+.chip-bad {
+  color: var(--danger);
+}
+
+.chip-info,
+.cd-chip-blue {
+  color: var(--accent);
+}
+
+.chip-off,
+.mf-chip-gray,
+.ad-chip-gray,
+.cd-chip-gray {
+  color: var(--fg-muted); /* T-016-06: 4.5:1, not --fg-faint */
 }

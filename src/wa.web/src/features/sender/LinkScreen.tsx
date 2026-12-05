@@ -314,14 +314,14 @@ export function LinkScreen({ linkId, senderName, transferId, onSendAgain, initia
                 onChange={handleRecipientsChange}
                 onBlur={handleRecipientsBlur}
                 placeholder={i18n.t('link.ready.recipientsPlaceholder')}
-                aria-describedby={invalidAddresses.length > 0 ? 'recipients-error-summary' : undefined}   // T-016-03 (EC-016-4).
+                aria-describedby={[invalidAddresses.length > 0 ? 'recipients-error-summary' : null, capExceeded ? 'recipients-cap-error' : null].filter(Boolean).join(' ') || undefined}   // T-016-03 (EC-016-4), T-061-03-01 (AC-061-3.2).
               />
               <p className="ls-recipients-helper">{i18n.t('link.ready.helperText')}</p>
               {invalidAddresses.map((addr) => (
                 <p key={addr} className="ls-recipients-error">{addr}</p>
               ))}
               {capExceeded && (
-                <p className="ls-recipients-error">{i18n.t('link.ready.maxRecipients', { max: MAX_EMAILS })}</p>
+                <p id="recipients-cap-error" className="ls-recipients-error">{i18n.t('link.ready.maxRecipients', { max: MAX_EMAILS })}</p>
               )}
             </div>
             {/* T-002-07: sender name, email, and note fields */}
@@ -362,12 +362,13 @@ export function LinkScreen({ linkId, senderName, transferId, onSendAgain, initia
                 onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setNote(e.target.value)}
                 maxLength={500}
                 placeholder={i18n.t('link.ready.addNotePlaceholder')}
+                aria-describedby={noteTooLong ? 'note-error' : undefined}
               />
               <span className={`ls-char-counter${note.length >= 450 ? ' ls-char-counter--warning' : ''}`}>
                 {`${note.length}/500`}
               </span>
               {noteTooLong && (
-                <p className="ls-sender-error">{i18n.t('link.ready.noteTooLong')}</p>
+                <p id="note-error" className="ls-sender-error">{i18n.t('link.ready.noteTooLong')}</p>
               )}
             </div>
             {/* T-010-03 (FR-010-2, UI-Reference §5.2): password field — starts empty; the label notes a password was set on the original. */}

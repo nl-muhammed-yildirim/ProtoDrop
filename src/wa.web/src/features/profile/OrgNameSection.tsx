@@ -89,6 +89,7 @@ export function OrgNameSection({ brandingEnabled }: { brandingEnabled: boolean |
         disabled={!pro || saving}
         title={pro ? undefined : i18n.t('profile.logo.proRequired')}
         onChange={(e) => setValue(e.target.value)}
+        aria-describedby={errorKey ? 'pf-org-name-error' : undefined}
       />
       <button
         type="button"
@@ -104,7 +105,7 @@ export function OrgNameSection({ brandingEnabled }: { brandingEnabled: boolean |
           <a className="pf-plan-link" href={PLAN_PATH}>{i18n.t('profile.logo.viewPlan')}</a>
         </p>
       )}
-      {errorKey && <p role="alert" className="pf-error">{i18n.t(errorKey, { max: ORG_NAME_MAX_LENGTH })}</p>}
+      {errorKey && <p id="pf-org-name-error" role="alert" className="pf-error">{i18n.t(errorKey, { max: ORG_NAME_MAX_LENGTH })}</p>}
     </section>
   )
 }

@@ -87,9 +87,14 @@ describe('T-017-03 phone touch-target CSS contract', () => {
     expect(decls(rb, '.rp-heading')).toContain('overflow-wrap: anywhere')
   })
 
-  it('desktop is unchanged: the base .ls-copy-btn rule still declares min-height 36px', () => {
-    const base = css.slice(0, css.indexOf('T-017-03 (FR-017-4/5'))
-    expect(decls(base, '.ls-copy-btn')).toContain('min-height: 36px')
+  it('desktop: buttons and inputs take the shared 44 px floor (T-061-03-01, EC-061-3.1)', () => {
+    const shared = css.slice(css.indexOf('T-061-03-01 shared controls'))
+    for (const sel of ['.ls-copy-btn', '.au-ghost-btn', '.pf-delete-btn']) {
+      expect(decls(shared, sel)).toContain('min-height: 44px')
+    }
+    for (const sel of ['.au-input', '.pf-input', '.ls-sender-input']) {
+      expect(decls(shared, sel)).toContain('font-size: var(--fs-body)')
+    }
   })
 })
 
