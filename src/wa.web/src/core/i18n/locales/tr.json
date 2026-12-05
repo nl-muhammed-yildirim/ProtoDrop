@@ -379,6 +379,7 @@
   "collect.dashboard.noMatchStatus": "Bu durumda gönderim yok.",
   "collect.created.viewSubmissions": "Gönderimleri gör",
   "collect.guest.heading": "{{title}} için dosyalar",
+  "collect.guest.resubmitPretitle": "{{title}} için yeniden gönder",
   "collect.guest.loading": "Yükleniyor…",
   "collect.fields.legend": "Katkıda bulunanların vereceği bilgiler",
   "collect.fields.helper": "Katkıda bulunanlar yalnızca zorunlu tuttuğun alanları doldurur.",

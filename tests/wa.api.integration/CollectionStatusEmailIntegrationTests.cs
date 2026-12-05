@@ -15,7 +15,7 @@ namespace wa.api.integration;
 
 /// <summary>
 /// US-029-02 (AC-029-1/3/4/5, EC-029-2): the contributor "submission complete" email through the real CollectionEmailStore, EmailStore and the real
-/// collection-done templates on SQL Server. No API host; the handler is composed like f-email does and fed the status-changed envelope.
+/// collection-done / declined / accepted templates on SQL Server. No API host; the handler is composed like f-email does and fed the status-changed envelope.
 /// </summary>
 public class CollectionStatusEmailIntegrationTests : IAsyncLifetime
 {
@@ -62,7 +62,7 @@ public class CollectionStatusEmailIntegrationTests : IAsyncLifetime
         Assert.DoesNotContain("{{", sent.TextBody);
         Assert.DoesNotContain('!', sent.TextBody);
         Assert.DoesNotContain('!', sent.Subject);
-        Assert.Equal(1, await MarkerCountAsync(seed.EntryId));
+        Assert.Equal(1, await MarkerCountAsync(DoneKey(seed)));
         Assert.Single(rig.Events.Published);
     }
 
@@ -83,7 +83,7 @@ public class CollectionStatusEmailIntegrationTests : IAsyncLifetime
         await rig.Handler().HandleAsync(Envelope(seed), 1, 5, CancellationToken.None);
 
         Assert.Empty(rig.Sender.Sent);
-        Assert.Equal(0, await MarkerCountAsync(seed.EntryId));
+        Assert.Equal(0, await MarkerCountAsync(DoneKey(seed)));
     }
 
     [Fact]
@@ -96,7 +96,7 @@ public class CollectionStatusEmailIntegrationTests : IAsyncLifetime
 
         Assert.Empty(rig.Sender.Sent);
         Assert.Empty(rig.Events.Published);
-        Assert.Equal(0, await MarkerCountAsync(seed.EntryId));
+        Assert.Equal(0, await MarkerCountAsync(DoneKey(seed)));
     }
 
     [Fact]
@@ -112,12 +112,44 @@ public class CollectionStatusEmailIntegrationTests : IAsyncLifetime
         var entry = await _db.Set<CollectionEntry>().AsNoTracking().SingleAsync(e => e.Id == seed.EntryId);
         Assert.Equal(CollectionEntryStatus.Done, entry.Status);
         Assert.Equal(seed.DoneAtUtc, entry.DoneAtUtc);
-        Assert.Equal(0, await MarkerCountAsync(seed.EntryId));
+        Assert.Equal(0, await MarkerCountAsync(DoneKey(seed)));
     }
 
-    private sealed record Seed(Guid CollectionId, Guid EntryId, string OwnerEmail, DateTime DoneAtUtc);
+    [Fact]
+    public async Task Declined_ResubmitEmail_ReplaySafe_ThenReaccept_ThenDeclineAgain()
+    {
+        var seed = await SeedAsync(Contributor, CollectionEntryStatus.Declined);
+        var rig = new Rig(_options);
+        var envD1 = Envelope(seed, CollectionEntryStatus.Declined);
 
-    private async Task<Seed> SeedAsync(string? contributorEmail)
+        await rig.Handler().HandleAsync(envD1, 1, 5, CancellationToken.None);
+        await rig.Handler().HandleAsync(envD1, 1, 5, CancellationToken.None); // replay, new handler instance
+
+        var first = Assert.Single(rig.Sender.Sent);
+        Assert.Equal("Your submission to Client onboarding was declined — you can resubmit.", first.Subject);
+        Assert.Contains("/collect/abcd2345?resubmit", first.HtmlBody);
+        Assert.DoesNotContain("{{", first.HtmlBody);
+        Assert.DoesNotContain("{{", first.TextBody);
+
+        await SetStatusAsync(seed, CollectionEntryStatus.Accepted);
+        await rig.Handler().HandleAsync(Envelope(seed, CollectionEntryStatus.Accepted), 1, 5, CancellationToken.None);
+        Assert.Equal(2, rig.Sender.Sent.Count);
+        Assert.Equal("Your submission to Client onboarding was accepted.", rig.Sender.Sent[1].Subject);
+        Assert.DoesNotContain("/collect/", rig.Sender.Sent[1].HtmlBody);
+
+        await SetStatusAsync(seed, CollectionEntryStatus.Declined);
+        await rig.Handler().HandleAsync(Envelope(seed, CollectionEntryStatus.Declined), 1, 5, CancellationToken.None);
+        Assert.Equal(3, rig.Sender.Sent.Count);
+
+        Assert.Equal(1, await MarkerCountAsync(CollectionStatusEmails.NotifiedJobKey(seed.EntryId, CollectionEntryStatus.Declined, envD1.EventId)));
+    }
+
+    private Task SetStatusAsync(Seed seed, byte status) =>
+        _db.Set<CollectionEntry>().Where(e => e.Id == seed.EntryId).ExecuteUpdateAsync(s => s.SetProperty(e => e.Status, status));
+
+    private sealed record Seed(Guid CollectionId, Guid EntryId, string OwnerEmail, DateTime? DoneAtUtc);
+
+    private async Task<Seed> SeedAsync(string? contributorEmail, byte status = CollectionEntryStatus.Done)
     {
         var planId = await _db.Set<Plan>().Where(p => p.Code == "free").Select(p => p.Id).FirstAsync();
         var owner = new AppUser
@@ -150,19 +182,19 @@ public class CollectionStatusEmailIntegrationTests : IAsyncLifetime
             SenderEmail = contributorEmail,
             FileCount = 1,
             SizeBytes = 10,
-            Status = CollectionEntryStatus.Done,
-            DoneAtUtc = doneAt,
+            Status = status,
+            DoneAtUtc = status == CollectionEntryStatus.Done ? doneAt : null,
             CreatedAtUtc = doneAt.AddHours(-1)
         };
         _db.Set<AppUser>().Add(owner);
         _db.Set<Collection>().Add(collection);
         _db.Set<CollectionEntry>().Add(entry);
         await _db.SaveChangesAsync();
-        return new Seed(collection.Id, entry.Id, owner.Email, doneAt);
+        return new Seed(collection.Id, entry.Id, owner.Email, entry.DoneAtUtc);
     }
 
     /// <summary>Builds the envelope like SetEntryStatusHandler and round-trips it through JSON as the f-email dispatcher does.</summary>
-    private static EventEnvelope Envelope(Seed seed)
+    private static EventEnvelope Envelope(Seed seed, byte to = CollectionEntryStatus.Done)
     {
         var built = new EventEnvelope
         {
@@ -177,15 +209,16 @@ public class CollectionStatusEmailIntegrationTests : IAsyncLifetime
                 collectionId = seed.CollectionId,
                 entryId = seed.EntryId,
                 from = EntryStatusRules.WireName(CollectionEntryStatus.Received),
-                to = EntryStatusRules.WireName(CollectionEntryStatus.Done)
+                to = EntryStatusRules.WireName(to)
             }
         };
         return JsonSerializer.Deserialize<EventEnvelope>(JsonSerializer.Serialize(built))!;
     }
 
-    private async Task<int> MarkerCountAsync(Guid entryId)
+    private static string DoneKey(Seed seed) => CollectionStatusEmails.NotifiedJobKey(seed.EntryId, CollectionEntryStatus.Done, Guid.Empty);
+
+    private async Task<int> MarkerCountAsync(string key)
     {
-        var key = CollectionStatusEmails.NotifiedJobKey(entryId, CollectionEntryStatus.Done);
         return await _db.Set<JobRun>().AsNoTracking().CountAsync(j => j.JobKey == key);
     }
 

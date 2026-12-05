@@ -21,6 +21,11 @@ export function matchCollectPath(pathname: string): string | null {
   return m?.[1] ?? null
 }
 
+/** US-029-03 (FR-029-4): the declined email's Resubmit link adds ?resubmit — client-side state only, no token. */
+export function isResubmit(search: string): boolean {
+  return new URLSearchParams(search).has('resubmit')
+}
+
 /**
  * US-027-01 (F-COL-003, TA-4.3): /collections/{id} owner dashboard. The id is the 32-hex "n" form the create response returns;
  * anything else (including /collections/new) falls through to the other routes.

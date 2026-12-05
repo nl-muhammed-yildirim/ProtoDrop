@@ -379,6 +379,7 @@
   "collect.dashboard.noMatchStatus": "No submissions with this status.",
   "collect.created.viewSubmissions": "View submissions",
   "collect.guest.heading": "Files for {{title}}",
+  "collect.guest.resubmitPretitle": "Resubmit to {{title}}",
   "collect.guest.loading": "Loading…",
   "collect.fields.legend": "What contributors provide",
   "collect.fields.helper": "Contributors will fill in only what you require.",

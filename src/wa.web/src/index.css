@@ -1458,7 +1458,9 @@ main:has(.sl) .dz {
   overflow-wrap: anywhere;
 }
 
-.cp-description {
+/* US-029-03: .cp-pretitle = the "Resubmit to {title}" line above the heading, same muted style. */
+.cp-description,
+.cp-pretitle {
   margin: 0;
   font-size: var(--fs-body);
   color: var(--fg-muted);

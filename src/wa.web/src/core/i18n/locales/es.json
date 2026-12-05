@@ -379,6 +379,7 @@
   "collect.dashboard.noMatchStatus": "No hay envíos con este estado.",
   "collect.created.viewSubmissions": "Ver envíos",
   "collect.guest.heading": "Archivos para {{title}}",
+  "collect.guest.resubmitPretitle": "Reenviar a {{title}}",
   "collect.guest.loading": "Cargando…",
   "collect.fields.legend": "Lo que aportan los contribuyentes",
   "collect.fields.helper": "Los contribuyentes solo rellenan lo que exijas.",

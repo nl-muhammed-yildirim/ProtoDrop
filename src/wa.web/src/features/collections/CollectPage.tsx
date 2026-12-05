@@ -30,9 +30,10 @@ function navigate(path: string): void {
  * US-026-01 (F-COL-002): the files field is the landing drop zone plus the staged rows, checked against the OWNER's plan limits;
  * Send runs draft -> upload -> finalize (submission.ts) and the page swaps to the "Your files are in." confirmation.
  * US-026-03: Send something else returns to the form with name and email kept and everything else fresh (a second submission = a new entry).
+ * US-029-03: ?resubmit adds a one-line pre-title; nothing is pre-filled, the send is a new entry (EC-029-1).
  * The upload store is global, so the page empties it on mount and unmount: files staged on the landing page never leak in.
  */
-export default function CollectPage({ linkId }: { linkId: string }): ReactElement {
+export default function CollectPage({ linkId, resubmit = false }: { linkId: string; resubmit?: boolean }): ReactElement {
   const [phase, setPhase] = useState<Phase>({ kind: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const [name, setName] = useState('')
@@ -41,6 +42,7 @@ export default function CollectPage({ linkId }: { linkId: string }): ReactElemen
   const [sending, setSending] = useState(false)
   const [problem, setProblem] = useState<string | null>(null) // the inline line under the files after a refused or failed submission
   const [collectorName, setCollectorName] = useState<string | null>(null) // set = the confirmation shows
+  const [showResubmit, setShowResubmit] = useState(resubmit) // the ?resubmit pre-title is for the first form view only
   const sectionRef = useRef<HTMLElement>(null)
   const files = useUploadEngine((s) => s.files)
   const overall = useUploadEngine((s) => s.overall)
@@ -85,6 +87,7 @@ export default function CollectPage({ linkId }: { linkId: string }): ReactElemen
       setErrors({})
       setProblem(null)
       setCollectorName(null)
+      setShowResubmit(false)
     }
     return (
       <section className="cp">
@@ -135,6 +138,7 @@ export default function CollectPage({ linkId }: { linkId: string }): ReactElemen
   return (
     <section className="cp" ref={sectionRef} tabIndex={-1}>
       <div className="cp-card">
+        {showResubmit && <p className="cp-pretitle">{i18n.t('collect.guest.resubmitPretitle', { title: phase.title })}</p>}
         <h1 className="cp-heading">{i18n.t('collect.guest.heading', { title: phase.title })}</h1>
         {phase.description && <p className="cp-description">{phase.description}</p>}
         <form className="cp-form" noValidate onSubmit={(e) => void send(e)}>

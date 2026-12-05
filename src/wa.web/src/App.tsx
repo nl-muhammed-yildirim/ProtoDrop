@@ -26,7 +26,7 @@ import { matchFilesPath } from './features/files/filesRoute'
 import CreateCollectionPage from './features/collections/CreateCollectionPage'
 import CollectPage from './features/collections/CollectPage'
 import CollectionDashboardPage from './features/collections/CollectionDashboardPage'
-import { matchCollectPath, matchCollectionDashboardPath, matchNewCollectionPath } from './features/collections/collectionsRoute'
+import { isResubmit, matchCollectPath, matchCollectionDashboardPath, matchNewCollectionPath } from './features/collections/collectionsRoute'
 import RecipientPage from './features/recipient/RecipientPage'
 import UnsubscribePage from './features/unsubscribe/UnsubscribePage'
 import ReSendScreen from './features/sender/ReSendScreen'
@@ -217,7 +217,7 @@ export default function App() {
             <AuthPage onSignedIn={handleSignedIn} />
           ) : collectLinkId !== null ? (
             // US-025-02 (AC-025-2): guest collection page — no session needed.
-            <CollectPage linkId={collectLinkId} />
+            <CollectPage linkId={collectLinkId} resubmit={isResubmit(search)} />
           ) : linkId !== null ? (
             <RecipientPage linkId={linkId} />
           ) : pathname === '/' ? (

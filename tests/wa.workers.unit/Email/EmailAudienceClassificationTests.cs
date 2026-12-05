@@ -38,6 +38,8 @@ public class EmailAudienceClassificationTests
         ["forgot-password"] = Auth,
         ["billing-payment-failed"] = Billing,
         ["billing-grace-ended"] = Billing,
+        ["collection-accepted"] = Recipient,
+        ["collection-declined"] = Recipient,
         ["collection-done"] = Recipient,
     };
 
@@ -59,7 +61,7 @@ public class EmailAudienceClassificationTests
         [EventType.BillingEmailRequested] = Billing,
         [EventType.CollectionCreated] = None,
         [EventType.CollectionEntryCreated] = None, // US-026-01: the collector email ships with T-046 (F-COL-005)
-        [EventType.CollectionEntryStatusChanged] = Recipient, // T-029-02: done email; accepted/declined follow (T-029-03, FR-029-3)
+        [EventType.CollectionEntryStatusChanged] = Recipient, // T-029-02/03: done, accepted, declined contributor emails
     };
 
     [Fact]

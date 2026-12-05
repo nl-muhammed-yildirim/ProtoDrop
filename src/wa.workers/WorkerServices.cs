@@ -210,7 +210,7 @@ public static class WorkerServices
             sp.GetRequiredService<ILogger<SendBillingEmailHandler>>(),
             Path.Combine(AppContext.BaseDirectory, "Emails", "templates"), sp.GetRequiredService<TimeProvider>()));
 
-        // T-029-02 (F-COL-005): contributor status emails (collection_done) — templates from Emails/templates/collection-done/.
+        // T-029-02 (F-COL-005): contributor status emails (collection-done, collection-accepted, collection-declined) — templates from Emails/templates/collection-*/.
         services.AddSingleton<ICollectionEmailStore>(sp => new CollectionEmailStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
         services.AddSingleton<SendCollectionStatusEmailHandler>(sp => new SendCollectionStatusEmailHandler(
             sp.GetRequiredService<ICollectionEmailStore>(),

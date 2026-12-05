@@ -16,9 +16,10 @@ namespace wa.application.UseCases.Collections;
 
 /// <summary>
 /// US-029-02 (FR-029-2/5/6, AC-029-1/3/4/5, EC-029-2): f-email handler for <c>collection.entry.status_changed</c>. When the entry moved to a status in
-/// <see cref="CollectionStatusEmails"/> (today: done) the contributor gets one calm email. Recipient audience: governed by per-collector
+/// <see cref="CollectionStatusEmails"/> (accepted, declined, done) the contributor gets one calm email.
+/// US-029-03 (FR-029-3/4, AC-029-2): one email per transition into a reversible status (see <see cref="CollectionStatusEmails.NotifiedJobKey"/>). Recipient audience: governed by per-collector
 /// suppression and the unsubscribe link, never by <c>OwnerNotificationGate</c> (TA-6.7 #7).
-/// Dedup per (entry, status) is a durable JobRun marker written after a successful send — the in-memory event deduplicator is
+/// Dedup is a durable JobRun marker written after a successful send — the in-memory event deduplicator is
 /// deliberately not used, because a Service Bus redelivery after a transient failure carries the same event id and would lose the email.
 /// Nothing is sent, marked, published or logged when the entry has no contributor email. Logs carry ids only (TA-9.4).
 /// </summary>
@@ -97,7 +98,7 @@ public sealed partial class SendCollectionStatusEmailHandler : IEmailEventHandle
         }
 
         if (!CollectionStatusEmails.TryGet(status, out var spec))
-            return; // accepted / declined: no email yet
+            return; // received: no contributor email
 
         var context = await _store.GetAsync(collectionId, entryId, ct);
         if (context is null)
@@ -115,7 +116,8 @@ public sealed partial class SendCollectionStatusEmailHandler : IEmailEventHandle
             return;
         }
 
-        if (await _store.WasNotifiedAsync(entryId, status, ct))
+        var markerKey = CollectionStatusEmails.NotifiedJobKey(entryId, status, envelope.EventId);
+        if (await _store.WasNotifiedAsync(markerKey, ct))
         {
             LogAlreadyNotified(_logger, entryId);
             return; // AC-029-3
@@ -126,7 +128,7 @@ public sealed partial class SendCollectionStatusEmailHandler : IEmailEventHandle
             return; // AC-029-4
 
         var publicOrigin = _config["Wa:Url:Public"] ?? "http://localhost:5173";
-        var ctaUrl = $"{publicOrigin}/collect/{context.LinkId}";
+        var ctaUrl = $"{publicOrigin}/collect/{context.LinkId}{spec.CtaQuery}";
         var secret = _config["Wa:Jwt:Secret"];
         var unsubscribeUrl = string.IsNullOrEmpty(secret)
             ? null
@@ -166,7 +168,7 @@ public sealed partial class SendCollectionStatusEmailHandler : IEmailEventHandle
         }
 
         // After the try: a marker or publish failure after a successful send is never reported as a send failure.
-        await _store.MarkNotifiedAsync(entryId, status, _timeProvider.GetUtcNow().UtcDateTime, ct);
+        await _store.MarkNotifiedAsync(markerKey, _timeProvider.GetUtcNow().UtcDateTime, ct);
 
         await _eventPublisher.PublishAsync(new EventEnvelope
         {

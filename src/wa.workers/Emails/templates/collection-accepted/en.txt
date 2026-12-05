@@ -1,0 +1,11 @@
+Hi,
+
+Your submission to {{CollectionTitle}} was accepted.
+
+There is nothing you need to do right now.
+
+{{#Unsubscribe}}
+
+Unsubscribe:
+{{UnsubscribeUrl}}
+{{/Unsubscribe}}

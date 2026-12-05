@@ -379,6 +379,7 @@
   "collect.dashboard.noMatchStatus": "Geen inzendingen met deze status.",
   "collect.created.viewSubmissions": "Inzendingen bekijken",
   "collect.guest.heading": "Bestanden voor {{title}}",
+  "collect.guest.resubmitPretitle": "Opnieuw insturen naar {{title}}",
   "collect.guest.loading": "Laden…",
   "collect.fields.legend": "Wat inzenders opgeven",
   "collect.fields.helper": "Inzenders vullen alleen in wat je verplicht maakt.",
