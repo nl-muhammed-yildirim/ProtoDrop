@@ -379,6 +379,7 @@
   "collect.dashboard.noMatchStatus": "Aucun envoi avec ce statut.",
   "collect.created.viewSubmissions": "Voir les envois",
   "collect.guest.heading": "Fichiers pour {{title}}",
+  "collect.guest.resubmitPretitle": "Renvoyer à {{title}}",
   "collect.guest.loading": "Chargement…",
   "collect.fields.legend": "Ce que les contributeurs fournissent",
   "collect.fields.helper": "Les contributeurs ne remplissent que ce que vous exigez.",

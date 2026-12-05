@@ -379,6 +379,7 @@
   "collect.dashboard.noMatchStatus": "Keine Einreichungen mit diesem Status.",
   "collect.created.viewSubmissions": "Einreichungen ansehen",
   "collect.guest.heading": "Dateien für {{title}}",
+  "collect.guest.resubmitPretitle": "Erneut einreichen bei {{title}}",
   "collect.guest.loading": "Wird geladen…",
   "collect.fields.legend": "Was Beitragende angeben",
   "collect.fields.helper": "Beitragende füllen nur aus, was du verlangst.",

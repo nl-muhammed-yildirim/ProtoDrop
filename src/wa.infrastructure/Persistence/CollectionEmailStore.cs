@@ -6,7 +6,7 @@ using wa.domain;
 namespace wa.infrastructure.Persistence;
 
 /// <summary>
-/// F-COL-005: <see cref="ICollectionEmailStore"/> over <see cref="WaDbContext"/>. The per-(entry, status) "already emailed" marker is a JobRun row
+/// F-COL-005: <see cref="ICollectionEmailStore"/> over <see cref="WaDbContext"/>. The per-transition (see CollectionStatusEmails.NotifiedJobKey) "already emailed" marker is a JobRun row
 /// (the billing email-step precedent), so no schema change is needed. Registered as a singleton; opens a fresh context per call.
 /// </summary>
 /// <param name="factory">Factory that creates a short-lived database context per call.</param>
@@ -35,20 +35,19 @@ public sealed class CollectionEmailStore(IDbContextFactory<WaDbContext> factory)
     }
 
     /// <inheritdoc />
-    public async Task<bool> WasNotifiedAsync(Guid entryId, byte status, CancellationToken ct)
+    public async Task<bool> WasNotifiedAsync(string markerKey, CancellationToken ct)
     {
         await using var db = await _factory.CreateDbContextAsync(ct);
-        var key = CollectionStatusEmails.NotifiedJobKey(entryId, status);
-        return await db.Set<JobRun>().AsNoTracking().AnyAsync(j => j.JobKey == key, ct);
+        return await db.Set<JobRun>().AsNoTracking().AnyAsync(j => j.JobKey == markerKey, ct);
     }
 
     /// <inheritdoc />
-    public async Task MarkNotifiedAsync(Guid entryId, byte status, DateTime nowUtc, CancellationToken ct)
+    public async Task MarkNotifiedAsync(string markerKey, DateTime nowUtc, CancellationToken ct)
     {
         await using var db = await _factory.CreateDbContextAsync(ct);
         try
         {
-            await db.Database.ExecuteSqlRawAsync(InsertJobRun, [CollectionStatusEmails.NotifiedJobKey(entryId, status), MarkerRunAtUtc, nowUtc], ct);
+            await db.Database.ExecuteSqlRawAsync(InsertJobRun, [markerKey, MarkerRunAtUtc, nowUtc], ct);
         }
         catch (SqlException ex) when (ex.Number == 2627 || ex.Number == 2601)
         {

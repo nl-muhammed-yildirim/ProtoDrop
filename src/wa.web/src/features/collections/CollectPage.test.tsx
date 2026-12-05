@@ -28,11 +28,11 @@ function stubFetch(byId: Record<string, Handler | Handler[]>): { urls: string[];
   return { urls, inits }
 }
 
-function render(linkId: string): { host: HTMLElement; cleanup: () => void } {
+function render(linkId: string, resubmit = false): { host: HTMLElement; cleanup: () => void } {
   const host = document.createElement('div')
   document.body.appendChild(host)
   const root = createRoot(host)
-  act(() => { root.render(createElement(CollectPage, { linkId })) })
+  act(() => { root.render(createElement(CollectPage, { linkId, resubmit })) })
   return { host, cleanup: () => { act(() => root.unmount()); host.remove() } }
 }
 
@@ -191,6 +191,31 @@ const submitHandlers = (): Record<string, Handler> => ({
   abcd2345: withLimits('Client onboarding'),
   draft: () => new Response(JSON.stringify({ draftId: 'd'.repeat(32), expiresInSec: 7200, files: [{ fileId: 'a'.repeat(32), uploadUrl: 'https://stub.blob.local/x' }] }), { status: 201 }),
   finalize: () => new Response(JSON.stringify({ entryId: 'e', status: 'received', fileCount: 1, sizeBytes: 3, collectorName: 'Ana' }), { status: 201 }),
+})
+
+describe('CollectPage resubmit (US-029-03)', () => {
+  it('?resubmit -> "Resubmit to {title}" pre-title above the normal heading, nothing pre-filled (AC)', async () => {
+    stubFetch({ abcd2345: ok('Client onboarding', null) })
+    const { host, cleanup } = render('abcd2345', true)
+    try {
+      await flush()
+      const pre = host.querySelector('.cp-pretitle')!
+      const h1 = host.querySelector('h1')!
+      expect(pre.textContent).toBe('Resubmit to Client onboarding')
+      expect(h1.textContent).toBe('Files for Client onboarding')
+      expect(pre.compareDocumentPosition(h1) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect((host.querySelector('#cp-name') as HTMLInputElement).value).toBe('')
+    } finally { cleanup() }
+  })
+
+  it('no flag -> no pre-title', async () => {
+    stubFetch({ abcd2345: ok('Client onboarding', null) })
+    const { host, cleanup } = render('abcd2345')
+    try {
+      await flush()
+      expect(host.querySelector('.cp-pretitle')).toBeNull()
+    } finally { cleanup() }
+  })
 })
 
 describe('CollectPage submission (US-026-01)', () => {

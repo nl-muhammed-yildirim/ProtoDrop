@@ -379,6 +379,7 @@
   "collect.dashboard.noMatchStatus": "Nessun invio con questo stato.",
   "collect.created.viewSubmissions": "Vedi invii",
   "collect.guest.heading": "File per {{title}}",
+  "collect.guest.resubmitPretitle": "Invia di nuovo a {{title}}",
   "collect.guest.loading": "Caricamento…",
   "collect.fields.legend": "Cosa forniscono i contributori",
   "collect.fields.helper": "I contributori compilano solo ciò che richiedi.",
