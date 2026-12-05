@@ -2356,6 +2356,42 @@ html[data-theme='dark'] .tb-dropdown {
   color: var(--fg-muted);
 }
 
+.cd-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 12px;
+  max-width: 640px;
+}
+
+.cd-filter-input {
+  flex: 1 1 240px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 12px;
+  font-size: var(--fs-body);
+  background: var(--bg-elevated);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.cd-filter-select {
+  min-height: 44px;
+  padding: 8px 12px;
+  font-size: var(--fs-body);
+  background: var(--bg-elevated);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.cd-no-match {
+  margin: 16px 0;
+  font-size: var(--fs-small);
+  color: var(--fg-muted);
+}
+
 .cd-table-wrap {
   /* The wrapper is the scroll container, so a bounded height lets the sticky thead stick while the table scrolls inside it; the page itself never scrolls sideways. */
   max-height: 70vh;

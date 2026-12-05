@@ -35,7 +35,7 @@ function page(items: Item[], extra: { total?: number; nextCursor?: string | null
   }), { status: 200 })
 }
 
-function stubFetch(handlers: (() => Response)[]): { urls: string[] } {
+function stubFetch(handlers: (() => Response | Promise<Response>)[]): { urls: string[] } {
   const urls: string[] = []
   vi.stubGlobal('fetch', async (input: RequestInfo | URL): Promise<Response> => {
     urls.push(String(input))
@@ -603,5 +603,176 @@ describe('CollectionDashboardPage zip (US-027-02)', () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(10_000) })
     vi.useRealTimers()
     expect(zipUrls).toHaveLength(1)
+  })
+})
+
+describe('CollectionDashboardPage (US-027-04)', () => {
+  function typeInto(input: HTMLInputElement, value: string): void {
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+    act(() => {
+      setter.call(input, value)
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+  }
+
+  function chooseStatus(select: HTMLSelectElement, value: string): void {
+    const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!
+    act(() => {
+      setter.call(select, value)
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+  }
+
+  async function tick(ms: number): Promise<void> {
+    await act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+  }
+
+  it('AC-027-3: debounces typing 300 ms, then replaces rows without the loading screen', async () => {
+    vi.useFakeTimers()
+    try {
+      const { urls } = stubFetch([() => page([item(1), item(2)]), () => page([item(3, { senderName: 'Maria' })], { total: 2 })])
+      const { host, cleanup } = render()
+      try {
+        await tick(0)
+        const input = host.querySelector<HTMLInputElement>('.cd-filter-input')!
+        typeInto(input, 'maria')
+        await tick(299)
+        expect(urls.some((u) => u.includes('q='))).toBe(false)
+        await tick(1)
+        expect(urls).toHaveLength(2)
+        expect(urls[1]).toContain('q=maria')
+        expect(urls[1]).not.toContain('cursor=')
+        expect(host.querySelectorAll('tbody tr')).toHaveLength(1)
+        expect(host.querySelector('.cd-filter-input')).toBe(input)
+      } finally { cleanup() }
+    } finally { vi.useRealTimers() }
+  })
+
+  it('status select fetches at once with status', async () => {
+    vi.useFakeTimers()
+    try {
+      const { urls } = stubFetch([() => page([item(1)]), () => page([item(2, { status: 'accepted' })], { total: 1 })])
+      const { host, cleanup } = render()
+      try {
+        await tick(0)
+        chooseStatus(host.querySelector<HTMLSelectElement>('.cd-filter-select')!, 'accepted')
+        await tick(0)
+        expect(urls[1]).toContain('status=accepted')
+      } finally { cleanup() }
+    } finally { vi.useRealTimers() }
+  })
+
+  it('no match for q shows the muted text, no table, total unchanged', async () => {
+    vi.useFakeTimers()
+    try {
+      stubFetch([() => page([item(1), item(2)]), () => page([], { total: 2 })])
+      const { host, cleanup } = render()
+      try {
+        await tick(0)
+        typeInto(host.querySelector<HTMLInputElement>('.cd-filter-input')!, 'zzz')
+        await tick(300)
+        expect(host.textContent).toContain("No submissions match 'zzz'.")
+        expect(host.querySelector('table')).toBeNull()
+        expect(host.textContent).toContain('2 submissions')
+      } finally { cleanup() }
+    } finally { vi.useRealTimers() }
+  })
+
+  it('status-only no match shows the status text', async () => {
+    vi.useFakeTimers()
+    try {
+      stubFetch([() => page([item(1)]), () => page([], { total: 1 })])
+      const { host, cleanup } = render()
+      try {
+        await tick(0)
+        chooseStatus(host.querySelector<HTMLSelectElement>('.cd-filter-select')!, 'done')
+        await tick(0)
+        expect(host.textContent).toContain('No submissions with this status.')
+      } finally { cleanup() }
+    } finally { vi.useRealTimers() }
+  })
+
+  it('a filter change resets paging to page 0', async () => {
+    vi.useFakeTimers()
+    try {
+      const { urls } = stubFetch([
+        () => page([item(1)], { total: 2, nextCursor: 'c1' }),
+        () => page([item(2)], { total: 2 }),
+        () => page([item(3)], { total: 2 }),
+      ])
+      const { host, cleanup } = render()
+      try {
+        await tick(0)
+        act(() => { host.querySelector<HTMLButtonElement>('.cd-next')!.click() })
+        await tick(0)
+        expect(urls[1]).toContain('cursor=c1')
+        typeInto(host.querySelector<HTMLInputElement>('.cd-filter-input')!, 'maria')
+        await tick(300)
+        expect(urls[2]).toContain('q=maria')
+        expect(urls[2]).not.toContain('cursor=')
+        expect(host.querySelector<HTMLButtonElement>('.cd-prev')!.disabled).toBe(true)
+      } finally { cleanup() }
+    } finally { vi.useRealTimers() }
+  })
+
+  it('a failed filter fetch from page 2 clears stale rows and paging and shows the error', async () => {
+    vi.useFakeTimers()
+    try {
+      stubFetch([
+        () => page([item(1)], { total: 3, nextCursor: 'c1' }),
+        () => page([item(2)], { total: 3, nextCursor: 'c2' }),
+        () => new Response('{}', { status: 500 }),
+      ])
+      const { host, cleanup } = render()
+      try {
+        await tick(0)
+        act(() => { host.querySelector<HTMLButtonElement>('.cd-next')!.click() })
+        await tick(0)
+        chooseStatus(host.querySelector<HTMLSelectElement>('.cd-filter-select')!, 'accepted')
+        await tick(0)
+        expect(host.querySelectorAll('tbody tr')).toHaveLength(0)
+        expect(host.querySelector<HTMLButtonElement>('.cd-prev')!.disabled).toBe(true)
+        expect(host.querySelector<HTMLButtonElement>('.cd-next')!.disabled).toBe(true)
+        expect(host.querySelector('.cd-error[role="alert"]')).not.toBeNull()
+        expect(host.querySelector('.cd-no-match')).toBeNull()
+      } finally { cleanup() }
+    } finally { vi.useRealTimers() }
+  })
+
+  it('total 0 shows no filter bar', async () => {
+    stubFetch([() => page([], { total: 0 })])
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      expect(host.querySelector('.cd-filter')).toBeNull()
+      expect(host.querySelector('.cd-empty')).not.toBeNull()
+    } finally { cleanup() }
+  })
+
+  it('drops a stale response that resolves after a newer one', async () => {
+    vi.useFakeTimers()
+    try {
+      let resolveFirst: (r: Response) => void = () => {}
+      const first = new Promise<Response>((resolve) => { resolveFirst = resolve })
+      stubFetch([
+        () => page([item(1), item(2)]),
+        () => first,
+        () => page([item(9, { senderName: 'Second' })], { total: 2 }),
+      ])
+      const { host, cleanup } = render()
+      try {
+        await tick(0)
+        const input = host.querySelector<HTMLInputElement>('.cd-filter-input')!
+        typeInto(input, 'ma')
+        await tick(300)
+        typeInto(input, 'mar')
+        await tick(300)
+        expect(host.textContent).toContain('Second')
+        resolveFirst(page([item(8, { senderName: 'First' })], { total: 2 }))
+        await tick(0)
+        expect(host.textContent).toContain('Second')
+        expect(host.textContent).not.toContain('First')
+      } finally { cleanup() }
+    } finally { vi.useRealTimers() }
   })
 })

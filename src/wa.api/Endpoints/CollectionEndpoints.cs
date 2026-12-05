@@ -52,7 +52,7 @@ internal static class CollectionEndpoints
             }
         }).RequireFeature(FeatureGates.Collect);
 
-        // TA-4.2 #30 (FR-027-1/5, US-027-01): owner-only entry list; foreign, unknown and malformed ids share one 404 NOT_FOUND. q/status arrive with US-027-04.
+        // TA-4.2 #30 (FR-027-1/5, US-027-01): owner-only entry list; foreign, unknown and malformed ids share one 404 NOT_FOUND. US-027-04: q search (ranked, search cursor, Q_TOO_LONG) + status filter.
         endpoints.MapGet("/api/v1/collections/{id}/entries", async (string id, HttpContext ctx, HttpRequest request, ISender sender, CancellationToken ct) =>
         {
             if (ctx.Items[SessionMiddleware.SessionUserIdKey] is not Guid userId)
@@ -64,10 +64,13 @@ internal static class CollectionEndpoints
                 throw new BusinessException(ProblemCodes.Validation, "limit must be a positive integer at most 25.");
             if (!Guid.TryParse(id, out var collectionId))
                 throw new BusinessException(ProblemCodes.NotFound, ProblemCodes.TitleOf(ProblemCodes.NotFound));
+            if (!EntrySearch.TryParseStatusFilter(request.Query["status"].FirstOrDefault(), out var statusFilter))
+                throw new BusinessException(ProblemCodes.Validation, "status must be one of all / received / accepted / declined / done.");
 
             ListEntriesResult? r;
-            try { r = await sender.Send(new ListEntriesQuery(userId, collectionId, request.Query["cursor"].FirstOrDefault(), limit), ct); }
+            try { r = await sender.Send(new ListEntriesQuery(userId, collectionId, request.Query["cursor"].FirstOrDefault(), limit, request.Query["q"].FirstOrDefault(), statusFilter), ct); }
             catch (wa.domain.Transfers.CursorFormatException ex) { throw new BusinessException(ProblemCodes.Validation, ex.Message, ex); }
+            catch (wa.domain.Transfers.SearchTermTooLongException ex) { throw new BusinessException(ProblemCodes.QTooLong, ex.Message, ex); }
             if (r is null) throw new BusinessException(ProblemCodes.NotFound, ProblemCodes.TitleOf(ProblemCodes.NotFound));
 
             return Results.Json(new

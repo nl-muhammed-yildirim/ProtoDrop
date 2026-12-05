@@ -33,15 +33,30 @@ export type EntriesOutcome =
   | { kind: 'notFound' }
   | { kind: 'error'; correlationId?: string }
 
-/** Page URL; the limit is never sent (the server default of 25 applies, TA-4.1.4). */
-export function entriesUrl(id: string, cursor: string | null): string {
-  const base = `${API_BASE}/collections/${id}/entries`
-  return cursor ? `${base}?cursor=${encodeURIComponent(cursor)}` : base
+/** US-027-04: the dashboard filter; `status` '' means every status, `q` '' means no search. */
+export type EntryStatusFilter = EntryStatus | ''
+
+export interface EntriesFilter {
+  q: string
+  status: EntryStatusFilter
 }
 
-export async function fetchCollectionEntries(id: string, cursor: string | null): Promise<EntriesOutcome> {
+export const NO_FILTER: EntriesFilter = { q: '', status: '' }
+
+/** Page URL; the limit is never sent (the server default of 25 applies, TA-4.1.4). US-027-04: q and status are sent only when set. */
+export function entriesUrl(id: string, cursor: string | null, filter: EntriesFilter = NO_FILTER): string {
+  const base = `${API_BASE}/collections/${id}/entries`
+  const params = new URLSearchParams()
+  if (filter.q !== '') params.set('q', filter.q)
+  if (filter.status !== '') params.set('status', filter.status)
+  if (cursor) params.set('cursor', cursor)
+  const query = params.toString()
+  return query === '' ? base : `${base}?${query}`
+}
+
+export async function fetchCollectionEntries(id: string, cursor: string | null, filter: EntriesFilter = NO_FILTER): Promise<EntriesOutcome> {
   try {
-    const res = await fetch(entriesUrl(id, cursor), { credentials: 'include', headers: { traceparent: getTraceParent() } })
+    const res = await fetch(entriesUrl(id, cursor, filter), { credentials: 'include', headers: { traceparent: getTraceParent() } })
     if (res.ok) {
       const dto = (await res.json()) as { collection: CollectionHeaderDto; total: number; items?: CollectionEntryDto[]; nextCursor?: string | null }
       return { kind: 'found', collection: dto.collection, total: dto.total, items: dto.items ?? [], nextCursor: dto.nextCursor ?? null }

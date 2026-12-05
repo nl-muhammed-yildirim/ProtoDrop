@@ -19,7 +19,7 @@ public sealed class CollectionEntryStore(IDbContextFactory<WaDbContext> factory)
     /// Header lookup carries the owner predicate (foreign and unknown ids are the same null), then a count and a keyset page
     /// with Take(limit + 1) for next-page detection (TransferStore.ListByOwnerAsync idiom).
     /// </remarks>
-    public async Task<ListEntriesResult?> ListOwnedAsync(Guid ownerId, Guid collectionId, DateTime? afterUtc, Guid? afterIdExcluded, int limit, CancellationToken ct)
+    public async Task<ListEntriesResult?> ListOwnedAsync(Guid ownerId, Guid collectionId, string? term, byte? status, int? afterRank, DateTime? afterUtc, Guid? afterIdExcluded, int limit, CancellationToken ct)
     {
         await using var db = await _factory.CreateDbContextAsync(ct);
         var header = await db.Set<Collection>()
@@ -31,9 +31,41 @@ public sealed class CollectionEntryStore(IDbContextFactory<WaDbContext> factory)
 
         var total = await db.Set<CollectionEntry>().AsNoTracking().CountAsync(e => e.CollectionId == collectionId, ct);
 
-        var rows = await db.Set<CollectionEntry>()
+        var entries = db.Set<CollectionEntry>()
             .AsNoTracking()
             .Where(e => e.CollectionId == collectionId)
+            .Where(e => status == null || e.Status == status.Value);
+
+        if (term is not null)
+        {
+            // US-027-04: ranked search. The CASE mirrors EntrySearch.Rank; matching is a literal (escaped) LIKE under the CI_AS collation.
+            var ranked = await entries
+                .Select(e => new
+                {
+                    Entry = e,
+                    Rank = e.SenderEmail == term ? EntrySearch.RankExactEmail
+                        : e.SenderName != null && e.SenderName.Contains(term) ? EntrySearch.RankName
+                        : e.SenderEmail != null && e.SenderEmail.Contains(term) ? EntrySearch.RankEmail
+                        : 0
+                })
+                .Where(x => x.Rank > 0)
+                .Where(x => afterRank == null || x.Rank < afterRank.Value
+                    || (x.Rank == afterRank.Value && (x.Entry.CreatedAtUtc < afterUtc!.Value
+                        || (x.Entry.CreatedAtUtc == afterUtc.Value && x.Entry.Id < afterIdExcluded!.Value))))
+                .OrderByDescending(x => x.Rank)
+                .ThenByDescending(x => x.Entry.CreatedAtUtc)
+                .ThenByDescending(x => x.Entry.Id)
+                .Take(limit + 1)
+                .Select(x => new { x.Rank, Row = new CollectionEntryRow(x.Entry.Id, x.Entry.SenderName, x.Entry.SenderEmail, x.Entry.FileCount, x.Entry.SizeBytes, x.Entry.Status, x.Entry.CreatedAtUtc) })
+                .ToListAsync(ct);
+
+            var searchNext = ranked.Count > limit
+                ? SearchCursorCodec.Encode(term, ranked[limit - 1].Rank, ranked[limit - 1].Row.CreatedAtUtc, ranked[limit - 1].Row.Id)
+                : null;
+            return new ListEntriesResult(header, total, ranked.Take(limit).Select(x => x.Row).ToList(), searchNext);
+        }
+
+        var rows = await entries
             .Where(e => afterUtc == null || e.CreatedAtUtc < afterUtc.Value || (e.CreatedAtUtc == afterUtc.Value && e.Id < afterIdExcluded!.Value))
             .OrderByDescending(e => e.CreatedAtUtc)
             .ThenByDescending(e => e.Id)

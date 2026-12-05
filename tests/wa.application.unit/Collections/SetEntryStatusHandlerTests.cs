@@ -117,7 +117,7 @@ public class SetEntryStatusHandlerTests
         public byte To { get; private set; }
         public DateTime NowUtc { get; private set; }
 
-        public Task<ListEntriesResult?> ListOwnedAsync(Guid ownerId, Guid collectionId, DateTime? afterUtc, Guid? afterIdExcluded, int limit, CancellationToken ct) =>
+        public Task<ListEntriesResult?> ListOwnedAsync(Guid ownerId, Guid collectionId, string? term, byte? status, int? afterRank, DateTime? afterUtc, Guid? afterIdExcluded, int limit, CancellationToken ct) =>
             throw new NotSupportedException();
 
         public Task<EntryStatusChange?> SetStatusAsync(Guid ownerId, Guid collectionId, Guid entryId, byte to, DateTime nowUtc, CancellationToken ct)
