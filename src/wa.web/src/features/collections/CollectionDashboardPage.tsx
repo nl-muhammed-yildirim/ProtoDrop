@@ -119,6 +119,10 @@ export default function CollectionDashboardPage({ collectionId }: { collectionId
         setPageError(false)
         setPhase({ kind: 'found' })
       } else if (foundRef.current) {
+        // Cursors were reset for the new filter: drop the old filter's rows and paging so nothing stale stays on screen.
+        setRows([])
+        setPageIndex(0)
+        setHasNext(false)
         setPageError(true)
       } else {
         setPhase(outcome)

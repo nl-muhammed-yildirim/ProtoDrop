@@ -715,6 +715,29 @@ describe('CollectionDashboardPage (US-027-04)', () => {
     } finally { vi.useRealTimers() }
   })
 
+  it('a failed filter fetch from page 2 clears stale rows and paging and shows the error', async () => {
+    vi.useFakeTimers()
+    try {
+      stubFetch([
+        () => page([item(1)], { total: 3, nextCursor: 'c1' }),
+        () => page([item(2)], { total: 3, nextCursor: 'c2' }),
+        () => new Response('{}', { status: 500 }),
+      ])
+      const { host, cleanup } = render()
+      try {
+        await tick(0)
+        act(() => { host.querySelector<HTMLButtonElement>('.cd-next')!.click() })
+        await tick(0)
+        chooseStatus(host.querySelector<HTMLSelectElement>('.cd-filter-select')!, 'accepted')
+        await tick(0)
+        expect(host.querySelectorAll('tbody tr')).toHaveLength(0)
+        expect(host.querySelector<HTMLButtonElement>('.cd-prev')!.disabled).toBe(true)
+        expect(host.querySelector<HTMLButtonElement>('.cd-next')!.disabled).toBe(true)
+        expect(host.querySelector('.cd-error[role="alert"]')).not.toBeNull()
+      } finally { cleanup() }
+    } finally { vi.useRealTimers() }
+  })
+
   it('total 0 shows no filter bar', async () => {
     stubFetch([() => page([], { total: 0 })])
     const { host, cleanup } = render()
