@@ -179,4 +179,22 @@ describe('T-061-03-01 shared controls CSS contract', () => {
       for (const cls of classes) expect(allowed.has(cls), cls).toBe(true)
     })
   })
+
+  describe('review round 1 overrides', () => {
+    const all = rules(css)
+    const body = (sel: string) => all.find((r) => r.sels.includes(sel))?.body ?? ''
+
+    it('admin destructive row actions stay danger red despite the shared quiet colour', () => {
+      expect(body('.au-ghost-btn.ad-danger')).toContain('color: var(--danger)')
+    })
+
+    it('collection row buttons keep their compact padding', () => {
+      expect(body('.au-ghost-btn.cd-action')).toContain('padding: 12px 12px')
+      expect(body('.au-ghost-btn.cd-zip')).toContain('padding: 12px 12px')
+    })
+
+    it('.pf-label stays a block element', () => {
+      expect(body('.pf-label')).toContain('display: block')
+    })
+  })
 })

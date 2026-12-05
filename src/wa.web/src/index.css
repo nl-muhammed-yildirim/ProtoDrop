@@ -123,7 +123,6 @@ main > * {
   font-size: var(--fs-body);
 }
 
-/* §4.5 Buttons */
 /* T-016-05 (FR-016-4): single global focus ring — outline (not box-shadow) so it survives OS
    high-contrast/forced-colors palettes. :focus-visible only, never bare :focus for mouse.
    Replaces the six per-component blocks deleted in this task (AC-016-3). */
@@ -516,17 +515,6 @@ main:has(.sl) .dz {
   text-align: center;
 }
 
-.rs-filesgone-upload {
-  min-height: 44px;
-  padding: 12px 24px;
-  background: var(--accent);
-  color: var(--on-accent); /* D-30 (T-061-01-01): AA on --accent in both themes */
-  border: none;
-  border-radius: var(--radius-sm);
-  font-size: var(--fs-body);
-  cursor: pointer;
-}
-
 /* T-010-03: re-send screen loading + generic error states. */
 .rs-loading {
   padding: 48px 24px;
@@ -909,7 +897,6 @@ main:has(.sl) .dz {
   text-align: left;
 }
 
-/* Ghost button — reuses the existing ghost visual (ls-copyonly), no third variant */
 /* T-008-07 (UI-Reference §5.5): profile screen — mirrors .au-card */
 .pf {
   width: 100%;
@@ -925,6 +912,7 @@ main:has(.sl) .dz {
 }
 
 .pf-label {
+  display: block;
   margin-bottom: 4px;
   text-align: left;
 }
@@ -1036,7 +1024,6 @@ main:has(.sl) .dz {
   gap: 8px;
 }
 
-/* Cancel = ghost (au-ghost-btn pattern); Confirm = danger solid. */
 /* ===== T-009-05 (UI-Reference §5.4): My Files screen at /files — mf- prefix (collision-free) ===== */
 
 .mf {
@@ -1466,7 +1453,7 @@ main:has(.sl) .dz {
   flex: none;
 }
 
-/* Text + color (F-TRF-016): the text is the primary signal, bg stays neutral. */
+/* Row countdown. */
 .mf-countdown {
   flex: none;
   min-width: 120px;
@@ -1668,11 +1655,11 @@ main:has(.sl) .dz {
   font-family: monospace;
 }
 
-.ad-danger {
+.ad-danger,
+.au-ghost-btn.ad-danger {
   color: var(--danger);
 }
 
-/* Text + color (F-TRF-016): the text is the primary signal, bg stays neutral. */
 .ad-loading {
   padding: 32px 24px;
   color: var(--fg-muted);
@@ -2110,7 +2097,6 @@ html[data-theme='dark'] .tb-dropdown {
   border-bottom: 1px solid var(--border);
 }
 
-/* Text + color (F-TRF-016): the text is the primary signal. */
 .cd-empty {
   display: flex;
   flex-direction: column;
@@ -2172,7 +2158,8 @@ html[data-theme='dark'] .tb-dropdown {
   white-space: nowrap;
 }
 
-.cd-action {
+.cd-action,
+.au-ghost-btn.cd-action {
   padding: 12px 12px;
 }
 
@@ -2182,7 +2169,8 @@ html[data-theme='dark'] .tb-dropdown {
 }
 
 /* US-027-02: the per-row Zip button. It is not .cd-action (the status-action focus rule keys on that class). */
-.cd-zip {
+.cd-zip,
+.au-ghost-btn.cd-zip {
   padding: 12px 12px;
 }
 
