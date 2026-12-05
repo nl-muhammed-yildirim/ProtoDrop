@@ -519,6 +519,22 @@ describe('CollectPage repeat submissions (US-026-03)', () => {
     } finally { cleanup() }
   })
 
+  it('?resubmit pre-title shows on the first form only, not after Send something else (US-029-03)', async () => {
+    stubFetch(submitHandlers())
+    fakeUploadDone()
+    const { host, cleanup } = render('abcd2345', true)
+    try {
+      await flush()
+      expect(host.querySelector('.cp-pretitle')).not.toBeNull()
+      act(() => { useUploadEngine.getState().addFiles([{ name: 'a.txt', size: 3 }]) })
+      typeInto(host.querySelector('#cp-name') as HTMLInputElement, 'Bo')
+      await clickSend(host)
+      await clickSendAnother(host)
+      expect(host.querySelector('#cp-name')).not.toBeNull()
+      expect(host.querySelector('.cp-pretitle')).toBeNull()
+    } finally { cleanup() }
+  })
+
   it('confirmation buttons: Send something else secondary, Done ghost (not primary)', async () => {
     stubFetch(submitHandlers())
     fakeUploadDone()

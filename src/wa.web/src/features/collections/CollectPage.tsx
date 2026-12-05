@@ -42,6 +42,7 @@ export default function CollectPage({ linkId, resubmit = false }: { linkId: stri
   const [sending, setSending] = useState(false)
   const [problem, setProblem] = useState<string | null>(null) // the inline line under the files after a refused or failed submission
   const [collectorName, setCollectorName] = useState<string | null>(null) // set = the confirmation shows
+  const [showResubmit, setShowResubmit] = useState(resubmit) // the ?resubmit pre-title is for the first form view only
   const sectionRef = useRef<HTMLElement>(null)
   const files = useUploadEngine((s) => s.files)
   const overall = useUploadEngine((s) => s.overall)
@@ -86,6 +87,7 @@ export default function CollectPage({ linkId, resubmit = false }: { linkId: stri
       setErrors({})
       setProblem(null)
       setCollectorName(null)
+      setShowResubmit(false)
     }
     return (
       <section className="cp">
@@ -136,7 +138,7 @@ export default function CollectPage({ linkId, resubmit = false }: { linkId: stri
   return (
     <section className="cp" ref={sectionRef} tabIndex={-1}>
       <div className="cp-card">
-        {resubmit && <p className="cp-pretitle">{i18n.t('collect.guest.resubmitPretitle', { title: phase.title })}</p>}
+        {showResubmit && <p className="cp-pretitle">{i18n.t('collect.guest.resubmitPretitle', { title: phase.title })}</p>}
         <h1 className="cp-heading">{i18n.t('collect.guest.heading', { title: phase.title })}</h1>
         {phase.description && <p className="cp-description">{phase.description}</p>}
         <form className="cp-form" noValidate onSubmit={(e) => void send(e)}>
