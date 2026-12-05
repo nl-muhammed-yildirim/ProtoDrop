@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactElement } from 'react'
 
 import i18n from '../../core/i18n/init'
@@ -7,13 +7,22 @@ import { AZURITE_LOOPBACK_ORIGIN, toBrowserBlobUrl } from '../../core/blob/azuri
 import { copyText } from '../../core/ui/copyText'
 import { formatBytes } from '../../core/upload/formatBytes'
 import ErrorScreen from '../errors/ErrorScreen'
+import { SEARCH_DEBOUNCE_MS, SEARCH_MAX_LENGTH, normalizeQuery } from '../files/search'
 import { entryActions, entryStatusChip, fetchCollectionEntries, setEntryStatus } from './collectionEntries'
-import type { CollectionEntryDto, CollectionHeaderDto, EntryAction } from './collectionEntries'
+import type { CollectionEntryDto, CollectionHeaderDto, EntriesFilter, EntryAction, EntryStatusFilter } from './collectionEntries'
 import { collectUrl } from './createCollection'
 import DoneConfirmDialog from './DoneConfirmDialog'
 import { pollEntryZip } from './entryZip'
 
 const COPIED_MS = 2000
+
+const STATUS_OPTIONS: { value: EntryStatusFilter; label: string }[] = [
+  { value: '', label: 'collect.dashboard.statusAll' },
+  { value: 'received', label: 'collect.dashboard.statusReceived' },
+  { value: 'accepted', label: 'collect.dashboard.statusAccepted' },
+  { value: 'declined', label: 'collect.dashboard.statusDeclined' },
+  { value: 'done', label: 'collect.dashboard.statusDone' },
+]
 
 const ACTION_LABEL: Record<EntryAction, string> = {
   accepted: 'collect.dashboard.actionAccept',
@@ -49,10 +58,16 @@ function navigate(path: string): void {
  * US-027-02 (FR-027-2): a Zip ghost button on every row with files. One zip runs at a time (every Zip button is disabled meanwhile);
  * the active one shows a spinner and "Preparing zip…" while f-zip builds it, then the browser navigates to the zip. Too large and
  * failure each show an alert. Unmounting aborts the poll.
+ * US-027-04 (FR-027-4): a filter bar (search box debounced 300 ms + status select) above the table. A filter change refetches page 0
+ * without the loading screen (the input keeps focus); the total stays the unfiltered count; no match shows a muted line, not an error.
+ * A request counter drops the outcome of any fetch that a newer one has superseded.
  */
 export default function CollectionDashboardPage({ collectionId }: { collectionId: string }): ReactElement {
   const [phase, setPhase] = useState<Phase>({ kind: 'loading' })
   const [attempt, setAttempt] = useState(0)
+  const [query, setQuery] = useState('')
+  const [committedQ, setCommittedQ] = useState('')
+  const [statusFilter, setStatusFilter] = useState<EntryStatusFilter>('')
   const [collection, setCollection] = useState<CollectionHeaderDto | null>(null)
   const [total, setTotal] = useState(0)
   const [rows, setRows] = useState<CollectionEntryDto[]>([])
@@ -74,14 +89,27 @@ export default function CollectionDashboardPage({ collectionId }: { collectionId
   // cursorsRef[i] is the opaque cursor that loads page i; page 0 is always null.
   const cursorsRef = useRef<(string | null)[]>([null])
   const copiedTimer = useRef<number | undefined>(undefined)
+  // Newest-request-wins: every fetch takes ++seqRef and drops its outcome when a newer one started.
+  const seqRef = useRef(0)
+  const foundRef = useRef(false)
+  const filter = useMemo<EntriesFilter>(() => ({ q: committedQ, status: statusFilter }), [committedQ, statusFilter])
 
   useEffect(() => {
-    let cancelled = false
-    setPhase({ kind: 'loading' })
+    const timer = window.setTimeout(() => setCommittedQ(normalizeQuery(query)), SEARCH_DEBOUNCE_MS)
+    return () => window.clearTimeout(timer)
+  }, [query])
+
+  useEffect(() => {
+    // The first load shows the loading screen; later filter changes keep the page (and the input focus).
+    if (!foundRef.current) setPhase({ kind: 'loading' })
+    else { setLoading(true); setPageError(false) }
     cursorsRef.current = [null]
-    void fetchCollectionEntries(collectionId, null).then((outcome) => {
-      if (cancelled) return
+    const seq = ++seqRef.current
+    void fetchCollectionEntries(collectionId, null, filter).then((outcome) => {
+      if (seq !== seqRef.current) return
+      setLoading(false)
       if (outcome.kind === 'found') {
+        foundRef.current = true
         cursorsRef.current[1] = outcome.nextCursor
         setCollection(outcome.collection)
         setTotal(outcome.total)
@@ -90,12 +118,15 @@ export default function CollectionDashboardPage({ collectionId }: { collectionId
         setHasNext(outcome.nextCursor !== null)
         setPageError(false)
         setPhase({ kind: 'found' })
+      } else if (foundRef.current) {
+        setPageError(true)
       } else {
         setPhase(outcome)
       }
     })
-    return () => { cancelled = true }
-  }, [collectionId, attempt])
+  }, [collectionId, attempt, filter])
+
+  useEffect(() => () => { seqRef.current++ }, [])
 
   useEffect(() => () => window.clearTimeout(copiedTimer.current), [])
   useEffect(() => () => zipAbort.current?.abort(), [])
@@ -112,7 +143,9 @@ export default function CollectionDashboardPage({ collectionId }: { collectionId
     if (loading || index < 0 || index >= cursorsRef.current.length) return
     setLoading(true)
     setPageError(false)
-    const outcome = await fetchCollectionEntries(collectionId, cursorsRef.current[index])
+    const seq = ++seqRef.current
+    const outcome = await fetchCollectionEntries(collectionId, cursorsRef.current[index], filter)
+    if (seq !== seqRef.current) return
     if (outcome.kind === 'found') {
       cursorsRef.current[index + 1] = outcome.nextCursor
       setRows(outcome.items)
@@ -174,7 +207,9 @@ export default function CollectionDashboardPage({ collectionId }: { collectionId
   async function resyncPage(): Promise<void> {
     setLoading(true)
     setPageError(false)
-    const outcome = await fetchCollectionEntries(collectionId, cursorsRef.current[pageIndex])
+    const seq = ++seqRef.current
+    const outcome = await fetchCollectionEntries(collectionId, cursorsRef.current[pageIndex], filter)
+    if (seq !== seqRef.current) return
     if (outcome.kind === 'found') {
       cursorsRef.current[pageIndex + 1] = outcome.nextCursor
       setRows(outcome.items)
@@ -233,6 +268,30 @@ export default function CollectionDashboardPage({ collectionId }: { collectionId
         </div>
       ) : (
         <>
+          <div className="cd-filter" role="search">
+            <input
+              type="search"
+              className="cd-filter-input"
+              maxLength={SEARCH_MAX_LENGTH}
+              value={query}
+              aria-label={i18n.t('collect.dashboard.searchLabel')}
+              placeholder={i18n.t('collect.dashboard.searchPlaceholder')}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            <select
+              className="cd-filter-select"
+              value={statusFilter}
+              aria-label={i18n.t('collect.dashboard.statusFilterLabel')}
+              onChange={(e) => setStatusFilter(e.target.value as EntryStatusFilter)}
+            >
+              {STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{i18n.t(o.label)}</option>)}
+            </select>
+          </div>
+          {rows.length === 0 && (committedQ !== '' || statusFilter !== '') ? (
+            <p className="cd-no-match">
+              {committedQ !== '' ? i18n.t('collect.dashboard.noMatch', { query: committedQ }) : i18n.t('collect.dashboard.noMatchStatus')}
+            </p>
+          ) : (
           <div className="cd-table-wrap">
             <table className="cd-table" aria-label={i18n.t('collect.dashboard.tableLabel')} aria-busy={loading}>
               <thead>
@@ -292,6 +351,7 @@ export default function CollectionDashboardPage({ collectionId }: { collectionId
               </tbody>
             </table>
           </div>
+          )}
           <p className="cd-loading" role="status">{loading ? i18n.t('collect.dashboard.loading') : announce}</p>
           {pageError && <p className="cd-error" role="alert">{i18n.t('collect.dashboard.loadFailed')}</p>}
           {statusError && <p className="cd-error" role="alert">{i18n.t('collect.dashboard.statusFailed')}</p>}

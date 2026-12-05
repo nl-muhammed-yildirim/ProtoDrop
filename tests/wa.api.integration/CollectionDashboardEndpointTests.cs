@@ -332,4 +332,173 @@ public class CollectionDashboardEndpointTests : IAsyncLifetime
 
         Assert.Equal(1, body.GetProperty("total").GetInt32());
     }
+
+    private static List<string> Ids(JsonElement body) => body.GetProperty("items").EnumerateArray().Select(x => x.GetProperty("id").GetString()!).ToList();
+
+    [Fact]
+    public async Task SearchMaria_OnlyMatching_CaseInsensitive_NameBeforeEmailPartial() // AC-027-3
+    {
+        await StartAsync(gateOn: true);
+        var cid = await SeedCollectionAsync(_proUserId, "abcd2345");
+        var now = DateTime.UtcNow;
+        var mariaK = await SeedEntryAsync(cid, "Maria K.", "mk@x.com", 1, 10, CollectionEntryStatus.Received, now.AddHours(-3));
+        var mariaL = await SeedEntryAsync(cid, "Maria L.", "ml@x.com", 1, 10, CollectionEntryStatus.Received, now.AddHours(-2));
+        await SeedEntryAsync(cid, "John D.", "john@x.com", 1, 10, CollectionEntryStatus.Received, now.AddHours(-4));
+        var anon = await SeedEntryAsync(cid, null, "Maria.S@x.com", 1, 10, CollectionEntryStatus.Received, now.AddHours(-1));
+
+        var body = await GetOkAsync(_proUserId, $"/api/v1/collections/{cid:N}/entries?q=MARIA");
+
+        Assert.Equal(new[] { mariaL.ToString("n"), mariaK.ToString("n"), anon.ToString("n") }, Ids(body));
+        Assert.Equal(4, body.GetProperty("total").GetInt32());
+    }
+
+    [Fact]
+    public async Task ExactEmailFirst_ThenName_ThenEmailPartial_ThenRecency()
+    {
+        await StartAsync(gateOn: true);
+        var cid = await SeedCollectionAsync(_proUserId, "abcd2345");
+        var now = DateTime.UtcNow;
+        var exact = await SeedEntryAsync(cid, "Maria", "Maria@X.com", 1, 10, CollectionEntryStatus.Received, now.AddHours(-5));
+        var partial = await SeedEntryAsync(cid, "Anna", "anna.maria@x.com", 1, 10, CollectionEntryStatus.Received, now.AddHours(-1));
+        await SeedEntryAsync(cid, "Bob", "bob@x.com", 1, 10, CollectionEntryStatus.Received, now);
+
+        var body = await GetOkAsync(_proUserId, $"/api/v1/collections/{cid:N}/entries?q=maria@x.com");
+
+        Assert.Equal(new[] { exact.ToString("n"), partial.ToString("n") }, Ids(body));
+        // The SQL CASE agrees with the unit-tested reference definition.
+        Assert.Equal(3, wa.domain.Collections.EntrySearch.Rank("maria@x.com", "Maria", "Maria@X.com"));
+        Assert.Equal(1, wa.domain.Collections.EntrySearch.Rank("maria@x.com", "Anna", "anna.maria@x.com"));
+    }
+
+    [Fact]
+    public async Task NoMatch_EmptyItems_NotAnError()
+    {
+        await StartAsync(gateOn: true);
+        var cid = await SeedCollectionAsync(_proUserId, "abcd2345");
+        await SeedEntryAsync(cid, "Maria", null, 1, 10, CollectionEntryStatus.Received, DateTime.UtcNow.AddHours(-1));
+        await SeedEntryAsync(cid, "John", null, 1, 10, CollectionEntryStatus.Received, DateTime.UtcNow.AddHours(-2));
+
+        var body = await GetOkAsync(_proUserId, $"/api/v1/collections/{cid:N}/entries?q=zzz");
+
+        Assert.Equal(0, body.GetProperty("items").GetArrayLength());
+        Assert.Equal(JsonValueKind.Null, body.GetProperty("nextCursor").ValueKind);
+        Assert.Equal(2, body.GetProperty("total").GetInt32());
+    }
+
+    [Fact]
+    public async Task EmptyQ_And_StatusAll_IsFullList()
+    {
+        await StartAsync(gateOn: true);
+        var cid = await SeedCollectionAsync(_proUserId, "abcd2345");
+        await SeedEntryAsync(cid, "Maria", null, 1, 10, CollectionEntryStatus.Received, DateTime.UtcNow.AddHours(-1));
+        await SeedEntryAsync(cid, "John", null, 1, 10, CollectionEntryStatus.Accepted, DateTime.UtcNow.AddHours(-2));
+        var bare = Ids(await GetOkAsync(_proUserId, $"/api/v1/collections/{cid:N}/entries"));
+        Assert.Equal(2, bare.Count);
+
+        foreach (var query in new[] { "q=&status=", "q=%20%20", "status=all" })
+            Assert.Equal(bare, Ids(await GetOkAsync(_proUserId, $"/api/v1/collections/{cid:N}/entries?{query}")));
+    }
+
+    [Fact]
+    public async Task StatusFilter_Alone_And_CombinedWithQ()
+    {
+        await StartAsync(gateOn: true);
+        var cid = await SeedCollectionAsync(_proUserId, "abcd2345");
+        var now = DateTime.UtcNow;
+        await SeedEntryAsync(cid, "Maria", null, 1, 10, CollectionEntryStatus.Received, now.AddHours(-3));
+        var mariaAccepted = await SeedEntryAsync(cid, "Maria", null, 1, 10, CollectionEntryStatus.Accepted, now.AddHours(-2));
+        var johnAccepted = await SeedEntryAsync(cid, "John", null, 1, 10, CollectionEntryStatus.Accepted, now.AddHours(-1));
+
+        var accepted = await GetOkAsync(_proUserId, $"/api/v1/collections/{cid:N}/entries?status=accepted");
+        var combined = await GetOkAsync(_proUserId, $"/api/v1/collections/{cid:N}/entries?q=maria&status=accepted");
+
+        Assert.Equal(new[] { johnAccepted.ToString("n"), mariaAccepted.ToString("n") }, Ids(accepted));
+        Assert.Equal(new[] { mariaAccepted.ToString("n") }, Ids(combined));
+        Assert.Equal(3, combined.GetProperty("total").GetInt32());
+    }
+
+    [Fact]
+    public async Task Search_PagedByCursor_NoOverlap_TermBound()
+    {
+        await StartAsync(gateOn: true);
+        var cid = await SeedCollectionAsync(_proUserId, "abcd2345");
+        var baseTime = DateTime.UtcNow.AddHours(-1);
+        var marias = new HashSet<string>();
+        for (var i = 0; i < 23; i++)
+            marias.Add((await SeedEntryAsync(cid, $"Maria {i}", null, 1, 10, CollectionEntryStatus.Received, baseTime.AddMinutes(i / 2))).ToString("n"));
+        for (var i = 0; i < 5; i++)
+            await SeedEntryAsync(cid, $"John {i}", null, 1, 10, CollectionEntryStatus.Received, baseTime.AddMinutes(i));
+
+        var sizes = new List<int>();
+        var seen = new List<string>();
+        string? cursor = null;
+        string? secondCursor = null;
+        do
+        {
+            var path = $"/api/v1/collections/{cid:N}/entries?q=maria&limit=10" + (cursor is null ? "" : $"&cursor={Uri.EscapeDataString(cursor)}");
+            var body = await GetOkAsync(_proUserId, path);
+            sizes.Add(body.GetProperty("items").GetArrayLength());
+            seen.AddRange(Ids(body));
+            cursor = body.GetProperty("nextCursor").ValueKind == JsonValueKind.Null ? null : body.GetProperty("nextCursor").GetString();
+            if (sizes.Count == 1) secondCursor = cursor;
+        } while (cursor is not null);
+
+        Assert.Equal(new[] { 10, 10, 3 }, sizes);
+        Assert.Equal(23, seen.Distinct().Count());
+        Assert.True(marias.SetEquals(seen));
+
+        using var otherTerm = await _client!.SendAsync(Get(_proUserId, $"/api/v1/collections/{cid:N}/entries?q=john&cursor={Uri.EscapeDataString(secondCursor!)}"));
+        Assert.Equal(HttpStatusCode.BadRequest, otherTerm.StatusCode);
+        Assert.Equal("VALIDATION", (await JsonOf(otherTerm)).GetProperty("code").GetString());
+        using var noTerm = await _client!.SendAsync(Get(_proUserId, $"/api/v1/collections/{cid:N}/entries?cursor={Uri.EscapeDataString(secondCursor!)}"));
+        Assert.Equal(HttpStatusCode.BadRequest, noTerm.StatusCode);
+        Assert.Equal("VALIDATION", (await JsonOf(noTerm)).GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task LiteralWildcards_MatchLiterally()
+    {
+        await StartAsync(gateOn: true);
+        var cid = await SeedCollectionAsync(_proUserId, "abcd2345");
+        var now = DateTime.UtcNow;
+        var percent = await SeedEntryAsync(cid, "100% done", null, 1, 10, CollectionEntryStatus.Received, now.AddHours(-1));
+        var underscore = await SeedEntryAsync(cid, "a_b", null, 1, 10, CollectionEntryStatus.Received, now.AddHours(-2));
+        var bracket = await SeedEntryAsync(cid, "[x]", null, 1, 10, CollectionEntryStatus.Received, now.AddHours(-3));
+        await SeedEntryAsync(cid, "plain", null, 1, 10, CollectionEntryStatus.Received, now.AddHours(-4));
+
+        Assert.Equal(new[] { percent.ToString("n") }, Ids(await GetOkAsync(_proUserId, $"/api/v1/collections/{cid:N}/entries?q=%25")));
+        Assert.Equal(new[] { underscore.ToString("n") }, Ids(await GetOkAsync(_proUserId, $"/api/v1/collections/{cid:N}/entries?q=_")));
+        Assert.Equal(new[] { bracket.ToString("n") }, Ids(await GetOkAsync(_proUserId, $"/api/v1/collections/{cid:N}/entries?q=%5B")));
+    }
+
+    [Fact]
+    public async Task QTooLong_And_BadStatus_400()
+    {
+        await StartAsync(gateOn: true);
+        var cid = await SeedCollectionAsync(_proUserId, "abcd2345");
+
+        using var tooLong = await _client!.SendAsync(Get(_proUserId, $"/api/v1/collections/{cid:N}/entries?q={new string('a', 101)}"));
+        Assert.Equal(HttpStatusCode.BadRequest, tooLong.StatusCode);
+        Assert.Equal("Q_TOO_LONG", (await JsonOf(tooLong)).GetProperty("code").GetString());
+
+        foreach (var status in new[] { "bogus", "Accepted" })
+        {
+            using var bad = await _client!.SendAsync(Get(_proUserId, $"/api/v1/collections/{cid:N}/entries?status={status}"));
+            Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
+            Assert.Equal("VALIDATION", (await JsonOf(bad)).GetProperty("code").GetString());
+        }
+    }
+
+    [Fact]
+    public async Task ForeignOwner_WithQuery_NotFound()
+    {
+        await StartAsync(gateOn: true);
+        var cid = await SeedCollectionAsync(_proUserId, "abcd2345");
+        await SeedEntryAsync(cid, "Maria", null, 1, 10, CollectionEntryStatus.Received, DateTime.UtcNow.AddHours(-1));
+
+        using var response = await _client!.SendAsync(Get(_otherProUserId, $"/api/v1/collections/{cid:N}/entries?q=maria"));
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal("NOT_FOUND", (await JsonOf(response)).GetProperty("code").GetString());
+    }
 }

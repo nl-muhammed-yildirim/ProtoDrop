@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { entriesUrl, entryActions, entryStatusChip, entryStatusUrl, fetchCollectionEntries, setEntryStatus } from './collectionEntries'
+import { NO_FILTER, entriesUrl, entryActions, entryStatusChip, entryStatusUrl, fetchCollectionEntries, setEntryStatus } from './collectionEntries'
 
 const ID = '0123456789abcdef0123456789abcdef'
 
@@ -13,6 +13,30 @@ describe('entriesUrl (US-027-01)', () => {
 
   it('url-encodes the cursor', () => {
     expect(entriesUrl(ID, 'a+b/c=')).toMatch(/\/entries\?cursor=a%2Bb%2Fc%3D$/)
+  })
+})
+
+describe('entriesUrl (US-027-04)', () => {
+  it('encodes q', () => {
+    const url = new URL(entriesUrl(ID, null, { q: 'maria k', status: '' }), 'http://localhost')
+    expect(url.searchParams.get('q')).toBe('maria k')
+    expect(url.searchParams.has('status')).toBe(false)
+  })
+
+  it('sends status only', () => {
+    expect(entriesUrl(ID, null, { q: '', status: 'accepted' })).toMatch(/\/entries\?status=accepted$/)
+  })
+
+  it('sends q, status and cursor together', () => {
+    const url = new URL(entriesUrl(ID, 'c1', { q: 'maria', status: 'done' }), 'http://localhost')
+    expect(url.searchParams.get('q')).toBe('maria')
+    expect(url.searchParams.get('status')).toBe('done')
+    expect(url.searchParams.get('cursor')).toBe('c1')
+  })
+
+  it('NO_FILTER equals the unfiltered URL', () => {
+    expect(entriesUrl(ID, null, NO_FILTER)).toBe(entriesUrl(ID, null))
+    expect(entriesUrl(ID, 'x', NO_FILTER)).toBe(entriesUrl(ID, 'x'))
   })
 })
 
