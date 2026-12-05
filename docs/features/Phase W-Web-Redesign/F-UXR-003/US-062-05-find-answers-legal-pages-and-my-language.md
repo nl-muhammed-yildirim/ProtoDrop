@@ -10,7 +10,7 @@
 
 ## Blocked by
 
-- [ ] proposed D-31: allow content below the landing drop zone (today forbidden by UI-Reference 5.1)
+- [x] D-36 (confirmed 2026-12-05; was "D-36 (was proposed D-31)"): allow content below the landing drop zone (UI-Reference 5.1 updated)
 
 ## Acceptance criteria
 

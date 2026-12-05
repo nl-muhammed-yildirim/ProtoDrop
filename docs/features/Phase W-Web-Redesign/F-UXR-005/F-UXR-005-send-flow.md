@@ -56,7 +56,7 @@ Senders see progress, describe the transfer, and leave with a link they trust.
 
 ## Decisions needed before planning
 
-- [ ] proposed D-35: start uploading and fill in recipient details at the same time (flow change)
+- [x] D-35 (confirmed 2026-12-05): start uploading and fill in recipient details at the same time (flow change)
 
 ## Rules
 

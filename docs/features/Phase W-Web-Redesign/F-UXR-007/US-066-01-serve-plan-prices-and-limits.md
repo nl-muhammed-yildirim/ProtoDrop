@@ -10,7 +10,7 @@
 
 ## Blocked by
 
-- [ ] proposed D-33: expose plan limits and prices to the web client (read from Plan/Limits Registry)
+- [x] D-33 (confirmed 2026-12-05): expose plan limits and prices to the web client (read from Plan/Limits Registry)
 
 ## Acceptance criteria
 
