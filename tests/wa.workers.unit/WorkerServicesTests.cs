@@ -109,7 +109,7 @@ public class WorkerServicesTests
     }
 
     [Fact]
-    public void EmailEnvelopeDispatcher_Resolves()// CHORE-local-email: both email triggers share one composed dispatcher
+    public void EmailEnvelopeDispatcher_Resolves() // CHORE-local-email: both email triggers share one composed dispatcher
     {
         var settings = BaseSettings();
         settings["Wa:Email:Sender"] = "log";
