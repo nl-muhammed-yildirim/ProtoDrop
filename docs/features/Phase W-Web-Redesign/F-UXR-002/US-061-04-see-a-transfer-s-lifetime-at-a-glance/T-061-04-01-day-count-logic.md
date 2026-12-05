@@ -1,6 +1,6 @@
 # T-061-04-01 — Day count logic
 
-**Feature:** F-UXR-002 — Visual Foundation | **Story:** US-061-04 — See a transfer's lifetime at a glance | **Status:** pending | **Estimate:** 2
+**Feature:** F-UXR-002 — Visual Foundation | **Story:** US-061-04 — See a transfer's lifetime at a glance | **Status:** done (2026-12-05) | **Estimate:** 2
 
 ---
 
