@@ -291,7 +291,7 @@ export default function CollectionDashboardPage({ collectionId }: { collectionId
               {STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{i18n.t(o.label)}</option>)}
             </select>
           </div>
-          {rows.length === 0 && (committedQ !== '' || statusFilter !== '') ? (
+          {rows.length === 0 && !pageError && (committedQ !== '' || statusFilter !== '') ? (
             <p className="cd-no-match">
               {committedQ !== '' ? i18n.t('collect.dashboard.noMatch', { query: committedQ }) : i18n.t('collect.dashboard.noMatchStatus')}
             </p>

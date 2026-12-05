@@ -734,6 +734,7 @@ describe('CollectionDashboardPage (US-027-04)', () => {
         expect(host.querySelector<HTMLButtonElement>('.cd-prev')!.disabled).toBe(true)
         expect(host.querySelector<HTMLButtonElement>('.cd-next')!.disabled).toBe(true)
         expect(host.querySelector('.cd-error[role="alert"]')).not.toBeNull()
+        expect(host.querySelector('.cd-no-match')).toBeNull()
       } finally { cleanup() }
     } finally { vi.useRealTimers() }
   })
