@@ -247,6 +247,68 @@ public class GetPublicTransferHandlerTests
         Assert.Null(result.ScheduledSendAtUtc);
     }
 
+    // ---- F-UXR-004 US-063-01: expiresAt (FR-063-1, D-32) ----
+
+    private static readonly DateTime StoredExpiry = new(2026, 12, 20, 9, 30, 0, DateTimeKind.Utc);
+
+    [Fact]
+    public async Task Handle_Active_FullView_ReturnsStoredExpiresAtUtc()
+    {
+        _store.SetupStatus(status: 1, files: [], expiresAtUtc: StoredExpiry);
+
+        var result = await _handler.Handle(new GetPublicTransferQuery("abcdefgh"), CancellationToken.None);
+
+        Assert.Equal(PublicTransferState.Active, result.State);
+        Assert.Equal(StoredExpiry, result.ExpiresAtUtc);
+    }
+
+    [Fact]
+    public async Task Handle_Scheduled_ReturnsRealExpiresAtUtc()
+    {
+        _store.SetupStatus(status: 5, files: [], scheduledSendAtUtc: DateTime.UtcNow.AddHours(2), expiresAtUtc: StoredExpiry);
+
+        var result = await _handler.Handle(new GetPublicTransferQuery("abcdefgh"), CancellationToken.None);
+
+        Assert.Equal(PublicTransferState.Active, result.State);
+        Assert.Equal(StoredExpiry, result.ExpiresAtUtc);
+    }
+
+    [Fact]
+    public async Task Handle_Active_GateView_ExpiresAtUtcNull()
+    {
+        _store.SetupStatus(status: 1, files: [], passwordHash: "hash", expiresAtUtc: StoredExpiry);
+
+        var result = await _handler.Handle(new GetPublicTransferQuery("abcdefgh"), CancellationToken.None);
+
+        Assert.True(result.PasswordRequired);
+        Assert.Null(result.ExpiresAtUtc);
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    public async Task Handle_TerminalState_ExpiresAtUtcNull(int status)
+    {
+        _store.SetupStatus(status: status, senderEmail: "alice@example.com", expiresAtUtc: StoredExpiry);
+
+        var result = await _handler.Handle(new GetPublicTransferQuery("abcdefgh"), CancellationToken.None);
+
+        Assert.NotEqual(PublicTransferState.Active, result.State);
+        Assert.Null(result.ExpiresAtUtc);
+    }
+
+    [Fact]
+    public async Task Handle_UnknownLink_ExpiresAtUtcNull()
+    {
+        _store.Transfer = null;
+
+        var result = await _handler.Handle(new GetPublicTransferQuery("abcdefgh"), CancellationToken.None);
+
+        Assert.Equal(PublicTransferState.NotFound, result.State);
+        Assert.Null(result.ExpiresAtUtc);
+    }
+
     // ---- Telemetry (TA-4.2#4 emits column; AC-003-4) ----
 
     [Fact]
@@ -721,7 +783,7 @@ public class GetPublicTransferHandlerTests
         public void SetupActive(IReadOnlyList<PublicFileItem> files, int maxDownloads, int downloadsCount, string? passwordHash) =>
             SetupStatus(status: 1, senderEmail: "alice@example.com", files: files, maxDownloads: maxDownloads, downloadsCount: downloadsCount, passwordHash: passwordHash);
 
-        public void SetupStatus(int status, string? senderEmail = null, IReadOnlyList<PublicFileItem>? files = null, int maxDownloads = -1, int downloadsCount = 0, string? passwordHash = null, long? totalBytesOverride = null, int? fileCountOverride = null, Guid? ownerAppUserId = null, DateTime? scheduledSendAtUtc = null)
+        public void SetupStatus(int status, string? senderEmail = null, IReadOnlyList<PublicFileItem>? files = null, int maxDownloads = -1, int downloadsCount = 0, string? passwordHash = null, long? totalBytesOverride = null, int? fileCountOverride = null, Guid? ownerAppUserId = null, DateTime? scheduledSendAtUtc = null, DateTime? expiresAtUtc = null)
         {
             Files = files;
             Transfer = new Transfer
@@ -738,7 +800,7 @@ public class GetPublicTransferHandlerTests
                 PasswordHash = passwordHash,
                 TotalBytes = totalBytesOverride ?? (files?.Sum(f => f.SizeBytes) ?? 0),
                 FileCount = fileCountOverride ?? (files?.Count ?? 0),
-                ExpiresAtUtc = DateTime.UtcNow.AddDays(7),
+                ExpiresAtUtc = expiresAtUtc ?? DateTime.UtcNow.AddDays(7),
                 ScheduledSendAtUtc = scheduledSendAtUtc
             };
         }

@@ -111,6 +111,7 @@ public sealed class GetPublicTransferHandler(
             OrgName: branding.OrgName,
             OrgLogoUrl: logoUrl,
             ScheduledSendAtUtc: transfer.Status == wa.domain.TransferStatus.Scheduled ? transfer.ScheduledSendAtUtc : null,
-            AdsEnabled: adsEnabled);
+            AdsEnabled: adsEnabled,
+            ExpiresAtUtc: transfer.ExpiresAtUtc);
     }
 }

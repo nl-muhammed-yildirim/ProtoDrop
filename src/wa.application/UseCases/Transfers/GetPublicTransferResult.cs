@@ -13,6 +13,7 @@ namespace wa.application.UseCases.Transfers;
 /// <param name="OrgLogoUrl">Active only — 30-min inline read SAS when branding is on and the blob exists.</param>
 /// <param name="ScheduledSendAtUtc">Full view only (after unlock when a password is set). Set only for Status Scheduled (F-PRF-002).</param>
 /// <param name="AdsEnabled">Full view only (after unlock when a password is set). True when recipients of this transfer see advertising (FR-024-3).</param>
+/// <param name="ExpiresAtUtc">Full view only (after unlock when a password is set). The transfer's stored expiry instant, UTC (D-32, FR-063-1); null on the gate view and terminal states.</param>
 public sealed record GetPublicTransferResult(
     PublicTransferState State,
     string? From = null,
@@ -25,4 +26,5 @@ public sealed record GetPublicTransferResult(
     string? OrgName = null,
     string? OrgLogoUrl = null,
     DateTime? ScheduledSendAtUtc = null,
-    bool AdsEnabled = false);       // Active only — FR-024-3
+    bool AdsEnabled = false,        // Active only — FR-024-3
+    DateTime? ExpiresAtUtc = null);
