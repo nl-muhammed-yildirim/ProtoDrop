@@ -22,14 +22,14 @@ interface Rendered {
   rerender: (p: StoredProfile | null, pathname: string) => void
 }
 
-function render(p: StoredProfile | null, pathname: string, onNavigate = vi.fn(), strict = false): Rendered {
+function render(p: StoredProfile | null, pathname: string, onNavigate = vi.fn(), strict = false, collectLink = false): Rendered {
   const host = document.createElement('div')
   document.body.appendChild(host)
   const root = createRoot(host)
   const onThemeChange = vi.fn()
   const onSignOut = vi.fn()
   const element = (prof: StoredProfile | null, path: string): ReactElement => {
-    const bar = createElement(TopBar, { profile: prof, pathname: path, onNavigate, onThemeChange, onSignOut, onNavigateAccount: vi.fn() })
+    const bar = createElement(TopBar, { profile: prof, pathname: path, onNavigate, onThemeChange, onSignOut, onNavigateAccount: vi.fn(), collectLink })
     return strict ? createElement(StrictMode, null, bar) : bar
   }
   const rerender = (prof: StoredProfile | null, path: string) => { act(() => { root.render(element(prof, path)) }) }
@@ -662,5 +662,30 @@ describe('Account menu (T-060-02-01)', () => {
       expect(host.querySelector('.tb-dropdown a[href="/account/plan"]')?.textContent).toBe(plan)
       expect(adminLink(host)?.textContent).toBe(admin)
     })
+  })
+})
+
+describe('TopBar Collect link (US-062-04)', () => {
+  it('guest: the anchor sits before Sign in (AC-062-4.1)', () => {
+    const { host } = render(null, '/', vi.fn(), false, true)
+    const link = host.querySelector('a.tb-collect')
+    expect(link?.getAttribute('href')).toBe('#lp-collect')
+    expect(link?.textContent).toBe('Collect files')
+    const signIn = host.querySelector('.tb-signin')!
+    expect(link!.compareDocumentPosition(signIn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('signed-in: the anchor sits before the avatar (AC-062-4.1)', () => {
+    const { host } = render(profile, '/', vi.fn(), false, true)
+    const link = host.querySelector('a.tb-collect')
+    expect(link?.getAttribute('href')).toBe('#lp-collect')
+    const avatar = host.querySelector('.tb-avatar-wrap')!
+    expect(link!.compareDocumentPosition(avatar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('absent without the prop (AC-062-4.2)', () => {
+    expect(render(null, '/').host.querySelector('.tb-collect')).toBeNull()
+    cleanup?.()
+    expect(render(profile, '/').host.querySelector('.tb-collect')).toBeNull()
   })
 })

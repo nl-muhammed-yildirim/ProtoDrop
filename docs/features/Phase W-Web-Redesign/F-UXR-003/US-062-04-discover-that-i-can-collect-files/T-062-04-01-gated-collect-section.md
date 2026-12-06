@@ -1,6 +1,6 @@
 # T-062-04-01 — Gated Collect section
 
-**Feature:** F-UXR-003 — Landing Page | **Story:** US-062-04 — Discover that I can collect files | **Status:** pending | **Estimate:** 2
+**Feature:** F-UXR-003 — Landing Page | **Story:** US-062-04 — Discover that I can collect files | **Status:** done (2026-12-06, PR #879) | **Estimate:** 2
 
 ---
 

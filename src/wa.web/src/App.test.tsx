@@ -13,6 +13,7 @@ import { installMatchMediaStub } from './test/matchMediaStub'
 // T-015-02: mirrors index.html's pre-paint script (jsdom never runs it) to seed each test's initial data-theme.
 import { resolveTheme } from './core/theme/resolveTheme'
 import { useUploadEngine } from './core/upload/UploadEngine'
+import { resetFeatureGates } from './core/features/featureGates'
 
 // The jsdom environment here has no localStorage. Provide a minimal in-memory shim so the
 // client-side session persistence (App's lazy-init readSession / TopBar switch) is testable
@@ -219,5 +220,126 @@ describe('App landing sections (US-062-02)', () => {
     act(() => { useUploadEngine.getState().reset() })
     cleanup()
     vi.unstubAllGlobals()
+  })
+})
+
+describe('App gated Collect section (US-062-04)', () => {
+  const urls: string[] = []
+
+  function stubApi(gateOn: boolean | 'reject'): void {
+    urls.length = 0
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+      urls.push(url)
+      if (url.endsWith('/features')) {
+        if (gateOn === 'reject') return Promise.reject(new Error('offline'))
+        return Promise.resolve(new Response(JSON.stringify({ 'feature.collect': gateOn })))
+      }
+      if (url.endsWith('/billing/plan')) return Promise.resolve(new Response(JSON.stringify({ features: { collect: false } })))
+      if (url.endsWith('/auth/login') && init?.method === 'POST') {
+        return Promise.resolve(new Response(JSON.stringify({ userId: 'u1', email: 'a@b.c', displayName: 'A', theme: 'system', planCode: 'free' })))
+      }
+      return new Promise(() => {})
+    }))
+  }
+
+  async function flush(): Promise<void> {
+    for (let i = 0; i < 6; i++) await act(async () => { await Promise.resolve() })
+  }
+
+  function setNativeValue(el: HTMLInputElement, value: string): void {
+    const proto = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')
+    ;(proto?.set as ((v: string) => void) | undefined)?.call(el, value)
+    el.dispatchEvent(new Event('input', { bubbles: true }))
+  }
+
+  beforeEach(() => {
+    resetFeatureGates()
+    useUploadEngine.getState().reset()
+    window.history.pushState('', '', '/')
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    resetFeatureGates()
+    useUploadEngine.getState().reset()
+    window.history.pushState('', '', '/')
+  })
+
+  it('AC-062-4.1 / EC-062-4.1: gate on shows the band, CTA and header link from the anonymous features read', async () => {
+    stubApi(true)
+    const { host, cleanup } = renderClientApp()
+    await flush()
+    expect(host.querySelector('#lp-collect')).not.toBeNull()
+    expect(host.querySelector('a.lp-cta')).not.toBeNull()
+    expect(host.querySelector('a.tb-collect')).not.toBeNull()
+    expect(urls.some((u) => u.endsWith('/features'))).toBe(true)
+    cleanup()
+  })
+
+  it('AC-062-4.2: gate off removes the band and the header link', async () => {
+    stubApi(false)
+    const { host, cleanup } = renderClientApp()
+    await flush()
+    expect(host.querySelector('#lp-collect')).toBeNull()
+    expect(host.querySelector('.tb-collect')).toBeNull()
+    cleanup()
+  })
+
+  it('AC-062-4.2: a failing features read fails closed', async () => {
+    stubApi('reject')
+    const { host, cleanup } = renderClientApp()
+    await flush()
+    expect(host.querySelector('#lp-collect')).toBeNull()
+    expect(host.querySelector('.tb-collect')).toBeNull()
+    cleanup()
+  })
+
+  it('the header link leaves with the band once a file is staged', async () => {
+    stubApi(true)
+    const { host, cleanup } = renderClientApp()
+    await flush()
+    expect(host.querySelector('.tb-collect')).not.toBeNull()
+    act(() => { useUploadEngine.getState().addFiles([{ name: 'a.txt', size: 1, file: new File(['a'], 'a.txt') }]) })
+    expect(host.querySelector('#lp-collect')).toBeNull()
+    expect(host.querySelector('.tb-collect')).toBeNull()
+    cleanup()
+  })
+
+  it('AC-062-4.3: a guest signs in first, stays on /collections/new and a Free user sees the plan requirement', async () => {
+    stubApi(true)
+    const { host, cleanup } = renderClientApp()
+    await flush()
+    act(() => { host.querySelector('a.lp-cta')!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 })) })
+    await flush()
+    expect(window.location.pathname).toBe('/collections/new')
+    const email = host.querySelector('#auth-email') as HTMLInputElement
+    expect(email).not.toBeNull()
+    setNativeValue(email, 'a@b.c')
+    setNativeValue(host.querySelector('#auth-password') as HTMLInputElement, 'password123')
+    await act(async () => {
+      host.querySelector('.au-continue-btn')!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      await Promise.resolve()
+    })
+    await flush()
+    expect(window.location.pathname).toBe('/collections/new')
+    expect(host.textContent).toContain('Collect requires Pro.')
+    expect(host.querySelector('a.pf-plan-link')?.getAttribute('href')).toBe('/account/plan')
+    cleanup()
+  })
+
+  it('regression: signing in from /account still goes home', async () => {
+    stubApi(false)
+    window.history.pushState('', '', '/account')
+    const { host, cleanup } = renderClientApp()
+    await flush()
+    setNativeValue(host.querySelector('#auth-email') as HTMLInputElement, 'a@b.c')
+    setNativeValue(host.querySelector('#auth-password') as HTMLInputElement, 'password123')
+    await act(async () => {
+      host.querySelector('.au-continue-btn')!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      await Promise.resolve()
+    })
+    await flush()
+    expect(window.location.pathname).toBe('/')
+    cleanup()
   })
 })

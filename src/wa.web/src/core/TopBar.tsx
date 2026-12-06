@@ -18,6 +18,8 @@ interface TopBarProps {
   onNavigateAccount: () => void
   onThemeChange: (t: 'system' | 'light' | 'dark') => void
   onSignOut: () => void
+  /** US-062-04: landing Collect anchor; App passes true only while feature.collect is on and the section is rendered. */
+  collectLink?: boolean
 }
 
 /**
@@ -36,12 +38,14 @@ interface TopBarProps {
  *
  * TopBar fires callbacks only; App owns route + session mutation (UnsubscribePage handleGo pattern).
  */
-export function TopBar({ profile, pathname, onNavigate, onNavigateAccount, onThemeChange, onSignOut }: TopBarProps) {
+export function TopBar({ profile, pathname, onNavigate, onNavigateAccount, onThemeChange, onSignOut, collectLink }: TopBarProps) {
   const follow = (path: string) => (e: MouseEvent<HTMLAnchorElement>) => {
     if (!isPlainLeftClick(e)) return
     e.preventDefault()
     onNavigate(path)
   }
+
+  const collectAnchor = collectLink ? <a className="tb-link tb-collect" href="#lp-collect">{i18n.t('topbar.nav.collect')}</a> : null
 
   return (
     <header className="tb" aria-label={i18n.t('topbar.header.ariaLabel')}>
@@ -53,10 +57,14 @@ export function TopBar({ profile, pathname, onNavigate, onNavigateAccount, onThe
           <a className="tb-link" href={FILES_PATH} aria-current={pathname === FILES_PATH ? 'page' : undefined} onClick={follow(FILES_PATH)}>{i18n.t('topbar.nav.myFiles')}</a>
           <a className="tb-link tb-new" href="/" aria-current={pathname === '/' ? 'page' : undefined} onClick={follow('/')}>{i18n.t('topbar.nav.newTransfer')}</a>
         </nav>
+        {collectAnchor}
         <AccountMenu key={profile.userId} profile={profile} pathname={pathname} onNavigate={onNavigate} onThemeChange={onThemeChange} onSignOut={onSignOut} />
         </>
       ) : (
+        <>
+        {collectAnchor}
         <button type="button" className="tb-signin" onClick={onNavigateAccount}>{i18n.t('auth.signIn.tab')}</button>
+        </>
       )}
     </header>
   )

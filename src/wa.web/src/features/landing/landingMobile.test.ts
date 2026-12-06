@@ -79,3 +79,19 @@ describe('T-062-02-01 landing bands CSS contract', () => {
     }
   })
 })
+
+describe('T-062-04-01 Collect band CSS contract', () => {
+  it('.lp-collect uses the fg token as background and no hex literal', () => {
+    const at = css.indexOf('.lp-collect {')
+    expect(at).toBeGreaterThanOrEqual(0)
+    const block = css.slice(at, css.indexOf('}', at))
+    expect(block).toContain('background: var(--fg)')
+    expect(block).not.toContain('#')
+  })
+
+  it('.lp-cta keeps a 48 px target', () => {
+    const at = css.indexOf('.lp-cta {')
+    expect(at).toBeGreaterThanOrEqual(0)
+    expect(css.slice(at, css.indexOf('}', at))).toContain('min-height: 48px')
+  })
+})
