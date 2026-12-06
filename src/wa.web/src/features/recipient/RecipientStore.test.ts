@@ -274,3 +274,93 @@ describe('RecipientStore downloadAll (T-004-03)', () => {
     expect(useRecipientStore.getState().downloadedFileIds).toEqual(['f1'])
   })
 })
+
+// ── T-063-01-02 (FR-063-1, D-32): load() reads expiresAt from the active public response. ──
+describe('RecipientStore load() expiresAt (T-063-01-02)', () => {
+  const json = (status: number, body: unknown) =>
+    new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+
+  const activeBody = (overrides: Record<string, unknown> = {}) => ({
+    from: 'Studio Nova',
+    note: null,
+    files: [{ fileId: 'f1', name: 'a.bin', sizeBytes: 10 }],
+    hasDownloadAll: false,
+    downloadsLeft: null,
+    passwordRequired: false,
+    orgName: null,
+    orgLogoUrl: null,
+    scheduledSendAt: null,
+    adsEnabled: false,
+    ...overrides,
+  })
+
+  const stubFetch = (status: number, body: unknown) => {
+    vi.stubGlobal('fetch', async () => json(status, body))
+  }
+
+  beforeEach(() => {
+    useRecipientStore.getState().reset()
+    window.sessionStorage.clear()
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    useRecipientStore.getState().reset()
+  })
+
+  it('active body with expiresAt → store holds the ISO string verbatim; existing fields keep their mapping (AC-063-1.1, AC-063-1.3)', async () => {
+    stubFetch(200, activeBody({ expiresAt: '2026-12-20T09:30:00Z', downloadsLeft: 3, scheduledSendAt: '2026-12-10T08:00:00Z' }))
+    await useRecipientStore.getState().load('link1')
+
+    const s = useRecipientStore.getState()
+    expect(s.status).toBe('active')
+    expect(s.expiresAt).toBe('2026-12-20T09:30:00Z')
+    expect(s.from).toBe('Studio Nova')
+    expect(s.files).toEqual([{ fileId: 'f1', name: 'a.bin', sizeBytes: 10 }])
+    expect(s.downloadsLeft).toBe(3)
+    expect(s.passwordRequired).toBe(false)
+    expect(s.scheduledSendAt).toBe('2026-12-10T08:00:00Z')
+  })
+
+  it('body without the expiresAt key → null (older server)', async () => {
+    stubFetch(200, activeBody())
+    await useRecipientStore.getState().load('link1')
+
+    expect(useRecipientStore.getState().status).toBe('active')
+    expect(useRecipientStore.getState().expiresAt).toBeNull()
+  })
+
+  it('gate view expiresAt: null → null', async () => {
+    stubFetch(200, activeBody({ passwordRequired: true, files: [], expiresAt: null }))
+    await useRecipientStore.getState().load('link1')
+
+    expect(useRecipientStore.getState().passwordRequired).toBe(true)
+    expect(useRecipientStore.getState().expiresAt).toBeNull()
+  })
+
+  it.each([
+    [410, 'TRANSFER_EXPIRED', 'expired'],
+    [404, 'TRANSFER_EXPIRED', 'expired'],
+    [410, 'MAX_DOWNLOADS_REACHED', 'downloadLimit'],
+  ] as const)('terminal %i %s → %s screen carries no stale expiresAt (AC-063-1.2, EC-063-1.2)', async (httpStatus, code, status) => {
+    stubFetch(200, activeBody({ expiresAt: '2026-12-20T09:30:00Z' }))
+    await useRecipientStore.getState().load('link1')
+    expect(useRecipientStore.getState().expiresAt).toBe('2026-12-20T09:30:00Z')
+
+    stubFetch(httpStatus, { code, details: 'x' })
+    await useRecipientStore.getState().load('link1')
+
+    expect(useRecipientStore.getState().status).toBe(status)
+    expect(useRecipientStore.getState().expiresAt).toBeNull()
+  })
+
+  it('reset() clears expiresAt', async () => {
+    stubFetch(200, activeBody({ expiresAt: '2026-12-20T09:30:00Z' }))
+    await useRecipientStore.getState().load('link1')
+    expect(useRecipientStore.getState().expiresAt).toBe('2026-12-20T09:30:00Z')
+
+    useRecipientStore.getState().reset()
+
+    expect(useRecipientStore.getState().expiresAt).toBeNull()
+  })
+})
