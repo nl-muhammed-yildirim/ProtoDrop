@@ -221,6 +221,19 @@ describe('App landing sections (US-062-02)', () => {
     cleanup()
     vi.unstubAllGlobals()
   })
+
+  it('AC-062-5.1: the FAQ is the last landing band and unmounts once a file is staged', () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
+    window.history.pushState('', '', '/')
+    const { host, cleanup } = renderClientApp()
+    expect(host.querySelector('#lp-faq')).not.toBeNull()
+    expect([...host.querySelectorAll('.lp-band')].at(-1)?.id).toBe('lp-faq')
+    act(() => { useUploadEngine.getState().addFiles([{ name: 'a.txt', size: 1, file: new File(['a'], 'a.txt') }]) })
+    expect(host.querySelector('#lp-faq')).toBeNull()
+    act(() => { useUploadEngine.getState().reset() })
+    cleanup()
+    vi.unstubAllGlobals()
+  })
 })
 
 describe('App gated Collect section (US-062-04)', () => {

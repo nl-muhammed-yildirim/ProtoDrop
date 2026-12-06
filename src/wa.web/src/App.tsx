@@ -17,6 +17,7 @@ import StagingList from './features/landing/StagingList'
 import LifecycleSection from './features/landing/LifecycleSection'
 import RecipientPreviewSection from './features/landing/RecipientPreviewSection'
 import CollectSection from './features/landing/CollectSection'
+import FaqSection from './features/landing/FaqSection'
 import { FeatureGate } from './core/features/FeatureGate'
 import { useFeatureGate } from './core/features/featureGates'
 import { useFinalize } from './features/landing/finalizeState'
@@ -249,6 +250,8 @@ export default function App() {
                   <RecipientPreviewSection limits={getGuestLimits()} />
                   {/* US-062-04 (AC-062-4.1/4.2): absent, not disabled, while feature.collect is off. */}
                   <FeatureGate gate="feature.collect"><CollectSection onNavigate={navigate} /></FeatureGate>
+                  {/* US-062-05 (AC-062-5.1): FAQ is the last band. */}
+                  <FaqSection />
                 </>
               )}
             </>

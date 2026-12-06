@@ -546,6 +546,10 @@ main:has(.sl) .dz.dz-landing {
 .lp-cases { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 24px; min-width: 0; }
 .lp-cases li { display: flex; flex-direction: column; gap: 4px; }
 .lp-cases h3 { margin: 0; }
+
+/* T-062-05-01 (US-062-05): FAQ band - mockup Main.dc.html "Before you send" */
+.lp-faq { border-top: 1px solid var(--border); }
+.lp-faq .lp-wrap { align-items: start; }
 .tb-collect { margin-left: auto; }
 .tb-collect + .tb-avatar-wrap { margin-left: 0; }
 
