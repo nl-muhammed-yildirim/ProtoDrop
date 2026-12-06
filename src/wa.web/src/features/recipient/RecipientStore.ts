@@ -21,6 +21,7 @@ import { AZURITE_LOOPBACK_ORIGIN, toBrowserBlobUrl } from '../../core/blob/azuri
  * T-004-03 (FR-004-6, EC-004-4): downloadAll(linkId) drives endpoint 7 — 200 {url} navigates like a per-file download,
  * 202 {pollAfterSec} moves to 'preparing' and re-polls at the server's interval until 200 or the 3-minute ceiling;
  * terminal Problem codes win (same screens as per-file), any other failure lands downloadAllFailed (toast, per-file rows stay usable).
+ * T-063-01-02 (FR-063-1, D-32): expiresAt — the transfer's close instant (UTC ISO string) from the active full view; null on the gate view, terminal states and bodies without the key.
  */
 
 export interface RecipientFile { fileId: string; name: string; sizeBytes: number }
@@ -100,6 +101,8 @@ interface RecipientState {
   orgLogoUrl: string | null
   /** F-PRF-002 (FR-022-6): UTC ISO due time of a Scheduled transfer; null otherwise. */
   scheduledSendAt: string | null
+  /** F-UXR-004 (FR-063-1, D-32): UTC ISO close instant of an active transfer (full view only); null when absent. */
+  expiresAt: string | null
   /** F-PRF-004 (FR-024-3): server-resolved; false on every non-active shape. */
   adsEnabled: boolean
   /** T-003-03: Problem+JSON details verbatim — the screen's single line on terminal screens (TA-4.1.3). */
@@ -166,6 +169,7 @@ const LOADING_SHAPE = {
   orgName: null,
   orgLogoUrl: null,
   scheduledSendAt: null as string | null,
+  expiresAt: null as string | null,
   adsEnabled: false,
   terminalMessage: null as string | null,
   unlocking: false,
@@ -240,6 +244,7 @@ export const useRecipientStore = create<RecipientState & RecipientActions>((set,
           orgLogoUrl?: string | null
           scheduledSendAt?: string | null
           adsEnabled?: boolean
+          expiresAt?: string | null
         }
         set({
           status: 'active',
@@ -253,6 +258,7 @@ export const useRecipientStore = create<RecipientState & RecipientActions>((set,
           orgLogoUrl: body.orgLogoUrl ?? null,
           scheduledSendAt: body.scheduledSendAt ?? null,
           adsEnabled: body.adsEnabled === true,
+          expiresAt: body.expiresAt ?? null,
           terminalMessage: null,
           error: null,
         })

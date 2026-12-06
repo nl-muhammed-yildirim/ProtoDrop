@@ -1,8 +1,10 @@
 # PROGRESS.md — Session State (read at every session start)
 
-**Last updated:** 2026-12-06 (T-063-01-01, #774, done — expiresAt on the active public transfer response; see §2) | previous: 2026-12-06 (T-062-05-02, #771, done — guest footer with language picker; see §2)
+**Last updated:** 2026-12-06 (T-063-01-02, #775, done — recipient store reads expiresAt; see §2) | previous: 2026-12-06 (T-063-01-01, #774, done — expiresAt on the active public transfer response; see §2)
 
 ## 1. Current task
+
+**T-063-01-02 (2026-12-06) — issue #775, branch feature/T-063-01-02 (from origin/develop).** RecipientStore gains `expiresAt: string | null` = `body.expiresAt ?? null` (mirrors scheduledSendAt); in LOADING_SHAPE so password/expired/download-limit/not-found/reset paths give null. No UI/locale change. Plan ea88932, feat 05f41ba, fix d7d9d20 (r1 minor: not-found test). Reviewer PASS round 2, zero findings. Gate: wa.web lint pass, vitest 1425/1425, build pass.
 
 **T-063-01-01 (2026-12-06) — issue #774, branch feature/T-063-01-01 (from origin/develop).** D-32 shape: GET /api/v1/public/transfers/{linkId} active full view gains `expiresAt` (last key, ISO UTC via EndpointFormatting.AsUtc, from stored Transfer.ExpiresAtUtc — scheduled returns real expiry, EC-063-1.1); password gate view returns null; expired/download-limit/not-found bodies unchanged and pinned (AC-063-1.2). TA-4.2 row 4 + endpoint-4 sample updated. Plan 6ce550d, feat 91dff2c, fix 5680841 (r1 minors: pin expired field set, gated+token test). Reviewer PASS round 2, zero findings. Gate: application.unit 1080/1080, integration (PublicTransfer|ScheduledSend) 23/23, PublicTransfer 12/12 after fix, dotnet format clean, telemetry-pii PASS.
 
@@ -98,6 +100,7 @@ Resolved via the approved production fix: `AsNoTracking` on `PlansStore.GetAsync
 | T-062-04-01 (F-UXR-003, US-062-04) — done 2026-12-06 | Gated landing Collect band + header link behind feature.collect, CTA to /collections/new (guest sign-in stays there, Free sees plan requirement); plan 09cdbbd, feat 393472c, fix 1d5f279; reviewer clean PASS round 2; PR #879 |
 | T-062-05-02 (F-UXR-003, US-062-05) — done 2026-12-06 | Guest footer with language picker (reuses accountLocale + profile.language keys), at end of scrolling content; plan 10835a7, feat e606842, fix d9e953a; reviewer PASS round 2 |
 | T-063-01-01 (F-UXR-004, US-063-01) — done 2026-12-06 | `expiresAt` (ISO UTC) on the active public transfer response; terminal bodies unchanged; plan 6ce550d, feat 91dff2c, fix 5680841; reviewer PASS round 2 |
+| T-063-01-02 (F-UXR-004, US-063-01) — done 2026-12-06 | RecipientStore reads `expiresAt` (null when absent / terminal / reset); plan ea88932, feat 05f41ba, fix d7d9d20; reviewer PASS round 2 |
 | T-062-05-01 (F-UXR-003, US-062-05) — done 2026-12-06 | Landing FAQ band (4 questions, region dropped per EC-062-5.1), 8 locales; plan fd49989, feat e887bae; reviewer clean PASS round 1 |
 | T-061-04-01 (F-UXR-002, US-061-04) — done 2026-12-05 | Pure day count logic `core/ui/dayCount.ts` (calendar days in viewer zone, 14-cell cap, nextChange for re-render) + tests; plan 7c55b6b, feat 209729b, fix f27a2d4; reviewer PASS round 2; PR #874 |
 | T-062-02-01 (F-UXR-003, US-062-02) — done 2026-12-06 | Landing lifecycle + recipient preview bands below the drop zone, values from getGuestLimits(), hidden once files are staged; plan e447fd1, feat 6ec828d, fix b6fa4a2; reviewer clean PASS round 2; PR #878 |
