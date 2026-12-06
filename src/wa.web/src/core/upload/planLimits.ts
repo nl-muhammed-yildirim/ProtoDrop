@@ -29,6 +29,29 @@ const FREE_LIMITS: PlanLimits = {
   retentionDays: 7,            // RETENTION_DAYS free (Open-Decisions Part 2); guest default, EC-062-1.2.
 }
 
+/** The Free-plan limits plus the lifecycle constants the landing page describes (T-062-02-01). */
+export interface GuestLimits extends PlanLimits {
+  /** GRACE_DAYS, days the files stay in storage after the link closes (Open-Decisions Part 2). */
+  graceDays: number
+  /** MAX_DOWNLOADS, total downloads before the link closes early (LimitsRecord.maxDownloads). */
+  maxDownloads: number
+  /** MAX_ZIP_SIZE, largest "Download all" zip in bytes (LimitsRecord.maxZipSize). */
+  maxZipSize: number
+}
+
+/** Guest lifecycle seed: Free plan plus GRACE_DAYS / MAX_DOWNLOADS / MAX_ZIP_SIZE free (Part 2 rows 53-56). */
+const GUEST_LIMITS: GuestLimits = {
+  ...FREE_LIMITS,
+  graceDays: 3,
+  maxDownloads: 100,
+  maxZipSize: 4294967296,
+}
+
+/** Limits that hold for every visitor without an account; the landing lifecycle copy reads only this. */
+export function getGuestLimits(): GuestLimits {
+  return GUEST_LIMITS
+}
+
 let limits = FREE_LIMITS
 
 /** Swap the effective limits in place (tests; T-001-05's real wiring). */
