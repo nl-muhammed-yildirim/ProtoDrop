@@ -527,7 +527,7 @@ main:has(.sl) .dz.dz-landing {
 /* T-062-04-01 (US-062-04): gated Collect band - mockup Main.dc.html #collect */
 .lp-collect { background: var(--fg); color: var(--bg); }
 .lp-collect :focus-visible { outline-color: var(--bg); }
-.lp-ink-muted { margin: 0; color: var(--bg-subtle); }
+.lp-ink-muted { margin: 0; color: color-mix(in srgb, var(--bg) 78%, var(--fg)); }
 .lp-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
 .lp-cta {
   display: inline-flex;
