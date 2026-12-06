@@ -1,7 +1,7 @@
 import { useId } from 'react'
 
 import i18n from '../../core/i18n/init'
-import { formatBytesShort } from '../../core/upload/formatBytes'
+import { formatBytes } from '../../core/upload/formatBytes'
 import type { GuestLimits } from '../../core/upload/planLimits'
 
 /** Illustrative sample rows for the preview (example data, not limits). */
@@ -35,7 +35,7 @@ export default function RecipientPreviewSection({ limits }: { limits: GuestLimit
               <li key={f.name}>
                 <span className="lp-ft" aria-hidden="true">{f.ext}</span>
                 <span className="lp-name">{f.name}</span>
-                <span className="lp-size">{formatBytesShort(f.size)}</span>
+                <span className="lp-size">{formatBytes(f.size)}</span>
               </li>
             ))}
           </ul>

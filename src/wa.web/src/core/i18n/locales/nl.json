@@ -14,7 +14,7 @@
   "landing.lifecycle.liveBody": "Ontvangers kunnen in totaal tot {{downloads}} keer downloaden, bestand voor bestand of, bij twee of meer bestanden, als één zip tot {{zip}}.",
   "landing.lifecycle.closeTitle": "Dag {{day}}: de link sluit",
   "landing.lifecycle.closeBody": "Niemand kan nog downloaden. De link sluit ook eerder zodra alle downloads zijn gebruikt.",
-  "landing.lifecycle.closeAccount": "Als je het met een account hebt verstuurd, kun je dezelfde bestanden opnieuw versturen met een nieuwe link.",
+  "landing.lifecycle.closeAccount": "Als je het met een account hebt verstuurd, kun je dezelfde bestanden opnieuw versturen met een nieuwe link, tot de bestanden zijn verwijderd.",
   "landing.lifecycle.deleteTitle": "Dag {{day}}: de bestanden worden verwijderd",
   "landing.lifecycle.deleteBody": "De bestanden verdwijnen {{grace}} dagen nadat de link sluit uit onze opslag.",
   "landing.lifecycle.deleteAccount": "Als je het met een account hebt verstuurd, kun je ze eerder verwijderen via Mijn bestanden.",

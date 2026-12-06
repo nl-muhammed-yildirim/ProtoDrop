@@ -515,7 +515,7 @@ main:has(.sl) .dz.dz-landing {
   font-size: var(--fs-tiny);
   font-weight: 700;
 }
-.lp-name { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
+.lp-name { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lp-size,
 .lp-left {
   color: var(--fg-muted);

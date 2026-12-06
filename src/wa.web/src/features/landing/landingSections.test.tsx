@@ -6,7 +6,7 @@ import type { Root } from 'react-dom/client'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import i18n from '../../core/i18n/init'
-import { formatBytesShort } from '../../core/upload/formatBytes'
+import { formatBytes, formatBytesShort } from '../../core/upload/formatBytes'
 import { getGuestLimits } from '../../core/upload/planLimits'
 import type { GuestLimits } from '../../core/upload/planLimits'
 import LifecycleSection from './LifecycleSection'
@@ -82,7 +82,7 @@ describe('RecipientPreviewSection (AC-062-2.2)', () => {
     expect(sheet?.textContent).toContain(i18n.t('landing.preview.sampleSender'))
     const rows = sheet!.querySelectorAll('.lp-files li')
     expect(rows).toHaveLength(3)
-    expect(rows[0].querySelector('.lp-size')?.textContent).toBe(formatBytesShort(1932735283))
+    expect(rows[0].querySelector('.lp-size')?.textContent).toBe(formatBytes(1932735283))
     expect(sheet?.textContent).toContain(i18n.t('recipient.active.downloadsLeft', { count: 100 }))
     expect(host.querySelector('img,button,a,input')).toBeNull()
   })

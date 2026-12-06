@@ -14,7 +14,7 @@
   "landing.lifecycle.liveBody": "Empfänger können insgesamt bis zu {{downloads}} Mal herunterladen, Datei für Datei oder, bei zwei oder mehr Dateien, als ein Zip mit bis zu {{zip}}.",
   "landing.lifecycle.closeTitle": "Tag {{day}}: Der Link wird geschlossen",
   "landing.lifecycle.closeBody": "Niemand kann mehr herunterladen. Der Link schließt auch früher, sobald alle Downloads verbraucht sind.",
-  "landing.lifecycle.closeAccount": "Wenn du mit einem Konto gesendet hast, kannst du dieselben Dateien mit einem neuen Link erneut senden.",
+  "landing.lifecycle.closeAccount": "Wenn du mit einem Konto gesendet hast, kannst du dieselben Dateien mit einem neuen Link erneut senden, bis die Dateien gelöscht sind.",
   "landing.lifecycle.deleteTitle": "Tag {{day}}: Die Dateien werden gelöscht",
   "landing.lifecycle.deleteBody": "Die Dateien verschwinden {{grace}} Tage nach dem Schließen des Links aus unserem Speicher.",
   "landing.lifecycle.deleteAccount": "Wenn du mit einem Konto gesendet hast, kannst du sie unter Meine Dateien früher löschen.",

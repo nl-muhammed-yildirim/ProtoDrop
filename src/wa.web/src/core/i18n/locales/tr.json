@@ -14,7 +14,7 @@
   "landing.lifecycle.liveBody": "Alıcılar toplamda en fazla {{downloads}} kez indirebilir; dosya dosya ya da iki veya daha fazla dosya için en fazla {{zip}} boyutunda tek bir zip olarak.",
   "landing.lifecycle.closeTitle": "{{day}}. gün: bağlantı kapanır",
   "landing.lifecycle.closeBody": "Artık kimse indiremez. Tüm indirme hakları kullanıldığında bağlantı daha erken de kapanır.",
-  "landing.lifecycle.closeAccount": "Hesapla gönderdiyseniz aynı dosyaları yeni bir bağlantıyla yeniden gönderebilirsiniz.",
+  "landing.lifecycle.closeAccount": "Hesapla gönderdiyseniz aynı dosyaları, dosyalar silinene kadar yeni bir bağlantıyla yeniden gönderebilirsiniz.",
   "landing.lifecycle.deleteTitle": "{{day}}. gün: dosyalar silinir",
   "landing.lifecycle.deleteBody": "Dosyalar, bağlantı kapandıktan {{grace}} gün sonra depolamamızdan kaldırılır.",
   "landing.lifecycle.deleteAccount": "Hesapla gönderdiyseniz dosyaları Dosyalarım bölümünden daha erken silebilirsiniz.",

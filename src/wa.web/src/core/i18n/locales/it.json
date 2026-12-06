@@ -14,7 +14,7 @@
   "landing.lifecycle.liveBody": "I destinatari possono scaricare fino a {{downloads}} volte in totale, file per file o, con due o più file, come un unico zip fino a {{zip}}.",
   "landing.lifecycle.closeTitle": "Giorno {{day}}: il link si chiude",
   "landing.lifecycle.closeBody": "Nessuno può più scaricare. Il link si chiude anche prima quando tutti i download sono stati usati.",
-  "landing.lifecycle.closeAccount": "Se l'hai inviato con un account, puoi inviare di nuovo gli stessi file con un nuovo link.",
+  "landing.lifecycle.closeAccount": "Se l'hai inviato con un account, puoi inviare di nuovo gli stessi file con un nuovo link, finché i file non vengono eliminati.",
   "landing.lifecycle.deleteTitle": "Giorno {{day}}: i file vengono eliminati",
   "landing.lifecycle.deleteBody": "I file escono dal nostro archivio {{grace}} giorni dopo la chiusura del link.",
   "landing.lifecycle.deleteAccount": "Se l'hai inviato con un account, puoi eliminarli prima da I miei file.",
