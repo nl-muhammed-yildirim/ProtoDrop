@@ -16,6 +16,9 @@ import DropZone from './features/landing/DropZone'
 import StagingList from './features/landing/StagingList'
 import LifecycleSection from './features/landing/LifecycleSection'
 import RecipientPreviewSection from './features/landing/RecipientPreviewSection'
+import CollectSection from './features/landing/CollectSection'
+import { FeatureGate } from './core/features/FeatureGate'
+import { useFeatureGate } from './core/features/featureGates'
 import { useFinalize } from './features/landing/finalizeState'
 import AuthPage from './features/auth/AuthPage'
 import MagicLinkRedeemPage from './features/auth/MagicLinkRedeemPage'
@@ -103,6 +106,9 @@ export default function App() {
   const hasFiles = useUploadEngine((s) => s.files.length > 0)
   // T-001-10 handoff: once finalize mints the linkId, hide the DropZone so LinkScreen is the only surface (no upload area above it).
   const finalized = useFinalize((s) => s.finalized)
+  // US-062-04 (AC-062-4.2): store read only (the section's FeatureGate kicks the fetch); the header link follows the section.
+  const collectOn = useFeatureGate('feature.collect')
+  const landingBands = pathname === '/' && !hasFiles && finalized === null
 
   // T-008-09 (D-5): post-delete toast — App state survives the ProfilePage unmount on redirect; DropZone renders it.
   const [deleteToast, setDeleteToast] = useState<string | null>(null)
@@ -126,7 +132,12 @@ export default function App() {
 
   // One sign-in callback for password login (AuthPage) and the emailed-link redeem page; stable identity so the redeem effect never re-runs.
   // goHome only touches window + popstate (no state), so the empty dep list is correct.
-  const handleSignedIn = useCallback((p: StoredProfile) => { setSession(p); goHome() }, [])
+  // US-062-04 (AC-062-4.3): a guest who signed in from the Collect CTA stays on /collections/new, where
+  // CreateCollectionPage shows the form or the plan requirement; every other path goes home.
+  const handleSignedIn = useCallback((p: StoredProfile) => {
+    setSession(p)
+    if (!matchNewCollectionPath(window.location.pathname)) goHome()
+  }, [])
 
   // Emailed-link redeem: MagicLinkRedeemPage has already REPLACED the /auth?ml=<token> entry with '/' (no push, so Back
   // never re-lands on the consumed link); only the session + the popstate refresh are left to do here.
@@ -187,6 +198,7 @@ export default function App() {
           }}
           onThemeChange={handleThemeChange}
           onSignOut={handleSignOut}
+          collectLink={collectOn && landingBands}
         />
         <main>
           {unsubscribeToken !== null ? (
@@ -235,6 +247,8 @@ export default function App() {
                 <>
                   <LifecycleSection limits={getGuestLimits()} />
                   <RecipientPreviewSection limits={getGuestLimits()} />
+                  {/* US-062-04 (AC-062-4.1/4.2): absent, not disabled, while feature.collect is off. */}
+                  <FeatureGate gate="feature.collect"><CollectSection onNavigate={navigate} /></FeatureGate>
                 </>
               )}
             </>

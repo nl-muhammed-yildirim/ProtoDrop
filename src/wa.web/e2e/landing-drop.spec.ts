@@ -95,5 +95,28 @@ test.describe('landing drop zone redesign (US-062-01)', () => {
       await page.locator('.dz input[type=file]').setInputFiles({ name: 'a.txt', mimeType: 'text/plain', buffer: Buffer.from('a') })
       await expect(page.locator('.lp-lifecycle')).toHaveCount(0)
     })
+
+    test(`Collect band and header link follow feature.collect at ${size.width}px`, async ({ page }) => {
+      await page.setViewportSize(size)
+      await page.route('**/api/v1/features', (r) => r.fulfill({ json: { 'feature.collect': true } }))
+      await page.goto('/')
+      await page.locator('#lp-collect').scrollIntoViewIfNeeded()
+      await expect(page.locator('#lp-collect')).toBeVisible()
+      await expect(page.locator('.tb-collect')).toBeVisible()
+      const fit = await page.evaluate(() => ({
+        doc: document.documentElement.scrollWidth <= window.innerWidth,
+        main: (document.querySelector('main')?.scrollWidth ?? 0) <= (document.querySelector('main')?.clientWidth ?? 0),
+      }))
+      expect(fit).toEqual({ doc: true, main: true })
+    })
+
+    test(`Collect band and header link are absent when feature.collect is off at ${size.width}px`, async ({ page }) => {
+      await page.setViewportSize(size)
+      await page.route('**/api/v1/features', (r) => r.fulfill({ json: { 'feature.collect': false } }))
+      await page.goto('/')
+      await expect(page.locator('.lp-preview')).toBeAttached()
+      await expect(page.locator('#lp-collect')).toHaveCount(0)
+      await expect(page.locator('.tb-collect')).toHaveCount(0)
+    })
   }
 })
