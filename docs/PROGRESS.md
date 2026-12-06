@@ -1,8 +1,10 @@
 # PROGRESS.md — Session State (read at every session start)
 
-**Last updated:** 2026-12-06 (T-062-04-01, #768, done — gated Collect section; see §2) | previous: 2026-12-06 (T-062-02-01, #764, done — lifecycle and recipient preview sections; see §2)
+**Last updated:** 2026-12-06 (T-062-05-01, #770, done — landing FAQ section; see §2) | previous: 2026-12-06 (T-062-04-01, #768, done — gated Collect section; see §2)
 
 ## 1. Current task
+
+**T-062-05-01 (2026-12-06) — issue #770, branch feature/T-062-05-01 (from origin/develop 8a3a647).** Landing FAQ band (`features/landing/FaqSection.tsx`, "Before you send") as the last band below the gated Collect section: h2 + four h3 Q/A items from the mockup (account, recipient, who can open the link, connection drops); storage-region question dropped (EC-062-5.1, D-08 not confirmed); no numbers in copy; 9 `landing.faq.*` keys in all 8 locales; `.lp-faq` token-only border. Plan fd49989, feat e887bae; reviewer clean PASS round 1, zero findings; vitest 1407/1407, lint/build, theme-tokens, contrast, telemetry-pii green; e2e not run locally (needs Azurite), manual 390/1280 light/dark check by reviewer (screens in docs/reviews/screens/T-062-05-01/). Open: storage-region FAQ item needs owner confirmation of D-08 + wording.
 
 **T-062-04-01 (2026-12-06) — issue #768, branch feature/T-062-04-01 (from origin/develop 2a701a4), PR #879. F-UXR-003, story US-062-04 COMPLETE.** Landing Collect band (`features/landing/CollectSection.tsx`) below the recipient preview behind `<FeatureGate gate="feature.collect">` + TopBar `collectLink` ("#lp-collect") only while the gate is on and the bands show; gate from the existing anonymous GET /api/v1/features (EC-062-4.1, no env var, fail-closed). CTA → `/collections/new`; `handleSignedIn` now stays on `/collections/new` so a guest sees the Free "Collect requires Pro" panel (AC-062-4.3); emailed magic link still lands on `/` (out of scope). 11 keys × 8 locales; band uses inverse --fg/--bg, muted text `color-mix(--bg 78%, --fg)` (11.4:1 light / 8.5:1 dark); no new token. "Pro and Business" copy is fixed text until T-066-01-01. e2e cases added to `e2e/landing-drop.spec.ts`, not run (needs local stack). Gate: lint+tap-targets 88, vitest 1387/1387, build, theme-tokens, contrast 30/30, pii 0. Plan 09cdbbd, feat 393472c, fix 1d5f279 (r1 minors: muted band text, Turkish copy); reviewer clean PASS round 2.
 
@@ -90,6 +92,7 @@ Resolved via the approved production fix: `AsNoTracking` on `PlansStore.GetAsync
 | Task | Done | Notes |
 |---|---|---|
 | T-062-04-01 (F-UXR-003, US-062-04) — done 2026-12-06 | Gated landing Collect band + header link behind feature.collect, CTA to /collections/new (guest sign-in stays there, Free sees plan requirement); plan 09cdbbd, feat 393472c, fix 1d5f279; reviewer clean PASS round 2; PR #879 |
+| T-062-05-01 (F-UXR-003, US-062-05) — done 2026-12-06 | Landing FAQ band (4 questions, region dropped per EC-062-5.1), 8 locales; plan fd49989, feat e887bae; reviewer clean PASS round 1 |
 | T-061-04-01 (F-UXR-002, US-061-04) — done 2026-12-05 | Pure day count logic `core/ui/dayCount.ts` (calendar days in viewer zone, 14-cell cap, nextChange for re-render) + tests; plan 7c55b6b, feat 209729b, fix f27a2d4; reviewer PASS round 2; PR #874 |
 | T-062-02-01 (F-UXR-003, US-062-02) — done 2026-12-06 | Landing lifecycle + recipient preview bands below the drop zone, values from getGuestLimits(), hidden once files are staged; plan e447fd1, feat 6ec828d, fix b6fa4a2; reviewer clean PASS round 2; PR #878 |
 | T-062-01-01 (F-UXR-003, US-062-01) — done 2026-12-06 | Landing drop zone redesign: limit line + DayStrip close date from client limits (retentionDays added, also on GET /billing/plan); plan 2966989, feat 80b1a15, fix c6746ec; reviewer clean PASS round 2; PR #877 |
