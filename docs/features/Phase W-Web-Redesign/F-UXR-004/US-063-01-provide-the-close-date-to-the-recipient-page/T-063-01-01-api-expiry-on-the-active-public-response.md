@@ -1,6 +1,6 @@
 # T-063-01-01 — API: expiry on the active public response
 
-**Feature:** F-UXR-004 — Recipient Page | **Story:** US-063-01 — Provide the close date to the recipient page | **Status:** pending | **Estimate:** 2
+**Feature:** F-UXR-004 — Recipient Page | **Story:** US-063-01 — Provide the close date to the recipient page | **Status:** done (2026-12-06) | **Estimate:** 2
 
 ---
 

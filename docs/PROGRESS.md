@@ -1,8 +1,10 @@
 # PROGRESS.md — Session State (read at every session start)
 
-**Last updated:** 2026-12-06 (T-062-05-02, #771, done — guest footer with language picker; see §2) | previous: 2026-12-06 (T-062-05-01, #770, done — landing FAQ section; see §2)
+**Last updated:** 2026-12-06 (T-063-01-01, #774, done — expiresAt on the active public transfer response; see §2) | previous: 2026-12-06 (T-062-05-02, #771, done — guest footer with language picker; see §2)
 
 ## 1. Current task
+
+**T-063-01-01 (2026-12-06) — issue #774, branch feature/T-063-01-01 (from origin/develop).** D-32 shape: GET /api/v1/public/transfers/{linkId} active full view gains `expiresAt` (last key, ISO UTC via EndpointFormatting.AsUtc, from stored Transfer.ExpiresAtUtc — scheduled returns real expiry, EC-063-1.1); password gate view returns null; expired/download-limit/not-found bodies unchanged and pinned (AC-063-1.2). TA-4.2 row 4 + endpoint-4 sample updated. Plan 6ce550d, feat 91dff2c, fix 5680841 (r1 minors: pin expired field set, gated+token test). Reviewer PASS round 2, zero findings. Gate: application.unit 1080/1080, integration (PublicTransfer|ScheduledSend) 23/23, PublicTransfer 12/12 after fix, dotnet format clean, telemetry-pii PASS.
 
 **T-062-05-02 (2026-12-06) — issue #771, branch feature/T-062-05-02 (from origin/develop).** Guest footer (`features/landing/SiteFooter.tsx`) as the last child of `main` on every guest page (hidden when signed in): label + 8-language select reusing `profile.language.*` keys (no new keys) and `setAccountLocale` / `protoDrop.accountLocale` (no new storage key). Privacy/terms links and wordmark left out (EC-062-5.1, D-17 open) — AC-062-5.1 links follow when D-17 lands. Plan 10835a7, feat e606842, fix d9e953a (r1 major: footer was pinned outside the scrolling `main`; moved inside). Reviewer PASS round 2, zero findings; vitest 1417/1417, lint/build, theme-tokens, contrast, telemetry-pii green; e2e not run locally. Note: `<html lang>` never follows the language (pre-existing, also Profile).
 
@@ -95,6 +97,7 @@ Resolved via the approved production fix: `AsNoTracking` on `PlansStore.GetAsync
 |---|---|---|
 | T-062-04-01 (F-UXR-003, US-062-04) — done 2026-12-06 | Gated landing Collect band + header link behind feature.collect, CTA to /collections/new (guest sign-in stays there, Free sees plan requirement); plan 09cdbbd, feat 393472c, fix 1d5f279; reviewer clean PASS round 2; PR #879 |
 | T-062-05-02 (F-UXR-003, US-062-05) — done 2026-12-06 | Guest footer with language picker (reuses accountLocale + profile.language keys), at end of scrolling content; plan 10835a7, feat e606842, fix d9e953a; reviewer PASS round 2 |
+| T-063-01-01 (F-UXR-004, US-063-01) — done 2026-12-06 | `expiresAt` (ISO UTC) on the active public transfer response; terminal bodies unchanged; plan 6ce550d, feat 91dff2c, fix 5680841; reviewer PASS round 2 |
 | T-062-05-01 (F-UXR-003, US-062-05) — done 2026-12-06 | Landing FAQ band (4 questions, region dropped per EC-062-5.1), 8 locales; plan fd49989, feat e887bae; reviewer clean PASS round 1 |
 | T-061-04-01 (F-UXR-002, US-061-04) — done 2026-12-05 | Pure day count logic `core/ui/dayCount.ts` (calendar days in viewer zone, 14-cell cap, nextChange for re-render) + tests; plan 7c55b6b, feat 209729b, fix f27a2d4; reviewer PASS round 2; PR #874 |
 | T-062-02-01 (F-UXR-003, US-062-02) — done 2026-12-06 | Landing lifecycle + recipient preview bands below the drop zone, values from getGuestLimits(), hidden once files are staged; plan e447fd1, feat 6ec828d, fix b6fa4a2; reviewer clean PASS round 2; PR #878 |
