@@ -18,6 +18,7 @@ import LifecycleSection from './features/landing/LifecycleSection'
 import RecipientPreviewSection from './features/landing/RecipientPreviewSection'
 import CollectSection from './features/landing/CollectSection'
 import FaqSection from './features/landing/FaqSection'
+import SiteFooter from './features/landing/SiteFooter'
 import { FeatureGate } from './core/features/FeatureGate'
 import { useFeatureGate } from './core/features/featureGates'
 import { useFinalize } from './features/landing/finalizeState'
@@ -265,6 +266,8 @@ export default function App() {
             />
           )}
         </main>
+        {/* US-062-05 (AC-062-5.1/5.2): guest footer with the language picker; signed-in users set language in Profile. */}
+        {session === null && <SiteFooter />}
       </>
     </AppErrorBoundary>
   )
