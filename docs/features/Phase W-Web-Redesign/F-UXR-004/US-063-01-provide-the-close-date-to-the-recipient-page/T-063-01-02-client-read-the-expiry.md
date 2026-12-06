@@ -1,6 +1,6 @@
 # T-063-01-02 — Client: read the expiry
 
-**Feature:** F-UXR-004 — Recipient Page | **Story:** US-063-01 — Provide the close date to the recipient page | **Status:** pending | **Estimate:** 1
+**Feature:** F-UXR-004 — Recipient Page | **Story:** US-063-01 — Provide the close date to the recipient page | **Status:** done (2026-12-06) | **Estimate:** 1
 
 ---
 
