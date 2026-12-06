@@ -552,7 +552,7 @@ main:has(.sl) .dz.dz-landing {
 .lp-faq .lp-wrap { align-items: start; }
 
 /* T-062-05-02 (US-062-05): site footer with the guest language picker - mockup Main.dc.html footer */
-.sf { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 12px; padding: 12px 24px; border-top: 1px solid var(--border); }
+.sf { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 12px; padding: 12px 24px; border-top: 1px solid var(--border); width: 100%; margin-bottom: 0; flex-shrink: 0; }
 .sf-label { font-size: var(--fs-small); color: var(--fg-muted); }
 .sf-select { width: auto; max-width: 100%; }
 @media (max-width: 640px) { .sf { padding: 12px 16px; } }

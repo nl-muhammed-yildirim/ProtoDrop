@@ -243,12 +243,13 @@ describe('App site footer (US-062-05)', () => {
     window.history.pushState('', '', '/')
   })
 
-  it('guest at / gets the footer after main with a picker, and it stays once a file is staged', () => {
+  it('guest at / gets the footer as the last child inside main with a picker, and it stays once a file is staged', () => {
     vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
     window.history.pushState('', '', '/')
     const { host, cleanup } = renderClientApp()
-    const footer = host.querySelector('main + footer.sf')
+    const footer = host.querySelector('main > footer.sf:last-child')
     expect(footer).not.toBeNull()
+    expect(host.querySelector('main + footer.sf')).toBeNull()
     expect(footer!.querySelector('select')).not.toBeNull()
     act(() => { useUploadEngine.getState().addFiles([{ name: 'a.txt', size: 1, file: new File(['a'], 'a.txt') }]) })
     expect(host.querySelector('footer.sf')).not.toBeNull()

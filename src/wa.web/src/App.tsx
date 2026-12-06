@@ -265,9 +265,9 @@ export default function App() {
               onAction={goHome}
             />
           )}
+          {/* US-062-05 (AC-062-5.1/5.2): guest footer at the end of the scrolling content (not pinned); signed-in users set language in Profile. */}
+          {session === null && <SiteFooter />}
         </main>
-        {/* US-062-05 (AC-062-5.1/5.2): guest footer with the language picker; signed-in users set language in Profile. */}
-        {session === null && <SiteFooter />}
       </>
     </AppErrorBoundary>
   )

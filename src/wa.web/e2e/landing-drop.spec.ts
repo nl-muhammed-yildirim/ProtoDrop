@@ -126,7 +126,10 @@ test.describe('landing drop zone redesign (US-062-01)', () => {
     test(`footer language picker switches and survives reload at ${size.width}px`, async ({ page }) => {
       await page.setViewportSize(size)
       await page.goto('/')
-      await page.locator('.sf').scrollIntoViewIfNeeded()
+      await expect(page.locator('.dz-title')).toBeVisible()
+      await expect(page.locator('.sf')).not.toBeInViewport() // end of page, not a pinned bar
+      await page.evaluate(() => { const m = document.querySelector('main'); if (m) m.scrollTop = m.scrollHeight })
+      await expect(page.locator('.sf')).toBeInViewport()
       await expect(page.locator('.sf')).toBeVisible()
       const fit = await page.evaluate(() => ({
         doc: document.documentElement.scrollWidth <= window.innerWidth,
