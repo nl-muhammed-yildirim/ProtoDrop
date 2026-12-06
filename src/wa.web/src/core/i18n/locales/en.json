@@ -7,6 +7,7 @@
   "landing.dropzone.title": "Send your files.",
   "landing.dropzone.orChooseFiles": "or choose files",
   "landing.dropzone.chooseFiles": "Choose files",
+  "landing.dropzone.limitLine": "Drop up to {{limit}} here. You get a link to share, and nobody needs an account.",
   "landing.staging.perFileLimitSingle": "This file exceeds the {{limit}} per-file limit. Remove it to continue.",
   "landing.staging.perFileLimitMany": "{{count}} files exceed the {{limit}} per-file limit. Remove them to continue.",
   "landing.staging.totalLimit": "Transfer size {{total}} exceeds the {{limit}} limit. Remove files to continue.",

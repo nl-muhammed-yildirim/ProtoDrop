@@ -9,6 +9,7 @@ import { useSystemTheme } from './core/theme/useSystemTheme'
 import { resolveTheme } from './core/theme/resolveTheme'
 import { useUploadEngine } from './core/upload/UploadEngine'
 import PlanLimitsSync from './core/upload/PlanLimitsSync'
+import { getPlanLimits } from './core/upload/planLimits'
 import { getTraceParent } from './core/traceparent'
 import i18n from './core/i18n/init'
 import DropZone from './features/landing/DropZone'
@@ -225,7 +226,7 @@ export default function App() {
               {/* T-001-10 handoff: once the link is minted, hide the drop zone — LinkScreen (inside StagingList) becomes the only surface. */}
               {/* Signed-in users pre-check uploads against their own plan; guests keep the Free defaults. Landing-only so other routes make no extra request. */}
               <PlanLimitsSync signedIn={session !== null} onLoaded={() => setLimitsVersion((v) => v + 1)} />
-              {finalized === null && <DropZone toast={deleteToast} />}
+              {finalized === null && <DropZone toast={deleteToast} limits={getPlanLimits()} />}
               {hasFiles && <StagingList />}
             </>
           ) : (

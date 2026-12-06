@@ -1,6 +1,6 @@
 # US-062-01 — Know the limit and end date before I upload
 
-**Feature:** F-UXR-003 — Landing Page | **Status:** pending
+**Feature:** F-UXR-003 — Landing Page | **Status:** done (2026-12-06)
 
 ---
 

@@ -7,6 +7,7 @@
   "landing.dropzone.title": "Dosyalarını gönder.",
   "landing.dropzone.orChooseFiles": "veya dosya seç",
   "landing.dropzone.chooseFiles": "Dosya seç",
+  "landing.dropzone.limitLine": "Buraya en fazla {{limit}} bırakın. Paylaşmak için bir bağlantı alırsınız ve kimsenin hesaba ihtiyacı yok.",
   "landing.staging.perFileLimitSingle": "Bu dosya {{limit}} dosya başına sınırını aşıyor. Devam etmek için kaldırın.",
   "landing.staging.perFileLimitMany": "{{count}} dosya {{limit}} dosya başına sınırını aşıyor. Devam etmek için kaldırın.",
   "landing.staging.totalLimit": "Aktarım boyutu ({{total}}), {{limit}} sınırını aşıyor. Devam etmek için dosyaları kaldırın.",

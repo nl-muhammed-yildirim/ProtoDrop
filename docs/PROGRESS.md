@@ -1,8 +1,10 @@
 # PROGRESS.md — Session State (read at every session start)
 
-**Last updated:** 2026-12-05 (T-061-04-02, #759, done — DayStrip component; see §2) | previous: 2026-12-05 (T-061-04-01, #758, done — day count logic; see §2)
+**Last updated:** 2026-12-06 (T-062-01-01, #762, done — drop zone redesign with limit and close date; see §2) | previous: 2026-12-05 (T-061-04-02, #759, done — DayStrip component; see §2)
 
 ## 1. Current task
+
+**T-062-01-01 (2026-12-06) — issue #762, branch feature/T-062-01-01 (from origin/develop 2661ea5), PR #877. F-UXR-003, story US-062-01 COMPLETE.** Landing drop zone from Main mockup: limit line `landing.dropzone.limitLine` (8 locales, `formatBytesShort` → "5 GB") + DayStrip close date (now + `retentionDays`, slides at local midnight / visibilitychange). Limits and retention from the same client store as the pre-check (`PlanLimits.retentionDays`, guest/Free default 7); `GET /billing/plan` adds `limits.retentionDays` (`PlanUsageResult.RetentionDays`). `.dz*` selectors kept; one new e2e case. Plan 2966989, feat 80b1a15, review r1 FAIL (major: close date frozen at page open; minor: "5.00 GB") b6de0e4, fix c6746ec, re-review clean PASS. Gate: domain 317, application 1073, workers 125, integration 489/489, format clean; vitest 1365, lint+tap, build, theme, contrast PASS; e2e not run locally. Open: guests see built-in Free defaults (server-readable guest limits → T-062-03-01).
 
 **T-061-04-02 (2026-12-05) — issue #759, branch feature/T-061-04-02 (from origin/develop f76941d), PR #876. F-UXR-002, story US-061-04 (last task of the story).** `DayStrip` in `src/wa.web/src/core/ui/DayStrip.tsx` on top of `countDays`: aria-hidden cells + localized text (`ui.dayStrip.*`, 5 keys × 8 locales), sizes large/normal/compact, setTimeout re-render at `nextChange`; CSS block in index.css above the T-061-03-01 block, existing tokens only (last cell uses `--warning`, mockup `--sun` has no token). Not wired into pages yet. Plan caecf54, feat dbf2cd5, fix 7686384 (reset `now` on start/end change; re-arm on early tick); reviewer PASS (2 minors) → fix → re-review clean PASS. Gate: lint ok, vitest 1355/1355, build ok, theme-tokens/contrast/telemetry-pii + selftests PASS; manual 390/1280 px light/dark: no overflow. Deviations: `i18n.t` + languageChanged instead of `useTranslation` (repo convention); tests via createRoot+act.
 
@@ -84,6 +86,7 @@ Resolved via the approved production fix: `AsNoTracking` on `PlansStore.GetAsync
 | Task | Done | Notes |
 |---|---|---|
 | T-061-04-01 (F-UXR-002, US-061-04) — done 2026-12-05 | Pure day count logic `core/ui/dayCount.ts` (calendar days in viewer zone, 14-cell cap, nextChange for re-render) + tests; plan 7c55b6b, feat 209729b, fix f27a2d4; reviewer PASS round 2; PR #874 |
+| T-062-01-01 (F-UXR-003, US-062-01) — done 2026-12-06 | Landing drop zone redesign: limit line + DayStrip close date from client limits (retentionDays added, also on GET /billing/plan); plan 2966989, feat 80b1a15, fix c6746ec; reviewer clean PASS round 2; PR #877 |
 | T-061-04-02 (F-UXR-002, US-061-04) — done 2026-12-05 | DayStrip component `core/ui/DayStrip.tsx` (cells + localized text, 3 sizes, day-boundary refresh) + 8-locale keys + CSS; plan caecf54, feat dbf2cd5, fix 7686384; reviewer clean PASS round 2; PR #876 |
 | T-061-03-01 (F-UXR-002, US-061-03) — done 2026-12-05 | Shared button/field/chip styles in one `index.css` block, existing classes grouped in, 3 field errors linked via aria-describedby; plan 4619472, feat 509c251, fix 76522e9; reviewer PASS round 2; PR #872 |
 | T-029-03 (F-COL-005, T-046 part) — done 2026-12-05 | Declined (Resubmit CTA → /collect/{linkId}?resubmit) + accepted contributor emails, per-event dedup for reversible statuses, resubmit pre-title on the contributor page; plan c537434, feat c61c805, fix 43127f3; reviewer PASS (minors fixed) |

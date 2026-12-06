@@ -55,3 +55,23 @@ test.describe('landing drop', () => {
     await dropAt(page, point, files.paths[0], name)
   })
 })
+
+test.describe('landing drop zone redesign (US-062-01)', () => {
+  for (const size of [{ width: 390, height: 844 }, { width: 1280, height: 800 }]) {
+    test(`shows the limit and the day strip and fills the first screen at ${size.width}px`, async ({ page }) => {
+      await page.setViewportSize(size)
+      await page.goto('/')
+      await expect(page.locator('.dz-lead')).toBeVisible()
+      await expect(page.locator('.dz-lead')).toContainText('GB')
+      expect(await page.locator('.dz .day-strip-cell').count()).toBeGreaterThanOrEqual(1)
+      const { dz, main, scroll, inner } = await page.evaluate(() => ({
+        dz: document.querySelector('.dz')?.getBoundingClientRect().height ?? 0,
+        main: document.querySelector('main')?.clientHeight ?? 0,
+        scroll: document.documentElement.scrollWidth,
+        inner: window.innerWidth,
+      }))
+      expect(dz).toBeGreaterThanOrEqual(main - 1)
+      expect(scroll).toBeLessThanOrEqual(inner)
+    })
+  }
+})

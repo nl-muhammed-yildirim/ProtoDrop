@@ -17,11 +17,11 @@ afterEach(() => {
 
 describe('planLimits module', () => {
   it('defaults to the Free guest limits (US-001-03)', () => {
-    expect(getPlanLimits()).toEqual({ maxTransferSize: FREE_MAX_TRANSFER, maxSingleFile: FREE_MAX_FILE })
+    expect(getPlanLimits()).toEqual({ maxTransferSize: FREE_MAX_TRANSFER, maxSingleFile: FREE_MAX_FILE, retentionDays: 7 })
   })
 
   it('setPlanLimits swaps in a real per-user source without literals elsewhere', () => {
-    setPlanLimits({ maxTransferSize: 21474836480, maxSingleFile: 21474836480 }) // Pro seed.
+    setPlanLimits({ maxTransferSize: 21474836480, maxSingleFile: 21474836480, retentionDays: 30 }) // Pro seed.
     expect(getPlanLimits().maxTransferSize).toBe(21474836480)
   })
 })

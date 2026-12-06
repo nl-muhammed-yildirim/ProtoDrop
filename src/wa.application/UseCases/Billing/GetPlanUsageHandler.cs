@@ -39,6 +39,7 @@ public sealed class GetPlanUsageHandler : IRequestHandler<GetPlanUsageQuery, Pla
             plan.Limits.MaxSingleFile,
             plan.Features.Scheduling,   // US-022-01 (FR-022-3): lets the SPA disable the schedule control on Free
             plan.Features.Analytics,   // US-023-01 (FR-023-5): lets the SPA skip the analytics call on Free
-            plan.Features.Collect);    // US-025-01 (D-23): lets the SPA show the Collect gate before the user types
+            plan.Features.Collect,    // US-025-01 (D-23): lets the SPA show the Collect gate before the user types
+            RetentionDays: plan.Limits.RetentionDays);   // US-062-01: drop zone close date
     }
 }

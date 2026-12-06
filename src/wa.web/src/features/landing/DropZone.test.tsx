@@ -1,6 +1,14 @@
+// @vitest-environment jsdom
+import { readFileSync, readdirSync } from 'node:fs'
+import { act } from 'react'
+import { createRoot } from 'react-dom/client'
+import type { Root } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { formatBytes, formatBytesShort } from '../../core/upload/formatBytes'
+import { getPlanLimits, resetPlanLimits } from '../../core/upload/planLimits'
+import type { PlanLimits } from '../../core/upload/planLimits'
 import DropZone, { collectFiles, pastedImages } from './DropZone'
 function file(name: string, size = 0): File { return new File(['a'.repeat(size)], name, { type: 'application/octet-stream', lastModified: 1 }) }
 
@@ -67,5 +75,99 @@ describe('DropZone markup', () => {
     const input = html.match(/<input[^>]*>/)?.[0] ?? ''
     expect(input).toContain('multiple=""')
     expect(input).not.toContain('accept=')
+  })
+})
+
+describe('DropZone landing variant (US-062-01)', () => {
+  let host: HTMLDivElement
+  let root: Root
+
+  beforeEach(() => {
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-05T10:00:00'))
+    host = document.createElement('div')
+    document.body.appendChild(host)
+    root = createRoot(host)
+  })
+
+  afterEach(() => {
+    act(() => root.unmount())
+    host.remove()
+    vi.useRealTimers()
+    resetPlanLimits()
+  })
+
+  function mount(limits: PlanLimits): void {
+    act(() => root.render(<DropZone limits={limits} />))
+  }
+
+  it('AC-062-1.1: shows the size limit and a day strip with one cell per retention day', () => {
+    const limits = getPlanLimits()
+    mount(limits)
+    expect(host.querySelector('.dz-lead')?.textContent).toContain(formatBytesShort(limits.maxTransferSize))
+    expect(host.querySelectorAll('.dz .day-strip-cell')).toHaveLength(limits.retentionDays)
+    expect(host.querySelector('.day-strip-text')?.textContent).toContain('7 days left')
+  })
+
+  it('AC-062-1.2: a changed limits record changes the size and the close date', () => {
+    const free = getPlanLimits()
+    mount(free)
+    mount({ ...free, maxTransferSize: free.maxTransferSize * 2, retentionDays: 30 })
+    expect(host.querySelector('.dz-lead')?.textContent).toContain(formatBytesShort(free.maxTransferSize * 2))
+    expect(host.querySelector('.day-strip-text')?.textContent).toContain('30 days left')
+  })
+
+  it('the limit line has no trailing zeros', () => {
+    mount(getPlanLimits())
+    expect(host.querySelector('.dz-lead')?.textContent).toContain('up to 5 GB here')
+    expect(formatBytes(getPlanLimits().maxTransferSize)).toBe('5.00 GB')
+  })
+
+  it('a page left open across midnight slides the close date and still shows 7 days left', () => {
+    mount(getPlanLimits())
+    const before = host.querySelector('.day-strip-text')?.textContent
+    expect(before).toContain('7 days left')
+    act(() => { vi.advanceTimersByTime(24 * 3600 * 1000) })
+    const after = host.querySelector('.day-strip-text')?.textContent
+    expect(after).toContain('7 days left')
+    expect(after).not.toBe(before) // the close date moved one day on
+  })
+
+  it('EC-062-1.1: every locale carries the limit as a placeholder, never a number', () => {
+    const dir = 'src/core/i18n/locales/' // vitest runs from src/wa.web; jsdom's import.meta.url is not a file URL
+    const files = readdirSync(dir).filter((f) => f.endsWith('.json'))
+    expect(files).toHaveLength(8)
+    for (const f of files) {
+      const text = (JSON.parse(readFileSync(dir + f, 'utf8')) as Record<string, string>)['landing.dropzone.limitLine']
+      expect(text, f).toContain('{{limit}}')
+      expect(text, f).not.toMatch(/\d/)
+    }
+  })
+
+  it('EC-062-1.2: with the guest defaults the Free limit and retention show', () => {
+    resetPlanLimits()
+    mount(getPlanLimits())
+    expect(host.querySelector('.dz-lead')?.textContent).toContain(formatBytesShort(getPlanLimits().maxTransferSize))
+    expect(host.querySelectorAll('.day-strip-cell')).toHaveLength(getPlanLimits().retentionDays)
+  })
+
+  it('AC-062-1.3: Choose files is the first focusable and the root describes the limit and the date', () => {
+    mount(getPlanLimits())
+    const dz = host.querySelector('.dz') as HTMLElement
+    const first = dz.querySelector('a[href],button,input:not([type=file]),[tabindex]')
+    expect(first?.classList.contains('dz-button')).toBe(true)
+    const ids = (dz.getAttribute('aria-describedby') ?? '').split(' ')
+    expect(ids).toHaveLength(2)
+    expect(document.getElementById(ids[0])?.classList.contains('dz-lead')).toBe(true)
+    expect(document.getElementById(ids[1])?.querySelector('.day-strip')).not.toBeNull()
+  })
+
+  it('without limits the compact markup stays (collection page)', () => {
+    act(() => root.render(<DropZone titleAs="h2" />))
+    expect(host.querySelector('.dz-icon')).not.toBeNull()
+    expect(host.querySelector('.dz-secondary')).not.toBeNull()
+    expect(host.querySelector('.dz-landing')).toBeNull()
+    expect(host.querySelector('.day-strip')).toBeNull()
   })
 })
