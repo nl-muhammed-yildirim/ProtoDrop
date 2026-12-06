@@ -110,6 +110,19 @@ test.describe('landing drop zone redesign (US-062-01)', () => {
       expect(fit).toEqual({ doc: true, main: true })
     })
 
+    test(`FAQ is the last band at ${size.width}px`, async ({ page }) => {
+      await page.setViewportSize(size)
+      await page.goto('/')
+      await page.locator('#lp-faq').scrollIntoViewIfNeeded()
+      await expect(page.locator('#lp-faq')).toBeVisible()
+      await expect(page.locator('#lp-faq h3')).toHaveCount(4)
+      const fit = await page.evaluate(() => ({
+        doc: document.documentElement.scrollWidth <= window.innerWidth,
+        main: (document.querySelector('main')?.scrollWidth ?? 0) <= (document.querySelector('main')?.clientWidth ?? 0),
+      }))
+      expect(fit).toEqual({ doc: true, main: true })
+    })
+
     test(`Collect band and header link are absent when feature.collect is off at ${size.width}px`, async ({ page }) => {
       await page.setViewportSize(size)
       await page.route('**/api/v1/features', (r) => r.fulfill({ json: { 'feature.collect': false } }))

@@ -95,3 +95,13 @@ describe('T-062-04-01 Collect band CSS contract', () => {
     expect(css.slice(at, css.indexOf('}', at))).toContain('min-height: 48px')
   })
 })
+
+describe('T-062-05-01 FAQ band CSS contract', () => {
+  it('.lp-faq separates itself with the border token and no hex literal', () => {
+    const at = css.indexOf('.lp-faq {')
+    expect(at).toBeGreaterThanOrEqual(0)
+    const block = css.slice(at, css.indexOf('}', at))
+    expect(block).toContain('var(--border)')
+    expect(block).not.toContain('#')
+  })
+})
