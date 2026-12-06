@@ -1,6 +1,6 @@
 # T-062-01-01 — Drop zone redesign with limit and close date
 
-**Feature:** F-UXR-003 — Landing Page | **Story:** US-062-01 — Know the limit and end date before I upload | **Status:** pending | **Estimate:** 5
+**Feature:** F-UXR-003 — Landing Page | **Story:** US-062-01 — Know the limit and end date before I upload | **Status:** done (2026-12-06, PR #877) | **Estimate:** 5
 
 ---
 
