@@ -354,6 +354,18 @@ describe('RecipientStore load() expiresAt (T-063-01-02)', () => {
     expect(useRecipientStore.getState().expiresAt).toBeNull()
   })
 
+  it('404 NOT_FOUND (non-terminal error path) → status error and expiresAt cleared', async () => {
+    stubFetch(200, activeBody({ expiresAt: '2026-12-20T09:30:00Z' }))
+    await useRecipientStore.getState().load('link1')
+    expect(useRecipientStore.getState().expiresAt).toBe('2026-12-20T09:30:00Z')
+
+    stubFetch(404, { code: 'NOT_FOUND', details: 'x' })
+    await useRecipientStore.getState().load('link1')
+
+    expect(useRecipientStore.getState().status).toBe('error')
+    expect(useRecipientStore.getState().expiresAt).toBeNull()
+  })
+
   it('reset() clears expiresAt', async () => {
     stubFetch(200, activeBody({ expiresAt: '2026-12-20T09:30:00Z' }))
     await useRecipientStore.getState().load('link1')
