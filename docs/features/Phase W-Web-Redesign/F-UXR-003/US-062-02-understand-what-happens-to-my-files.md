@@ -1,6 +1,6 @@
 # US-062-02 — Understand what happens to my files
 
-**Feature:** F-UXR-003 — Landing Page | **Status:** pending
+**Feature:** F-UXR-003 — Landing Page | **Status:** done (2026-12-06)
 
 ---
 

@@ -1,8 +1,10 @@
 # PROGRESS.md — Session State (read at every session start)
 
-**Last updated:** 2026-12-06 (T-062-01-01, #762, done — drop zone redesign with limit and close date; see §2) | previous: 2026-12-05 (T-061-04-02, #759, done — DayStrip component; see §2)
+**Last updated:** 2026-12-06 (T-062-02-01, #764, done — lifecycle and recipient preview sections; see §2) | previous: 2026-12-06 (T-062-01-01, #762, done — drop zone redesign with limit and close date; see §2)
 
 ## 1. Current task
+
+**T-062-02-01 (2026-12-06) — issue #764, branch feature/T-062-02-01 (from origin/develop 2e4a78f), PR #878. F-UXR-003, story US-062-02 COMPLETE.** Landing lifecycle band (DayStrip-style strip + close/delete steps) and recipient preview band below the drop zone (D-36). Values from new `getGuestLimits()` in `core/upload/planLimits.ts` (Free/guest: retention 7, grace 3, 100 downloads, 4 GB zip; no digits in locale strings, 16 keys x 8 locales, test-enforced). Bands only while nothing staged/finalized (EC-062-2.1). Copy audited vs server (EC-062-2.2): no expiry claim on recipient page, zip only for 2+ files, resend "until the files are deleted". Plan e447fd1 (verify_plan clean), feat 6ec828d, fix b6fa4a2 (r1 minors: preview row wrap at 375 px, formatBytes, resend window). Reviewer clean PASS round 2. Gate: lint+tap-targets, vitest 1373/1373, build, theme-tokens, contrast, telemetry-pii green; no .NET change. Open: signed-in plan values in the lifecycle (fits T-062-03-01); server grace is a code const (DeleteExpiredTransfersHandler GraceDays = 3).
 
 **T-062-01-01 (2026-12-06) — issue #762, branch feature/T-062-01-01 (from origin/develop 2661ea5), PR #877. F-UXR-003, story US-062-01 COMPLETE.** Landing drop zone from Main mockup: limit line `landing.dropzone.limitLine` (8 locales, `formatBytesShort` → "5 GB") + DayStrip close date (now + `retentionDays`, slides at local midnight / visibilitychange). Limits and retention from the same client store as the pre-check (`PlanLimits.retentionDays`, guest/Free default 7); `GET /billing/plan` adds `limits.retentionDays` (`PlanUsageResult.RetentionDays`). `.dz*` selectors kept; one new e2e case. Plan 2966989, feat 80b1a15, review r1 FAIL (major: close date frozen at page open; minor: "5.00 GB") b6de0e4, fix c6746ec, re-review clean PASS. Gate: domain 317, application 1073, workers 125, integration 489/489, format clean; vitest 1365, lint+tap, build, theme, contrast PASS; e2e not run locally. Open: guests see built-in Free defaults (server-readable guest limits → T-062-03-01).
 
@@ -86,6 +88,7 @@ Resolved via the approved production fix: `AsNoTracking` on `PlansStore.GetAsync
 | Task | Done | Notes |
 |---|---|---|
 | T-061-04-01 (F-UXR-002, US-061-04) — done 2026-12-05 | Pure day count logic `core/ui/dayCount.ts` (calendar days in viewer zone, 14-cell cap, nextChange for re-render) + tests; plan 7c55b6b, feat 209729b, fix f27a2d4; reviewer PASS round 2; PR #874 |
+| T-062-02-01 (F-UXR-003, US-062-02) — done 2026-12-06 | Landing lifecycle + recipient preview bands below the drop zone, values from getGuestLimits(), hidden once files are staged; plan e447fd1, feat 6ec828d, fix b6fa4a2; reviewer clean PASS round 2; PR #878 |
 | T-062-01-01 (F-UXR-003, US-062-01) — done 2026-12-06 | Landing drop zone redesign: limit line + DayStrip close date from client limits (retentionDays added, also on GET /billing/plan); plan 2966989, feat 80b1a15, fix c6746ec; reviewer clean PASS round 2; PR #877 |
 | T-061-04-02 (F-UXR-002, US-061-04) — done 2026-12-05 | DayStrip component `core/ui/DayStrip.tsx` (cells + localized text, 3 sizes, day-boundary refresh) + 8-locale keys + CSS; plan caecf54, feat dbf2cd5, fix 7686384; reviewer clean PASS round 2; PR #876 |
 | T-061-03-01 (F-UXR-002, US-061-03) — done 2026-12-05 | Shared button/field/chip styles in one `index.css` block, existing classes grouped in, 3 field errors linked via aria-describedby; plan 4619472, feat 509c251, fix 76522e9; reviewer PASS round 2; PR #872 |
