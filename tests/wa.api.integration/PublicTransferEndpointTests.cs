@@ -2,8 +2,10 @@ using System.Net;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Testcontainers.Azurite;
 using Testcontainers.MsSql;
+using wa.application.UseCases.Transfers;
 using wa.domain;
 using wa.infrastructure.Persistence;
 
@@ -21,6 +23,7 @@ public class PublicTransferEndpointTests : IAsyncLifetime
     private MsSqlContainer _sql = null!;
     private WaDbContext _db = null!;
     private HttpClient _client = null!;
+    private TestFactory _factory = null!;
 
     public async Task InitializeAsync()
     {
@@ -43,7 +46,8 @@ public class PublicTransferEndpointTests : IAsyncLifetime
         _db = new WaDbContext(new DbContextOptionsBuilder<WaDbContext>().UseSqlServer(connString).Options);
         await _db.Database.MigrateAsync();
 
-        _client = new TestFactory().CreateClient();
+        _factory = new TestFactory();
+        _client = _factory.CreateClient();
     }
 
     public async Task DisposeAsync()
@@ -58,9 +62,10 @@ public class PublicTransferEndpointTests : IAsyncLifetime
     [Fact]
     public async Task Active_ReturnsFullMetadata_NoSasMinted()
     {
+        var seededExpiry = new DateTime(2026, 12, 20, 9, 30, 0, DateTimeKind.Utc); // second precision — exact datetime2 round trip
         var transferId = await SeedTransferAsync(
             status: 1, linkId: "a1b2c3d4", senderEmail: null, note: "Here's your file",
-            maxDownloads: 5, downloadsCount: 2, totalBytes: 1500);
+            maxDownloads: 5, downloadsCount: 2, totalBytes: 1500, expiresAtUtc: seededExpiry);
         var files = new[]
         {
             (fileId: Guid.NewGuid(), name: "first.txt", sizeBytes: 1000L),
@@ -75,8 +80,14 @@ public class PublicTransferEndpointTests : IAsyncLifetime
         var root = doc.RootElement;
 
         // TA-4.2#4 exact wire shape — property names pinned at the single construction site (endpoints 1–3 style).
-        Assert.Equal(["from", "note", "files", "hasDownloadAll", "downloadsLeft", "passwordRequired", "orgName", "orgLogoUrl", "scheduledSendAt", "adsEnabled"],
+        Assert.Equal(["from", "note", "files", "hasDownloadAll", "downloadsLeft", "passwordRequired", "orgName", "orgLogoUrl", "scheduledSendAt", "adsEnabled", "expiresAt"],
             root.EnumerateObject().Select(p => p.Name).ToArray());
+
+        // AC-063-1.1: ISO UTC instant (offset zero, trailing Z) equal to the seeded stored expiry.
+        var expiresRaw = root.GetProperty("expiresAt").GetString()!;
+        Assert.EndsWith("Z", expiresRaw);
+        Assert.Equal(TimeSpan.Zero, root.GetProperty("expiresAt").GetDateTimeOffset().Offset);
+        Assert.Equal(seededExpiry, root.GetProperty("expiresAt").GetDateTimeOffset().UtcDateTime);
 
         Assert.Equal("Alice", root.GetProperty("from").GetString());
         Assert.Equal("Here's your file", root.GetProperty("note").GetString());
@@ -159,6 +170,10 @@ public class PublicTransferEndpointTests : IAsyncLifetime
 
         // AC-003-3: no file list, no SAS minted.
         Assert.False(doc.RootElement.TryGetProperty("files", out _));
+        // AC-063-1.2 / EC-063-1.2: terminal body unchanged — exact Problem field set, no expiresAt.
+        Assert.Equal(["type", "title", "status", "code", "details", "correlationId"],
+            root.EnumerateObject().Select(p => p.Name).ToArray());
+        Assert.False(root.TryGetProperty("expiresAt", out _));
         Assert.Equal(0, await _db.Set<DownloadEvent>().CountAsync(e => e.TransferId == transferId));
     }
 
@@ -175,6 +190,10 @@ public class PublicTransferEndpointTests : IAsyncLifetime
         var root = doc.RootElement;
         Assert.Equal("TRANSFER_EXPIRED", root.GetProperty("code").GetString()); // indistinguishable from expired except the status (FR-003-9)
         Assert.Equal(404, root.GetProperty("status").GetInt32());
+        // AC-063-1.2 / EC-063-1.2: terminal body unchanged — exact Problem field set, no expiresAt.
+        Assert.Equal(["type", "title", "status", "code", "details", "correlationId"],
+            root.EnumerateObject().Select(p => p.Name).ToArray());
+        Assert.False(root.TryGetProperty("expiresAt", out _));
     }
 
     [Fact]
@@ -228,6 +247,10 @@ public class PublicTransferEndpointTests : IAsyncLifetime
 
         // AC-003-5: no file list.
         Assert.False(doc.RootElement.TryGetProperty("files", out _));
+        // AC-063-1.2 / EC-063-1.2: terminal body unchanged — exact Problem field set, no expiresAt.
+        Assert.Equal(["type", "title", "status", "code", "details", "correlationId"],
+            root.EnumerateObject().Select(p => p.Name).ToArray());
+        Assert.False(root.TryGetProperty("expiresAt", out _));
 
         Assert.Equal(0, await _db.Set<DownloadEvent>().CountAsync(e => e.TransferId == transferId));
     }
@@ -291,11 +314,47 @@ public class PublicTransferEndpointTests : IAsyncLifetime
         Assert.Equal("TRANSFER_EXPIRED", root.GetProperty("code").GetString()); // same code as expired/unknown
         Assert.Equal(404, root.GetProperty("status").GetInt32());
         Assert.False(doc.RootElement.TryGetProperty("files", out _));
+        Assert.False(root.TryGetProperty("expiresAt", out _)); // AC-063-1.2 / EC-063-1.2
+    }
+
+    // ---- US-063-01 (D-32): the password gate view carries expiresAt: null; it appears only after unlock ----
+
+    [Fact]
+    public async Task Active_PasswordGated_NoToken_ExpiresAtNull()
+    {
+        await SeedTransferAsync(status: 1, linkId: "g4t3d3x1", passwordHash: "x");
+
+        using var response = await _client.GetAsync("/api/v1/public/transfers/g4t3d3x1");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        using var doc = JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync());
+        Assert.True(doc.RootElement.GetProperty("passwordRequired").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, doc.RootElement.GetProperty("expiresAt").ValueKind);
+    }
+
+    [Fact]
+    public async Task Active_PasswordGated_ValidToken_ExpiresAtPresent()
+    {
+        var seededExpiry = new DateTime(2026, 12, 20, 9, 30, 0, DateTimeKind.Utc); // second precision — exact datetime2 round trip
+        await SeedTransferAsync(status: 1, linkId: "g4t3d3x2", passwordHash: "x", expiresAtUtc: seededExpiry);
+        var token = _factory.Services.GetRequiredService<IUnlockTokenMinter>().Mint("g4t3d3x2");
+
+        using var response = await _client.GetAsync("/api/v1/public/transfers/g4t3d3x2?t=" + Uri.EscapeDataString(token));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        using var doc = JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync());
+        var root = doc.RootElement;
+        Assert.False(root.GetProperty("passwordRequired").GetBoolean());
+        var expires = root.GetProperty("expiresAt");
+        Assert.NotEqual(JsonValueKind.Null, expires.ValueKind);
+        Assert.EndsWith("Z", expires.GetString()!);
+        Assert.Equal(TimeSpan.Zero, expires.GetDateTimeOffset().Offset);
+        Assert.Equal(seededExpiry, expires.GetDateTimeOffset().UtcDateTime);
     }
 
     // ---- Helpers (seeded directly via WaDbContext — D7: rows control MaxDownloads/DownloadsCount precisely) ----
 
-    private async Task<Guid> SeedTransferAsync(int status, string linkId, string? senderEmail = null, int maxDownloads = 1, int downloadsCount = 0, string? passwordHash = null, long totalBytes = 0, string? note = null)
+    private async Task<Guid> SeedTransferAsync(int status, string linkId, string? senderEmail = null, int maxDownloads = 1, int downloadsCount = 0, string? passwordHash = null, long totalBytes = 0, string? note = null, DateTime? expiresAtUtc = null)
     {
         var id = Guid.NewGuid();
         _db.Set<Transfer>().Add(new Transfer
@@ -303,7 +362,7 @@ public class PublicTransferEndpointTests : IAsyncLifetime
             Id = id,
             LinkId = linkId, // CHAR(8) — all in the LinkId charset (TA-9.6)
             Status = (byte)status,
-            ExpiresAtUtc = DateTime.UtcNow.AddDays(7),
+            ExpiresAtUtc = expiresAtUtc ?? DateTime.UtcNow.AddDays(7),
             MaxDownloads = maxDownloads,
             DownloadsCount = downloadsCount,
             SenderName = "Alice",

@@ -36,7 +36,9 @@ internal static class PublicTransferEndpoints
                     orgName = result.OrgName,
                     orgLogoUrl = result.OrgLogoUrl,
                     scheduledSendAt = result.ScheduledSendAtUtc is { } due ? EndpointFormatting.AsUtc(due) : (DateTime?)null,
-                    adsEnabled = result.AdsEnabled
+                    adsEnabled = result.AdsEnabled,
+                    // T-063-01-01 (D-32, FR-063-1): full view only; null on the gate view
+                    expiresAt = result.ExpiresAtUtc is { } exp ? EndpointFormatting.AsUtc(exp) : (DateTime?)null
                 }), // TA-4.2#4 exact wire shape — property names pinned at the single construction site (same style as endpoints 1–3)
 
                 // D8: status pin = 410 for both terminal expired shapes; the unknown case overrides to 404 below (FR-003-9: same body, different status line only).

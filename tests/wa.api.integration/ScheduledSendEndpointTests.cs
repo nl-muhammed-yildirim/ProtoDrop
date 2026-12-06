@@ -79,6 +79,12 @@ public class ScheduledSendEndpointTests() : ScheduledSendEndpointTestsBase(gateO
         var parsed = wire.GetDateTimeOffset();
         Assert.Equal(TimeSpan.Zero, parsed.Offset);
         Assert.Equal(due.UtcDateTime, parsed.UtcDateTime, TimeSpan.FromSeconds(1));
+
+        // EC-063-1.1: a scheduled transfer returns its real stored expiry, not the schedule time.
+        var storedExpiry = (await RowAsync(transferId)).ExpiresAtUtc;
+        var expiresAt = body.GetProperty("expiresAt").GetDateTimeOffset();
+        Assert.Equal(TimeSpan.Zero, expiresAt.Offset);
+        Assert.Equal(DateTime.SpecifyKind(storedExpiry, DateTimeKind.Utc), expiresAt.UtcDateTime, TimeSpan.FromSeconds(1));
     }
 
     [Fact]

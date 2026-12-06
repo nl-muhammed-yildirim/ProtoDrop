@@ -526,7 +526,7 @@ Machine `code` values (all of them, no others in MVP):
 | 1 | `POST /api/v1/transfers/draft` | none (cookie ok) | create draft, get per-file SAS | `upload_started` |
 | 2 | `POST /api/v1/transfers/draft/{draftId}/finalize` | same | commit staged blobs → Transfer | `transfer.created` (if sent) / metrics |
 | 3 | `POST /api/v1/transfers/{id}/send` | cookie (or draft-owner token) | set emails/password/note/schedule | `transfer.created` |
-| 4 | `GET /api/v1/public/transfers/{linkId}` | none | recipient metadata; + `orgName`, `orgLogoUrl` (F-PRF-001) | `transfer_page_viewed` |
+| 4 | `GET /api/v1/public/transfers/{linkId}` | none | recipient metadata; + `orgName`, `orgLogoUrl` (F-PRF-001); + `expiresAt` (ISO UTC, full view only; D-32 / FR-063-1) | `transfer_page_viewed` |
 | 5 | `POST /api/v1/public/transfers/{linkId}/unlock` | none | password → JWT | `password_correct/wrong` |
 | 6 | `GET /api/v1/public/transfers/{linkId}/files/{fileId}/download-url?t=` | JWT | mint 30-min SAS | `download_started` |
 | 7 | `GET /api/v1/public/transfers/{linkId}/download-all-url?t=` | JWT | mint zip SAS (202 if generating) | `download_started` |
@@ -588,7 +588,8 @@ Every endpoint maps to exactly **one MediatR request** in `wa.application/UseCas
 ```json
 { "from": "Studio Nova", "note": "Final renders — please review",
   "files": [ { "fileId": "…", "name": "render.mp4", "sizeBytes": 2147483648, "hasDownloadAll": true } ],
-  "status": "Active", "downloadsLeft": 87, "passwordRequired": true }
+  "status": "Active", "downloadsLeft": 87, "passwordRequired": true,
+  "expiresAt": "2026-12-20T09:30:00Z" }
 ```
 `POST /public/transfers/{linkId}/unlock` → `{ "token": "eyJ…" }`
 
