@@ -2,8 +2,10 @@ using System.Net;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Testcontainers.Azurite;
 using Testcontainers.MsSql;
+using wa.application.UseCases.Transfers;
 using wa.domain;
 using wa.infrastructure.Persistence;
 
@@ -21,6 +23,7 @@ public class PublicTransferEndpointTests : IAsyncLifetime
     private MsSqlContainer _sql = null!;
     private WaDbContext _db = null!;
     private HttpClient _client = null!;
+    private TestFactory _factory = null!;
 
     public async Task InitializeAsync()
     {
@@ -43,7 +46,8 @@ public class PublicTransferEndpointTests : IAsyncLifetime
         _db = new WaDbContext(new DbContextOptionsBuilder<WaDbContext>().UseSqlServer(connString).Options);
         await _db.Database.MigrateAsync();
 
-        _client = new TestFactory().CreateClient();
+        _factory = new TestFactory();
+        _client = _factory.CreateClient();
     }
 
     public async Task DisposeAsync()
@@ -166,7 +170,10 @@ public class PublicTransferEndpointTests : IAsyncLifetime
 
         // AC-003-3: no file list, no SAS minted.
         Assert.False(doc.RootElement.TryGetProperty("files", out _));
-        Assert.False(root.TryGetProperty("expiresAt", out _)); // AC-063-1.2 / EC-063-1.2
+        // AC-063-1.2 / EC-063-1.2: terminal body unchanged — exact Problem field set, no expiresAt.
+        Assert.Equal(["type", "title", "status", "code", "details", "correlationId"],
+            root.EnumerateObject().Select(p => p.Name).ToArray());
+        Assert.False(root.TryGetProperty("expiresAt", out _));
         Assert.Equal(0, await _db.Set<DownloadEvent>().CountAsync(e => e.TransferId == transferId));
     }
 
@@ -323,6 +330,26 @@ public class PublicTransferEndpointTests : IAsyncLifetime
         using var doc = JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync());
         Assert.True(doc.RootElement.GetProperty("passwordRequired").GetBoolean());
         Assert.Equal(JsonValueKind.Null, doc.RootElement.GetProperty("expiresAt").ValueKind);
+    }
+
+    [Fact]
+    public async Task Active_PasswordGated_ValidToken_ExpiresAtPresent()
+    {
+        var seededExpiry = new DateTime(2026, 12, 20, 9, 30, 0, DateTimeKind.Utc); // second precision — exact datetime2 round trip
+        await SeedTransferAsync(status: 1, linkId: "g4t3d3x2", passwordHash: "x", expiresAtUtc: seededExpiry);
+        var token = _factory.Services.GetRequiredService<IUnlockTokenMinter>().Mint("g4t3d3x2");
+
+        using var response = await _client.GetAsync("/api/v1/public/transfers/g4t3d3x2?t=" + Uri.EscapeDataString(token));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        using var doc = JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync());
+        var root = doc.RootElement;
+        Assert.False(root.GetProperty("passwordRequired").GetBoolean());
+        var expires = root.GetProperty("expiresAt");
+        Assert.NotEqual(JsonValueKind.Null, expires.ValueKind);
+        Assert.EndsWith("Z", expires.GetString()!);
+        Assert.Equal(TimeSpan.Zero, expires.GetDateTimeOffset().Offset);
+        Assert.Equal(seededExpiry, expires.GetDateTimeOffset().UtcDateTime);
     }
 
     // ---- Helpers (seeded directly via WaDbContext — D7: rows control MaxDownloads/DownloadsCount precisely) ----
