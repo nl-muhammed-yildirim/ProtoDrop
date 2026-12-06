@@ -12,6 +12,7 @@ import type { MatchMediaStub } from './test/matchMediaStub'
 import { installMatchMediaStub } from './test/matchMediaStub'
 // T-015-02: mirrors index.html's pre-paint script (jsdom never runs it) to seed each test's initial data-theme.
 import { resolveTheme } from './core/theme/resolveTheme'
+import { useUploadEngine } from './core/upload/UploadEngine'
 
 // The jsdom environment here has no localStorage. Provide a minimal in-memory shim so the
 // client-side session persistence (App's lazy-init readSession / TopBar switch) is testable
@@ -200,6 +201,23 @@ describe('App live OS theme tracking (T-015-02, FR-015-4 / AC-015-3)', () => {
     expect(host.querySelector('.tb-dropdown')).toBeNull()
     cleanup()
     window.history.pushState('', '', '/')
+    vi.unstubAllGlobals()
+  })
+})
+
+describe('App landing sections (US-062-02)', () => {
+  it('EC-062-2.1: the bands show on the empty landing and unmount once a file is staged', () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
+    window.history.pushState('', '', '/')
+    const { host, cleanup } = renderClientApp()
+    expect(host.querySelector('.lp-lifecycle')).not.toBeNull()
+    expect(host.querySelector('.lp-preview')).not.toBeNull()
+    act(() => { useUploadEngine.getState().addFiles([{ name: 'a.txt', size: 1, file: new File(['a'], 'a.txt') }]) })
+    expect(host.querySelector('.lp-lifecycle')).toBeNull()
+    expect(host.querySelector('.lp-preview')).toBeNull()
+    expect(host.querySelector('.sl')).not.toBeNull()
+    act(() => { useUploadEngine.getState().reset() })
+    cleanup()
     vi.unstubAllGlobals()
   })
 })

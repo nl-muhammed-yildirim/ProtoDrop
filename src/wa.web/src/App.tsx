@@ -9,11 +9,13 @@ import { useSystemTheme } from './core/theme/useSystemTheme'
 import { resolveTheme } from './core/theme/resolveTheme'
 import { useUploadEngine } from './core/upload/UploadEngine'
 import PlanLimitsSync from './core/upload/PlanLimitsSync'
-import { getPlanLimits } from './core/upload/planLimits'
+import { getGuestLimits, getPlanLimits } from './core/upload/planLimits'
 import { getTraceParent } from './core/traceparent'
 import i18n from './core/i18n/init'
 import DropZone from './features/landing/DropZone'
 import StagingList from './features/landing/StagingList'
+import LifecycleSection from './features/landing/LifecycleSection'
+import RecipientPreviewSection from './features/landing/RecipientPreviewSection'
 import { useFinalize } from './features/landing/finalizeState'
 import AuthPage from './features/auth/AuthPage'
 import MagicLinkRedeemPage from './features/auth/MagicLinkRedeemPage'
@@ -228,6 +230,13 @@ export default function App() {
               <PlanLimitsSync signedIn={session !== null} onLoaded={() => setLimitsVersion((v) => v + 1)} />
               {finalized === null && <DropZone toast={deleteToast} limits={getPlanLimits()} />}
               {hasFiles && <StagingList />}
+              {/* US-062-02 (EC-062-2.1): explanatory bands only on the empty landing; they unmount once a file is staged. */}
+              {!hasFiles && finalized === null && (
+                <>
+                  <LifecycleSection limits={getGuestLimits()} />
+                  <RecipientPreviewSection limits={getGuestLimits()} />
+                </>
+              )}
             </>
           ) : (
             // T-013-02 (FR-013-5): SPA 404 — any unmatched path renders the §4.6 error layout with Go to home.

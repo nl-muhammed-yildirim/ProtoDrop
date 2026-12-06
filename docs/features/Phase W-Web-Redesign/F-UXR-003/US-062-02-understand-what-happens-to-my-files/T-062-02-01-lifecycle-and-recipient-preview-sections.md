@@ -1,6 +1,6 @@
 # T-062-02-01 — Lifecycle and recipient preview sections
 
-**Feature:** F-UXR-003 — Landing Page | **Story:** US-062-02 — Understand what happens to my files | **Status:** pending | **Estimate:** 3
+**Feature:** F-UXR-003 — Landing Page | **Story:** US-062-02 — Understand what happens to my files | **Status:** done (2026-12-06, PR #878) | **Estimate:** 3
 
 ---
 

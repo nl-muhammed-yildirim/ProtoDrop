@@ -73,5 +73,27 @@ test.describe('landing drop zone redesign (US-062-01)', () => {
       expect(dz).toBeGreaterThanOrEqual(main - 1)
       expect(scroll).toBeLessThanOrEqual(inner)
     })
+
+    test(`shows the lifecycle and preview bands below the drop zone at ${size.width}px`, async ({ page }) => {
+      await page.setViewportSize(size)
+      await page.goto('/')
+      await expect(page.locator('.lp-lifecycle')).toBeAttached()
+      await expect(page.locator('.lp-preview')).toBeAttached()
+      const { dzBottom, bandTop } = await page.evaluate(() => ({
+        dzBottom: document.querySelector('.dz')?.getBoundingClientRect().bottom ?? 0,
+        bandTop: document.querySelector('.lp-lifecycle')?.getBoundingClientRect().top ?? 0,
+      }))
+      expect(bandTop).toBeGreaterThanOrEqual(dzBottom - 1)
+      await page.locator('.lp-preview').scrollIntoViewIfNeeded()
+      await expect(page.locator('.lp-lifecycle')).toBeVisible()
+      await expect(page.locator('.lp-preview')).toBeVisible()
+      const fit = await page.evaluate(() => ({
+        doc: document.documentElement.scrollWidth <= window.innerWidth,
+        main: (document.querySelector('main')?.scrollWidth ?? 0) <= (document.querySelector('main')?.clientWidth ?? 0),
+      }))
+      expect(fit).toEqual({ doc: true, main: true })
+      await page.locator('.dz input[type=file]').setInputFiles({ name: 'a.txt', mimeType: 'text/plain', buffer: Buffer.from('a') })
+      await expect(page.locator('.lp-lifecycle')).toHaveCount(0)
+    })
   }
 })

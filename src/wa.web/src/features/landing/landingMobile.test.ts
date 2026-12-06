@@ -67,3 +67,15 @@ describe('T-062-01-01 landing drop zone CSS contract', () => {
     expect(css.slice(at, css.indexOf('}', at))).toContain('min-height: 100%')
   })
 })
+
+describe('T-062-02-01 landing bands CSS contract', () => {
+  it('bands are full width and grids have no fixed column minimum (no overflow at 390 px)', () => {
+    const band = css.slice(css.indexOf('.lp-band {'), css.indexOf('}', css.indexOf('.lp-band {')))
+    expect(band).toContain('width: 100%')
+    for (const sel of ['.lp-g3 {', '.lp-wrap.lp-g2 {']) {
+      const at = css.indexOf(sel)
+      expect(at, sel).toBeGreaterThanOrEqual(0)
+      expect(css.slice(at, css.indexOf('}', at)), sel).toMatch(/minmax\(min\(/)
+    }
+  })
+})
