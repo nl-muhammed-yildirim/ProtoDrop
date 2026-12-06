@@ -123,6 +123,27 @@ test.describe('landing drop zone redesign (US-062-01)', () => {
       expect(fit).toEqual({ doc: true, main: true })
     })
 
+    test(`footer language picker switches and survives reload at ${size.width}px`, async ({ page }) => {
+      await page.setViewportSize(size)
+      await page.goto('/')
+      await expect(page.locator('.dz-title')).toBeVisible()
+      await expect(page.locator('.sf')).not.toBeInViewport() // end of page, not a pinned bar
+      await page.evaluate(() => { const m = document.querySelector('main'); if (m) m.scrollTop = m.scrollHeight })
+      await expect(page.locator('.sf')).toBeInViewport()
+      await expect(page.locator('.sf')).toBeVisible()
+      const fit = await page.evaluate(() => ({
+        doc: document.documentElement.scrollWidth <= window.innerWidth,
+        main: (document.querySelector('main')?.scrollWidth ?? 0) <= (document.querySelector('main')?.clientWidth ?? 0),
+      }))
+      expect(fit).toEqual({ doc: true, main: true })
+      await page.selectOption('.sf-select', 'nl')
+      await expect(page.locator('.sf-select')).toHaveValue('nl')
+      await expect(page.locator('.dz-title')).not.toHaveText('Send your files.')
+      await page.reload()
+      await expect(page.locator('.sf-select')).toHaveValue('nl')
+      await page.evaluate(() => localStorage.removeItem('protoDrop.accountLocale'))
+    })
+
     test(`Collect band and header link are absent when feature.collect is off at ${size.width}px`, async ({ page }) => {
       await page.setViewportSize(size)
       await page.route('**/api/v1/features', (r) => r.fulfill({ json: { 'feature.collect': false } }))

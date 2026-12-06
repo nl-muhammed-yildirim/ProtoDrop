@@ -236,6 +236,46 @@ describe('App landing sections (US-062-02)', () => {
   })
 })
 
+describe('App site footer (US-062-05)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    useUploadEngine.getState().reset()
+    window.history.pushState('', '', '/')
+  })
+
+  it('guest at / gets the footer as the last child inside main with a picker, and it stays once a file is staged', () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
+    window.history.pushState('', '', '/')
+    const { host, cleanup } = renderClientApp()
+    const footer = host.querySelector('main > footer.sf:last-child')
+    expect(footer).not.toBeNull()
+    expect(host.querySelector('main + footer.sf')).toBeNull()
+    expect(footer!.querySelector('select')).not.toBeNull()
+    act(() => { useUploadEngine.getState().addFiles([{ name: 'a.txt', size: 1, file: new File(['a'], 'a.txt') }]) })
+    expect(host.querySelector('footer.sf')).not.toBeNull()
+    act(() => { useUploadEngine.getState().reset() })
+    cleanup()
+  })
+
+  it('guest on the public 404 page still gets the footer', () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
+    window.history.pushState('', '', '/no-such-page')
+    const { host, cleanup } = renderClientApp()
+    expect(host.querySelector('footer.sf')).not.toBeNull()
+    cleanup()
+  })
+
+  it('signed-in user gets no footer (language lives in Profile)', () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
+    writeSession({ userId: 'u1', email: 'a@b.c', displayName: 'Ada Lovelace', theme: 'system', planCode: 'free' })
+    window.history.pushState('', '', '/')
+    const { host, cleanup } = renderClientApp()
+    expect(host.querySelector('footer.sf')).toBeNull()
+    cleanup()
+    clearSession()
+  })
+})
+
 describe('App gated Collect section (US-062-04)', () => {
   const urls: string[] = []
 

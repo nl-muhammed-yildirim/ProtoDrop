@@ -18,6 +18,7 @@ import LifecycleSection from './features/landing/LifecycleSection'
 import RecipientPreviewSection from './features/landing/RecipientPreviewSection'
 import CollectSection from './features/landing/CollectSection'
 import FaqSection from './features/landing/FaqSection'
+import SiteFooter from './features/landing/SiteFooter'
 import { FeatureGate } from './core/features/FeatureGate'
 import { useFeatureGate } from './core/features/featureGates'
 import { useFinalize } from './features/landing/finalizeState'
@@ -264,6 +265,8 @@ export default function App() {
               onAction={goHome}
             />
           )}
+          {/* US-062-05 (AC-062-5.1/5.2): guest footer at the end of the scrolling content (not pinned); signed-in users set language in Profile. */}
+          {session === null && <SiteFooter />}
         </main>
       </>
     </AppErrorBoundary>

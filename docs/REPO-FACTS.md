@@ -93,7 +93,7 @@ Typography/shape: `--fs-display 40px`, `--fs-h1 28px`, `--fs-body 16px`, `--fs-s
 |---|---|---|
 | Session mirror | `protoDrop.session` | web localStorage |
 | CSRF/idempotency header | `Idempotency-Key` | CORS-allowed header |
-| Account language (AC-014-3) | `protoDrop.accountLocale` — one of the 8 locales; absent = browser → en; survives sign-out; only `core/i18n/init.ts` (`readAccountLocale`/`setAccountLocale`) touches it | web localStorage |
+| Account language (AC-014-3) | `protoDrop.accountLocale` — one of the 8 locales; absent = browser → en; survives sign-out; written by Profile and the guest footer (`features/landing/SiteFooter.tsx`, T-062-05-02), both via `setAccountLocale`; only `core/i18n/init.ts` (`readAccountLocale`/`setAccountLocale`) touches it | web localStorage |
 
 ## 5. Maintenance rules (for the Coder docs step)
 

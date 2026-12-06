@@ -105,3 +105,20 @@ describe('T-062-05-01 FAQ band CSS contract', () => {
     expect(block).not.toContain('#')
   })
 })
+
+describe('T-062-05-02 site footer CSS contract', () => {
+  it('.sf wraps, uses the border token and no hex literal', () => {
+    const at = css.indexOf('.sf {')
+    expect(at).toBeGreaterThanOrEqual(0)
+    const block = css.slice(at, css.indexOf('}', at))
+    expect(block).toContain('var(--border)')
+    expect(block).toContain('flex-wrap: wrap')
+    expect(block).not.toContain('#')
+  })
+
+  it('.sf-select never exceeds its container', () => {
+    const at = css.indexOf('.sf-select {')
+    expect(at).toBeGreaterThanOrEqual(0)
+    expect(css.slice(at, css.indexOf('}', at))).toContain('max-width: 100%')
+  })
+})

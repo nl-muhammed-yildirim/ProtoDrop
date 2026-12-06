@@ -1,8 +1,10 @@
 # PROGRESS.md — Session State (read at every session start)
 
-**Last updated:** 2026-12-06 (T-062-05-01, #770, done — landing FAQ section; see §2) | previous: 2026-12-06 (T-062-04-01, #768, done — gated Collect section; see §2)
+**Last updated:** 2026-12-06 (T-062-05-02, #771, done — guest footer with language picker; see §2) | previous: 2026-12-06 (T-062-05-01, #770, done — landing FAQ section; see §2)
 
 ## 1. Current task
+
+**T-062-05-02 (2026-12-06) — issue #771, branch feature/T-062-05-02 (from origin/develop).** Guest footer (`features/landing/SiteFooter.tsx`) as the last child of `main` on every guest page (hidden when signed in): label + 8-language select reusing `profile.language.*` keys (no new keys) and `setAccountLocale` / `protoDrop.accountLocale` (no new storage key). Privacy/terms links and wordmark left out (EC-062-5.1, D-17 open) — AC-062-5.1 links follow when D-17 lands. Plan 10835a7, feat e606842, fix d9e953a (r1 major: footer was pinned outside the scrolling `main`; moved inside). Reviewer PASS round 2, zero findings; vitest 1417/1417, lint/build, theme-tokens, contrast, telemetry-pii green; e2e not run locally. Note: `<html lang>` never follows the language (pre-existing, also Profile).
 
 **T-062-05-01 (2026-12-06) — issue #770, branch feature/T-062-05-01 (from origin/develop 8a3a647).** Landing FAQ band (`features/landing/FaqSection.tsx`, "Before you send") as the last band below the gated Collect section: h2 + four h3 Q/A items from the mockup (account, recipient, who can open the link, connection drops); storage-region question dropped (EC-062-5.1, D-08 not confirmed); no numbers in copy; 9 `landing.faq.*` keys in all 8 locales; `.lp-faq` token-only border. Plan fd49989, feat e887bae; reviewer clean PASS round 1, zero findings; vitest 1407/1407, lint/build, theme-tokens, contrast, telemetry-pii green; e2e not run locally (needs Azurite), manual 390/1280 light/dark check by reviewer (screens in docs/reviews/screens/T-062-05-01/). Open: storage-region FAQ item needs owner confirmation of D-08 + wording.
 
@@ -92,6 +94,7 @@ Resolved via the approved production fix: `AsNoTracking` on `PlansStore.GetAsync
 | Task | Done | Notes |
 |---|---|---|
 | T-062-04-01 (F-UXR-003, US-062-04) — done 2026-12-06 | Gated landing Collect band + header link behind feature.collect, CTA to /collections/new (guest sign-in stays there, Free sees plan requirement); plan 09cdbbd, feat 393472c, fix 1d5f279; reviewer clean PASS round 2; PR #879 |
+| T-062-05-02 (F-UXR-003, US-062-05) — done 2026-12-06 | Guest footer with language picker (reuses accountLocale + profile.language keys), at end of scrolling content; plan 10835a7, feat e606842, fix d9e953a; reviewer PASS round 2 |
 | T-062-05-01 (F-UXR-003, US-062-05) — done 2026-12-06 | Landing FAQ band (4 questions, region dropped per EC-062-5.1), 8 locales; plan fd49989, feat e887bae; reviewer clean PASS round 1 |
 | T-061-04-01 (F-UXR-002, US-061-04) — done 2026-12-05 | Pure day count logic `core/ui/dayCount.ts` (calendar days in viewer zone, 14-cell cap, nextChange for re-render) + tests; plan 7c55b6b, feat 209729b, fix f27a2d4; reviewer PASS round 2; PR #874 |
 | T-062-02-01 (F-UXR-003, US-062-02) — done 2026-12-06 | Landing lifecycle + recipient preview bands below the drop zone, values from getGuestLimits(), hidden once files are staged; plan e447fd1, feat 6ec828d, fix b6fa4a2; reviewer clean PASS round 2; PR #878 |

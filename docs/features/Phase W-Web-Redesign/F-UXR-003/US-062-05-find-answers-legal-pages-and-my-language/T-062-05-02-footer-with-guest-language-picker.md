@@ -1,6 +1,6 @@
 # T-062-05-02 — Footer with guest language picker
 
-**Feature:** F-UXR-003 — Landing Page | **Story:** US-062-05 — Find answers, legal pages and my language | **Status:** pending | **Estimate:** 3
+**Feature:** F-UXR-003 — Landing Page | **Story:** US-062-05 — Find answers, legal pages and my language | **Status:** done (2026-12-06) | **Estimate:** 3
 
 ---
 
