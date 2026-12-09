@@ -15,18 +15,17 @@ import StagingRows from './StagingRows'
 import { useFolderDrop } from './folderDrop'
 
 /**
- * Staging list (T-001-03): one row per staged file — icon, name (truncated, `title`),
- * size via `formatBytes`, remove ✕; total line "N files · X" recomputed from store
- * state on every add/remove. **Send.** is enabled only while the list is non-empty
- * and no limit violation stands (T-001-04): oversized rows are marked, a message
- * names the exact limit under the total, and Send.'s tooltip explains why it's off.
- * T-001-07 adds upload progress: an overall "Uploading… X of Y" line above the list
- * (the polite status region) plus per-row 3 px bar + percentage for rows that are
- * uploading or done, and a `--success` check on completed rows — all read live from
- * the store, no polling. T-001-08 adds row-local failure (FR-001-6): rows whose file failed
- * all per-block retries turn `--danger` — name + "Upload failed — retry" text and a Retry button
- * that re-enters the engine from the last completed block (T-001-09). Send. runs sendTransfer
- * (draft, upload, finalize) and shows its outcome.
+ * Staging list (T-001-03): one row per staged file — type badge, name (truncated, `title`),
+ * size via `formatBytes`, status text ("X of Y" while uploading, "Uploaded, X" when done); a
+ * summary block above the rows shows the total line "N files · X" (recomputed from store state
+ * on every add/remove) and, once the upload starts, the total % and bar. **Send.** is enabled
+ * only while the list is non-empty and no limit violation stands (T-001-04): oversized rows are
+ * marked, a message names the exact limit under the total, and Send.'s tooltip explains why it's off.
+ * T-001-07 adds upload progress: the polite status region plus a per-row 8 px bar shown only while
+ * a row is uploading, all read live from the store, no polling. Remove is hidden while uploading.
+ * T-001-08 adds row-local failure (FR-001-6): a row whose file failed all per-block retries shows
+ * the failure message and the only Retry button, re-entering the engine from the last completed
+ * block (T-001-09). Send. runs sendTransfer (draft, upload, finalize) and shows its outcome.
  */
 
 export function StagingList() {

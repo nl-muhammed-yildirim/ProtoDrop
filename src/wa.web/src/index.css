@@ -249,6 +249,10 @@ input[type='file'] {
   margin-bottom: 16px;
 }
 
+.sl-summary .sl-total {
+  margin: 0;
+}
+
 .sl-summary-line {
   display: flex;
   flex-wrap: wrap;
@@ -258,7 +262,7 @@ input[type='file'] {
 }
 
 .sl-total {
-  margin: 0;
+  margin: 12px 0;
   color: var(--fg);
   font-size: var(--fs-body);
   font-variant-numeric: tabular-nums;
@@ -309,11 +313,7 @@ input[type='file'] {
   width: 0;
 }
 
-/* Row-local failure + Retry (FR-001-6 / T-001-08): failed name turns --danger, message + compact row button */
-.sl-row-failed .sl-name {
-  color: var(--danger);
-}
-
+/* Row-local failure + Retry (FR-001-6 / T-001-08): name keeps the normal text colour; message + badge carry the danger tint */
 .sl-failed-msg {
   color: var(--danger);
   font-size: var(--fs-small);
