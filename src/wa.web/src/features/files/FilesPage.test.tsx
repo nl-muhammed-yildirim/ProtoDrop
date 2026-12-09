@@ -1256,6 +1256,37 @@ describe('T-065-03-01 downloads panel and delete dialog (US-065-03)', () => {
     }
   })
 
+  it('review r1 EscapeDuringInFlightDelete_KeepsDialogOpen_AndLaterCancelReturnsFocusToRowDelete', async () => {
+    let release: (r: Response) => void = () => undefined
+    const pending = new Promise<Response>((resolve) => { release = resolve })
+    stubFetch({ calls: [] }, (req) => (req.method === 'DELETE' ? pending : listOne()))
+    const { host, cleanup } = renderAppAtFiles()
+    try {
+      await flush()
+      const deleteBtn = await openDelete(host)
+      await act(async () => {
+        (host.querySelector('.pf-modal-confirm') as HTMLButtonElement).click()
+        await Promise.resolve()
+      })
+      await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })) })
+      expect(host.querySelector('.pf-modal')).not.toBeNull()   // Escape ignored while the delete is in flight
+      await act(async () => {
+        (host.querySelector('.pf-modal') as HTMLElement).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      })
+      expect(host.querySelector('.pf-modal')).not.toBeNull()
+
+      await act(async () => { release(new Response(JSON.stringify({ code: 'INTERNAL' }), { status: 500 })) })
+      await flush()
+      expect(host.querySelector('.pf-modal')).not.toBeNull()   // failure keeps the dialog open
+      await act(async () => { (host.querySelector('.pf-modal-cancel') as HTMLButtonElement).click() })
+      await flush()
+      expect(host.querySelector('.pf-modal')).toBeNull()
+      expect(document.activeElement).toBe(deleteBtn)
+    } finally {
+      cleanup()
+    }
+  })
+
   it('EC-065-3.2 DeleteFailed401_StaysInDialog_WithSignedOutReason_FocusStaysInside (EC-065-3.1)', async () => {
     stubFetch({ calls: [] }, (req) => (req.method === 'DELETE'
       ? new Response(JSON.stringify({ code: 'UNAUTHENTICATED' }), { status: 401 })

@@ -41,7 +41,7 @@ function DeleteConfirmDialog({ targetRow, deleting, deleteError, onClose, onConf
 }): ReactElement {
   const dialogRef = useRef<HTMLDivElement>(null)
   const confirmRef = useRef<HTMLButtonElement>(null)
-  useFocusTrap(dialogRef, { onEscape: onClose })   // redundant with the window Escape listener in FilesPage but harmless; covers in-modal Escape too.
+  useFocusTrap(dialogRef, { onEscape: () => { if (!deleting) onClose() } })   // redundant with the window Escape listener in FilesPage but harmless; covers in-modal Escape too.
 
   // T-065-03-01 (EC-065-3.1): on failure the Confirm button was disabled while focused (focus fell to body) — keep it inside the dialog.
   useEffect(() => {
@@ -138,10 +138,10 @@ export function FilesPage({ onNewTransfer }: FilesPageProps) {
   // Escape closes the modal (= cancel; nothing sent on close-after-failure — DangerZone precedent).
   useEffect(() => {
     if (deleteTargetId === null) return
-    function onKey(e: KeyboardEvent): void { if (e.key === 'Escape') setDeleteTargetId(null) }
+    function onKey(e: KeyboardEvent): void { if (e.key === 'Escape' && !deleting) setDeleteTargetId(null) }   // review r1: no cancel while a delete is in flight.
     window.addEventListener('keydown', onKey)
     return () => { window.removeEventListener('keydown', onKey) }
-  }, [deleteTargetId])
+  }, [deleteTargetId, deleting])
 
   // T-065-03-01 (EC-065-3.1): the deleted row's trigger is gone — land on the page's primary action instead of body.
   useEffect(() => {
@@ -230,6 +230,7 @@ export function FilesPage({ onNewTransfer }: FilesPageProps) {
 
   function openDelete(row: MyTransferRowDto): void {
     setDeleteError(null)   // a fresh open must not show the previous failure
+    focusAfterDeleteRef.current = false   // review r1: a stale success flag must not steal focus from a later cancel.
     setDeleteTargetId(row.id)
   }
 

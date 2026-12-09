@@ -91,6 +91,12 @@ describe('T-065-03-01 downloads panel and delete dialog CSS (US-065-03)', () => 
     expect(decls(css, '.mf-dl-row')).toContain('min-width: 0')
   })
 
+  it('review r1: at >= 1000 px the panel still takes its own line (wrapping flex row, no wide-media override)', () => {
+    expect(decls(css, '.mf-row')).toContain('flex-wrap: wrap')
+    expect(decls(css, '.mf-dl-row')).toContain('flex: 1 1 100%')
+    expect(wide).not.toContain('.mf-dl-row')
+  })
+
   it('the Free view wraps so the plans link drops under the copy on a phone', () => {
     expect(decls(css, '.mf-dl-pro')).toContain('flex-wrap: wrap')
     expect(decls(css, '.mf-dl-pro-copy')).toContain('min-width: 0')
