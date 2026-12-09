@@ -21,6 +21,7 @@ import { AZURITE_LOOPBACK_ORIGIN, toBrowserBlobUrl } from '../../core/blob/azuri
  * T-004-03 (FR-004-6, EC-004-4): downloadAll(linkId) drives endpoint 7 — 200 {url} navigates like a per-file download,
  * 202 {pollAfterSec} moves to 'preparing' and re-polls at the server's interval until 200 or the 3-minute ceiling;
  * terminal Problem codes win (same screens as per-file), any other failure lands downloadAllFailed (toast, per-file rows stay usable).
+ * T-063-04-01 (US-063-04): terminalMessage is the Problem details verbatim or null (the page then uses localized copy); unlock() also captures the Problem on its generic-error path so the reference shows.
  * T-063-01-02 (FR-063-1, D-32): expiresAt — the transfer's close instant (UTC ISO string) from the active full view; null on the gate view, terminal states and bodies without the key.
  */
 
@@ -62,27 +63,18 @@ const TERMINAL_CODE_DOWNLOAD_LIMIT = 'MAX_DOWNLOADS_REACHED'
 
 // T-003-05 (TA-4.1.3): endpoint 5's wrong-password Problem+JSON code — same closed list, pinned by the tests below.
 const WRONG_PASSWORD_CODE = 'WRONG_PASSWORD'
-// Client-only fallback copy when a 401 omits details — the server title is "Wrong password" (ProblemCodes.cs).
-const WRONG_PASSWORD_MESSAGE = 'Wrong password'
-
-// Client-only fallback copy when the Problem+JSON omits details — server copy is authoritative (TA-4.1.3's string slot).
-const TERMINAL_MESSAGES: Record<'expired' | 'downloadLimit', string> = {
-  expired: 'This transfer has expired.',
-  downloadLimit: 'All downloads have been used.',
-}
 
 // T-003-05 (T-003-03 precedence): shared terminal classification for endpoint 4's and endpoint 5's Problem+JSON —
 // the same closed codes map to the same screens, so a terminal status always wins over the password gate.
 function classifyProblem(
   problem: { code?: string; details?: string } | null,
-): { status: 'expired' | 'downloadLimit'; message: string } | null {
+): { status: 'expired' | 'downloadLimit'; message: string | null } | null {
   const status = problem?.code === TERMINAL_CODE_EXPIRED ? 'expired'
     : problem?.code === TERMINAL_CODE_DOWNLOAD_LIMIT ? 'downloadLimit'
     : null
   if (status === null) return null
-  const details = typeof problem?.details === 'string' && problem.details.length > 0
-    ? problem.details
-    : TERMINAL_MESSAGES[status]
+  // T-063-04-01 (EC-063-4.1): details verbatim when present; null lets the page fall back to localized copy.
+  const details = typeof problem?.details === 'string' && problem.details.length > 0 ? problem.details : null
   return { status, message: details }
 }
 
@@ -105,11 +97,11 @@ interface RecipientState {
   expiresAt: string | null
   /** F-PRF-004 (FR-024-3): server-resolved; false on every non-active shape. */
   adsEnabled: boolean
-  /** T-003-03: Problem+JSON details verbatim — the screen's single line on terminal screens (TA-4.1.3). */
+  /** T-003-03: Problem+JSON details verbatim or null (page falls back to localized copy) — the explanation on terminal screens (TA-4.1.3). */
   terminalMessage: string | null
   /** T-003-05 (AC-003-2): true while endpoint 5 is in flight — the gate keeps rendering, submit disabled. */
   unlocking: boolean
-  /** T-003-05 (AC-003-2): wrong-password alert text (server details or fallback copy); null = no error. */
+  /** T-003-05 (AC-003-2): wrong-password flag (holds WRONG_PASSWORD_CODE, never displayed; the page shows recipient.gate.wrongPassword); null = no error. */
   unlockError: string | null
   /** T-003-06: the fileId currently downloading — its row renders the in-flight indicator (UI notes). */
   downloadingFileId: string | null
@@ -303,7 +295,7 @@ export const useRecipientStore = create<RecipientState & RecipientActions>((set,
           await get().load(linkId) // re-queries endpoint 4 with ?t= — the file list renders without re-prompting.
           return
         }
-        const problem = (await res.json()) as { code?: string; details?: string } | null
+        const problem = (await res.json()) as { code?: string; details?: string; correlationId?: string } | null
         const terminal = classifyProblem(problem)
         if (terminal !== null) {
           // T-003-03 precedence: terminal codes win over the gate — expired/limit screens replace the password card.
@@ -312,15 +304,16 @@ export const useRecipientStore = create<RecipientState & RecipientActions>((set,
         }
         if (problem?.code === WRONG_PASSWORD_CODE) {
           // Stay active+gated; the page renders the shake + role=alert from unlockError. No lockout — retry stays live.
-          set({
-            unlocking: false,
-            unlockError: typeof problem.details === 'string' && problem.details.length > 0
-              ? problem.details
-              : WRONG_PASSWORD_MESSAGE,
-          })
+          // unlockError is a flag only (the page shows localized copy); the code is stored, never displayed.
+          set({ unlocking: false, unlockError: WRONG_PASSWORD_CODE })
           return
         }
-        set({ unlocking: false, status: 'error', error: ERROR_MESSAGE })
+        set({
+          unlocking: false,
+          status: 'error',
+          error: ERROR_MESSAGE,
+          capturedProblem: problem?.code ? { code: problem.code, correlationId: problem.correlationId } : null,
+        })
       } catch (err) {
         // AbortError means "superseded / unmounted" — only the timeout abort flips to 'error' (same as load()).
         if (err instanceof Error && err.name === 'AbortError') {

@@ -12,10 +12,12 @@ import { trackGrowthCta } from './growthTelemetry'
 import { useRecipientStore } from './RecipientStore'
 import { formatScheduledWhen, isPreDue } from './scheduledLine'
 import { fileBadge } from './fileBadge'
-import { formatSenderLine, senderHeadline } from './senderLine'
+import { senderHeadline } from './senderLine'
 
 // T-004-03: failure toast auto-dismiss (App.tsx 5 s toast precedent).
 const TOAST_DISMISS_MS = 5000
+// TA-4.1.3 closed code list: a rate-limited response gets its own ErrorScreen title (T-063-04-01).
+const RATE_LIMITED_CODE = 'RATE_LIMITED'
 
 interface RecipientPageProps {
   linkId: string
@@ -26,19 +28,20 @@ interface RecipientPageProps {
  * loading → error → active rendering. Active screen: "From: {senderName}", optional note as a blockquote,
  * file rows (icon + name + human size via formatBytes) each with a Download button whose aria-label is the
  * exact exit-check string "Download {name}, {size}"; "Downloads left: N" under the list for finite caps (T-003-03, FR-003-5).
- * T-003-03 (FR-003-8/9): expired and download-limit render one shared terminal screen (icon, one line from the
- * store's Problem+JSON details, one action) — no file list, no sizes; 'expired' covers both 410 and 404 so those
- * screens stay byte-identical by construction. The "Send something" anchor is a placeholder — T-003-07 wires it.
+ * T-003-03 (FR-003-8/9): expired and download-limit render one shared terminal screen (icon, translated heading, one
+ * explanation line, one action) — no file list, no sizes; 'expired' covers both 410 and 404 so those
+ * screens stay byte-identical by construction. The explanation is the server's Problem+JSON details verbatim when
+ * present, else localized copy; the action anchor (recipient.terminal.cta) is the growth CTA wired by T-003-07.
  * T-003-05 (FR-003-6, AC-003-2 client half): when passwordRequired === true the ACTIVE screen renders ONLY the
  * centered password card — no file list, no sizes, nothing beyond the sender name. Submit → endpoint 5; correct
  * entry stores the JWT in sessionStorage and re-queries with ?t= (no re-prompt on same-tab refresh); wrong entry
- * shakes + role=alert "Wrong password" while staying gated. Terminal states always take precedence over the gate —
+ * shakes + role=alert (localized recipient.gate.wrongPassword) while staying gated. Terminal states always take precedence over the gate —
  * the T-003-03 shared screen wins whenever status !== 'active' (T-003-04 emits terminal codes over the wire).
  * **No sign-up wall** — FR-003-2.
  * T-003-07 (FR-003-7): growth loop — a full download (every requested file completed; client state only, the store
- * owns downloadedFileIds/growthPanelVisible) reveals the "Send something" panel below the file list exactly once per
- * page instance (partials never trigger it; re-downloads never re-announce). The terminal screen's single "Send
- * something" anchor is this CTA too. Both CTAs push '/' + dispatch popstate — App swaps to the upload surface in-tree,
+ * owns downloadedFileIds/growthPanelVisible) reveals the growth panel below the file list exactly once per
+ * page instance (partials never trigger it; re-downloads never re-announce). The terminal screen's single
+ * action anchor is this CTA too. Both CTAs push '/' + dispatch popstate — App swaps to the upload surface in-tree,
  * no full reload, staged files survive; no unlock token or recipient state transfers (pure pathname change).
  * growthTelemetry: growth_cta_shown / growth_cta_clicked with source 'post-download' | 'terminal-state' (TA-10.2).
  * T-004-03 (FR-004-6, EC-004-4): Download all drives the store's downloadAll - 'preparing' swaps the label for a spinner +
@@ -48,6 +51,9 @@ interface RecipientPageProps {
  * (Download all with total size, then the rows) right; one primary button, per-file and growth buttons are secondary.
  * T-063-03-01 (US-063-03): at ≤640 px the primary action sits in an opaque fixed bottom bar (.rp-download-bar; safe-area aware);
  * a lone file without Download all gets that bar's button (EC-063-3.2), hidden on desktop.
+ * T-063-04-01 (US-063-04): every non-active state is one heading + one explanation + one action. Gate: org row, headline, explanation,
+ * labelled field, error (announced, focus returns to the field - EC-063-4.2), one Unlock button. Terminal: heading from client copy, explanation =
+ * server details verbatim when present (EC-063-4.1). Rate-limited and server errors render the shared ErrorScreen with the reference.
  * The linkId arrives by prop from App (recipientRoute.ts matches the pathname — no window here).
  */
 export function RecipientPage({ linkId }: RecipientPageProps) {
@@ -118,6 +124,13 @@ export function RecipientPage({ linkId }: RecipientPageProps) {
     if (status === 'active' && passwordRequired) pwInputRef.current?.focus()
   }, [status, passwordRequired])
 
+  useEffect(() => { // EC-063-4.2: a wrong password returns focus to the field with its text selected.
+    if (unlockError !== null) {
+      pwInputRef.current?.focus()
+      pwInputRef.current?.select()
+    }
+  }, [unlockError])
+
   // T-003-02: mount-time load; reset on unmount keeps tests hermetic (UploadEngine's test-cleanup convention).
   useEffect(() => {
     void useRecipientStore.getState().load(linkId)
@@ -176,32 +189,23 @@ export function RecipientPage({ linkId }: RecipientPageProps) {
   }
 
   if (status === 'error') {
-    // T-013-02 (AC-013-1 surface): when the store captured a Problem that is a 500 (code INTERNAL / status 500),
-    // render ErrorScreen(500) with the Ref line. Re-issue = re-fetch via load(linkId), NO full reload.
-    if (capturedProblem && (capturedProblem.code === 'INTERNAL' || capturedProblem.code === 'NOT_FOUND')) {
-      return (
-        <ErrorScreen
-          titleKey="somethingWrongTitle"
-          actionLabelKey="tryAgain"
-          correlationId={capturedProblem.correlationId}
-          onAction={() => void useRecipientStore.getState().load(linkId)}
-        />
-      )
-    }
-    // T-003-03 pins this via RecipientPage.test.tsx (textContent === 'Something went wrong') — keep unchanged.
+    // T-063-04-01 (AC-063-4.1/4.2): every error state renders the shared ErrorScreen — one heading, one action (retry via
+    // load(linkId), no full reload), and the correlation id as reference when the Problem carried one.
     return (
-      <section className="rp" aria-label={i18n.t('recipient.error.sectionAria')}>
-        <h1 className="rp-heading rp-error">{i18n.t('recipient.error.heading')}</h1>
-        <p className="rp-sub">{i18n.t('recipient.error.subtext')}</p>
-      </section>
+      <ErrorScreen
+        titleKey={capturedProblem?.code === RATE_LIMITED_CODE ? 'rateLimitedTitle' : 'somethingWrongTitle'}
+        actionLabelKey="tryAgain"
+        correlationId={capturedProblem?.correlationId}
+        onAction={() => void useRecipientStore.getState().load(linkId)}
+      />
     )
   }
 
   if (status === 'expired' || status === 'downloadLimit') {
-    // T-003-03 (FR-003-8/9, UI-Reference §4.6): one shared terminal screen — icon, one line (server Problem+JSON
-    // details verbatim), one action. Expired vs download-limit differ only in the stored message; the 404 and
-    // email-less 410 bodies are both email-less, so their screens stay byte-identical by construction.
+    // T-063-04-01 (D8, EC-063-4.1): icon, client-copy heading, explanation (server details verbatim, else localized), one action.
+    // 'expired' covers 410 and 404 (FR-003-9), so unknown/deleted links render identically (AC-063-4.3).
     // T-003-05: this branch also wins over a gated transfer — terminal states take precedence over the password gate.
+    const isExpired = status === 'expired'
     return (
       <section className="rp rp-terminal" aria-label={i18n.t('recipient.terminal.sectionAria')}>
         <span className="rp-icon rp-terminal-icon" aria-hidden="true">
@@ -211,7 +215,8 @@ export function RecipientPage({ linkId }: RecipientPageProps) {
             <path d="M14 3v6h5" />
           </svg>
         </span>
-        <h1 className="rp-heading">{terminalMessage}</h1>
+        <h1 className="rp-heading">{isExpired ? i18n.t('recipient.terminal.expiredHeading') : i18n.t('recipient.terminal.limitHeading')}</h1>
+        <p className="rp-sub">{terminalMessage ?? (isExpired ? i18n.t('recipient.terminal.expiredText') : i18n.t('recipient.terminal.limitText'))}</p>
         {/* T-003-07 (FR-003-8/9): the terminal screen's single action — this CTA to the upload surface. */}
         <a className="btn-primary rp-terminal-action" href="/" onClick={handleGrowthCtaClick('terminal-state')}>{i18n.t('recipient.terminal.cta')}</a>
       </section>
@@ -221,14 +226,23 @@ export function RecipientPage({ linkId }: RecipientPageProps) {
   if (status === 'active' && passwordRequired) {
     // T-003-05 (FR-003-6): the gate — the ONLY content on a gated transfer is this card: sender name + form.
     // No note, no file list, no sizes, nothing to enumerate or leak (byte-leak audit in RecipientPage.test.tsx).
+    const gateSender = senderHeadline(from, orgName)
     return (
       <section className="rp rp-gate" aria-label={i18n.t('recipient.gate.sectionAria', { name: from })}>
+        {(orgLogoUrl !== null || gateSender.orgLine !== null) && (
+          <p className="rp-org">
+            {orgLogoUrl !== null && <img className="rp-org-logo" src={orgLogoUrl} alt="" />}
+            {gateSender.orgLine !== null && <span className="rp-org-name">{gateSender.orgLine}</span>}
+          </p>
+        )}
         <h1 className="rp-heading">
-          {orgLogoUrl !== null && <img className="rp-org-logo" src={orgLogoUrl} alt="" />}
-          {i18n.t('recipient.gate.fromHeading')}{formatSenderLine(from, orgName)}
+          {gateSender.name !== null
+            ? i18n.t('recipient.gate.headline', { name: gateSender.name })
+            : i18n.t('recipient.gate.headlineAnonymous')}
         </h1>
-        <form className="rp-password-card" onSubmit={handleSubmit}>
-          <label className="rp-password-label" htmlFor="rp-password-input">{i18n.t('recipient.gate.passwordLabel')}</label>
+        <p className="rp-sub">{i18n.t('recipient.gate.explanation')}</p>
+        <form className="rp-password-card field" onSubmit={handleSubmit}>
+          <label className="field-label rp-password-label" htmlFor="rp-password-input">{i18n.t('recipient.gate.passwordLabel')}</label>
           <div className={`rp-password-row${unlockError ? ' rp-shake' : ''}`}>
             <input
               ref={pwInputRef}
@@ -236,7 +250,9 @@ export function RecipientPage({ linkId }: RecipientPageProps) {
               type={show ? 'text' : 'password'}
               value={value}
               onChange={(e) => setValue(e.target.value)}
-              className="rp-password-input"
+              className="input rp-password-input"
+              aria-invalid={unlockError !== null}
+              aria-describedby={unlockError !== null ? 'rp-password-error' : undefined}
               autoComplete="current-password"
             />
             <button
@@ -263,8 +279,8 @@ export function RecipientPage({ linkId }: RecipientPageProps) {
               )}
             </button>
           </div>
-          {unlockError && (
-            <p className="rp-password-error" role="alert">{unlockError}</p>
+          {unlockError !== null && (
+            <p id="rp-password-error" className="field-error rp-password-error" role="alert">{i18n.t('recipient.gate.wrongPassword')}</p>
           )}
           <button type="submit" className="btn-primary rp-password-submit" disabled={unlocking || value.length === 0}>
             {i18n.t('recipient.gate.unlockButton')}

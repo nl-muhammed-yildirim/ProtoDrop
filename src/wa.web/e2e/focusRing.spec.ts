@@ -148,7 +148,7 @@ test('FR-016-5 — wrong password under prefers-reduced-motion: no animation, al
   await input.press('Enter') // form onSubmit — no mouse needed here (no ring assertion follows in this test).
 
   const alert = page.locator('.rp-password-error[role="alert"]')
-  await expect(alert).toContainText(/Wrong password/, { timeout: 10_000 }) // fallback-safe text survives the motion kill.
+  await expect(alert).toContainText(/password does not match/, { timeout: 10_000 }) // fallback-safe text survives the motion kill.
 
   // The shake class is present (the component still marks it) but computed animation-name must be 'none'.
   const row = page.locator('.rp-password-row.rp-shake')

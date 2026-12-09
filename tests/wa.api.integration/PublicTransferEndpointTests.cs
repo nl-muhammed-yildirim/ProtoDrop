@@ -229,6 +229,30 @@ public class PublicTransferEndpointTests : IAsyncLifetime
         Assert.Equal(expected, System.Text.Encoding.UTF8.GetString(unknownBody)); // FR-003-9: same body, different status line only
     }
 
+    [Fact]
+    public async Task DeletedVsUnknown_BodiesByteIdentical()
+    {
+        // AC-063-4.3: a deleted link and a never-existing one are indistinguishable — same status AND the same body bytes.
+        const string traceparent = "00-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbccccddeeff01-01";
+
+        var transferId = await SeedTransferAsync(status: 4, linkId: "d3l3t3d2", senderEmail: null);
+        await SeedFileItemsAsync(transferId, [(Guid.NewGuid(), "secret.txt", 12345L)]);
+
+        using var deletedReq = new HttpRequestMessage(HttpMethod.Get, "/api/v1/public/transfers/d3l3t3d2");
+        deletedReq.Headers.Add("traceparent", traceparent);
+        using var deletedRes = await _client.SendAsync(deletedReq);
+        Assert.Equal(HttpStatusCode.NotFound, deletedRes.StatusCode);
+
+        using var unknownReq = new HttpRequestMessage(HttpMethod.Get, "/api/v1/public/transfers/zzz99998");
+        unknownReq.Headers.Add("traceparent", traceparent);
+        using var unknownRes = await _client.SendAsync(unknownReq);
+        Assert.Equal(HttpStatusCode.NotFound, unknownRes.StatusCode);
+
+        var deletedBody = await deletedRes.Content.ReadAsByteArrayAsync();
+        var unknownBody = await unknownRes.Content.ReadAsByteArrayAsync();
+        Assert.Equal(deletedBody, unknownBody);
+    }
+
     // ---- AC-003-5: DownloadLimit → 410 + Problem+JSON code MAX_DOWNLOADS_REACHED (409→410 explicit override, D2) ----
 
     [Fact]
