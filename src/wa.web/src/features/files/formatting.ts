@@ -83,13 +83,29 @@ export function formatRemaining(
   return { kind: 'countdown', text: i18n.t('files.countdown.secondsOnly', { seconds }) }
 }
 
-// EC-009-4: a link-only transfer (no named recipients) shows "Link only" in the recipients column.
+// EC-009-4: a link-only transfer (no named recipients) shows "Link only"; otherwise "Sent to N people" (T-065-01-01).
 export function recipientLabel(count: number): string {
   if (count === 0) return i18n.t('files.recipient.linkOnly')
-  return String(count)
+  return i18n.t('files.row.sentTo', { count })
 }
 
-// FR-009-1 row meta: "{count}/{max}" e.g. "87/100".
+// FR-009-1 row meta (T-065-01-01): "87 of 100 downloads"; MaxDownloads <= 0 means unlimited → "4 downloads".
 export function downloadsLabel(count: number, max: number): string {
-  return `${count}/${max}`
+  if (max > 0) return i18n.t('files.row.downloadsOf', { used: count, max })
+  return i18n.t('files.row.downloads', { count })
+}
+
+/** Row actions that depend on the transfer's state, in display order (T-065-01-01, AC-065-1.2). */
+export type RowAction = 'copy' | 'view' | 'resend'
+
+/** AC-065-1.2 / EC-065-1.1 / EC-065-1.2: closed links lead with Send again, live links with Copy link; drafts have no link, deleted transfers no Send again. */
+export function rowActions(status: number): RowAction[] {
+  const order: RowAction[] = status === 2 || status === 3 ? ['resend', 'copy', 'view'] : ['copy', 'view', 'resend']
+  return order.filter((a) => (a === 'resend' ? status !== 4 : status !== 0))
+}
+
+/** D3: true while the transfer is still open but closes within 24 hours — the row then also shows the h/m countdown. */
+export function isUnderOneDay(expiresAtUtcIso: string, nowMs: number): boolean {
+  const remaining = new Date(expiresAtUtcIso).getTime() - nowMs
+  return remaining > 0 && remaining < 86_400_000
 }

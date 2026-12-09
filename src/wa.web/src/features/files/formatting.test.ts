@@ -5,7 +5,9 @@ import {
   downloadsLabel,
   formatRemaining,
   formatShortDate,
+  isUnderOneDay,
   recipientLabel,
+  rowActions,
   statusChip,
 } from './formatting'
 
@@ -84,20 +86,47 @@ describe('formatShortDate', () => {
   })
 })
 
-describe('recipientLabel (EC-009-4)', () => {
+describe('recipientLabel (EC-009-4, T-065-01-01)', () => {
   it('0 recipients → "Link only"', () => {
     expect(recipientLabel(0)).toBe('Link only')
   })
 
-  it('1+ recipients → the count as a string', () => {
-    expect(recipientLabel(1)).toBe('1')
-    expect(recipientLabel(87)).toBe('87')
+  it('1+ recipients → "Sent to N person/people"', () => {
+    expect(recipientLabel(1)).toBe('Sent to 1 person')
+    expect(recipientLabel(87)).toBe('Sent to 87 people')
   })
 })
 
-describe('downloadsLabel', () => {
-  it('renders "{count}/{max}" e.g. "87/100"', () => {
-    expect(downloadsLabel(87, 100)).toBe('87/100')
-    expect(downloadsLabel(0, 0)).toBe('0/0')
+describe('downloadsLabel (T-065-01-01)', () => {
+  it('a finite limit → "{used} of {max} downloads"', () => {
+    expect(downloadsLabel(87, 100)).toBe('87 of 100 downloads')
+  })
+
+  it('unlimited (max <= 0) → plural "downloads"', () => {
+    expect(downloadsLabel(1, -1)).toBe('1 download')
+    expect(downloadsLabel(4, -1)).toBe('4 downloads')
+    expect(downloadsLabel(0, 0)).toBe('0 downloads')
+  })
+})
+
+describe('rowActions (AC-065-1.2, EC-065-1.1, EC-065-1.2)', () => {
+  it.each([
+    [1, ['copy', 'view', 'resend']],
+    [5, ['copy', 'view', 'resend']],
+    [2, ['resend', 'copy', 'view']],
+    [3, ['resend', 'copy', 'view']],
+    [0, ['resend']],
+    [4, ['copy', 'view']],
+  ])('status %i → %j', (status, expected) => {
+    expect(rowActions(status)).toEqual(expected)
+  })
+})
+
+describe('isUnderOneDay (T-065-01-01)', () => {
+  it('true only while open and closing within 24 h', () => {
+    expect(isUnderOneDay(iso(4 * 3600_000 + 20 * 60_000), NOW)).toBe(true)
+    expect(isUnderOneDay(iso(2 * 86_400_000), NOW)).toBe(false)
+    expect(isUnderOneDay(iso(-1000), NOW)).toBe(false)
+    expect(isUnderOneDay('x', NOW)).toBe(false)
   })
 })

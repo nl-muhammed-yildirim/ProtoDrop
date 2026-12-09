@@ -1,11 +1,12 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
-import type { ReactElement } from 'react'
+import type { ButtonHTMLAttributes, ReactElement } from 'react'
 
 import { API_BASE } from '../../core/config/apiBase'
 import { formatBytes } from '../../core/upload/formatBytes'
 import type { ListTransfersResponse, MyTransferRowDto } from './formatting'
 import { getTraceParent } from '../../core/traceparent'
 import i18n from '../../core/i18n/init'
+import { DayStrip } from '../../core/ui/DayStrip'
 import { useFocusTrap } from '../../core/ui/useFocusTrap'
 import { loadFeatureGates, useFeatureGate } from '../../core/features/featureGates'
 import { NEW_COLLECTION_PATH } from '../collections/collectionsRoute'
@@ -14,7 +15,9 @@ import { DownloadsPanel, downloadsPanelId } from './DownloadsPanel'
 import {
   downloadsLabel,
   formatRemaining,
+  isUnderOneDay,
   recipientLabel,
+  rowActions,
   statusChip,
 } from './formatting'
 
@@ -64,9 +67,9 @@ function DeleteConfirmDialog({ targetRow, deleting, deleteError, onClose, onConf
  * Cursor-paged transfer history from endpoint 14 (GET /api/v1/transfers?status=&cursor=, TA-4.2#14),
  * fixed server sort CreatedAtUtc DESC (TA-4.1.4). Filter pills All/Active/Expired forward the pill's
  * wire value to ?status= — the client NEVER re-filters rows (US-009-02 canonical mapping is server-side).
- * One 1s setInterval tick (AuthPage cooldown-interval precedent) drives every row's countdown — there
- * is exactly ONE interval for the whole list and no other timer/polling anywhere.
- * T-009-06 (FR-009-3, AC-009-2 client half): per-row ghost actions (Copy link / View / Re-send / Delete)
+ * One 1s setInterval tick (AuthPage cooldown-interval precedent) drives every row's sub-day countdown — there
+ * is exactly ONE interval for the whole list; each row's DayStrip arms its own day-boundary timeout (T-065-01-01), no polling.
+ * T-009-06 (FR-009-3, AC-009-2 client half): per-row ghost actions (Copy link / View / Send again / Delete)
  * + delete confirm modal (DangerZone.tsx structure mirrored — pf-modal-* classes reused). Success = 204
  * NoContent OR 404 with problem body code === 'NOT_FOUND' (EC-009-2); the row is removed locally and a
  * role=status toast "Transfer deleted." auto-dismisses in 5 s. Nothing is sent until Confirm — Cancel/
@@ -79,6 +82,8 @@ export function FilesPage({ onNewTransfer }: FilesPageProps) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [nowMs, setNowMs] = useState(() => Date.now())
+  // T-065-01-01 (D2): the day strip starts at page open — the wire carries no send instant (RecipientPage precedent).
+  const [openedAt] = useState(() => new Date())
 
   // T-009-06: delete confirm modal — files-page-owned (the row list is what it guards).
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null)
@@ -364,37 +369,45 @@ export function FilesPage({ onNewTransfer }: FilesPageProps) {
             {rows.map((row) => {
               const chip = statusChip(row.status)
               const remaining = formatRemaining(row.expiresAtUtc, nowMs)
+              const actions = rowActions(row.status)
+              const title = row.fileCount > 1 ? i18n.t('files.row.nameMore', { name: row.name, count: row.fileCount - 1 }) : row.name
+              // T-065-01-01 (AC-065-1.2): the first action is the primary one (btn-secondary); every other is btn-quiet.
+              const buttons: ReactElement[] = []
+              let index = 0
+              const rowButton = (key: string, label: string, onClick: () => void, extra?: ButtonHTMLAttributes<HTMLButtonElement>, ariaLabel: string | null = label): void => {
+                buttons.push(
+                  <button key={key} type="button" className={index === 0 ? 'btn-secondary mf-action' : 'btn-quiet mf-action'} aria-label={ariaLabel ?? undefined} onClick={onClick} {...extra}>{label}</button>,
+                )
+                index += 1
+              }
+              for (const a of actions) {
+                if (a === 'copy') rowButton('copy', i18n.t('files.action.copyLink'), () => void copyLink(row))
+                else if (a === 'view') rowButton('view', i18n.t('files.action.view'), () => viewLink(row))
+                else rowButton('resend', i18n.t('files.action.resend'), () => resend(row))
+              }
+              if (analyticsOn) {
+                rowButton('downloads', i18n.t('files.analytics.toggle'), () => setOpenAnalyticsId((cur) => (cur === row.id ? null : row.id)), {
+                  'aria-expanded': openAnalyticsId === row.id,
+                  'aria-controls': openAnalyticsId === row.id ? downloadsPanelId(row.id) : undefined,
+                }, null)
+              }
+              rowButton('delete', i18n.t('files.action.deleteRow'), () => openDelete(row))
               return (
                 <Fragment key={row.id}>
                 <li className="mf-row">
-                  <span className="mf-name" title={row.name}>{row.name}</span>
-                  <span className="mf-meta">
-                    {row.fileCount === 1 ? i18n.t('files.row.oneFile') : i18n.t('files.row.filesMany', { count: row.fileCount })} · {formatBytes(row.totalBytes)} ·{' '}
-                    {recipientLabel(row.recipientCount)} · {downloadsLabel(row.downloadsCount, row.maxDownloads)}
-                  </span>
-                  <span className={`mf-chip mf-chip-${chip.tone}`}>{chip.text}</span>
-                  <span className="mf-countdown">{remaining.text}</span>
-                  {/* T-009-06 (UI-Reference §5.4): row actions — ghost buttons (au-ghost-btn reuse). */}
-                  <div className="mf-actions">
-                    {/* not sent yet: the link resolves after send */}
-                    {row.status !== 0 && (
-                      <>
-                        <button type="button" className="au-ghost-btn" aria-label={i18n.t('files.action.copyLink')} onClick={() => void copyLink(row)}>{i18n.t('files.action.copy')}</button>
-                        <button type="button" className="au-ghost-btn" aria-label={i18n.t('files.action.view')} onClick={() => viewLink(row)}>{i18n.t('files.action.view')}</button>
-                      </>
-                    )}
-                    <button type="button" className="au-ghost-btn" aria-label={i18n.t('files.action.resend')} onClick={() => resend(row)}>{i18n.t('files.action.resend')}</button>
-                    {analyticsOn && (
-                      <button
-                        type="button"
-                        className="au-ghost-btn"
-                        aria-expanded={openAnalyticsId === row.id}
-                        aria-controls={openAnalyticsId === row.id ? downloadsPanelId(row.id) : undefined}
-                        onClick={() => setOpenAnalyticsId((cur) => (cur === row.id ? null : row.id))}
-                      >{i18n.t('files.analytics.toggle')}</button>
-                    )}
-                    <button type="button" className="au-ghost-btn" aria-label={i18n.t('files.action.deleteRow')} onClick={() => openDelete(row)}>{i18n.t('files.action.deleteRow')}</button>
+                  <div className="mf-main">
+                    <p className="mf-name" title={row.name}>{title}</p>
+                    <p className="mf-meta">
+                      {row.fileCount === 1 ? i18n.t('files.row.oneFile') : i18n.t('files.row.filesMany', { count: row.fileCount })} · {formatBytes(row.totalBytes)} · {recipientLabel(row.recipientCount)} · {downloadsLabel(row.downloadsCount, row.maxDownloads)}
+                    </p>
                   </div>
+                  <div className="mf-life">
+                    <DayStrip start={openedAt} end={new Date(row.expiresAtUtc)} size="compact" />
+                    {isUnderOneDay(row.expiresAtUtc, nowMs) && <span className="mf-countdown">{remaining.text}</span>}
+                  </div>
+                  <div className="mf-status"><span className={`mf-chip mf-chip-${chip.tone}`}>{chip.text}</span></div>
+                  {/* T-009-06 / T-065-01-01 (UI-Reference §5.4): row actions in state order; a draft has no link yet, a deleted transfer no Send again. */}
+                  <div className="mf-actions">{buttons}</div>
                 </li>
                 {analyticsOn && openAnalyticsId === row.id && (
                   <li className="mf-dl-row"><DownloadsPanel transferId={row.id} status={row.status} /></li>
