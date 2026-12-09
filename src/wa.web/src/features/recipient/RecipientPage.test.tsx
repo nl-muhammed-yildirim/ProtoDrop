@@ -1796,8 +1796,11 @@ describe('RecipientPage (T-063-03-01 — phone layout, US-063-03)', () => {
       expect(btn).not.toBeNull()
       expect(btn.textContent).toBe('Download file, 2.00 GB')
       // AC-063-3.2: the accessible name carries the file name (visible label stays short).
-      const fileName = host.querySelector('.rp-name')?.textContent ?? ' '
-      expect(btn.getAttribute('aria-label')).toContain(fileName)
+      const nameEl = host.querySelector('.rp-name')
+      expect(nameEl).not.toBeNull()
+      const ariaLabel = btn.getAttribute('aria-label') ?? ''
+      expect(ariaLabel.startsWith(btn.textContent ?? '')).toBe(true) // WCAG 2.5.3 label-in-name
+      expect(ariaLabel).toContain(nameEl!.textContent as string)
       expect(host.querySelector('.rp-download-all')).toBeNull()
       expect(host.querySelectorAll('.btn-primary')).toHaveLength(1)
 

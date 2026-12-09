@@ -338,13 +338,17 @@ export function RecipientPage({ linkId }: RecipientPageProps) {
             </>
           )}
           {/* EC-063-3.2 (T-063-03-01): one file, no Download all ⇒ the fixed bar's button downloads that file; hidden ≥641 px (row button only). */}
-          {single !== null && (
-            <div className="rp-download-bar rp-download-bar-single">
-              <button type="button" className="btn-primary rp-download-single" disabled={downloadingFileId !== null} aria-label={i18n.t('recipient.active.downloadAria', { name: single.name, size: formatBytes(single.sizeBytes) })} onClick={() => handleDownload(single.fileId)}>
-                {downloadingFileId === single.fileId ? i18n.t('recipient.active.downloading') : i18n.t('recipient.active.downloadFileSize', { size: formatBytes(single.sizeBytes) })}
-              </button>
-            </div>
-          )}
+          {single !== null && (() => {
+            // WCAG 2.5.3 label-in-name: the accessible name starts with the visible label and adds the file name (AC-063-3.2).
+            const visibleLabel = downloadingFileId === single.fileId ? i18n.t('recipient.active.downloading') : i18n.t('recipient.active.downloadFileSize', { size: formatBytes(single.sizeBytes) })
+            return (
+              <div className="rp-download-bar rp-download-bar-single">
+                <button type="button" className="btn-primary rp-download-single" disabled={downloadingFileId !== null} aria-label={`${visibleLabel}, ${single.name}`} onClick={() => handleDownload(single.fileId)}>
+                  {visibleLabel}
+                </button>
+              </div>
+            )
+          })()}
           {/* T-003-03 (FR-003-5): "Downloads left: N" — null = unlimited (Business, hidden);
           * shown only for finite caps past the first download (a 0 remaining is already the terminal limit screen). */}
           {downloadsLeft !== null && downloadsLeft > 0 && (
