@@ -65,10 +65,10 @@ Webfont budget (TA-8.4, T-061-02-01): `@fontsource-variable/schibsted-grotesk` 5
 - ARIA: `role=button`, `aria-label` with localized "Upload files".
 
 ### 4.2 File row (staging list & recipient list)
-- 44 px min height, `--bg-subtle`, `--radius-sm`.
-- Left: file-type icon (inline SVG set). Middle: name (truncated, `title` attr), size + meta in `--fs-small` `--fg-muted`.
-- Right: per-file controls (progress bar while uploading; download button on recipient page; remove ✕ in staging).
-- Progress: 3 px bar in `--accent`, percent in `--fs-tiny`; failed rows: `--danger` text + **Retry** button.
+- 44 px min height, `--bg-subtle`, `--radius-sm` (recipient list; staging rows since T-064-01-01: no fill, a border between rows).
+- Left: file-type icon (inline SVG set; staging rows show an extension text badge, SVG icon as fallback). Middle: name (truncated, `title` attr), size + meta in `--fs-small` `--fg-muted`.
+- Right: per-file controls (progress bar while uploading; download button on recipient page; a text **Remove** button in staging).
+- Progress (staging, T-064-01-01): type badge (extension on `--accent-soft`), status text "X of Y" / "Uploaded, X" (`--success`); 8 px `--accent` bar only while uploading; failed rows: `--danger` message + **Retry** (name stays normal text); Remove hidden while a row uploads. Landing summary above the list: total line, percent and 14 px `role="progressbar"` bar.
 
 ### 4.3 Toasts
 - Top-center, `--bg-elevated`, auto-dismiss 5 s (info) / persistent (error with action).

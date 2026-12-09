@@ -170,30 +170,41 @@ input[type='file'] {
   margin: 0;
   padding: 0;
   list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  border-top: 1px solid var(--border);
 }
 
 .sl-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-  padding: 6px 12px;
-  background: var(--bg-subtle);
-  border-radius: var(--radius-sm);
-  position: relative; /* host for the bottom-strip progress bar (FR-001-5) */
-  overflow: hidden;
+  gap: 8px 16px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
 }
 
 .sl-icon {
-  color: var(--fg-muted);
+  width: 44px;
+  height: 44px;
+  flex: none;
   display: flex;
   align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: var(--fs-tiny);
+  font-weight: 700;
+}
+
+.sl-body {
+  flex: 1 1 220px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
 .sl-name {
-  flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -203,6 +214,11 @@ input[type='file'] {
   color: var(--fg-muted);
   font-size: var(--fs-small);
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.sl-size-done {
+  color: var(--success);
 }
 
 .sl-remove {
@@ -211,24 +227,58 @@ input[type='file'] {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: none;
+  padding: 0 12px;
+  background: transparent;
   border: none;
-  color: var(--fg-muted);
+  color: var(--accent);
   font-size: var(--fs-small);
+  font-weight: 600;
   cursor: pointer;
-  border-radius: var(--radius-sm);
+  border-radius: 8px;
 }
 
 .sl-remove:hover {
-  color: var(--fg);
-  background: var(--bg-elevated);
+  background: var(--accent-soft);
+}
+
+/* T-064-01-01 (AC-064-1.1): total line + percent + bar above the rows */
+.sl-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.sl-summary .sl-total {
+  margin: 0;
+}
+
+.sl-summary-line {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
 }
 
 .sl-total {
   margin: 12px 0;
+  color: var(--fg);
+  font-size: var(--fs-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.sl-summary-percent {
+  margin: 0;
   color: var(--fg-muted);
-  font-size: var(--fs-small);
-  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.sl-total-track {
+  height: 14px;
+  border-radius: 7px;
+  background: var(--accent-soft);
+  overflow: hidden;
 }
 
 /* Limit violation (T-001-04): message under the total + marked rows */
@@ -251,9 +301,10 @@ input[type='file'] {
 }
 
 .sl-progress-track {
-  position: absolute;
-  left: 0; right: 0; bottom: 0;
-  height: 3px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--accent-soft);
+  overflow: hidden;
 }
 
 .sl-bar {
@@ -262,46 +313,34 @@ input[type='file'] {
   width: 0;
 }
 
-.sl-percent {
-  color: var(--fg-muted);
-  font-size: var(--fs-tiny);
-  white-space: nowrap;
-}
-
-.sl-done {
-  color: var(--success);
-  font-size: var(--fs-small);
-  line-height: 1;
-}
-
-/* Row-local failure + Retry (FR-001-6 / T-001-08): failed name turns --danger, message + compact row button */
-.sl-row-failed .sl-name {
-  color: var(--danger);
-}
-
+/* Row-local failure + Retry (FR-001-6 / T-001-08): name keeps the normal text colour; message + badge carry the danger tint */
 .sl-failed-msg {
   color: var(--danger);
   font-size: var(--fs-small);
-  white-space: nowrap;
+}
+
+.sl-row-failed .sl-icon {
+  background: var(--danger-soft);
+  color: var(--danger);
 }
 
 .sl-retry {
-  min-height: 32px;
-  padding: 4px 10px;
+  min-height: 44px;
+  padding: 0 14px;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: none;
-  border: 1px solid var(--danger);
-  color: var(--danger);
+  background: var(--bg-elevated);
+  border: 1px solid var(--fg-muted);
+  color: var(--fg);
   font-size: var(--fs-small);
+  font-weight: 600;
   cursor: pointer;
-  border-radius: var(--radius-sm);
+  border-radius: 8px;
 }
 
 .sl-retry:hover {
-  background: var(--bg-elevated);
-  color: var(--fg);
+  background: var(--bg-subtle);
 }
 
 /* In-list state: shrink the drop zone so list + rows fit on screen */
