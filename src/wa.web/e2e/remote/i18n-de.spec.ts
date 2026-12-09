@@ -28,7 +28,7 @@ test.describe('i18n de spot-check @staging', () => {
       await expect(page.getByText(de['landing.dropzone.title'], { exact: true })).toBeVisible()
 
       await page.goto(`/t/${seeded.linkId}`)
-      await expect(page.locator('.rp-download-all')).toHaveText(de['recipient.active.downloadAll'])
+      await expect(page.locator('.rp-download-all')).toContainText(de['recipient.active.downloadAll'])
 
       await page.goto(`/t/${UNKNOWN_LINK_ID}`)
       await expect(page.locator('.rp-terminal-action')).toHaveText(de['recipient.terminal.cta'])

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { ANONYMOUS_SENDER, formatSenderLine } from './senderLine'
+import { ANONYMOUS_SENDER, formatSenderLine, senderHeadline } from './senderLine'
 
 describe('formatSenderLine (F-PRF-001 US-021-03)', () => {
   it('puts the person first and the org second (AC-021-2)', () => {
@@ -23,5 +23,27 @@ describe('formatSenderLine (F-PRF-001 US-021-03)', () => {
 
   it('trims both parts', () => {
     expect(formatSenderLine('  Anna ', ' Studio Nova ')).toBe('Anna · Studio Nova')
+  })
+})
+
+describe('senderHeadline (T-063-02-01, EC-063-2.1)', () => {
+  it('keeps person and org separate', () => {
+    expect(senderHeadline('Anna', 'Studio Nova')).toEqual({ name: 'Anna', orgLine: 'Studio Nova' })
+  })
+
+  it('shows only the person when no org', () => {
+    expect(senderHeadline('Anna', null)).toEqual({ name: 'Anna', orgLine: null })
+  })
+
+  it('moves the org into the headline when the person is blank', () => {
+    expect(senderHeadline('', 'Studio Nova')).toEqual({ name: 'Studio Nova', orgLine: null })
+  })
+
+  it('treats Anonymous with no org as no sender', () => {
+    expect(senderHeadline('Anonymous', null)).toEqual({ name: null, orgLine: null })
+  })
+
+  it('trims both parts', () => {
+    expect(senderHeadline('  Anna ', ' Studio Nova ')).toEqual({ name: 'Anna', orgLine: 'Studio Nova' })
   })
 })

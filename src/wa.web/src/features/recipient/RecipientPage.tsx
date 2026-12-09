@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, MouseEvent } from 'react'
 
 import { formatBytes } from '../../core/upload/formatBytes'
+import { DayStrip } from '../../core/ui/DayStrip'
 import i18n from '../../core/i18n/init'
 import { RecipientAdPlacement } from './ads/RecipientAdPlacement'
 import ErrorScreen from '../errors/ErrorScreen'
@@ -10,7 +11,8 @@ import { toastRole } from '../../core/ui/toastRole'
 import { trackGrowthCta } from './growthTelemetry'
 import { useRecipientStore } from './RecipientStore'
 import { formatScheduledWhen, isPreDue } from './scheduledLine'
-import { formatSenderLine } from './senderLine'
+import { fileBadge } from './fileBadge'
+import { formatSenderLine, senderHeadline } from './senderLine'
 
 // T-004-03: failure toast auto-dismiss (App.tsx 5 s toast precedent).
 const TOAST_DISMISS_MS = 5000
@@ -42,6 +44,8 @@ interface RecipientPageProps {
  * T-004-03 (FR-004-6, EC-004-4): Download all drives the store's downloadAll - 'preparing' swaps the label for a spinner +
  * "Preparing your download…" (announced once per episode), shows the polling hint, keeps per-file rows usable; failure shows a
  * role=alert toast that auto-dismisses after 5 s. The same single button serves both positions (EC-016-3).
+ * T-063-02-01 (US-063-02): the active screen is a two-column desktop layout - sender headline + day strip left, files sheet
+ * (Download all with total size, then the rows) right; one primary button, per-file and growth buttons are secondary.
  * The linkId arrives by prop from App (recipientRoute.ts matches the pathname — no window here).
  */
 export function RecipientPage({ linkId }: RecipientPageProps) {
@@ -67,6 +71,9 @@ export function RecipientPage({ linkId }: RecipientPageProps) {
   // T-004-03 (FR-004-6): zip preparing state + failure toast flag.
   const downloadAllPhase = useRecipientStore((s) => s.downloadAllPhase)
   const downloadAllFailed = useRecipientStore((s) => s.downloadAllFailed)
+  const expiresAt = useRecipientStore((s) => s.expiresAt)
+  // D5 (T-063-02-01): the public response carries only the expiry, so the strip counts from the moment the page opened.
+  const [openedAt] = useState(() => new Date())
 
   // T-003-05 (FR-003-6): gate-local state — the password value resets on unmount/remount by construction.
   const [value, setValue] = useState('')
@@ -265,79 +272,109 @@ export function RecipientPage({ linkId }: RecipientPageProps) {
     )
   }
 
+  const sender = senderHeadline(from, orgName)
+  const end = expiresAt !== null ? new Date(expiresAt) : null
+  const totalBytes = files.reduce((sum, f) => sum + f.sizeBytes, 0)
+
   return (
-    <section className="rp" aria-label={i18n.t('recipient.active.sectionAria', { name: from })} ref={sectionRef} tabIndex={-1}>
+    <section className="rp rp-active" aria-label={i18n.t('recipient.active.sectionAria', { name: from })} ref={sectionRef} tabIndex={-1}>
       {/* T-016-02: hidden polite live region — downloads-left decrements + growth CTA; visually clipped, no layout impact. */}
       {recipientLive}
-      <h1 className="rp-heading">
-        {orgLogoUrl !== null && <img className="rp-org-logo" src={orgLogoUrl} alt="" />}
-        {i18n.t('recipient.active.fromHeading')}{formatSenderLine(from, orgName)}
-      </h1>
-      {/* Note as plain-text blockquote — no markdown (TA-8.2); overflow-wrap handles long unbroken URLs. */}
-      {note && note.trim() !== '' && (
-        <blockquote className="rp-note">{note}</blockquote>
-      )}
-      {scheduledSendAt !== null && isPreDue(scheduledSendAt, Date.now()) && (
-        <p className="rp-scheduled-note">
-          {i18n.t('recipient.active.scheduledNote', { when: formatScheduledWhen(scheduledSendAt) })}
-        </p>
-      )}
-      <ul className="rp-list" aria-label={i18n.t('recipient.active.filesAria')}>
-        {files.map((f) => (
-          <li key={f.fileId} className="rp-row">
-            <span className="rp-icon" aria-hidden="true">
-              {/* Inline copy of StagingList's generic file icon — TA-8.2: features self-contained. */}
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9Z" />
-                <path d="M14 3v6h5" />
-              </svg>
-            </span>
-            <span className="rp-name" title={f.name}>{f.name}</span>
-            {/* T-003-06 (US-003-03 alt flow): storage degraded — the row's mint failed; the rest of the page keeps working. */}
-            {/* T-013-04 (FR-013-3): aria-live="polite" instead of role="alert" — a transient row state, not an assertive alert. */}
-            {downloadErrorFileId === f.fileId && (
-              <p className="rp-download-error" aria-live="polite">{i18n.t('recipient.download.unavailable')}</p>
+      <div className="rp-grid">
+        <div className="rp-intro">
+          <div className="rp-sender">
+            {(orgLogoUrl !== null || sender.orgLine !== null) && (
+              <p className="rp-org">
+                {orgLogoUrl !== null && <img className="rp-org-logo" src={orgLogoUrl} alt="" />}
+                {sender.orgLine !== null && <span className="rp-org-name">{sender.orgLine}</span>}
+              </p>
             )}
-            <span className="rp-size">{formatBytes(f.sizeBytes)}</span>
-            {/* T-003-06 (UI notes): subtle in-flight indicator on the row while endpoint 6 is minting — no page-level blocking UI. */}
-            <button type="button" className="rp-download" disabled={downloadingFileId !== null} aria-label={i18n.t('recipient.active.downloadAria', { name: f.name, size: formatBytes(f.sizeBytes) })} onClick={() => handleDownload(f.fileId)}>
-              {downloadingFileId === f.fileId ? i18n.t('recipient.active.downloading') : i18n.t('recipient.active.downloadButton')}
-            </button>
-          </li>
-        ))}
-      </ul>
-      {/* T-004-04 (FR-004-4, AC-004-2): ≥2 files but no server Download all ⇒ over MAX_ZIP_SIZE (TA-4.2a) — absence + note, never a disabled button. */}
-      {files.length >= 2 && !hasDownloadAll && (
-        <p className="rp-cap-note">{i18n.t('recipient.active.capNote')}</p>
-      )}
-      {/* FR-003-1: Download all when >1 file — hasDownloadAll comes from the server (TA-4.2#4), so the client never recomputes it. */}
-      {hasDownloadAll && (
-        <>
-          <button type="button" className="btn-primary rp-download-all" disabled={downloadAllPhase !== 'idle'} aria-busy={downloadAllPhase === 'preparing'} onClick={handleDownloadAll}>
-            {downloadAllPhase === 'preparing' ? (
-              <>
-                <span className="rp-spinner" aria-hidden="true" />
-                {i18n.t('recipient.active.preparing')}
-              </>
-            ) : i18n.t('recipient.active.downloadAll')}
-          </button>
-          {downloadAllPhase === 'preparing' && (
-            <p className="rp-download-all-hint">{i18n.t('recipient.active.preparingHint')}</p>
+            <h1 className="rp-heading rp-headline">
+              {sender.name !== null
+                ? i18n.t('recipient.active.headline', { name: sender.name, count: files.length })
+                : i18n.t('recipient.active.receivedHeadline', { count: files.length })}
+            </h1>
+            {/* Note as plain-text blockquote — no markdown (TA-8.2); overflow-wrap handles long unbroken URLs. */}
+            {note && note.trim() !== '' && (
+              <blockquote className="rp-note">{note}</blockquote>
+            )}
+            {scheduledSendAt !== null && isPreDue(scheduledSendAt, Date.now()) && (
+              <p className="rp-scheduled-note">
+                {i18n.t('recipient.active.scheduledNote', { when: formatScheduledWhen(scheduledSendAt) })}
+              </p>
+            )}
+          </div>
+          {/* EC-063-2.1: no valid expiry ⇒ no strip element and no gap. */}
+          {end !== null && !Number.isNaN(end.getTime()) && (
+            <DayStrip start={openedAt} end={end} size="large" className="rp-days" />
           )}
-        </>
-      )}
-      {/* T-003-03 (FR-003-5): "Downloads left: N" under the list — null = unlimited (Business, hidden);
-      * shown only for finite caps past the first download (a 0 remaining is already the terminal limit screen). */}
-      {downloadsLeft !== null && downloadsLeft > 0 && (
-        <p className="rp-downloads-left">{i18n.t('recipient.active.downloadsLeft', { count: downloadsLeft })}</p>
-      )}
+        </div>
+        <div className="rp-files">
+          {/* T-004-04 (FR-004-4, AC-004-2): ≥2 files but no server Download all ⇒ over MAX_ZIP_SIZE (TA-4.2a) — absence + note, never a disabled button. */}
+          {files.length >= 2 && !hasDownloadAll && (
+            <p className="rp-cap-note">{i18n.t('recipient.active.capNote')}</p>
+          )}
+          {/* FR-003-1: Download all when >1 file — hasDownloadAll comes from the server (TA-4.2#4), so the client never recomputes it. */}
+          {hasDownloadAll && (
+            <>
+              <button type="button" className="btn-primary rp-download-all" disabled={downloadAllPhase !== 'idle'} aria-busy={downloadAllPhase === 'preparing'} onClick={handleDownloadAll}>
+                {downloadAllPhase === 'preparing' ? (
+                  <>
+                    <span className="rp-spinner" aria-hidden="true" />
+                    {i18n.t('recipient.active.preparing')}
+                  </>
+                ) : i18n.t('recipient.active.downloadAllSize', { size: formatBytes(totalBytes) })}
+              </button>
+              {downloadAllPhase === 'preparing' && (
+                <p className="rp-download-all-hint">{i18n.t('recipient.active.preparingHint')}</p>
+              )}
+            </>
+          )}
+          {/* T-003-03 (FR-003-5): "Downloads left: N" — null = unlimited (Business, hidden);
+          * shown only for finite caps past the first download (a 0 remaining is already the terminal limit screen). */}
+          {downloadsLeft !== null && downloadsLeft > 0 && (
+            <p className="rp-downloads-left">{i18n.t('recipient.active.downloadsLeft', { count: downloadsLeft })}</p>
+          )}
+          <ul className="rp-list" aria-label={i18n.t('recipient.active.filesAria')}>
+            {files.map((f) => {
+              const badge = fileBadge(f.name)
+              return (
+                <li key={f.fileId} className="rp-row">
+                  <span className="rp-icon" aria-hidden="true">
+                    {badge !== null ? badge : (
+                      /* Inline copy of StagingList's generic file icon — TA-8.2: features self-contained. */
+                      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9Z" />
+                        <path d="M14 3v6h5" />
+                      </svg>
+                    )}
+                  </span>
+                  <div className="rp-file">
+                    <span className="rp-name" title={f.name}>{f.name}</span>
+                    <span className="rp-size">{formatBytes(f.sizeBytes)}</span>
+                    {/* T-003-06 (US-003-03 alt flow): storage degraded — the row's mint failed; the rest of the page keeps working. */}
+                    {/* T-013-04 (FR-013-3): aria-live="polite" instead of role="alert" — a transient row state, not an assertive alert. */}
+                    {downloadErrorFileId === f.fileId && (
+                      <p className="rp-download-error" aria-live="polite">{i18n.t('recipient.download.unavailable')}</p>
+                    )}
+                  </div>
+                  {/* T-003-06 (UI notes): subtle in-flight indicator on the row while endpoint 6 is minting — no page-level blocking UI. */}
+                  <button type="button" className="btn-secondary rp-download" disabled={downloadingFileId !== null} aria-label={i18n.t('recipient.active.downloadAria', { name: f.name, size: formatBytes(f.sizeBytes) })} onClick={() => handleDownload(f.fileId)}>
+                    {downloadingFileId === f.fileId ? i18n.t('recipient.active.downloading') : i18n.t('recipient.active.downloadButton')}
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      </div>
       {/* US-024-01 (FR-024-4): one slot below the list, above the growth panel; the gate branch above never reaches here (AC-024-5). */}
       {adsEnabled && <RecipientAdPlacement />}
       {/* T-003-07 (FR-003-7): growth panel — shown once per full download, below the file list; partials never render it. */}
       {growthPanelVisible && (
         <div className="rp-growth" role="region" aria-label={i18n.t('recipient.active.growthAria')}>
           <p className="rp-growth-copy">{i18n.t('recipient.active.growthCopy')}</p>
-          <button type="button" className="btn-primary rp-growth-cta" onClick={handleGrowthCtaClick('post-download')}>{i18n.t('recipient.active.growthCta')}</button>
+          <button type="button" className="btn-secondary rp-growth-cta" onClick={handleGrowthCtaClick('post-download')}>{i18n.t('recipient.active.growthCta')}</button>
         </div>
       )}
       {/* T-004-03 (US-004-01 alt flow): fixed-positioned global toast - DOM position is irrelevant; role from the single-source mapping. */}
