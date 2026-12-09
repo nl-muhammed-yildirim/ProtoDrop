@@ -59,3 +59,21 @@ describe('T-065-01-01 My Files row columns (AC-065-1.3)', () => {
     expect(decls(phone, '.mf-main')).toContain('flex-basis: 100%')
   })
 })
+
+describe('T-065-02-01 toolbar and empty-state CSS (US-065-02)', () => {
+  it('the toolbar, pills and empty sheet wrap and can shrink', () => {
+    expect(decls(css, '.mf-toolbar')).toContain('flex-wrap: wrap')
+    expect(decls(css, '.mf-pills')).toContain('flex-wrap: wrap')
+    expect(decls(css, '.mf-search')).toContain('min-width: 0')
+    expect(decls(css, '.mf-empty')).toContain('flex-wrap: wrap')
+    expect(decls(css, '.mf-empty-copy')).toContain('min-width: 0')
+  })
+
+  it('a long no-match query wraps instead of overflowing', () => {
+    expect(decls(css, '.mf-empty-text')).toContain('overflow-wrap: anywhere')
+  })
+
+  it('at <= 640 px the search takes its own full-width row', () => {
+    expect(decls(phone, '.mf-search')).toContain('flex-basis: 100%')
+  })
+})

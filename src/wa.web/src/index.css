@@ -1585,35 +1585,49 @@ main:has(.sl) .dz.dz-landing {
   color: var(--fg);
 }
 
+/* T-065-02-01 (US-065-02): toolbar = filter pills + labelled search (pd.css .row.between / .pill). */
+.mf-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 16px;
+  margin-bottom: 16px;
+}
+
 .mf-pills {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
-  margin-bottom: 16px;
 }
 
 .mf-pill {
   min-height: 44px;
-  padding: 8px 18px;
-  background: transparent;
-  color: var(--fg-muted);
+  padding: 0 16px;
+  background: var(--bg-elevated);
+  color: var(--fg);
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  font-size: var(--fs-small);
+  border-radius: 8px;
+  font-size: var(--fs-body);
   cursor: pointer;
 }
 
 .mf-pill-active {
   background: var(--accent-soft);
   color: var(--accent);
-  border-color: transparent;
+  border-color: var(--accent);
+  font-weight: 600;
 }
 
 /* US-045-01 (FR-045-5): My Files search toolbar — rendered only when feature.search is on. */
 .mf-search {
+  flex: 0 1 320px;
+  min-width: 0;
+}
+
+.mf-search-box {
   display: flex;
   gap: 8px;
-  margin-bottom: 12px;
-  max-width: 480px;
 }
 
 .mf-search-input {
@@ -1846,8 +1860,8 @@ main:has(.sl) .dz.dz-landing {
 
 .mf-paging {
   display: flex;
-  justify-content: space-between;
-  gap: 16px;
+  justify-content: flex-start;
+  gap: 12px;
   margin-top: 20px;
 }
 
@@ -1876,21 +1890,37 @@ main:has(.sl) .dz.dz-landing {
 
 .mf-empty {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-  padding: 48px 24px;
-  text-align: center;
+  justify-content: space-between;
+  gap: 16px 24px;
+  padding: 32px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  text-align: start;
 }
 
-.mf-empty-icon {
-  font-size: 36px;
+.mf-empty-copy {
+  flex: 1 1 260px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mf-empty-heading {
+  margin: 0;
+  font-size: var(--fs-body);
+  font-weight: 700;
+  color: var(--fg);
 }
 
 .mf-empty-text {
   margin: 0;
   color: var(--fg-muted);
   font-size: var(--fs-body);
+  overflow-wrap: anywhere;
 }
 
 /* ===== T-011-10 (UI-Reference §5.6): Admin console at /admin/* — ad- prefix (collision-free) ===== */
@@ -2205,6 +2235,14 @@ html[data-theme='dark'] .tb-dropdown {
   .mf-actions {
     width: 100%;
     flex-wrap: wrap;
+  }
+
+  .mf-search {
+    flex-basis: 100%;
+  }
+
+  .mf-empty {
+    padding: 24px;
   }
 }
 
