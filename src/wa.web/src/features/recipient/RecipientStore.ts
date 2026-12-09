@@ -63,8 +63,6 @@ const TERMINAL_CODE_DOWNLOAD_LIMIT = 'MAX_DOWNLOADS_REACHED'
 
 // T-003-05 (TA-4.1.3): endpoint 5's wrong-password Problem+JSON code — same closed list, pinned by the tests below.
 const WRONG_PASSWORD_CODE = 'WRONG_PASSWORD'
-// Client-only fallback copy when a 401 omits details — the server title is "Wrong password" (ProblemCodes.cs).
-const WRONG_PASSWORD_MESSAGE = 'Wrong password'
 
 // T-003-05 (T-003-03 precedence): shared terminal classification for endpoint 4's and endpoint 5's Problem+JSON —
 // the same closed codes map to the same screens, so a terminal status always wins over the password gate.
@@ -306,12 +304,8 @@ export const useRecipientStore = create<RecipientState & RecipientActions>((set,
         }
         if (problem?.code === WRONG_PASSWORD_CODE) {
           // Stay active+gated; the page renders the shake + role=alert from unlockError. No lockout — retry stays live.
-          set({
-            unlocking: false,
-            unlockError: typeof problem.details === 'string' && problem.details.length > 0
-              ? problem.details
-              : WRONG_PASSWORD_MESSAGE,
-          })
+          // unlockError is a flag only (the page shows localized copy); the code is stored, never displayed.
+          set({ unlocking: false, unlockError: WRONG_PASSWORD_CODE })
           return
         }
         set({

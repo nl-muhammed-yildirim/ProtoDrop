@@ -61,6 +61,10 @@
   gap: 12px;
 }
 
+.rp-gate .rp-org {
+  justify-content: center;
+}
+
 .rp-org-name {
   color: var(--fg-muted);
   font-size: var(--fs-body);

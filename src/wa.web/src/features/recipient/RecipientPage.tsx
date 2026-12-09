@@ -28,19 +28,20 @@ interface RecipientPageProps {
  * loading → error → active rendering. Active screen: "From: {senderName}", optional note as a blockquote,
  * file rows (icon + name + human size via formatBytes) each with a Download button whose aria-label is the
  * exact exit-check string "Download {name}, {size}"; "Downloads left: N" under the list for finite caps (T-003-03, FR-003-5).
- * T-003-03 (FR-003-8/9): expired and download-limit render one shared terminal screen (icon, one line from the
- * store's Problem+JSON details, one action) — no file list, no sizes; 'expired' covers both 410 and 404 so those
- * screens stay byte-identical by construction. The "Send something" anchor is a placeholder — T-003-07 wires it.
+ * T-003-03 (FR-003-8/9): expired and download-limit render one shared terminal screen (icon, translated heading, one
+ * explanation line, one action) — no file list, no sizes; 'expired' covers both 410 and 404 so those
+ * screens stay byte-identical by construction. The explanation is the server's Problem+JSON details verbatim when
+ * present, else localized copy; the action anchor (recipient.terminal.cta) is the growth CTA wired by T-003-07.
  * T-003-05 (FR-003-6, AC-003-2 client half): when passwordRequired === true the ACTIVE screen renders ONLY the
  * centered password card — no file list, no sizes, nothing beyond the sender name. Submit → endpoint 5; correct
  * entry stores the JWT in sessionStorage and re-queries with ?t= (no re-prompt on same-tab refresh); wrong entry
- * shakes + role=alert "Wrong password" while staying gated. Terminal states always take precedence over the gate —
+ * shakes + role=alert (localized recipient.gate.wrongPassword) while staying gated. Terminal states always take precedence over the gate —
  * the T-003-03 shared screen wins whenever status !== 'active' (T-003-04 emits terminal codes over the wire).
  * **No sign-up wall** — FR-003-2.
  * T-003-07 (FR-003-7): growth loop — a full download (every requested file completed; client state only, the store
- * owns downloadedFileIds/growthPanelVisible) reveals the "Send something" panel below the file list exactly once per
- * page instance (partials never trigger it; re-downloads never re-announce). The terminal screen's single "Send
- * something" anchor is this CTA too. Both CTAs push '/' + dispatch popstate — App swaps to the upload surface in-tree,
+ * owns downloadedFileIds/growthPanelVisible) reveals the growth panel below the file list exactly once per
+ * page instance (partials never trigger it; re-downloads never re-announce). The terminal screen's single
+ * action anchor is this CTA too. Both CTAs push '/' + dispatch popstate — App swaps to the upload surface in-tree,
  * no full reload, staged files survive; no unlock token or recipient state transfers (pure pathname change).
  * growthTelemetry: growth_cta_shown / growth_cta_clicked with source 'post-download' | 'terminal-state' (TA-10.2).
  * T-004-03 (FR-004-6, EC-004-4): Download all drives the store's downloadAll - 'preparing' swaps the label for a spinner +

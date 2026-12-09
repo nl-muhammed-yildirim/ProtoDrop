@@ -135,4 +135,9 @@ describe('T-063-04-01 state screens CSS', () => {
     expect(input).not.toMatch(/background\s*:/)
     expect(input).not.toMatch(/(^|[\s;])border\s*:/)
   })
+
+  it('T-063-04-01: the gate card centres its org row; the base .rp-org stays start-aligned for the active screen', () => {
+    expect(decls(css, '.rp-gate .rp-org')).toContain('justify-content: center')
+    expect(decls(css, '.rp-org')).not.toContain('justify-content')
+  })
 })
