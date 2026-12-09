@@ -857,3 +857,20 @@ describe('CollectPage while sending (CHORE-collection-resend)', () => {
     } finally { cleanup() }
   })
 })
+
+describe('CollectPage upload rows (T-064-01-01)', () => {
+  it('a staged file shows the type badge and a visible Remove; an uploading row has no Remove', async () => {
+    stubFetch({ abcd2345: ok('Docs', null) })
+    const { host, cleanup } = render('abcd2345')
+    try {
+      await flush()
+      act(() => { useUploadEngine.getState().addFiles([{ name: 'a.txt', size: 3 }]) })
+      expect(host.querySelector('.sl-icon')?.textContent).toBe('TXT')
+      const remove = host.querySelector('.sl-remove') as HTMLButtonElement
+      expect(remove.textContent).toBe('Remove')
+      expect(remove.getAttribute('aria-label')).toBe('Remove a.txt')
+      act(() => { useUploadEngine.setState((s) => ({ files: s.files.map((f) => ({ ...f, status: 'uploading' as const })) })) })
+      expect(host.querySelector('.sl-remove')).toBeNull()
+    } finally { cleanup() }
+  })
+})

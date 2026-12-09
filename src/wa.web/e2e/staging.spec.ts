@@ -36,7 +36,7 @@ test.describe('T-001-09 staging e2e', { mode: 'serial' }, () => {
       await page.click('.sl-send')
       await expect(page.locator('.sl-row.sl-done')).toHaveCount(3, { timeout: 60_000 })
       for (let i = 0; i < 3; i++) {
-        await expect(page.locator('.sl-row').nth(i).locator('.sl-percent')).toHaveText('100%')
+        await expect(page.locator('.sl-row').nth(i)).toContainText('Uploaded')
       }
       await expect(page.locator('.sl-send')).toBeEnabled()
       const bad = versionErrors.filter((t) => /API version|x-ms-version/i.test(t))
@@ -105,7 +105,7 @@ test.describe('T-001-09 staging e2e', { mode: 'serial' }, () => {
       aborting = true
       await expect(page.locator('.sl-row-failed')).toBeVisible({ timeout: 30_000 }) // the full backoff schedule (7.5 s) runs here
       expect(attempts.n, 'stage attempts for the failing file').toBe(5)
-      await expect(page.locator('.sl-row-failed .sl-failed-msg')).toHaveText('Upload failed — retry')
+      await expect(page.locator('.sl-row-failed .sl-failed-msg')).toHaveText('Upload stopped. The other files are not affected.')
       await expect(page.locator('.sl-row.sl-done')).toHaveCount(1, { timeout: 60_000 }) // sibling completed in the same run
 
       aborting = false // no second draft POST happens on retry — the same minted URLs re-enter uploadFile.

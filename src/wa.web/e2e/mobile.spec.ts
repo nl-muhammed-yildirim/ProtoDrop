@@ -83,7 +83,7 @@ test.describe('AC-017-1 guest loop (device viewport)', () => {
       await expect(send).toBeInViewport() // sticky footer (T-017-01) — reachable without scrolling.
       await send.tap()
 
-      await expect(page.locator('.sl-progress-track').first()).toBeVisible()
+      await expect(page.locator('.sl-total-track')).toBeVisible()
       // The list unmounts into the link screen as soon as the last row is done, so "done" is asserted by that transition.
       await expect(page.locator('.ls-heading')).toHaveText(/Your link is ready/, { timeout: 60_000 })
       // The link is offered after send: "Copy link only" activates the transfer, then the sent screen shows the URL.

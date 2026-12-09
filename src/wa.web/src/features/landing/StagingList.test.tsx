@@ -164,7 +164,7 @@ describe('StagingList', () => {
     }
 
     it('rows show a live byte-based percentage and the overall line shows combined progress (AC-001-1)', async () => {
-      stubFetch()
+      stubFetch((req) => (req.url.includes('/b?') ? new Promise<Response>(() => {}) : new Response(null, { status: 201 }))) // B's fetch never settles: it stays in flight.
       const [idA] = useUploadEngine.getState().addFiles([
         { name: 'a.bin', size: 48, file: new File(['x'.repeat(48)], 'a.bin') },
         { name: 'b.bin', size: 48, file: new File(['y'.repeat(48)], 'b.bin') },
@@ -174,9 +174,9 @@ describe('StagingList', () => {
 
       const overall = useUploadEngine.getState().overall // read synchronously — no await between render and this line, so the bytes cannot move.
       const html = renderClient(createElement(StagingList))
-      const rowB = html.split('<li class="sl-row')[1]! // A is done, B in flight — its percent reflects live bytes so far.
-      expect(rowB).toMatch(/class="sl-percent">\d+%/)
-      expect(rowB).toContain('aria-hidden="true">') // the 3 px track is hidden from AT — the percent carries the value.
+      const rowB = html.split('<li class="sl-row')[2]! // A (1) is done, B (2) in flight — its percent reflects live bytes so far.
+      expect(rowB).toMatch(/class="sl-size">[^<]+ of 48 B</) // live "X of Y" status text.
+      expect(rowB).toContain('class="sl-progress-track" aria-hidden="true"') // the 8 px track is hidden from AT — the status text carries the value.
       expect(html).toContain(`Uploading… ${formatBytes(overall.sentBytes)} of ${formatBytes(overall.totalBytes)}`)
     })
 
@@ -191,10 +191,10 @@ describe('StagingList', () => {
 
       const html = renderClient(createElement(StagingList))
       const rows = html.split('<li class="sl-row').slice(1)
-      expect(rows[0]!).toContain('class="sl-done"') // A: done check.
+      expect(rows[0]!).toContain('sl-size-done') // A: "Uploaded" status.
       expect(rows[0]!).not.toContain('aria-label="Remove b.bin"') // row 1 is really a's row, not the other one.
       expect(rows[1]!).toContain('class="sl-progress-track"') // B begins filling — no polling: this came from store transitions alone.
-      expect(rows[1]!).not.toContain('class="sl-done"')
+      expect(rows[1]!).not.toContain('sl-size-done')
     })
 
     it('the polite status region changes only at block boundaries — no per-byte spam (F-TRF-016-3)', async () => {
@@ -215,7 +215,7 @@ describe('StagingList', () => {
   describe('T-001-08 row-local failure + Retry (FR-001-6)', () => {
     const killBlock = (req: Request, mark: string) => req.url.includes('comp=block') && !req.url.includes('comp=blocklist') && req.url.includes(mark) // the local stub keeps no capture — filter by URL shape.
 
-    it('a failed row turns --danger with "Upload failed — retry" and a Retry button; sibling rows are unaffected (AC-001-3)', async () => {
+    it('a failed row turns --danger with "Upload stopped…" and a Retry button; sibling rows are unaffected (AC-001-3)', async () => {
       setSleepFnForTests(async () => {}) // backoff delay-injected here too — the real 7.5 s schedule would blow the timeout.
       stubFetch((req) => (killBlock(req, '/a?') ? new Response('gone', { status: 404 }) : new Response(null, { status: 201 }))) // A's block dies 5 times; B is untouched.
       const [idA] = useUploadEngine.getState().addFiles([
@@ -226,12 +226,12 @@ describe('StagingList', () => {
 
       const rows = renderClient(createElement(StagingList)).split('<li class="sl-row')
       expect(rows[1]!).toContain('sl-row-failed"') // the failure marker is on the row's <li> only while status === 'failed'.
-      expect(rows[1]!).toContain('>Upload failed — retry<') // the FR-001-6 text (rendered in --danger via .sl-failed-msg).
+      expect(rows[1]!).toContain('>Upload stopped. The other files are not affected.<') // the FR-001-6 text (rendered in --danger via .sl-failed-msg).
       expect(rows[1]!).toContain('class="sl-retry"')
       expect(rows[1]!).toContain('aria-label="Retry a.bin"')
       void idA // the row identity is proven by its aria-label and the sibling checks below.
       expect(rows[2]!).not.toContain('sl-row-failed') // B: unaffected — row-local failure (FR-001-6).
-      expect(rows[2]!).toContain('class="sl-done"')
+      expect(rows[2]!).toContain('sl-size-done')
     })
 
     it('pressing Retry re-enters the engine — the danger text and button leave once the file is done', async () => {
@@ -268,7 +268,7 @@ describe('StagingList', () => {
       expect(rows[1]!).toContain('aria-label="Retry a.bin"')
       void idA // row identity proven by the aria-label + sibling checks below.
       expect(rows[2]!).not.toContain('sl-row-failed') // B: unaffected — row-local state (FR-013-3).
-      expect(rows[2]!).toContain('class="sl-done"')
+      expect(rows[2]!).toContain('sl-size-done')
     })
 
     it('a successful retry clears the degraded state — no error message, no flag (EC-013-2)', async () => {
@@ -1267,5 +1267,130 @@ describe('CHORE-landing-resend: Send after an unfinished send', () => {
     await click(host)
     expect(host.textContent).toContain('Try again')
     expect(host.querySelectorAll('[role="status"][aria-live="polite"]')).toHaveLength(1)
+  })
+})
+
+describe('T-064-01-01 upload list redesign (US-064-01)', () => {
+  const tick = (ms = 0) => new Promise<void>((r) => setTimeout(r, ms))
+  const two = () => useUploadEngine.getState().addFiles([
+    { name: 'a.bin', size: 48, file: new File(['x'.repeat(48)], 'a.bin') },
+    { name: 'b.bin', size: 48, file: new File(['y'.repeat(48)], 'b.bin') },
+  ])
+  const urls = ['https://host/c/a?sv=2024&sp=cwr', 'https://host/c/b?sv=2024&sp=cwr']
+  /** A done, B in flight (its fetch never settles). */
+  async function aDoneBInFlight(): Promise<string[]> {
+    stubFetch((req) => (req.url.includes('/b?') ? new Promise<Response>(() => {}) : new Response(null, { status: 201 })))
+    const ids = two()
+    void useUploadEngine.getState().start(makeDraft(urls))
+    for (let i = 0; i < 500 && useUploadEngine.getState().files.find((f) => f.id === ids[0])?.status !== 'done'; i++) await tick(10)
+    return ids
+  }
+  const rowsOf = (html: string): string[] => html.split('<li class="sl-row').slice(1)
+
+  it('AC-064-1.1: total percent + progressbar, per-row "X of Y" + bar while uploading, "Uploaded" without bar when done', async () => {
+    await aDoneBInFlight()
+    const { overall } = useUploadEngine.getState()
+    const html = renderClient(createElement(StagingList))
+    const percent = Math.round((overall.sentBytes / overall.totalBytes) * 100)
+    expect(html).toContain('role="progressbar"')
+    expect(html).toContain('aria-label="Upload progress"')
+    expect(html).toContain(`aria-valuenow="${percent}"`)
+    expect(html).toContain('class="sl-summary-percent"')
+    const [a, b] = rowsOf(html)
+    expect(a).toContain('Uploaded, 48 B')
+    expect(a).toContain('sl-size-done')
+    expect(a).not.toContain('sl-progress-track')
+    expect(b).toContain('sl-progress-track')
+    expect(b).toMatch(/>[^<]+ of 48 B</)
+    expect(html).toContain('class="sl-overall" role="status"') // the footer bytes line stays
+  })
+
+  it('AC-064-1.1: no progressbar before the upload starts', () => {
+    stage('a.jpg', 3)
+    const html = renderClient(createElement(StagingList))
+    expect(html).not.toContain('role="progressbar"')
+    expect(html).not.toContain('sl-summary-percent')
+  })
+
+  it('AC-064-1.2: only the failed row shows the problem text and Retry', async () => {
+    setSleepFnForTests(async () => {})
+    stubFetch((req) => (req.url.includes('comp=block') && !req.url.includes('comp=blocklist') && req.url.includes('/a?') ? new Response('gone', { status: 404 }) : new Response(null, { status: 201 })))
+    two()
+    await useUploadEngine.getState().start(makeDraft(urls))
+    const [a, b] = rowsOf(renderClient(createElement(StagingList)))
+    expect(a).toContain('sl-failed-msg')
+    expect(a).toContain('Upload stopped. The other files are not affected.')
+    expect(a).toContain('class="sl-retry"')
+    expect(b).not.toContain('sl-failed-msg')
+    expect(b).not.toContain('sl-retry')
+  })
+
+  it('AC-064-1.3: files added later join the same list, in order', () => {
+    stage('a.jpg', 3)
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const root = createRoot(host)
+    act(() => { root.render(createElement(StagingList)) })
+    act(() => { stage('b.jpg', 4) })
+    expect(host.querySelectorAll('ul.sl-list')).toHaveLength(1)
+    const names = Array.from(host.querySelectorAll('li.sl-row .sl-name')).map((n) => n.textContent)
+    expect(names).toEqual(['a.jpg', 'b.jpg'])
+    expect(host.querySelector('.sl-total')?.textContent).toBe('2 files · 7 B')
+    act(() => root.unmount())
+    host.remove()
+  })
+
+  it('EC-064-1.1: the limit message names the formatted limit and the fix; every locale keeps {{limit}}', () => {
+    setPlanLimits({ ...getPlanLimits(), maxSingleFile: 4 * 1024 ** 3 })
+    stage('big.bin', 5 * 1024 ** 3)
+    const html = renderClient(createElement(StagingList))
+    expect(html).toContain(formatBytes(4 * 1024 ** 3))
+    expect(html).toContain('Remove it to continue')
+    const locales = import.meta.glob('../../core/i18n/locales/*.json', { eager: true, import: 'default' }) as Record<string, Record<string, string>>
+    expect(Object.keys(locales)).toHaveLength(8)
+    for (const [file, dict] of Object.entries(locales)) {
+      for (const key of ['landing.staging.perFileLimitSingle', 'landing.staging.perFileLimitMany', 'landing.staging.totalLimit']) {
+        expect(dict[key], `${file} ${key}`).toContain('{{limit}}')
+      }
+    }
+  })
+
+  it('EC-064-1.2: one status region while uploading; no new aria-live in the summary or rows', async () => {
+    await aDoneBInFlight()
+    const html = renderClient(createElement(StagingList))
+    expect(html.match(/class="sl-overall" role="status"/g)).toHaveLength(1) // the footer line is the one status region of the redesign
+    const body = html.slice(html.indexOf('class="sl-summary"'), html.indexOf('<div class="sl-footer"'))
+    expect(body).not.toContain('aria-live')
+    expect(body).not.toContain('role="status"') // summary + rows add no live region (the hidden throttled one sits outside)
+  })
+
+  it('EC-064-1.3: Remove is hidden on the uploading row only; a failed row keeps Retry and Remove', async () => {
+    await aDoneBInFlight()
+    const [a, b] = rowsOf(renderClient(createElement(StagingList)))
+    expect(a).toContain('class="sl-remove"')
+    expect(b).not.toContain('sl-remove')
+  })
+
+  it('EC-064-1.3: queued row keeps Remove, failed row has Retry and Remove', async () => {
+    stage('c.bin', 3)
+    expect(renderClient(createElement(StagingList))).toContain('class="sl-remove"')
+    useUploadEngine.getState().reset()
+    setSleepFnForTests(async () => {})
+    stubFetch((req) => (req.url.includes('comp=block') && !req.url.includes('comp=blocklist') ? new Response('gone', { status: 404 }) : new Response(null, { status: 201 })))
+    useUploadEngine.getState().addFiles([{ name: 'a.bin', size: 48, file: new File(['x'.repeat(48)], 'a.bin') }])
+    await useUploadEngine.getState().start(makeDraft([urls[0]!]))
+    const [a] = rowsOf(renderClient(createElement(StagingList)))
+    expect(a).toContain('sl-retry')
+    expect(a).toContain('sl-remove')
+  })
+
+  it('type badge: extension uppercased; no extension or dotfile falls back to the svg icon', () => {
+    stage('photo.jpg', 1)
+    stage('README', 1)
+    stage('.env', 1)
+    const [jpg, readme, env] = rowsOf(renderClient(createElement(StagingList)))
+    expect(jpg).toContain('aria-hidden="true">JPG</span>')
+    expect(readme).toContain('<svg')
+    expect(env).toContain('<svg')
   })
 })

@@ -91,6 +91,9 @@ export function StagingList() {
     else if (outcome.kind === 'finalizeFailed' && useUploadEngine.getState().files.some((f) => sent.has(f.id))) setFinalizeError(true) // only while a row of this send is staged: else the error would greet the next file
   }
 
+  const started = files.some((f) => f.status !== 'queued')
+  const percent = overall.totalBytes === 0 ? 0 : Math.round((overall.sentBytes / overall.totalBytes) * 100)
+
   if (finalized !== null) {
     // T-001-10 handoff: the hero card — full public URL + Copy + recipients/sender fields; endpoint 3 activates on send.
     // "Send again" clears finalize + staged files → App re-renders the drop zone for the next transfer (same as ReSendScreen's Upload path).
@@ -119,8 +122,19 @@ export function StagingList() {
     <section className="sl" aria-label={i18n.t('landing.staging.sectionLabel')}>
       {/* T-016-02: hidden polite live region — progress milestones + failure announcements; visually clipped, no layout impact. */}
       {progressLive}
+      {/* T-064-01-01 (AC-064-1.1): total line + percent + bar above the rows; no aria-live here — the footer status line and the throttled region announce (EC-064-1.2). */}
+      <div className="sl-summary">
+        <div className="sl-summary-line">
+          <p className="sl-total">{files.length === 1 ? i18n.t('landing.staging.totalSingle', { total: formatBytes(overall.totalBytes) }) : i18n.t('landing.staging.totalMany', { count: files.length, total: formatBytes(overall.totalBytes) })}</p>
+          {started && <p className="sl-summary-percent">{new Intl.NumberFormat(i18n.language, { style: 'percent', maximumFractionDigits: 0 }).format(percent / 100)}</p>}
+        </div>
+        {started && (
+          <div className="sl-total-track" role="progressbar" aria-label={i18n.t('landing.staging.progressAria')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
+            <div className="sl-bar" style={{ width: `${percent}%` }} />
+          </div>
+        )}
+      </div>
       <StagingRows files={files} overFileIds={check.overFileIds} />
-      <p className="sl-total">{files.length === 1 ? i18n.t('landing.staging.totalSingle', { total: formatBytes(overall.totalBytes) }) : i18n.t('landing.staging.totalMany', { count: files.length, total: formatBytes(overall.totalBytes) })}</p>
       {message && (
         <p className="sl-limit-msg" role="alert">
           {message}
