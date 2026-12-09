@@ -16,6 +16,8 @@ import type { ScheduleError, ScheduleWindow } from './schedule'
 import { formatDate, formatTime } from '../../core/i18n/format'
 import { copyText } from '../../core/ui/copyText'
 import { DayStrip } from '../../core/ui/DayStrip'
+import { fileBadge } from '../../core/ui/fileBadge'
+import { formatBytes } from '../../core/upload/formatBytes'
 
 interface LinkScreenProps {
   linkId: string
@@ -27,7 +29,10 @@ interface LinkScreenProps {
   initialNote?: string
   passwordRequired?: boolean
   sentHeading?: string
-  bannerFiles?: { firstFile: string; count: number } | null
+  /** T-064-04-01 (AC-064-4.1): re-send file summary — the original's files and total size; omitted on the normal send flow. */
+  resendFiles?: { files: ReadonlyArray<{ fileId: string; name: string }>; totalBytes: number }
+  /** T-064-04-01 (AC-064-4.1): the original's sender email, pre-filled and editable. */
+  initialSenderEmail?: string
   /** T-064-03-01 (AC-064-3.3, EC-064-3.2): true only for a signed-out sender — the sent screen then adds one quiet account invitation. Omitted = never shown. */
   guest?: boolean
 }
@@ -81,7 +86,7 @@ const SEND_ENDPOINT = `${API_BASE}/transfers/{id}/send`
  * Idempotency-Key; whitespace-only recipients follow the same path; after any successful send the card swaps to
  * "Transfer sent." — link + Copy + Send again (M0 client-side pre-fill; F-TRF-010's endpoint 16 later).
  */
-export function LinkScreen({ linkId, senderName, transferId, onSendAgain, initialRecipients, initialNote, passwordRequired, sentHeading, bannerFiles, guest }: LinkScreenProps) {
+export function LinkScreen({ linkId, senderName, transferId, onSendAgain, initialRecipients, initialNote, passwordRequired, sentHeading, resendFiles, initialSenderEmail, guest }: LinkScreenProps) {
   const [copied, setCopied] = useState(false)
   const timeoutRef = useRef<number | null>(null)
 
@@ -100,7 +105,7 @@ export function LinkScreen({ linkId, senderName, transferId, onSendAgain, initia
 
   // T-002-07: sender name, email, and note fields
   const [fromName, setFromName] = useState(senderName ?? '')
-  const [senderEmail, setSenderEmail] = useState('')
+  const [senderEmail, setSenderEmail] = useState(initialSenderEmail ?? '')
   const [emailError, setEmailError] = useState(false)
   const [note, setNote] = useState(initialNote ?? '')
   const senderEmailRef = useRef(senderEmail)
@@ -354,13 +359,24 @@ export function LinkScreen({ linkId, senderName, transferId, onSendAgain, initia
         ) : (
           <>
             <h1 className="ls-heading" ref={headingRef} tabIndex={-1}>{i18n.t('link.ready.linkReady')}</h1>
-            {/* T-010-03 (EC-010-3): re-send banner — first file name + "and N more files" (all-or-nothing; no per-file selection). */}
-            {bannerFiles && (
-              <p className="ls-banner">
-                {bannerFiles.count === 1
-                  ? i18n.t('link.ready.resendSingle', { file: bannerFiles.firstFile })
-                  : i18n.t('link.ready.resendMany', { file: bannerFiles.firstFile, more: bannerFiles.count - 1 })}
-              </p>
+            {/* T-064-04-01 (AC-064-4.1, EC-010-3): re-send file summary in the sending look — total line + type-badge rows (all-or-nothing; no per-file selection). */}
+            {resendFiles && (
+              <div className="ls-files" role="group" aria-labelledby="ls-files-total">
+                <p className="ls-banner">{i18n.t('link.ready.resendIntro')}</p>
+                <p id="ls-files-total" className="sl-total">
+                  {resendFiles.files.length === 1
+                    ? i18n.t('landing.staging.totalSingle', { total: formatBytes(resendFiles.totalBytes) })
+                    : i18n.t('landing.staging.totalMany', { count: resendFiles.files.length, total: formatBytes(resendFiles.totalBytes) })}
+                </p>
+                <ul className="sl-list ls-files-list">
+                  {resendFiles.files.map((f) => (
+                    <li key={f.fileId} className="sl-row">
+                      <span className="sl-icon" aria-hidden="true">{fileBadge(f.name)}</span>
+                      <div className="sl-body"><span className="sl-name" title={f.name}>{f.name}</span></div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
             <div className="ls-form" role="group" aria-labelledby="ls-details-heading">
               <h2 id="ls-details-heading" className="ls-form-heading">{i18n.t('link.ready.detailsHeading')}</h2>

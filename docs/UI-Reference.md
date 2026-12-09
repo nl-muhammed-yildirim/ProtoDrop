@@ -111,6 +111,7 @@ Shared classes live at the end of `src/wa.web/src/index.css`; existing component
 - **Send transfer** primary and "Get a link without emailing" secondary, full width; both stay enabled, submit focuses the first invalid field (recipients → email → note → schedule).
 
 - Sent state (T-064-03-01): heading names the outcome (sent to N / link only / scheduled with send date-time and "link already works"); "Link" caption + URL (`user-select: all`) + Copy; DayStrip (large) to `expiresAt` with close date; "View as recipient" secondary (new tab); guests only: one quiet `aside.ls-invite` "Create account" → `/account`.
+- Re-send (T-064-04-01): same details form + link screen; original values incl. sender email (password never pre-filled); file summary = intro + total line + type-badge rows; files-deleted and load-failed are `.ls-card` states with focus on the heading / Try again.
 
 ### 5.3 Recipient (`/t/{linkId}`)
 - Header: "From: {senderName}" (+ org logo slot P1), note blockquote if present.
