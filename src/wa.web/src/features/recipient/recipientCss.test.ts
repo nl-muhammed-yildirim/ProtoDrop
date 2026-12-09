@@ -28,6 +28,10 @@ function phoneBlock(source: string): string {
 }
 
 describe('T-063-02-01 recipient desktop CSS contract', () => {
+  it('the programmatically focused section draws no focus frame', () => {
+    expect(decls(css, '.rp-active:focus-visible')).toContain('outline: none')
+  })
+
   it('EC-063-2.3: a collapsed ad slot is removed from the flex flow', () => {
     expect(decls(css, ".rp-active > .rp-ad[data-state='collapsed']")).toContain('display: none')
   })

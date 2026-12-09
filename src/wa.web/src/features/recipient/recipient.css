@@ -98,6 +98,11 @@
   font-weight: 600;
 }
 
+/* The section is focused programmatically (tabIndex -1), not keyboard-reachable: no frame. */
+.rp-active:focus-visible {
+  outline: none;
+}
+
 /* EC-063-2.3: a collapsed ad slot must not keep a flex gap. */
 .rp-active > .rp-ad[data-state='collapsed'] {
   display: none;
