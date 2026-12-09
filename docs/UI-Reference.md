@@ -110,6 +110,8 @@ Shared classes live at the end of `src/wa.web/src/index.css`; existing component
 - "When" fieldset: Send now / Schedule the email radios (44 px custom radios, ring `--fg-muted`); on Free the Schedule radio is visible but disabled with an "Included with Pro" link to `/account/plan`; hidden when `feature.scheduling` is off.
 - **Send transfer** primary and "Get a link without emailing" secondary, full width; both stay enabled, submit focuses the first invalid field (recipients → email → note → schedule).
 
+- Sent state (T-064-03-01): heading names the outcome (sent to N / link only / scheduled with send date-time and "link already works"); "Link" caption + URL (`user-select: all`) + Copy; DayStrip (large) to `expiresAt` with close date; "View as recipient" secondary (new tab); guests only: one quiet `aside.ls-invite` "Create account" → `/account`.
+
 ### 5.3 Recipient (`/t/{linkId}`)
 - Header: "From: {senderName}" (+ org logo slot P1), note blockquote if present.
 - File rows (4.2) with per-file **Download**; **Download all** primary when ≥2 files (F-TRF-004).

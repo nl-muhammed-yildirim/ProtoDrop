@@ -28,7 +28,13 @@ import { useFolderDrop } from './folderDrop'
  * block (T-001-09). Send. runs sendTransfer (draft, upload, finalize) and shows its outcome.
  */
 
-export function StagingList() {
+/** Props of {@link StagingList}. */
+export interface StagingListProps {
+  /** T-064-03-01: true for a signed-out sender — forwarded to the link-ready screen's account invitation. */
+  guest?: boolean
+}
+
+export function StagingList({ guest }: StagingListProps = {}) {
   const files = useUploadEngine((s) => s.files)
   const overall = useUploadEngine((s) => s.overall)
   const reading = useFolderDrop((s) => s.reading > 0) // a dropped folder is still being read: Send waits so its files are not left out
@@ -96,7 +102,7 @@ export function StagingList() {
   if (finalized !== null) {
     // T-001-10 handoff: the hero card — full public URL + Copy + recipients/sender fields; endpoint 3 activates on send.
     // "Send again" clears finalize + staged files → App re-renders the drop zone for the next transfer (same as ReSendScreen's Upload path).
-    return <LinkScreen linkId={finalized.linkId} transferId={finalized.id} onSendAgain={() => handleSendAgain()} />
+    return <LinkScreen linkId={finalized.linkId} transferId={finalized.id} onSendAgain={() => handleSendAgain()} guest={guest} />
   }
 
   if (finalizeError) {

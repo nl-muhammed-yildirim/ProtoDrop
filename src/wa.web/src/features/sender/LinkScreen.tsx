@@ -15,6 +15,7 @@ import { checkSchedule, toUtcIso } from './schedule'
 import type { ScheduleError, ScheduleWindow } from './schedule'
 import { formatDate, formatTime } from '../../core/i18n/format'
 import { copyText } from '../../core/ui/copyText'
+import { DayStrip } from '../../core/ui/DayStrip'
 
 interface LinkScreenProps {
   linkId: string
@@ -27,6 +28,8 @@ interface LinkScreenProps {
   passwordRequired?: boolean
   sentHeading?: string
   bannerFiles?: { firstFile: string; count: number } | null
+  /** T-064-03-01 (AC-064-3.3, EC-064-3.2): true only for a signed-out sender — the sent screen then adds one quiet account invitation. Omitted = never shown. */
+  guest?: boolean
 }
 
 type SendResponse = {
@@ -43,6 +46,29 @@ type SendResponse = {
 
 type SendPhase = 'form' | 'sent'
 
+// T-064-03-01 (D2): the response facts the sent screen shows; sentAtMs anchors the day strip (same convention as the recipient page).
+type SentInfo = { expiresAt: string; recipientCount: number; scheduledSendAt: string | null; sentAtMs: number }
+
+/** Outcome variant from the server's echo: no recipients = link only (even when a time was set), else scheduled, else sent. */
+function sentVariant(sent: SentInfo): 'linkOnly' | 'scheduled' | 'sent' {
+  if (sent.recipientCount === 0) return 'linkOnly'
+  return sent.scheduledSendAt !== null ? 'scheduled' : 'sent'
+}
+
+function sentHeadingFor(variant: 'linkOnly' | 'scheduled' | 'sent'): string {
+  if (variant === 'scheduled') return i18n.t('link.ready.scheduledHeading')
+  if (variant === 'sent') return i18n.t('link.ready.sentHeading')
+  return i18n.t('link.ready.linkOnlyHeading')
+}
+
+function sentSubFor(sent: SentInfo, variant: 'linkOnly' | 'scheduled' | 'sent'): string {
+  if (variant === 'scheduled' && sent.scheduledSendAt !== null) {
+    return i18n.t('link.ready.scheduledSub', { date: formatDate(sent.scheduledSendAt), time: formatTime(sent.scheduledSendAt) })
+  }
+  if (variant === 'sent') return i18n.t('link.ready.sentSub', { count: sent.recipientCount })
+  return i18n.t('link.ready.linkOnlySub')
+}
+
 // T-002-04 (TA-4.2#3): endpoint 3 — activate the Draft transfer; {id} filled per component (same fixed-port style as StagingList's DRAFT_ENDPOINT).
 const SEND_ENDPOINT = `${API_BASE}/transfers/{id}/send`
 
@@ -55,7 +81,7 @@ const SEND_ENDPOINT = `${API_BASE}/transfers/{id}/send`
  * Idempotency-Key; whitespace-only recipients follow the same path; after any successful send the card swaps to
  * "Transfer sent." — link + Copy + Send again (M0 client-side pre-fill; F-TRF-010's endpoint 16 later).
  */
-export function LinkScreen({ linkId, senderName, transferId, onSendAgain, initialRecipients, initialNote, passwordRequired, sentHeading, bannerFiles }: LinkScreenProps) {
+export function LinkScreen({ linkId, senderName, transferId, onSendAgain, initialRecipients, initialNote, passwordRequired, sentHeading, bannerFiles, guest }: LinkScreenProps) {
   const [copied, setCopied] = useState(false)
   const timeoutRef = useRef<number | null>(null)
 
@@ -83,18 +109,18 @@ export function LinkScreen({ linkId, senderName, transferId, onSendAgain, initia
   const [passwordValue, setPasswordValue] = useState('')
   const [showPassword, setShowPassword] = useState(false)
 
-  // T-002-08: send + confirmation state (FR-002-6/7) — phase only; the SendResponse body is intentionally not stored.
+  // T-002-08: send + confirmation state (FR-002-6/7) — phase plus only the facts the sent screen shows (D2).
   const [sendState, setSendState] = useState<SendPhase>('form')
   const [sending, setSending] = useState(false) // double-click guard — endpoint 3 is idempotent per key anyway (TA-4.1.5).
   const [sendError, setSendError] = useState<string | null>(null)
   const [activeLimit, setActiveLimit] = useState<{ details?: string } | null>(null) // US-020-02: ACTIVE_TRANSFERS_EXCEEDED paywall
 
-  // US-022-01 (FR-022-1): send-time choice — 'now' (default) or a scheduled datetime-local value; scheduledFor = the server's echoed due time.
+  // US-022-01 (FR-022-1): send-time choice — 'now' (default) or a scheduled datetime-local value; the server's echoed due time lives in `sent`.
   const [sendMode, setSendMode] = useState<SendMode>('now')
   const [scheduleLocal, setScheduleLocal] = useState('')
   const [scheduleError, setScheduleError] = useState<ScheduleError | null>(null)
   const [scheduleWindow, setScheduleWindow] = useState<ScheduleWindow | null>(null)   // US-022-03: served by GET /billing/plan
-  const [scheduledFor, setScheduledFor] = useState<string | null>(null)
+  const [sent, setSent] = useState<SentInfo | null>(null)
 
   // T-016-04 (D-3): sent-phase swap focus — the form's focused button unmounts with it; land on the sent-state Copy.
   useEffect(() => { if (sendState === 'sent') sentCopyBtnRef.current?.focus() }, [sendState])
@@ -253,7 +279,12 @@ export function LinkScreen({ linkId, senderName, transferId, onSendAgain, initia
         return false
       }
       const response = (await res.json()) as SendResponse
-      setScheduledFor(response.scheduledSendAt ?? null)   // US-022-01: drives the sent-phase "Scheduled for" line.
+      setSent({
+        expiresAt: response.expiresAt,
+        recipientCount: response.recipients.length,
+        scheduledSendAt: response.scheduledSendAt ?? null,   // US-022-01: drives the scheduled variant.
+        sentAtMs: Date.now(),
+      })
       setSendState('sent')
       return true
     } finally {
@@ -283,36 +314,42 @@ export function LinkScreen({ linkId, senderName, transferId, onSendAgain, initia
     await sendTransfer(parseRecipients(recipientsRaw))
   }
 
+  const variant = sent === null ? null : sentVariant(sent)
+  const sentTitle = sentHeading ?? (variant === null ? '' : sentHeadingFor(variant))
+
   return (
-    <section className="ls" aria-label={sendState === 'sent' ? i18n.t('link.ready.transferSent') : i18n.t('link.ready.linkReady')}>
+    <section className="ls" aria-label={sendState === 'sent' ? sentTitle : i18n.t('link.ready.linkReady')}>
       <div className="ls-card">
-        {sendState === 'sent' ? (
-          // T-002-08 (FR-002-7): confirmation screen — in-place swap, no route navigation.
+        {sendState === 'sent' && sent !== null && variant !== null ? (
+          // T-002-08 (FR-002-7): confirmation screen — in-place swap, no route navigation. T-064-03-01: outcome heading, link, day strip.
           <>
-            <h1 className="ls-heading">{sentHeading ?? i18n.t('link.ready.transferSent')}</h1>
-            <p className="ls-sent-sub">
-              {scheduledFor
-                ? i18n.t('link.ready.scheduledFor', { date: formatDate(scheduledFor), time: formatTime(scheduledFor) })
-                : i18n.t('link.ready.shareLater')}
-            </p>
-            <div className="ls-field">
-              <span className="ls-url">{url}</span>
-              {/* T-016-04 (D-3): this is the SENT-state Copy — focus target after Send transfer swaps the form out. */}
-              <button type="button" className="ls-copy-btn" ref={sentCopyBtnRef} onClick={() => void handleCopy()}>
-                {copied ? i18n.t('link.ready.copied') : i18n.t('link.ready.copy')}
-              </button>
+            <h1 className="ls-heading">{sentTitle}</h1>
+            <p className="ls-sent-sub">{sentSubFor(sent, variant)}</p>
+            <div className="ls-link" role="group" aria-labelledby="ls-link-label">
+              <span id="ls-link-label" className="ls-link-label">{i18n.t('link.ready.linkLabel')}</span>
+              <div className="ls-field">
+                <span className="ls-url">{url}</span>
+                {/* T-016-04 (D-3): this is the SENT-state Copy — focus target after Send transfer swaps the form out. */}
+                <button type="button" className="ls-copy-btn" ref={sentCopyBtnRef} onClick={() => void handleCopy()}>
+                  {copied ? i18n.t('link.ready.copied') : i18n.t('link.ready.copy')}
+                </button>
+              </div>
             </div>
             {copied && (
               <p className="ls-copy-success" role="status">{i18n.t('link.ready.copied')}</p>
             )}
-            {/* M0: client-side pre-fill via onSendAgain — F-TRF-010's endpoint 16 does the re-draft later. */}
-            <button
-              type="button"
-              className="ls-send-btn"
-              onClick={() => onSendAgain?.(useUploadEngine.getState().files.map((f) => ({ name: f.name, size: f.size })))}
-            >
-              {i18n.t('link.ready.sendAgain')}
-            </button>
+            <DayStrip start={new Date(sent.sentAtMs)} end={new Date(sent.expiresAt)} size="large" className="ls-days" />
+            <div className="ls-sent-actions">
+              <a className="btn-secondary ls-view-link" href={url} target="_blank" rel="noopener noreferrer">{i18n.t('link.ready.viewAsRecipient')}</a>
+              {/* M0: client-side pre-fill via onSendAgain — F-TRF-010's endpoint 16 does the re-draft later. */}
+              <button
+                type="button"
+                className="ls-send-btn"
+                onClick={() => onSendAgain?.(useUploadEngine.getState().files.map((f) => ({ name: f.name, size: f.size })))}
+              >
+                {i18n.t('link.ready.sendAgain')}
+              </button>
+            </div>
           </>
         ) : (
           <>
@@ -453,6 +490,16 @@ export function LinkScreen({ linkId, senderName, transferId, onSendAgain, initia
           </>
         )}
       </div>
+      {/* AC-064-3.3 / EC-064-3.2: guests only; a caller that omits `guest` never shows it. */}
+      {sendState === 'sent' && guest === true && (
+        <aside className="ls-invite" aria-labelledby="ls-invite-heading">
+          <div className="ls-invite-text">
+            <h2 id="ls-invite-heading" className="ls-invite-heading">{i18n.t('link.ready.inviteHeading')}</h2>
+            <p className="ls-invite-body">{i18n.t('link.ready.inviteBody')}</p>
+          </div>
+          <a className="btn-secondary ls-invite-cta" href="/account">{i18n.t('link.ready.inviteCta')}</a>
+        </aside>
+      )}
     </section>
   )
 }

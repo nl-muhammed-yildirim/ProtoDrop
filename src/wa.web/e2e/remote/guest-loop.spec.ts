@@ -32,7 +32,7 @@ test.describe('guest loop @staging', () => {
 
       // Link-only activation: no recipients, so Send transfer activates the link without any email.
       await page.locator('.ls-send-btn').click()
-      await expect(page.locator('.ls-heading')).toHaveText(en['link.ready.transferSent'], { timeout: 60_000 })
+      await expect(page.locator('.ls-heading')).toHaveText(en['link.ready.linkOnlyHeading'], { timeout: 60_000 })
       const shown = (await page.locator('.ls-url').textContent())?.trim() ?? ''
       const linkPath = /\/t\/[0-9a-hjkmnpqrstvwxyz]{8}$/.exec(shown)?.[0]
       expect(linkPath, `link shown on the sent screen: "${shown}"`).toBeTruthy()

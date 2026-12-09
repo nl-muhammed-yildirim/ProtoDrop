@@ -637,6 +637,7 @@ main:has(.sl) .dz.dz-landing {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  user-select: all; /* EC-064-3.1: last-resort manual copy — one click selects the whole URL */
 }
 
 .ls-copy-success {
@@ -846,6 +847,62 @@ main:has(.sl) .dz.dz-landing {
   font-size: var(--fs-small);
   color: var(--fg-muted);
   text-align: center;
+}
+
+.ls-link {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ls-link-label {
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.ls-sent-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.ls-sent-actions > * {
+  flex: 1 1 200px;
+}
+
+.ls-view-link,
+.ls-invite-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ls-invite {
+  margin-top: 24px;
+  padding: 24px 0 0;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+
+.ls-invite-text {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.ls-invite-heading {
+  margin: 0;
+  font-size: var(--fs-body);
+  font-weight: 700;
+}
+
+.ls-invite-body {
+  margin: 4px 0 0;
+  font-size: var(--fs-small);
+  color: var(--fg-muted);
 }
 
 .ls-send-error {

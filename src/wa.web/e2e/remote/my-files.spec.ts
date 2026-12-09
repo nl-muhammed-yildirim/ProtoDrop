@@ -25,7 +25,7 @@ test.describe('my files CRUD @staging', () => {
     await rows.first().getByRole('button', { name: en['files.action.resend'] }).click()
     await expect(page.locator('.ls-send-btn')).toBeVisible({ timeout: 60_000 })
     await page.locator('.ls-send-btn').click()
-    await expect(page.locator('.ls-heading')).toHaveText(en['link.ready.transferSent'], { timeout: 60_000 })
+    await expect(page.locator('.ls-heading')).toHaveText(en['link.resend.newLinkReady'], { timeout: 60_000 })
     await page.goto('/files')
     await expect(rows).toHaveCount(2)
 

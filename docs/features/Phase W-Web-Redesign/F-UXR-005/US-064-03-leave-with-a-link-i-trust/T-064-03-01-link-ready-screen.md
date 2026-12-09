@@ -1,6 +1,6 @@
 # T-064-03-01 — Link ready screen
 
-**Feature:** F-UXR-005 — Send Flow | **Story:** US-064-03 — Leave with a link I trust | **Status:** pending | **Estimate:** 3
+**Feature:** F-UXR-005 — Send Flow | **Story:** US-064-03 — Leave with a link I trust | **Status:** done (2026-12-09) | **Estimate:** 3
 
 ---
 
