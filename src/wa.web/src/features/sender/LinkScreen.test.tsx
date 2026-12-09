@@ -412,7 +412,7 @@ describe('LinkScreen', () => {
       expect(body.emails).toEqual([])
 
       expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/t/Ab3dEf5g`)
-      expect(host.innerHTML).toContain('Transfer sent.')
+      expect(host.querySelector('.ls-url')).not.toBeNull()
       expect((host.querySelector('.ls-copy-btn') as HTMLButtonElement).textContent).toBe('Copied ✓')
       // Form phase gone — recipients textarea (and the whole form) swapped out.
       expect(host.querySelector('#recipients-textarea')).toBeNull()
@@ -435,7 +435,7 @@ describe('LinkScreen', () => {
       const body = JSON.parse(calls[0].body) as { emails: string[] }
       expect(body.emails).toEqual([])
       expect(host.querySelectorAll('.ls-recipients-error').length).toBe(0)
-      expect(host.innerHTML).toContain('Transfer sent.')
+      expect(host.querySelector('.ls-url')).not.toBeNull()
       host.remove()
     })
 
@@ -454,7 +454,7 @@ describe('LinkScreen', () => {
 
       const body = JSON.parse(calls[0].body) as { emails: string[] }
       expect(body.emails).toEqual(['a@x.com'])
-      expect(host.innerHTML).toContain('Transfer sent.')
+      expect(host.querySelector('.ls-url')).not.toBeNull()
 
       // The confirmation's link-row Copy works.
       const copyBtn = host.querySelector('.ls-copy-btn') as HTMLButtonElement
@@ -507,7 +507,7 @@ describe('LinkScreen', () => {
       const error = host.querySelector('.ls-send-error') as HTMLElement
       expect(error).not.toBeNull()
       expect(error.getAttribute('role')).toBe('alert')
-      expect(host.innerHTML).not.toContain('Transfer sent.')
+      expect(host.querySelector('.ls-url')).toBeNull()
       expect(writeText).not.toHaveBeenCalled() // a failed send copies nothing
       host.remove()
     })
@@ -526,7 +526,7 @@ describe('LinkScreen', () => {
       expect(host.innerHTML).toContain('Your link is ready') // form still visible
       const error = host.querySelector('.ls-send-error[role="alert"]') as HTMLElement
       expect(error).not.toBeNull()
-      expect(host.innerHTML).not.toContain('Transfer sent.')
+      expect(host.querySelector('.ls-url')).toBeNull()
       expect(writeText).not.toHaveBeenCalled()
       host.remove()
     })
@@ -542,7 +542,7 @@ describe('LinkScreen', () => {
         (host.querySelector('.ls-copyonly-btn') as HTMLButtonElement).click()
       })
 
-      expect(host.innerHTML).toContain('Transfer sent.')
+      expect(host.querySelector('.ls-url')).not.toBeNull()
       expect(host.querySelector('.ls-copy-success')).toBeNull()
       const copyBtn = host.querySelector('.ls-copy-btn') as HTMLButtonElement
       expect(copyBtn.textContent).toBe('Copy')
@@ -551,7 +551,7 @@ describe('LinkScreen', () => {
       host.remove()
     })
 
-    it('clipboard write rejected but execCommand succeeds: "Copied ✓" and Copy focused', async () => {
+    it('EC-064-3.1: clipboard write rejected but execCommand succeeds: "Copied ✓" and Copy focused', async () => {
       const writeText = vi.fn().mockRejectedValue(new Error('NotAllowedError'))
       Object.defineProperty(navigator, 'clipboard', { value: { writeText }, writable: true })
       ;(document as unknown as ExecHost).execCommand = vi.fn(() => true)
@@ -727,7 +727,7 @@ describe('LinkScreen', () => {
       })
 
       expect(pending.calls).toBe(1)
-      expect(host.innerHTML).toContain('Transfer sent.')
+      expect(host.querySelector('.ls-url')).not.toBeNull()
       expect(writeText).toHaveBeenCalledTimes(clicks[0] === 'copyonly' ? 1 : 0)
       host.remove()
     })
@@ -906,9 +906,10 @@ describe('schedule', () => {
       const body = typeof init?.body === 'string' ? init.body : ''
       calls.push({ url, body })
       if (sendOverride) return new Response(JSON.stringify(sendOverride.body), { status: sendOverride.status })
-      const parsed = body ? (JSON.parse(body) as { scheduledSendAt?: string }) : {}
+      const parsed = body ? (JSON.parse(body) as { scheduledSendAt?: string; emails?: string[] }) : {}
       return new Response(JSON.stringify({
-        id: '1', linkId: 'Ab3dEf5g', status: 'Scheduled', expiresAt: '2026-12-31T00:00:00Z', totalBytes: 0, fileCount: 0, recipients: [],
+        id: '1', linkId: 'Ab3dEf5g', status: 'Scheduled', expiresAt: '2026-12-31T00:00:00Z', totalBytes: 0, fileCount: 0,
+        recipients: (parsed as { emails?: string[] }).emails ?? [],
         scheduledSendAt: echoScheduled ? (parsed.scheduledSendAt ?? null) : null,
       }), { status: 201 })
     })
@@ -999,27 +1000,39 @@ describe('schedule', () => {
     expect(JSON.parse(calls[0].body)).not.toHaveProperty('scheduledSendAt')
   })
 
-  it('201 with scheduledSendAt: the sent line reads "Scheduled for ... the link is live, emails go out then."', async () => {
+  const setRecipientsText = (host: HTMLDivElement, value: string): void => {
+    const textarea = host.querySelector('.ls-recipients-textarea') as HTMLTextAreaElement
+    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!
+    act(() => {
+      setter.call(textarea, value)
+      textarea.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+  }
+
+  it('AC-064-3.2: 201 with scheduledSendAt and recipients: scheduled heading, sub names the echoed date and time', async () => {
     stubFetch(true, true)
     const host = await mountScheduling()
+    setRecipientsText(host, 'a@x.com')
     act(() => { scheduleRadio(host).click() })
     setPicker(host, localPlus(2 * HOUR))
 
     await act(async () => { btn(host, 'Send transfer').click() })
 
+    expect(host.querySelector('h1')?.textContent).toBe('Your transfer is scheduled.')
     const sub = host.querySelector('.ls-sent-sub')?.textContent ?? ''
-    expect(sub).toContain('Scheduled for')
-    expect(sub).toContain('the link is live, emails go out then.')
+    expect(sub).toContain('Emails go out')
+    expect(sub).toContain('The link already works')
+    expect(host.querySelector('.day-strip-large')).not.toBeNull()
   })
 
-  it('regression: a plain send body has no scheduledSendAt key and the sent line is unchanged', async () => {
+  it('regression: a plain send with no recipients is the link-only variant and the body has no scheduledSendAt', async () => {
     const calls = stubFetch(true, false)
     const host = await mountScheduling()
 
     await act(async () => { btn(host, 'Send transfer').click() })
 
     expect(JSON.parse(calls[0].body)).not.toHaveProperty('scheduledSendAt')
-    expect(host.querySelector('.ls-sent-sub')?.textContent).toBe('Share the link or send it again later.')
+    expect(host.querySelector('.ls-sent-sub')?.textContent).toBe('No emails were sent. Copy the link and share it your way.')
   })
 
   // US-022-03 (FR-022-2): window check on submit, named copy, inclusive boundaries, server re-validation.
@@ -1261,5 +1274,135 @@ describe('T-064-02-01 details form (US-064-02)', () => {
     await send(host)
 
     expect(document.activeElement).toBe(el(host, 'recipients-textarea'))
+  })
+})
+
+// T-064-03-01 (US-064-03): link ready screen — outcome heading, link + Copy, large day strip, View as recipient, guest-only invitation.
+describe('T-064-03-01 link ready (US-064-03)', () => {
+  type ExecHost = { execCommand?: unknown }
+  const originalExec = (document as unknown as ExecHost).execCommand
+  const origin = (): string => `${window.location.origin}/t/Ab3dEf5g`
+
+  function stubSend(): void {
+    vi.stubGlobal('fetch', async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const body = typeof init?.body === 'string' ? (JSON.parse(init.body) as { emails: string[] }) : { emails: [] }
+      return new Response(JSON.stringify({
+        id: '1', linkId: 'Ab3dEf5g', status: '1', expiresAt: new Date(2026, 11, 8, 10).toISOString(), totalBytes: 0, fileCount: 0,
+        recipients: body.emails, scheduledSendAt: null,
+      }), { status: 201 })
+    })
+  }
+
+  const mount = (props: Partial<React.ComponentProps<typeof LinkScreen>> = {}): HTMLDivElement =>
+    renderClient(createElement(LinkScreen, { linkId: 'Ab3dEf5g', transferId: '1', ...props }))
+
+  const setRecipients = (host: HTMLDivElement, value: string): void => {
+    const textarea = host.querySelector('.ls-recipients-textarea') as HTMLTextAreaElement
+    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!
+    act(() => {
+      setter.call(textarea, value)
+      textarea.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+  }
+  const sendTo = async (host: HTMLDivElement, recipients: string): Promise<void> => {
+    if (recipients !== '') setRecipients(host, recipients)
+    await act(async () => { (host.querySelector('.ls-send-btn') as HTMLButtonElement).click() })
+  }
+  const linkOnly = async (host: HTMLDivElement): Promise<void> => {
+    await act(async () => { (host.querySelector('.ls-copyonly-btn') as HTMLButtonElement).click() })
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 1, 10, 0, 0))
+    useUploadEngine.getState().reset()
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: vi.fn().mockResolvedValue(undefined) }, writable: true })
+    stubSend()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    ;(document as unknown as ExecHost).execCommand = originalExec
+    useUploadEngine.getState().reset()
+    document.body.innerHTML = ''
+  })
+
+  it('AC-064-3.1 sent: heading, plural sub, link, Copy and the day strip with the close date', async () => {
+    const host = mount()
+    await sendTo(host, 'a@x.com, b@x.com')
+
+    expect(host.querySelector('h1')?.textContent).toBe('Your transfer is on its way.')
+    expect(host.querySelector('.ls-sent-sub')?.textContent).toBe('We are emailing 2 people. You can share the link too, and it already works.')
+    expect(host.querySelector('.ls-url')?.textContent).toBe(origin())
+    expect(host.querySelector('.ls-copy-btn')?.textContent).toBe('Copy')
+    expect(host.querySelector('.day-strip-large')).not.toBeNull()
+    const text = host.querySelector('.day-strip-text')?.textContent ?? ''
+    expect(text).toContain('7 days left')
+    expect(text).toContain('Closes')
+    expect(text).toContain('December')
+  })
+
+  it('AC-064-3.1 sent: one recipient reads "1 person"', async () => {
+    const host = mount()
+    await sendTo(host, 'a@x.com')
+    expect(host.querySelector('.ls-sent-sub')?.textContent).toBe('We are emailing 1 person. You can share the link too, and it already works.')
+  })
+
+  it('AC-064-3.1 link only: heading, link, Copy and the day strip', async () => {
+    const host = mount()
+    await linkOnly(host)
+
+    expect(host.querySelector('h1')?.textContent).toBe('Your link is ready to share.')
+    expect(host.querySelector('.ls-sent-sub')?.textContent).toBe('No emails were sent. Copy the link and share it your way.')
+    expect(host.querySelector('.ls-url')?.textContent).toBe(origin())
+    expect(host.querySelector('.ls-copy-btn')).not.toBeNull()
+    expect(host.querySelector('.day-strip-large')).not.toBeNull()
+    expect(host.querySelector('.day-strip-text')?.textContent).toContain('7 days left')
+  })
+
+  it('AC-064-3.2 View as recipient: opens the public URL in a new tab; tab order Copy, View as recipient, Send again', async () => {
+    const host = mount()
+    await sendTo(host, 'a@x.com')
+
+    const link = host.querySelector('a.ls-view-link') as HTMLAnchorElement
+    expect(link.textContent).toBe('View as recipient')
+    expect(link.getAttribute('href')).toBe(origin())
+    expect(link.getAttribute('target')).toBe('_blank')
+    expect(link.getAttribute('rel')).toContain('noopener')
+    const order = Array.from(host.querySelectorAll('.ls-copy-btn, .ls-view-link, .ls-sent-actions .ls-send-btn'))
+    expect(order.map((n) => n.textContent)).toEqual(['Copy', 'View as recipient', 'Send again'])
+    expect(order.every((n) => (n as HTMLElement).tabIndex >= 0)).toBe(true)
+  })
+
+  it('AC-064-3.3 guest: exactly one quiet invitation after send, none while the form shows', async () => {
+    const host = mount({ guest: true })
+    expect(host.querySelector('.ls-invite')).toBeNull()
+    await linkOnly(host)
+
+    expect(host.querySelectorAll('.ls-invite')).toHaveLength(1)
+    expect(host.querySelector('.ls-invite h2')?.textContent).toBe('Sent without an account?')
+    const cta = host.querySelector('.ls-invite a') as HTMLAnchorElement
+    expect(cta.textContent).toBe('Create account')
+    expect(cta.getAttribute('href')).toBe('/account')
+  })
+
+  it.each([['guest false', { guest: false }], ['guest omitted', {}]])('EC-064-3.2 %s: signed-in sender never sees the invitation', async (_label, props) => {
+    const host = mount(props)
+    await linkOnly(host)
+
+    expect(host.querySelector('.ls-url')).not.toBeNull()
+    expect(host.querySelector('.ls-invite')).toBeNull()
+    expect(host.textContent).not.toContain('Create account')
+  })
+
+  it('EC-064-3.1: no Clipboard API at all falls back to execCommand and still confirms "Copied ✓"', async () => {
+    Object.defineProperty(navigator, 'clipboard', { value: undefined, writable: true })
+    ;(document as unknown as ExecHost).execCommand = vi.fn(() => true)
+    const host = mount()
+    await sendTo(host, 'a@x.com')
+
+    await act(async () => { (host.querySelector('.ls-copy-btn') as HTMLButtonElement).click() })
+
+    expect(host.querySelector('.ls-copy-btn')?.textContent).toBe('Copied ✓')
   })
 })

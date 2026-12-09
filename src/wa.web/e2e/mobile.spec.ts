@@ -88,7 +88,7 @@ test.describe('AC-017-1 guest loop (device viewport)', () => {
       await expect(page.locator('.ls-heading')).toHaveText(/Your link is ready/, { timeout: 60_000 })
       // The link is offered after send: "Copy link only" activates the transfer, then the sent screen shows the URL.
       await page.locator('.ls-copyonly-btn').tap()
-      await expect(page.locator('.ls-heading')).toHaveText(/Transfer sent/, { timeout: 30_000 })
+      await expect(page.locator('.ls-heading')).toHaveText(/Your link is ready to share/, { timeout: 30_000 })
       const url = (await page.locator('.ls-url').textContent())?.trim() ?? ''
       expect(url).toMatch(LINK_URL_RE)
 

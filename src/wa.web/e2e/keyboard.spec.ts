@@ -125,7 +125,7 @@ test.describe('T-016-04 keyboard-only full guest flow', { mode: 'serial' }, () =
 
       // ---- Sent state: D-3 mount focus puts focus on the sent-state Copy button. ----
       const headingSent = page.locator('.ls-heading')
-      await expect(headingSent).toContainText(/Transfer sent/, { timeout: 30_000 })
+      await expect(headingSent).toContainText(/Your transfer is on its way/, { timeout: 30_000 })
       const sentCopyBtn = page.locator('.ls-copy-btn')
       await expect(sentCopyBtn).toHaveCount(1) // the form-phase button is gone — only the sent-state one remains.
       // Poll — D-3's focus() runs in a post-commit useEffect after setSendState('sent'); if it regresses, focus stays on <body>.

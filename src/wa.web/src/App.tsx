@@ -243,7 +243,7 @@ export default function App() {
               {/* Signed-in users pre-check uploads against their own plan; guests keep the Free defaults. Landing-only so other routes make no extra request. */}
               <PlanLimitsSync signedIn={session !== null} onLoaded={() => setLimitsVersion((v) => v + 1)} />
               {finalized === null && <DropZone toast={deleteToast} limits={getPlanLimits()} />}
-              {hasFiles && <StagingList />}
+              {hasFiles && <StagingList guest={session === null} />}
               {/* US-062-02 (EC-062-2.1): explanatory bands only on the empty landing; they unmount once a file is staged. */}
               {!hasFiles && finalized === null && (
                 <>
