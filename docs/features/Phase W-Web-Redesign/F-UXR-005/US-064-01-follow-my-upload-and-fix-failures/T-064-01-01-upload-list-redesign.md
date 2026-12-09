@@ -1,6 +1,6 @@
 # T-064-01-01 — Upload list redesign
 
-**Feature:** F-UXR-005 — Send Flow | **Story:** US-064-01 — Follow my upload and fix failures | **Status:** pending | **Estimate:** 5
+**Feature:** F-UXR-005 — Send Flow | **Story:** US-064-01 — Follow my upload and fix failures | **Status:** done (2026-12-09) | **Estimate:** 5
 
 ---
 
