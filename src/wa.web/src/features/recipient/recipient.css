@@ -121,6 +121,11 @@
     min-height: 64px;
     font-size: 20px;
   }
+
+  /* EC-063-3.2: desktop keeps the single-file look (row button only); the bar button is a phone affordance. */
+  .rp-download-bar-single {
+    display: none;
+  }
 }
 
 /* Error state — centered muted card; the dedicated terminal screens live in .rp-terminal below (T-003-03). */
@@ -387,21 +392,51 @@
     padding-bottom: 96px; /* reserves space so the pinned bar never overlaps the last row / growth panel. */
   }
 
-  /* EC-016-3: one element, two positions — the in-flow button becomes the sticky bar on mobile. `fixed` (not in-flow `sticky`) pins to the exact viewport bottom for both short and long content; var(--bg) is opaque so content scrolls under it (TA-8.4). */
-  .rp-download-all {
+  /* AC-063-3.1 / EC-063-3.1 (T-063-03-01): the wrapper is the fixed bottom bar - opaque (TA-8.4), above the ad slot (z 0) and below the account layers (40/41) and modal (50); bottom padding grows by the safe-area inset. Bar height = 1 + 12 + 60 + 12 = 85 px + inset; .rp.rp-active reserves 104 px + inset below. */
+  .rp-download-bar {
     position: fixed;
-    left: 8px;
-    right: 8px;
+    left: 0;
+    right: 0;
     bottom: 0;
-    padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px));
-    background: var(--bg);
+    z-index: 30;
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+    background: var(--bg-elevated);
     border-top: 1px solid var(--border);
-    min-height: 44px;
+  }
+
+  .rp-download-bar .rp-download-all,
+  .rp-download-single {
+    width: 100%;
+    min-height: 60px;
+    font-size: 18px;
+  }
+
+  /* D2: 16 px gutters (mockup main 24/16); the bottom reserve clears the fixed bar plus the safe-area inset. */
+  .rp.rp-active {
+    padding: 24px 16px calc(104px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .rp-headline {
+    font-size: clamp(var(--fs-h1), 10vw, 40px);
+  }
+
+  /* Mockup rows: one line, long names wrap inside the file column (EC-063-2.2). */
+  .rp-row {
+    flex-wrap: nowrap;
+  }
+
+  .rp-file {
+    flex: 1 1 0;
+  }
+
+  .rp-download {
+    flex: none;
   }
 
   /* Kills the 300 ms tap-zoom delay on iOS; no hover-dependent affordances are added (F-TRF-017-5). */
   .rp-download,
-  .rp-download-all {
+  .rp-download-all,
+  .rp-download-single {
     touch-action: manipulation;
   }
 
@@ -415,8 +450,12 @@
     overflow-wrap: anywhere;
   }
 
+  /* Flat sheet: the list runs edge to edge inside the page gutters. */
   .rp-files {
-    padding: 16px;
+    padding: 0;
+    background: none;
+    border: 0;
+    border-radius: 0;
   }
 
   .rp-grid {

@@ -16,6 +16,21 @@ function decls(source: string, selector: string): string {
   throw new Error(`rule not found: ${selector}`)
 }
 
+function mediaBlock(source: string, header: string): string {
+  const open = source.indexOf(header)
+  if (open < 0) throw new Error('media block not found')
+  let depth = 0
+  for (let i = source.indexOf('{', open); i < source.length; i++) {
+    if (source[i] === '{') depth++
+    else if (source[i] === '}' && --depth === 0) return source.slice(open, i + 1)
+  }
+  throw new Error('unbalanced media block')
+}
+
+function desktopBlock(source: string): string {
+  return mediaBlock(source, '@media (min-width: 641px) {')
+}
+
 function phoneBlock(source: string): string {
   const open = source.indexOf('@media (max-width: 640px) {')
   if (open < 0) throw new Error('media block not found')
@@ -51,7 +66,53 @@ describe('T-063-02-01 recipient desktop CSS contract', () => {
     expect(decls(css, '.rp-row')).not.toContain('overflow: hidden')
   })
 
-  it('the phone Download all bar is untouched', () => {
-    expect(decls(phoneBlock(css), '.rp-download-all')).toContain('position: fixed')
+  it('the phone block pins exactly one fixed element: the download bar', () => {
+    const phone = phoneBlock(css)
+    expect(phone.match(/position: fixed/g)).toHaveLength(1)
+    expect(decls(phone, '.rp-download-bar')).toContain('position: fixed')
+  })
+})
+
+describe('T-063-03-01 phone CSS contract', () => {
+  const phone = phoneBlock(css)
+
+  it('EC-063-3.1: the bar is opaque, edge to edge, bottom-pinned and safe-area aware', () => {
+    const bar = decls(phone, '.rp-download-bar')
+    expect(bar).toContain('position: fixed')
+    expect(bar).toContain('left: 0')
+    expect(bar).toContain('right: 0')
+    expect(bar).toContain('bottom: 0')
+    expect(bar).toMatch(/z-index: \d+/)
+    expect(bar).toContain('env(safe-area-inset-bottom, 0px)')
+    expect(bar).toContain('background: var(--bg-elevated)')
+    expect(bar).toContain('border-top')
+  })
+
+  it('AC-063-3.1: the page reserves the bar height plus the safe-area inset', () => {
+    expect(decls(phone, '.rp-download-bar .rp-download-all')).toContain('min-height: 60px')
+    expect(decls(phone, '.rp-download-single')).toContain('min-height: 60px')
+    const section = decls(phone, '.rp.rp-active')
+    const m = section.match(/calc\((\d+)px \+ env\(safe-area-inset-bottom, 0px\)\)/)
+    expect(m).not.toBeNull()
+    // bar = 1 border + 12 + 60 + 12 = 85 px, plus a 16 px gap.
+    expect(Number(m?.[1])).toBeGreaterThanOrEqual(101)
+  })
+
+  it('D2: 16 px gutters and a flat, card-less file list', () => {
+    expect(decls(phone, '.rp.rp-active')).toMatch(/padding: 24px 16px /)
+    const files = decls(phone, '.rp-files')
+    expect(files).toContain('padding: 0')
+    expect(files).toContain('border: 0')
+  })
+
+  it('D7: rows stay on one line; AC-063-3.2: file buttons keep a 44 px target', () => {
+    expect(decls(phone, '.rp-row')).toContain('flex-wrap: nowrap')
+    const dl = decls(css, '.rp-download')
+    expect(dl).toContain('min-height: 44px')
+    expect(dl).toContain('min-width: 44px')
+  })
+
+  it('EC-063-3.2: the single-file bar button is hidden on desktop', () => {
+    expect(decls(desktopBlock(css), '.rp-download-bar-single')).toContain('display: none')
   })
 })

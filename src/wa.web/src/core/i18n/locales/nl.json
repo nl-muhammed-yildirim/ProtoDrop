@@ -141,6 +141,7 @@
   "recipient.active.receivedHeadline_one": "Je hebt {{count}} bestand ontvangen",
   "recipient.active.receivedHeadline_other": "Je hebt {{count}} bestanden ontvangen",
   "recipient.active.downloadAllSize": "Alles downloaden, {{size}}",
+  "recipient.active.downloadFileSize": "Bestand downloaden, {{size}}",
   "auth.signIn.tab": "Inloggen",
   "auth.signUp.tab": "Registreren",
   "auth.heading.signIn": "Inloggen",

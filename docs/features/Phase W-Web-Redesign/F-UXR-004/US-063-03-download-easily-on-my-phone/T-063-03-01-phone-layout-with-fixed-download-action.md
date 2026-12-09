@@ -1,6 +1,6 @@
 # T-063-03-01 — Phone layout with fixed download action
 
-**Feature:** F-UXR-004 — Recipient Page | **Story:** US-063-03 — Download easily on my phone | **Status:** pending | **Estimate:** 3
+**Feature:** F-UXR-004 — Recipient Page | **Story:** US-063-03 — Download easily on my phone | **Status:** done (2026-12-09) | **Estimate:** 3
 
 ---
 

@@ -141,6 +141,7 @@
   "recipient.active.receivedHeadline_one": "{{count}} dosya aldın",
   "recipient.active.receivedHeadline_other": "{{count}} dosya aldın",
   "recipient.active.downloadAllSize": "Tümünü indir, {{size}}",
+  "recipient.active.downloadFileSize": "Dosyayı indir, {{size}}",
   "auth.signIn.tab": "Giriş yap",
   "auth.signUp.tab": "Hesap oluştur",
   "auth.heading.signIn": "Giriş yap",

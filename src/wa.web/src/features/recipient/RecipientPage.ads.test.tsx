@@ -101,6 +101,18 @@ describe('RecipientPage ad placement (US-024-01)', () => {
     host.remove()
   })
 
+  it('AC-063-3.1: the slot sits inside the section below the files sheet, never inside the fixed bar', async () => {
+    stubFetch(activeBody({ adsEnabled: true }))
+    const host = await renderApp(isActive)
+
+    const ad = host.querySelector('.rp-ad') as HTMLElement
+    expect(ad.parentElement?.matches('section.rp-active')).toBe(true)
+    const files = host.querySelector('.rp-files') as HTMLElement
+    expect(files.compareDocumentPosition(ad) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(ad.closest('.rp-download-bar')).toBeNull()
+    host.remove()
+  })
+
   it('AC-024-2 client half: adsEnabled false or absent -> no slot, no ad script', async () => {
     stubFetch(activeBody({ adsEnabled: false }))
     let host = await renderApp(isActive)
