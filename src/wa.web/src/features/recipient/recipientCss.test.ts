@@ -116,3 +116,23 @@ describe('T-063-03-01 phone CSS contract', () => {
     expect(decls(desktopBlock(css), '.rp-download-bar-single')).toContain('display: none')
   })
 })
+
+describe('T-063-04-01 state screens CSS', () => {
+  it('D10: the gate and terminal screens are a bordered 32 px card', () => {
+    const card = decls(css, '.rp.rp-gate')
+    expect(card).toContain('padding: 32px')
+    expect(card).toContain('border: 1px solid var(--border)')
+    expect(card).toContain('background: var(--bg-elevated)')
+  })
+
+  it('D10: the phone block tightens the card padding (and replaces the pinned-bar reserve)', () => {
+    expect(decls(phoneBlock(css), '.rp.rp-gate')).toContain('padding: 24px 16px')
+  })
+
+  it('D10: the password input takes its visuals from .input and only keeps layout', () => {
+    const input = decls(css, '.rp-password-input')
+    expect(input).toContain('padding-right: 52px')
+    expect(input).not.toMatch(/background\s*:/)
+    expect(input).not.toMatch(/(^|[\s;])border\s*:/)
+  })
+})

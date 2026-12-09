@@ -330,7 +330,8 @@ describe('RecipientPage (App at /t/{linkId} — T-003-02)', () => {
 
     const host = await renderApp(isError)
 
-    expect(host.querySelector('.rp-error')?.textContent).toBe('Something went wrong')
+    expect(host.querySelector('.es-heading')?.textContent).toBe('Something went wrong.')
+    expect(host.querySelector('.es-action')).not.toBeNull()
     expect(host.querySelectorAll('.rp-row')).toHaveLength(0) // no file leak on the error state
     expect(/sign up|create account/i.test(host.textContent ?? '')).toBe(false)
     host.remove()
@@ -342,11 +343,12 @@ describe('RecipientPage (App at /t/{linkId} — T-003-02)', () => {
     const host = await renderApp(isTerminal)
 
     expect(useRecipientStore.getState().status).toBe('expired')
-    // §4.6 shape: icon, one line (server details verbatim), one action; no file list or From heading.
+    // T-063-04-01: icon, client-copy heading, explanation (server details verbatim), one action; no file list or From heading.
     const message = 'This transfer has expired. Contact alice@example.com for a new link.'
-    expect(host.querySelector('.rp-heading')?.textContent).toBe(message)
+    expect(host.querySelector('.rp-heading')?.textContent).toBe('This link has closed')
+    expect(host.querySelector('.rp-sub')?.textContent).toBe(message)
     const action = host.querySelector('.rp-terminal-action') as HTMLAnchorElement
-    expect(action.textContent).toBe('Send something')
+    expect(action.textContent).toBe('Send files')
     expect(action.getAttribute('href')).toBe('/')
     expect(host.querySelectorAll('.rp-row')).toHaveLength(0)
     host.remove()
@@ -377,9 +379,10 @@ describe('RecipientPage (App at /t/{linkId} — T-003-02)', () => {
     const host = await renderApp(isTerminal)
 
     expect(useRecipientStore.getState().status).toBe('downloadLimit')
-    expect(host.querySelector('.rp-heading')?.textContent).toBe('All downloads have been used. Contact alice@example.com for a new link.')
+    expect(host.querySelector('.rp-heading')?.textContent).toBe('All downloads are used')
+    expect(host.querySelector('.rp-sub')?.textContent).toBe('All downloads have been used. Contact alice@example.com for a new link.')
     const action = host.querySelector('.rp-terminal-action') as HTMLAnchorElement
-    expect(action.textContent).toBe('Send something')
+    expect(action.textContent).toBe('Send files')
     expect(host.querySelectorAll('.rp-row')).toHaveLength(0)
     host.remove()
   })
@@ -390,7 +393,7 @@ describe('RecipientPage (App at /t/{linkId} — T-003-02)', () => {
     const host = await renderApp(isTerminal)
 
     // Details render verbatim — the screen must not contain a fabricated address.
-    expect(host.querySelector('.rp-heading')?.textContent).toBe('All downloads have been used. Contact the sender for a new link.')
+    expect(host.querySelector('.rp-sub')?.textContent).toBe('All downloads have been used. Contact the sender for a new link.')
     expect((host.textContent ?? '').includes('@')).toBe(false)
     host.remove()
   })
@@ -450,7 +453,8 @@ describe('RecipientPage (App at /t/{linkId} — T-003-02)', () => {
 
     const host = await renderApp(isError)
 
-    expect(host.querySelector('.rp-error')?.textContent).toBe('Something went wrong')
+    expect(host.querySelector('.es-heading')?.textContent).toBe('Something went wrong.')
+    expect(host.querySelector('.es-action')).not.toBeNull()
     host.remove()
   })
 
@@ -586,7 +590,7 @@ describe('RecipientPage (T-003-05 — password gate UI)', () => {
 
     const host = await renderApp(isGatedActive)
 
-    expect(host.querySelector('.rp-heading')?.textContent).toBe('From: Studio Nova')
+    expect(host.querySelector('.rp-heading')?.textContent).toBe('Studio Nova protected these files')
     // FR-003-6 byte-leak audit — nothing beyond sender name + form.
     expect(host.querySelectorAll('.rp-row')).toHaveLength(0)
     expect(host.querySelectorAll('.rp-size')).toHaveLength(0)
@@ -613,7 +617,7 @@ describe('RecipientPage (T-003-05 — password gate UI)', () => {
 
     let submit = host.querySelector('.rp-password-submit') as HTMLButtonElement
     expect(submit.classList.contains('btn-primary')).toBe(true)
-    expect(submit.textContent).toBe('Unlock')
+    expect(submit.textContent).toBe('Unlock files')
     expect(submit.disabled).toBe(true) // empty value → disabled
 
     await act(async () => {
@@ -739,7 +743,7 @@ describe('RecipientPage (T-003-05 — password gate UI)', () => {
     expect(host.querySelector('.rp-password-row')!.className).toContain('rp-shake')
     const alert = host.querySelector('.rp-password-error') as HTMLParagraphElement
     expect(alert.getAttribute('role')).toBe('alert')
-    expect(alert.textContent).toBe('Wrong password')
+    expect(alert.textContent).toBe('That password does not match. Ask the sender to check it.')
     expect(useRecipientStore.getState().status).toBe('active') // still gated — no lockout, retry stays live.
     expect(useRecipientStore.getState().passwordRequired).toBe(true)
     expect(host.querySelectorAll('.rp-row')).toHaveLength(0)
@@ -748,7 +752,7 @@ describe('RecipientPage (T-003-05 — password gate UI)', () => {
     host.remove()
   })
 
-  it('a 401 omitting details falls back to client copy "Wrong password"', async () => {
+  it('a 401 omitting details shows the same localized wrong-password copy (EC-063-4.1)', async () => {
     vi.stubGlobal(
       'fetch',
       async (_input: RequestInfo | URL, init?: RequestInit) => {
@@ -774,7 +778,7 @@ describe('RecipientPage (T-003-05 — password gate UI)', () => {
       }
     })
 
-    expect((host.querySelector('.rp-password-error') as HTMLParagraphElement).textContent).toBe('Wrong password') // fallback copy
+    expect((host.querySelector('.rp-password-error') as HTMLParagraphElement).textContent).toBe('That password does not match. Ask the sender to check it.')
     host.remove()
   })
 
@@ -815,7 +819,7 @@ describe('RecipientPage (T-003-05 — password gate UI)', () => {
         await Promise.resolve()
       }
     })
-    expect(host.querySelector('.rp-password-error')?.textContent).toBe('Wrong password')
+    expect(host.querySelector('.rp-password-error')?.textContent).toBe('That password does not match. Ask the sender to check it.')
 
     // Second attempt — correct. Same tree, no remount.
     await act(async () => {
@@ -866,7 +870,8 @@ describe('RecipientPage (T-003-05 — password gate UI)', () => {
     })
 
     expect(useRecipientStore.getState().status).toBe('expired')
-    expect(host.querySelector('.rp-heading')?.textContent).toBe(details) // terminal screen wins — details verbatim
+    expect(host.querySelector('.rp-heading')?.textContent).toBe('This link has closed')
+    expect(host.querySelector('.rp-sub')?.textContent).toBe(details) // terminal screen wins — details verbatim
     expect(host.querySelectorAll('#rp-password-input')).toHaveLength(0) // no password input left in the DOM
     host.remove()
   })
@@ -1470,7 +1475,8 @@ describe('RecipientPage (F-PRF-001 US-021-01 — org branding in the From headin
 
     const host = await renderApp(isGatedActive)
 
-    expect(host.querySelector('.rp-heading')?.textContent).toBe('From: Anna K. · Studio Nova')
+    expect(host.querySelector('.rp-heading')?.textContent).toBe('Anna K. protected these files')
+    expect(host.querySelector('.rp-org-name')?.textContent).toBe('Studio Nova')
     host.remove()
   })
 
@@ -1508,7 +1514,7 @@ describe('RecipientPage (F-PRF-001 US-021-01 — org branding in the From headin
 
     const host = await renderApp(isGatedActive)
 
-    expect(host.querySelector('.rp-heading')?.textContent).toBe('From: Studio Nova')
+    expect(host.querySelector('.rp-heading')?.textContent).toBe('Studio Nova protected these files')
     host.remove()
   })
 })

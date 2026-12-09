@@ -128,16 +128,22 @@
   }
 }
 
-/* Error state — centered muted card; the dedicated terminal screens live in .rp-terminal below (T-003-03). */
-.rp-error {
-  color: var(--fg);
-}
-
+/* T-063-04-01: the one explanation line of the gate and terminal screens (error states use ErrorScreen). */
 .rp-sub {
   margin: 0;
   color: var(--fg-muted);
-  font-size: var(--fs-small);
+  font-size: var(--fs-body);
   text-align: center;
+}
+
+/* T-063-04-01 (D10): gate and terminal screens are one centered card. */
+.rp.rp-gate,
+.rp.rp-terminal {
+  padding: 32px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  box-sizing: border-box;
 }
 
 /* Note — plain paragraph in a blockquote (T-063-02-01); overflow-wrap keeps long unbroken URLs from breaking layout. */
@@ -318,11 +324,6 @@
   gap: 8px;
 }
 
-.rp-password-label {
-  color: var(--fg-muted);
-  font-size: var(--fs-small);
-}
-
 /* Row wrapper — position:relative so the toggle can overlay the input's right edge (44×44 target). */
 .rp-password-row {
   position: relative;
@@ -332,12 +333,7 @@
   width: 100%;
   min-height: 44px;
   box-sizing: border-box;
-  padding-right: 52px; /* clears the absolutely-positioned toggle — no overlap on any width */
-  background: var(--bg-subtle);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  color: var(--fg);
-  font-size: var(--fs-body);
+  padding-right: 52px; /* clears the absolutely-positioned toggle — no overlap on any width; visuals come from .input */
 }
 
 .rp-password-toggle {
@@ -363,8 +359,6 @@
 /* Wrong password — role=alert text is always present (motion-safe: only the shake is gated below). */
 .rp-password-error {
   margin: 0;
-  color: var(--danger);
-  font-size: var(--fs-small);
 }
 
 /* Full-width primary submit — same .btn-primary base as Download all. */
@@ -390,6 +384,12 @@
 @media (max-width: 640px) {
   .rp {
     padding-bottom: 96px; /* reserves space so the pinned bar never overlaps the last row / growth panel. */
+  }
+
+  /* T-063-04-01: the card screens have no pinned bar. */
+  .rp.rp-gate,
+  .rp.rp-terminal {
+    padding: 24px 16px;
   }
 
   /* AC-063-3.1 / EC-063-3.1 (T-063-03-01): the wrapper is the fixed bottom bar - opaque (TA-8.4), above the ad slot (z 0) and below the account layers (40/41) and modal (50); bottom padding grows by the safe-area inset. Bar height = 1 + 12 + 60 + 12 = 85 px + inset; .rp.rp-active reserves 104 px + inset below. */
