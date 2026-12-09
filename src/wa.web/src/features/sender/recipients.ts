@@ -1,5 +1,3 @@
-export const MAX_EMAILS = 20
-
 /**
  * Splits raw recipient input on `[\r\n,;\s]+`, trims each token, drops empties,
  * lowercases, and dedupes while preserving first-seen order.

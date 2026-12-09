@@ -40,6 +40,12 @@ function stubPlan(scheduling: boolean | 'unauth', withWindow = true): ReturnType
 
 const SEMANTICS = 'The link works early; emails go out on schedule.'
 
+/** The radio inside the label whose text is `label` (AC-064-2.2: Send now / Schedule are radios in a "When" fieldset). */
+function radio(host: HTMLElement, label: string): HTMLInputElement {
+  const l = Array.from(host.querySelectorAll('label')).find((x) => x.textContent === label)
+  return l?.querySelector('input[type="radio"]') as HTMLInputElement
+}
+
 const flush = async (): Promise<void> => { await act(async () => { await Promise.resolve() }) }
 
 describe('ScheduleControl', () => {
@@ -54,18 +60,18 @@ describe('ScheduleControl', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it('gate on + plan without scheduling: Schedule disabled, "Pro plan required" + plan link (AC-022-4)', async () => {
+  it('gate on + plan without scheduling: Schedule radio disabled, "Included with Pro" plan link (AC-022-4, AC-064-2.2)', async () => {
     useFeatureGateStore.setState({ 'feature.scheduling': true })
     stubPlan(false)
     const host = renderClient()
     await flush()
     await flush()
 
-    const schedule = Array.from(host.querySelectorAll('button')).find((b) => b.textContent === 'Schedule') as HTMLButtonElement
-    expect(schedule.disabled).toBe(true)
-    expect(schedule.parentElement?.getAttribute('title')).toBe('Pro plan required')
-    expect(host.textContent).toContain('Pro plan required')
+    expect(host.querySelector('fieldset legend')?.textContent).toBe('When')
+    expect(radio(host, 'Schedule the email').disabled).toBe(true)
+    expect(radio(host, 'Send now').checked).toBe(true)
     const link = host.querySelector('a') as HTMLAnchorElement
+    expect(link.textContent).toBe('Included with Pro')
     expect(link.getAttribute('href')).toBe('/account/plan')
     expect(host.querySelector('input[type="datetime-local"]')).toBeNull()
     expect(host.textContent).not.toContain(SEMANTICS)
@@ -77,8 +83,7 @@ describe('ScheduleControl', () => {
     const host = renderClient()
     await flush()
     await flush()
-    const schedule = Array.from(host.querySelectorAll('button')).find((b) => b.textContent === 'Schedule') as HTMLButtonElement
-    expect(schedule.disabled).toBe(true)
+    expect(radio(host, 'Schedule the email').disabled).toBe(true)
   })
 
   it('gate on + plan with scheduling: Schedule shows the picker and the exact helper copy (FR-022-1)', async () => {
@@ -88,7 +93,7 @@ describe('ScheduleControl', () => {
     await flush()
     await flush()
 
-    const schedule = Array.from(host.querySelectorAll('button')).find((b) => b.textContent === 'Schedule') as HTMLButtonElement
+    const schedule = radio(host, 'Schedule the email')
     expect(schedule.disabled).toBe(false)
     expect(host.querySelector('input[type="datetime-local"]')).toBeNull()
     expect(host.textContent).not.toContain(SEMANTICS)
@@ -99,7 +104,7 @@ describe('ScheduleControl', () => {
     expect(host.querySelector('label[for="schedule-at"]')?.textContent).toBe('Send at')
     expect(host.textContent).toContain('Between now and 14 days from now.')
     expect(host.textContent).toContain(SEMANTICS)
-    expect(schedule.getAttribute('aria-pressed')).toBe('true')
+    expect(schedule.checked).toBe(true)
   })
 
   it('Schedule then Send now hides the semantics sentence again (no schedule)', async () => {
@@ -109,11 +114,10 @@ describe('ScheduleControl', () => {
     await flush()
     await flush()
 
-    const buttons = () => Array.from(host.querySelectorAll('button'))
-    act(() => { (buttons().find((b) => b.textContent === 'Schedule') as HTMLButtonElement).click() })
+    act(() => { radio(host, 'Schedule the email').click() })
     expect(host.textContent).toContain(SEMANTICS)
 
-    act(() => { (buttons().find((b) => b.textContent === 'Send now') as HTMLButtonElement).click() })
+    act(() => { radio(host, 'Send now').click() })
     expect(host.textContent).not.toContain(SEMANTICS)
   })
 
@@ -123,8 +127,7 @@ describe('ScheduleControl', () => {
     const host = renderClient()
     await flush()
     await flush()
-    const schedule = Array.from(host.querySelectorAll('button')).find((b) => b.textContent === 'Schedule') as HTMLButtonElement
-    expect(schedule.disabled).toBe(true)
+    expect(radio(host, 'Schedule the email').disabled).toBe(true)
   })
 
   it.each([
@@ -136,11 +139,14 @@ describe('ScheduleControl', () => {
     const host = renderClient(error)
     await flush()
     await flush()
-    act(() => { (Array.from(host.querySelectorAll('button')).find((b) => b.textContent === 'Schedule') as HTMLButtonElement).click() })
+    act(() => { radio(host, 'Schedule the email').click() })
 
     const alert = host.querySelector('#schedule-at-error')
     expect(alert?.textContent).toBe(copy)
     expect(alert?.getAttribute('role')).toBe('alert')
-    expect(host.querySelector('#schedule-at')?.getAttribute('aria-describedby')).toBe('schedule-at-error')
+    const describedBy = host.querySelector('#schedule-at')?.getAttribute('aria-describedby') ?? ''
+    expect(describedBy).toContain('schedule-at-error')
+    expect(describedBy).toContain('schedule-at-helper')
+    expect(host.querySelector('#schedule-at')?.getAttribute('aria-invalid')).toBe('true')
   })
 })

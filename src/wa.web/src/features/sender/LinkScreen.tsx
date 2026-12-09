@@ -3,7 +3,9 @@ import { useEffect, useRef, useState } from 'react'
 import { API_BASE } from '../../core/config/apiBase'
 import { useUploadEngine } from '../../core/upload/UploadEngine'
 import { getTraceParent } from '../../core/traceparent'
-import { MAX_EMAILS, parseRecipients, validateAddress } from './recipients'
+import { getMaxEmails } from '../../core/upload/planLimits'
+import { parseRecipients, validateAddress } from './recipients'
+import { NOTE_MAX_LENGTH, NOTE_WARN_AT, SENDER_NAME_MAX_LENGTH } from './detailLimits'
 import i18n from '../../core/i18n/init'
 import { ACTIVE_TRANSFERS_EXCEEDED, SCHEDULE_OUT_OF_WINDOW, parseProblem } from '../../core/api/errorMap'
 import ActiveTransfersLimit from './ActiveTransfersLimit'
@@ -128,7 +130,7 @@ export function LinkScreen({ linkId, senderName, transferId, onSendAgain, initia
     const parsed = parseRecipients(raw)
     const invalid = parsed.filter((addr) => !validateAddress(addr))
     setInvalidAddresses(invalid)
-    setCapExceeded(parsed.length > MAX_EMAILS)
+    setCapExceeded(parsed.length > getMaxEmails())
   }
 
   const handleRecipientsChange = (event: React.ChangeEvent<HTMLTextAreaElement>): void => {
@@ -175,11 +177,33 @@ export function LinkScreen({ linkId, senderName, transferId, onSendAgain, initia
     }
   }, [])
 
-  const noteTooLong = note.length > 500
+  const noteTooLong = note.length > NOTE_MAX_LENGTH
 
-  // T-002-08: shared blocking reason — invalid address or cap exceeded; wrapper spans' title explains why (§4.2).
-  const blockReason: string | null =
-    capExceeded ? i18n.t('link.ready.maxRecipients', { max: MAX_EMAILS }) : invalidAddresses.length > 0 ? i18n.t('link.ready.fixInvalid') : null
+  // EC-064-2.2: focus request — a fresh object per request so the same field can be focused twice; applied after commit
+  // so the error text and aria-describedby are in the DOM before focus lands.
+  const [focusRequest, setFocusRequest] = useState<{ id: string } | null>(null)
+  useEffect(() => { if (focusRequest) document.getElementById(focusRequest.id)?.focus() }, [focusRequest])
+
+  // EC-064-2.2: first invalid field in DOM order, recomputed from the current values (not from what is shown).
+  const findFirstInvalid = (): string | null => {
+    const parsed = parseRecipients(recipientsRaw)
+    if (parsed.length > getMaxEmails() || parsed.some((addr) => !validateAddress(addr))) return 'recipients-textarea'
+    const email = senderEmail.trim()
+    if (email.length > 0 && !validateAddress(email)) return 'sender-email'
+    if (note.length > NOTE_MAX_LENGTH) return 'note-textarea'
+    return null
+  }
+
+  /** Shows the errors for the current values and moves focus to the first invalid field; false = nothing invalid. */
+  const rejectInvalid = (): boolean => {
+    const first = findFirstInvalid()
+    if (first === null) return false
+    validateRecipients(recipientsRaw)
+    const email = senderEmail.trim()
+    setEmailError(email.length > 0 && !validateAddress(email))
+    setFocusRequest({ id: first })
+    return true
+  }
 
   const blankOr = (value: string): string | undefined => (value.trim() === '' ? undefined : value) // blank sender fields are omitted.
 
@@ -239,19 +263,19 @@ export function LinkScreen({ linkId, senderName, transferId, onSendAgain, initia
 
   // T-002-08 (FR-002-6): "Copy link only" — activate, then copy; nothing is copied when the send failed.
   const handleCopyLinkOnly = async (): Promise<void> => {
-    if (sending || blockReason !== null) return
+    if (sending || rejectInvalid()) return
     // Whitespace-only recipients ⇒ [] — the same link-only path.
     if (await sendTransfer(parseRecipients(recipientsRaw))) await handleCopy()
   }
 
   // T-002-08: "Send transfer" — non-empty parsed emails from the field.
   const handleSendTransfer = async (): Promise<void> => {
-    if (sending || blockReason !== null) return
+    if (sending || rejectInvalid()) return
     if (sendMode === 'schedule') {
       // US-022-03 (FR-022-2): window check on submit; a missing window fails closed as 'required'. Non-null = inline error, nothing sent.
       const err = scheduleWindow ? checkSchedule(scheduleLocal, Date.now(), scheduleWindow) : 'required'
       const iso = toUtcIso(scheduleLocal)
-      if (err !== null || iso === null) { setScheduleError(err ?? 'required'); return }
+      if (err !== null || iso === null) { setScheduleError(err ?? 'required'); setFocusRequest({ id: 'schedule-at' }); return }
       setScheduleError(null)
       await sendTransfer(parseRecipients(recipientsRaw), iso)
       return
@@ -301,119 +325,126 @@ export function LinkScreen({ linkId, senderName, transferId, onSendAgain, initia
                   : i18n.t('link.ready.resendMany', { file: bannerFiles.firstFile, more: bannerFiles.count - 1 })}
               </p>
             )}
-            {/* T-002-05: recipients field — parse + validate on blur; per-address inline errors, no blocking modal */}
-            <div className="ls-recipients">
-              {invalidAddresses.length > 0 && (   // T-016-03 (EC-016-4): summary line for the bad addresses below.
-                <p id="recipients-error-summary" role="alert" className="ls-recipients-summary">{i18n.t('link.ready.recipientErrorsSummary', { count: invalidAddresses.length })}</p>
-              )}
-              <label className="ls-recipients-label" htmlFor="recipients-textarea">{i18n.t('link.ready.recipientsLabel')}</label>
-              <textarea
-                id="recipients-textarea"
-                className="ls-recipients-textarea"
-                value={recipientsRaw}
-                onChange={handleRecipientsChange}
-                onBlur={handleRecipientsBlur}
-                placeholder={i18n.t('link.ready.recipientsPlaceholder')}
-                aria-describedby={[invalidAddresses.length > 0 ? 'recipients-error-summary' : null, capExceeded ? 'recipients-cap-error' : null].filter(Boolean).join(' ') || undefined}   // T-016-03 (EC-016-4), T-061-03-01 (AC-061-3.2).
-              />
-              <p className="ls-recipients-helper">{i18n.t('link.ready.helperText')}</p>
-              {invalidAddresses.map((addr) => (
-                <p key={addr} className="ls-recipients-error">{addr}</p>
-              ))}
-              {capExceeded && (
-                <p id="recipients-cap-error" className="ls-recipients-error">{i18n.t('link.ready.maxRecipients', { max: MAX_EMAILS })}</p>
-              )}
-            </div>
-            {/* T-002-07: sender name, email, and note fields */}
-            <div className="ls-sender">
-              <label className="ls-sender-label" htmlFor="from-name">{i18n.t('link.ready.fromLabel')}</label>
-              <input
-                id="from-name"
-                type="text"
-                className="ls-sender-input"
-                value={fromName}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setFromName(e.target.value)}
-                maxLength={100}
-                placeholder={i18n.t('link.ready.yourNamePlaceholder')}
-              />
-            </div>
-            <div className="ls-sender">
-              <label className="ls-sender-label" htmlFor="sender-email">{i18n.t('link.ready.emailLabel')}</label>
-              <input
-                id="sender-email"
-                type="email"
-                className="ls-sender-input"
-                value={senderEmail}
-                onChange={handleEmailChange}
-                onBlur={handleEmailBlur}
-                placeholder={i18n.t('link.ready.emailPlaceholder')}
-                aria-describedby={emailError ? 'sender-email-error' : undefined}   // T-016-03 (EC-016-4).
-              />
-              {emailError && (
-                <p className="ls-sender-error" id="sender-email-error">{i18n.t('link.ready.emailError')}</p>
-              )}
-            </div>
-            <div className="ls-sender">
-              <label className="ls-sender-label" htmlFor="note-textarea">{i18n.t('link.ready.noteLabel')}</label>
-              <textarea
-                id="note-textarea"
-                className="ls-note-textarea"
-                value={note}
-                onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setNote(e.target.value)}
-                maxLength={500}
-                placeholder={i18n.t('link.ready.addNotePlaceholder')}
-                aria-describedby={noteTooLong ? 'note-error' : undefined}
-              />
-              <span className={`ls-char-counter${note.length >= 450 ? ' ls-char-counter--warning' : ''}`}>
-                {`${note.length}/500`}
-              </span>
-              {noteTooLong && (
-                <p id="note-error" className="ls-sender-error">{i18n.t('link.ready.noteTooLong')}</p>
-              )}
-            </div>
-            {/* T-010-03 (FR-010-2, UI-Reference §5.2): password field — starts empty; the label notes a password was set on the original. */}
-            <div className="ls-password-field">
-              <label className="ls-sender-label" htmlFor="link-password">
-                {i18n.t('link.ready.passwordLabel')}{passwordRequired === true ? i18n.t('link.ready.passwordSuffix') : ''}
-              </label>
-              <div className="ls-password-row">
-                <input
-                  id="link-password"
-                  type={showPassword ? 'text' : 'password'}
-                  className="ls-password-input"
-                  value={passwordValue}
-                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPasswordValue(e.target.value)}
-                  placeholder={i18n.t('link.ready.optionalPlaceholder')}
-                  autoComplete="new-password"
+            <div className="ls-form" role="group" aria-labelledby="ls-details-heading">
+              <h2 id="ls-details-heading" className="ls-form-heading">{i18n.t('link.ready.detailsHeading')}</h2>
+              {/* T-002-05: recipients field — parse + validate on blur; per-address inline errors, no blocking modal */}
+              <div className="ls-recipients">
+                {invalidAddresses.length > 0 && (   // T-016-03 (EC-016-4): summary line for the bad addresses below.
+                  <p id="recipients-error-summary" role="alert" className="ls-recipients-summary">{i18n.t('link.ready.recipientErrorsSummary', { count: invalidAddresses.length })}</p>
+                )}
+                <label className="ls-recipients-label" htmlFor="recipients-textarea">{i18n.t('link.ready.recipientsLabel')}</label>
+                <textarea
+                  id="recipients-textarea"
+                  className="ls-recipients-textarea"
+                  value={recipientsRaw}
+                  onChange={handleRecipientsChange}
+                  onBlur={handleRecipientsBlur}
+                  placeholder={i18n.t('link.ready.recipientsPlaceholder')}
+                  aria-describedby={['recipients-helper', invalidAddresses.length > 0 ? 'recipients-error-summary' : null, capExceeded ? 'recipients-cap-error' : null].filter(Boolean).join(' ')}   // AC-064-2.1, T-016-03 (EC-016-4), T-061-03-01 (AC-061-3.2).
+                  aria-invalid={invalidAddresses.length > 0 || capExceeded ? true : undefined}
                 />
-                <button
-                  type="button"
-                  className="ls-password-toggle"
-                  aria-label={showPassword ? i18n.t('link.ready.hidePasswordAria') : i18n.t('link.ready.showPasswordAria')}
-                  aria-pressed={showPassword}
-                  onClick={() => setShowPassword((s) => !s)}
-                >
-                  {showPassword ? i18n.t('link.ready.hideButton') : i18n.t('link.ready.showButton')}
-                </button>
+                <p id="recipients-helper" className="ls-recipients-helper">{i18n.t('link.ready.helperText', { max: getMaxEmails() })}</p>
+                {invalidAddresses.map((addr) => (
+                  <p key={addr} className="ls-recipients-error">{addr}</p>
+                ))}
+                {capExceeded && (
+                  <p id="recipients-cap-error" className="ls-recipients-error">{i18n.t('link.ready.maxRecipients', { max: getMaxEmails() })}</p>
+                )}
               </div>
+              {/* T-002-07: sender name, email, and note fields */}
+              <div className="ls-sender">
+                <label className="ls-sender-label" htmlFor="from-name">{i18n.t('link.ready.fromLabel')}</label>
+                <input
+                  id="from-name"
+                  type="text"
+                  className="ls-sender-input"
+                  value={fromName}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => setFromName(e.target.value)}
+                  maxLength={SENDER_NAME_MAX_LENGTH}
+                  placeholder={i18n.t('link.ready.yourNamePlaceholder')}
+                  aria-describedby="from-name-helper"
+                />
+                <p id="from-name-helper" className="field-help">{i18n.t('link.ready.fromHelper')}</p>
+              </div>
+              <div className="ls-sender">
+                <label className="ls-sender-label" htmlFor="sender-email">{i18n.t('link.ready.emailLabel')}</label>
+                <input
+                  id="sender-email"
+                  type="email"
+                  className="ls-sender-input"
+                  value={senderEmail}
+                  onChange={handleEmailChange}
+                  onBlur={handleEmailBlur}
+                  placeholder={i18n.t('link.ready.emailPlaceholder')}
+                  aria-describedby={emailError ? 'sender-email-helper sender-email-error' : 'sender-email-helper'}   // T-016-03 (EC-016-4).
+                  aria-invalid={emailError ? true : undefined}
+                />
+                <p id="sender-email-helper" className="field-help">{i18n.t('link.ready.emailHelper')}</p>
+                {emailError && (
+                  <p className="ls-sender-error" id="sender-email-error">{i18n.t('link.ready.emailError')}</p>
+                )}
+              </div>
+              <div className="ls-sender">
+                <label className="ls-sender-label" htmlFor="note-textarea">{i18n.t('link.ready.noteLabel')}</label>
+                <textarea
+                  id="note-textarea"
+                  className="ls-note-textarea"
+                  value={note}
+                  onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setNote(e.target.value)}
+                  maxLength={NOTE_MAX_LENGTH}
+                  placeholder={i18n.t('link.ready.addNotePlaceholder')}
+                  aria-describedby={noteTooLong ? 'note-counter note-error' : 'note-counter'}
+                  aria-invalid={noteTooLong ? true : undefined}
+                />
+                <p id="note-counter" className={`ls-char-counter${note.length >= NOTE_WARN_AT ? ' ls-char-counter--warning' : ''}`}>
+                  {i18n.t('link.ready.noteCounter', { used: note.length, max: NOTE_MAX_LENGTH })}
+                </p>
+                {noteTooLong && (
+                  <p id="note-error" className="ls-sender-error">{i18n.t('link.ready.noteTooLong')}</p>
+                )}
+              </div>
+              {/* T-010-03 (FR-010-2, UI-Reference §5.2): password field — starts empty; the label notes a password was set on the original. */}
+              <div className="ls-password-field">
+                <label className="ls-sender-label" htmlFor="link-password">
+                  {passwordRequired === true ? i18n.t('link.ready.passwordWasSet') : i18n.t('link.ready.passwordLabel')}
+                </label>
+                <div className="ls-password-row">
+                  <input
+                    id="link-password"
+                    type={showPassword ? 'text' : 'password'}
+                    className="ls-password-input"
+                    value={passwordValue}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPasswordValue(e.target.value)}
+                    placeholder={i18n.t('link.ready.optionalPlaceholder')}
+                    autoComplete="new-password"
+                    aria-describedby="link-password-helper"
+                  />
+                  <button
+                    type="button"
+                    className="ls-password-toggle btn-secondary"
+                    aria-label={showPassword ? i18n.t('link.ready.hidePasswordAria') : i18n.t('link.ready.showPasswordAria')}
+                    aria-pressed={showPassword}
+                    onClick={() => setShowPassword((s) => !s)}
+                  >
+                    {showPassword ? i18n.t('link.ready.hideButton') : i18n.t('link.ready.showButton')}
+                  </button>
+                </div>
+                <p id="link-password-helper" className="field-help">{i18n.t('link.ready.passwordHelper')}</p>
+              </div>
+              {/* US-022-01 (FR-022-1): "When" radios — renders nothing while feature.scheduling is off. */}
+              <ScheduleControl
+                mode={sendMode}
+                onModeChange={setSendMode}
+                value={scheduleLocal}
+                onValueChange={(v) => { setScheduleLocal(v); setScheduleError(null) }}
+                error={scheduleError}
+                onWindowChange={setScheduleWindow}
+              />
             </div>
-            {/* US-022-01 (FR-022-1): Send now / Schedule — renders nothing while feature.scheduling is off. */}
-            <ScheduleControl
-              mode={sendMode}
-              onModeChange={setSendMode}
-              value={scheduleLocal}
-              onValueChange={(v) => { setScheduleLocal(v); setScheduleError(null) }}
-              error={scheduleError}
-              onWindowChange={setScheduleWindow}
-            />
-            {/* T-002-08: Send transfer + Copy link only — disabled while blocked or in flight; wrapper spans carry the title (§4.2). */}
+            {/* T-002-08 / EC-064-2.2: Send transfer + link-only — disabled only while in flight; an invalid form moves focus to the first invalid field. */}
             <div className="ls-actions">
-              <span className="ls-actions-wrap" title={blockReason ?? undefined}>
-                <button type="button" className="ls-send-btn" onClick={() => void handleSendTransfer()} disabled={sending || blockReason !== null}>{i18n.t('link.ready.sendTransferButton')}</button>
-              </span>
-              <span className="ls-actions-wrap" title={blockReason ?? undefined}>
-                <button type="button" className="ls-copyonly-btn" onClick={() => void handleCopyLinkOnly()} disabled={sending || blockReason !== null}>{i18n.t('link.ready.copyLinkOnlyButton')}</button>
-              </span>
+              <button type="button" className="ls-send-btn" onClick={() => void handleSendTransfer()} disabled={sending}>{i18n.t('link.ready.sendTransferButton')}</button>
+              <button type="button" className="ls-copyonly-btn" onClick={() => void handleCopyLinkOnly()} disabled={sending}>{i18n.t('link.ready.copyLinkOnlyButton')}</button>
             </div>
             {sendError && (
               <p className="ls-send-error" role="alert">{sendError}</p>

@@ -106,8 +106,9 @@ Shared classes live at the end of `src/wa.web/src/index.css`; existing component
 
 ### 5.2 Link screen (`/t/{linkId}/sent` flow, pre-send)
 - Card (max-width 560 px): "Your link is ready", copy field (4.4).
-- Form: recipients (textarea, one per line, `--fs-small` helper), password (optional, show/hide), note (optional, 500 max, counter), "From" display name (pre-filled if signed in).
-- **Send transfer** primary; "Copy link only" ghost (link-only transfer, F-TRF-002-6).
+- Form (T-064-02-01): group "Who is it for?"; every field has label + helper (`--fs-small`), validated fields add a linked error (aria-describedby, aria-invalid): recipients (textarea; comma/space/newline paste; helper states the plan cap from `getMaxEmails()`), "From" name (pre-filled if signed in), sender email, note (optional, counter "N of 500 characters"), password (optional, show/hide).
+- "When" fieldset: Send now / Schedule the email radios (44 px custom radios, ring `--fg-muted`); on Free the Schedule radio is visible but disabled with an "Included with Pro" link to `/account/plan`; hidden when `feature.scheduling` is off.
+- **Send transfer** primary and "Get a link without emailing" secondary, full width; both stay enabled, submit focuses the first invalid field (recipients → email → note → schedule).
 
 ### 5.3 Recipient (`/t/{linkId}`)
 - Header: "From: {senderName}" (+ org logo slot P1), note blockquote if present.
