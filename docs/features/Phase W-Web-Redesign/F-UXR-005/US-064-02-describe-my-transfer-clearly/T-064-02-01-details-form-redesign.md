@@ -1,6 +1,6 @@
 # T-064-02-01 — Details form redesign
 
-**Feature:** F-UXR-005 — Send Flow | **Story:** US-064-02 — Describe my transfer clearly | **Status:** pending | **Estimate:** 5
+**Feature:** F-UXR-005 — Send Flow | **Story:** US-064-02 — Describe my transfer clearly | **Status:** done (2026-12-09) | **Estimate:** 5
 
 ---
 
