@@ -227,6 +227,59 @@ test.describe('password flow (device viewport)', () => {
   })
 })
 
+// ---- US-063-03 at 390 px (T-063-03-01): fixed download bar, 44 px named file buttons ----
+
+test.describe('US-063-03 phone layout at 390 px', () => {
+  test.use({ viewport: { width: 390, height: 844 } })
+
+  test('AC-063-3.1 + AC-063-3.2 — fixed bar clears the last row, 44 px named file buttons (light + dark)', async ({ page, request }) => {
+    const seeded = await seedTransfer(request, {
+      files: [
+        { name: 'alpha.txt', sizeBytes: 1024, contentType: 'text/plain' },
+        { name: 'beta.bin', sizeBytes: 512, contentType: 'application/octet-stream' },
+        { name: `${'c'.repeat(120)}.pdf`, sizeBytes: 2048, contentType: 'application/pdf' },
+      ],
+    })
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme })
+      await page.goto(`/t/${seeded.linkId}`)
+      await expect(page.locator('.rp-row')).toHaveCount(3)
+
+      const bar = page.locator('.rp-download-bar')
+      await expect(bar.locator('.rp-download-all')).toBeVisible()
+      const box = (await bar.boundingBox()) as { y: number; height: number }
+      expect(Math.abs(box.y + box.height - page.viewportSize()!.height), `${colorScheme}: bar bottom at viewport bottom`).toBeLessThanOrEqual(1)
+      const bg = await bar.evaluate((el) => getComputedStyle(el).backgroundColor)
+      expect(bg, `${colorScheme}: bar is opaque`).not.toBe('rgba(0, 0, 0, 0)')
+
+      await expectStickyClear(page, '.rp-row:last-child', '.rp-download-bar')
+
+      const buttons = page.locator('.rp-row .rp-download')
+      await expect(buttons).toHaveCount(3)
+      for (let i = 0; i < 3; i++) {
+        const btn = buttons.nth(i)
+        const b = (await btn.boundingBox()) as { width: number; height: number }
+        expect(b.width, `${colorScheme}: file button ${i} width`).toBeGreaterThanOrEqual(44)
+        expect(b.height, `${colorScheme}: file button ${i} height`).toBeGreaterThanOrEqual(44)
+        expect(await btn.getAttribute('aria-label'), `${colorScheme}: file button ${i} name`).toContain(seeded.files[i].name)
+      }
+      await expectPhoneLayout(page, `recipient active 390 (${colorScheme})`)
+    }
+  })
+
+  test('EC-063-3.2 — single file: the fixed button downloads that file', async ({ page, request, browserName }) => {
+    const seeded = await seedTransfer(request, {
+      files: [{ name: 'only-one.txt', sizeBytes: 512, contentType: 'text/plain' }],
+    })
+    await page.goto(`/t/${seeded.linkId}`)
+    const single = page.locator('.rp-download-bar .rp-download-single')
+    await expect(single).toBeVisible()
+    await expect(page.locator('.rp-download-all')).toHaveCount(0)
+    const [download] = await Promise.all([page.waitForEvent('download'), single.tap()])
+    expectOriginalName(download, seeded.files[0].name, browserName)
+  })
+})
+
 // ---- AC-017-3 + EC-017-3 at 360 px (the FR-003-10 / FR-017 phone width) ----
 
 test.describe('AC-017-3 + EC-017-3 at 360 px', () => {
@@ -247,11 +300,12 @@ test.describe('AC-017-3 + EC-017-3 at 360 px', () => {
     const stickyBar = page.locator('.rp-download-all')
     await expect(stickyBar).toBeVisible()
     await expect(stickyBar).toHaveText(/Download all/)
-    const rect = (await stickyBar.boundingBox()) as { y: number; height: number }
+    // T-063-03-01: the fixed element is the .rp-download-bar wrapper (the button sits 12 px above its bottom edge).
+    const rect = (await page.locator('.rp-download-bar').boundingBox()) as { y: number; height: number }
     expect(rect.y + rect.height, 'sticky bar bottom sits at the viewport bottom').toBeCloseTo(page.viewportSize()!.height, -1)
 
     await expectPhoneLayout(page, 'recipient active (2 files)')
-    await expectStickyClear(page, '.rp-row:last-child', '.rp-download-all')
+    await expectStickyClear(page, '.rp-row:last-child', '.rp-download-bar')
     await expectZoomSafe(page, 'recipient active (2 files)')
 
     // Preparing state (no zip seeded → 202) keeps the layout contract.

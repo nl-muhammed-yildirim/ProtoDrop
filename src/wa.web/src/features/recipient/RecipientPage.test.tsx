@@ -1716,3 +1716,115 @@ describe('RecipientPage (T-063-02-01 — desktop redesign, US-063-02)', () => {
     host.remove()
   })
 })
+
+describe('RecipientPage (T-063-03-01 — phone layout, US-063-03)', () => {
+  const SAS_URL = 'http://127.0.0.1:10000/transfers/fake-sas?sig=abc'
+  const singleBody = (): PublicTransferBody =>
+    activeBody({ files: [{ fileId: 'f1', name: 'render.mp4', sizeBytes: 2_147_483_648 }], hasDownloadAll: false })
+
+  beforeEach(() => {
+    window.history.pushState('', '', `/t/${LINK_ID}`)
+  })
+
+  afterEach(() => {
+    for (const root of roots.splice(0)) act(() => { root.unmount() })
+    useRecipientStore.getState().reset()
+    window.history.replaceState(null, '', '/')
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('AC-063-3.1 (DOM half): the bar wraps only the Download all button; the hint stays outside it', async () => {
+    stubFetch(200, activeBody())
+    const host = await renderApp(isActive)
+
+    const bar = host.querySelector('.rp-files .rp-download-bar') as HTMLElement
+    expect(bar).not.toBeNull()
+    expect(bar.querySelectorAll('button')).toHaveLength(1)
+    expect(bar.querySelector('button')?.classList.contains('rp-download-all')).toBe(true)
+    expect(host.querySelectorAll('.btn-primary')).toHaveLength(1)
+
+    await act(async () => { useRecipientStore.setState({ downloadAllPhase: 'preparing' }) })
+    const hint = host.querySelector('.rp-download-all-hint') as HTMLElement
+    expect(hint).not.toBeNull()
+    expect(bar.contains(hint)).toBe(false)
+    host.remove()
+  })
+
+  it('AC-063-3.2: every file button is a button whose accessible name contains its file name', async () => {
+    const long = 'c'.repeat(120) + '.pdf'
+    stubFetch(200, activeBody({
+      files: [
+        { fileId: 'f1', name: 'a.zip', sizeBytes: 1024 },
+        { fileId: 'f2', name: 'b.mp4', sizeBytes: 2048 },
+        { fileId: 'f3', name: long, sizeBytes: 4096 },
+      ],
+    }))
+    const host = await renderApp(isActive)
+
+    const rows = host.querySelectorAll('.rp-row')
+    expect(rows).toHaveLength(3)
+    for (const row of rows) {
+      const btn = row.querySelector('.rp-download') as HTMLElement
+      expect(btn.tagName).toBe('BUTTON')
+      expect(btn.getAttribute('aria-label')).toContain(row.querySelector('.rp-name')?.textContent ?? '\u0000')
+    }
+    host.remove()
+  })
+
+  it('EC-063-3.2: one file → the fixed bar button downloads that file, label carries the size', async () => {
+    const realLocation = window.location as unknown
+    const currentPathname: string | undefined = (realLocation as Location).pathname
+    const fakeLocation: Record<string, unknown> = {}
+    let assignedHref: string | null = null
+    Object.defineProperty(fakeLocation, 'href', { configurable: true, get: () => '', set: (v: string) => { assignedHref = v } })
+    Object.defineProperty(fakeLocation, 'pathname', { configurable: true, get: () => currentPathname })
+    Object.defineProperty(window, 'location', { configurable: true, get: () => fakeLocation })
+    try {
+      const urls: string[] = []
+      vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
+        const url = String(input)
+        urls.push(url)
+        if (url.includes('/download-url')) {
+          return new Response(JSON.stringify({ url: SAS_URL, expiresAt: '2030-01-01T00:30:00Z' }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+        }
+        return new Response(JSON.stringify(singleBody()), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      })
+      const host = await renderApp(isActive)
+
+      const btn = host.querySelector('.rp-download-bar.rp-download-bar-single .rp-download-single') as HTMLButtonElement
+      expect(btn).not.toBeNull()
+      expect(btn.textContent).toBe('Download file, 2.00 GB')
+      expect(host.querySelector('.rp-download-all')).toBeNull()
+      expect(host.querySelectorAll('.btn-primary')).toHaveLength(1)
+
+      await act(async () => {
+        btn.click()
+        for (let i = 0; i < 400 && assignedHref === null; i++) { await tick() }
+      })
+      expect(urls.some((u) => u.includes('/files/f1/download-url'))).toBe(true)
+      expect(assignedHref).not.toBeNull()
+
+      await act(async () => { useRecipientStore.setState({ downloadingFileId: 'f1' }) })
+      expect(btn.disabled).toBe(true)
+      expect(btn.textContent).toBe('Downloading…')
+      host.remove()
+    } finally {
+      Object.defineProperty(window, 'location', { configurable: true, value: realLocation })
+    }
+  })
+
+  it('no bar for the over-cap case (2 files, no Download all) or the password gate', async () => {
+    stubFetch(200, activeBody({ hasDownloadAll: false }))
+    const over = await renderApp(isActive)
+    expect(over.querySelector('.rp-download-bar')).toBeNull()
+    over.remove()
+    for (const root of roots.splice(0)) act(() => { root.unmount() })
+    useRecipientStore.getState().reset()
+
+    stubFetch(200, activeBody({ passwordRequired: true }))
+    const gate = await renderApp(isActive)
+    expect(gate.querySelector('.rp-download-bar')).toBeNull()
+    gate.remove()
+  })
+})

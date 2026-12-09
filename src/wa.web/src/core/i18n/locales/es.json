@@ -141,6 +141,7 @@
   "recipient.active.receivedHeadline_one": "Recibiste {{count}} archivo",
   "recipient.active.receivedHeadline_other": "Recibiste {{count}} archivos",
   "recipient.active.downloadAllSize": "Descargar todo, {{size}}",
+  "recipient.active.downloadFileSize": "Descargar archivo, {{size}}",
   "auth.signIn.tab": "Iniciar sesión",
   "auth.signUp.tab": "Crear cuenta",
   "auth.heading.signIn": "Iniciar sesión",

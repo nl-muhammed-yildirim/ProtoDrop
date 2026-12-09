@@ -46,6 +46,8 @@ interface RecipientPageProps {
  * role=alert toast that auto-dismisses after 5 s. The same single button serves both positions (EC-016-3).
  * T-063-02-01 (US-063-02): the active screen is a two-column desktop layout - sender headline + day strip left, files sheet
  * (Download all with total size, then the rows) right; one primary button, per-file and growth buttons are secondary.
+ * T-063-03-01 (US-063-03): at ≤640 px the primary action sits in an opaque fixed bottom bar (.rp-download-bar; safe-area aware);
+ * a lone file without Download all gets that bar's button (EC-063-3.2), hidden on desktop.
  * The linkId arrives by prop from App (recipientRoute.ts matches the pathname — no window here).
  */
 export function RecipientPage({ linkId }: RecipientPageProps) {
@@ -149,7 +151,7 @@ export function RecipientPage({ linkId }: RecipientPageProps) {
   const handleDownloadAll = () => {
     void useRecipientStore.getState().downloadAll(linkId)
   }
-  // T-003-08 (FR-003-10) / EC-016-3 (T-016-03): one element, two positions — this in-flow button is the sole Download all; CSS pins it to the viewport bottom at ≤640 px.
+  // T-003-08 (FR-003-10) / EC-016-3 (T-016-03): one element, two positions — this in-flow button is the sole Download all; CSS pins its .rp-download-bar wrapper to the viewport bottom at ≤640 px (T-063-03-01).
 
   // T-003-07 (FR-003-7): shared growth-CTA navigation — pushState('/') + a synthetic popstate swaps App to the upload
   // surface in-tree (its popstate listener reads the new pathname). No full reload → UploadEngine staging survives;
@@ -275,6 +277,8 @@ export function RecipientPage({ linkId }: RecipientPageProps) {
   const sender = senderHeadline(from, orgName)
   const end = expiresAt !== null ? new Date(expiresAt) : null
   const totalBytes = files.reduce((sum, f) => sum + f.sizeBytes, 0)
+  // EC-063-3.2: the lone file of a transfer without Download all.
+  const single = !hasDownloadAll && files.length === 1 ? files[0] : null
 
   return (
     <section className="rp rp-active" aria-label={i18n.t('recipient.active.sectionAria', { name: from })} ref={sectionRef} tabIndex={-1}>
@@ -317,18 +321,29 @@ export function RecipientPage({ linkId }: RecipientPageProps) {
           {/* FR-003-1: Download all when >1 file — hasDownloadAll comes from the server (TA-4.2#4), so the client never recomputes it. */}
           {hasDownloadAll && (
             <>
-              <button type="button" className="btn-primary rp-download-all" disabled={downloadAllPhase !== 'idle'} aria-busy={downloadAllPhase === 'preparing'} onClick={handleDownloadAll}>
-                {downloadAllPhase === 'preparing' ? (
-                  <>
-                    <span className="rp-spinner" aria-hidden="true" />
-                    {i18n.t('recipient.active.preparing')}
-                  </>
-                ) : i18n.t('recipient.active.downloadAllSize', { size: formatBytes(totalBytes) })}
-              </button>
+              {/* T-063-03-01 (AC-063-3.1): wrapper pins the primary action at ≤640 px; the hint stays outside it. */}
+              <div className="rp-download-bar">
+                <button type="button" className="btn-primary rp-download-all" disabled={downloadAllPhase !== 'idle'} aria-busy={downloadAllPhase === 'preparing'} onClick={handleDownloadAll}>
+                  {downloadAllPhase === 'preparing' ? (
+                    <>
+                      <span className="rp-spinner" aria-hidden="true" />
+                      {i18n.t('recipient.active.preparing')}
+                    </>
+                  ) : i18n.t('recipient.active.downloadAllSize', { size: formatBytes(totalBytes) })}
+                </button>
+              </div>
               {downloadAllPhase === 'preparing' && (
                 <p className="rp-download-all-hint">{i18n.t('recipient.active.preparingHint')}</p>
               )}
             </>
+          )}
+          {/* EC-063-3.2 (T-063-03-01): one file, no Download all ⇒ the fixed bar's button downloads that file; hidden ≥641 px (row button only). */}
+          {single !== null && (
+            <div className="rp-download-bar rp-download-bar-single">
+              <button type="button" className="btn-primary rp-download-single" disabled={downloadingFileId !== null} onClick={() => handleDownload(single.fileId)}>
+                {downloadingFileId === single.fileId ? i18n.t('recipient.active.downloading') : i18n.t('recipient.active.downloadFileSize', { size: formatBytes(single.sizeBytes) })}
+              </button>
+            </div>
           )}
           {/* T-003-03 (FR-003-5): "Downloads left: N" — null = unlimited (Business, hidden);
           * shown only for finite caps past the first download (a 0 remaining is already the terminal limit screen). */}
