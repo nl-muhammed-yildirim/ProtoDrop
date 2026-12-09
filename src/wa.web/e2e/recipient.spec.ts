@@ -53,6 +53,55 @@ test.describe('T-003-09 Recipient page E2E', () => {
     await expect(page.locator('.rp-download-all')).toBeVisible()
   })
 
+  // ---- T-063-02-01 (US-063-02): desktop two-column layout ----
+  test('AC-063-2.1/2.2 + EC-063-2.2 — desktop layout, total size, one primary, no overflow at 1280 and 390', async ({ page, request }) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    const longName = 'b'.repeat(251) + '.bin'
+    const seeded = await seedTransfer(request, {
+      files: [
+        { name: 'alpha.txt', sizeBytes: 1024, contentType: 'text/plain' },
+        { name: longName, sizeBytes: 512, contentType: 'application/octet-stream' },
+      ],
+    })
+
+    const noOverflow = () =>
+      page.evaluate(() => {
+        const root = document.documentElement
+        const main = document.querySelector('main')
+        return root.scrollWidth <= root.clientWidth && (main === null || main.scrollWidth <= main.clientWidth)
+      })
+
+    await page.goto(`/t/${seeded.linkId}`)
+
+    // Guest seed → sender "Anonymous" → no-sender headline.
+    await expect(page.locator('.rp-headline')).toHaveText('You received 2 files')
+    await expect(page.locator('.day-strip')).toBeVisible()
+    await expect(page.locator('.day-strip-text')).toHaveText(/days? left|Closes today/)
+    await expect(page.locator('.rp-download-all')).toHaveText('Download all, 1.50 KB')
+    await expect(page.locator('.rp-active .btn-primary')).toHaveCount(1)
+    await expect(page.locator('.rp-intro')).toBeVisible()
+    await expect(page.locator('.rp-files')).toBeVisible()
+    const introBox = await page.locator('.rp-intro').boundingBox()
+    const filesBox = await page.locator('.rp-files').boundingBox()
+    expect(filesBox!.x).toBeGreaterThan(introBox!.x)
+    expect(await noOverflow()).toBe(true)
+
+    // The full 255-char name stays on the page (wraps, no truncation).
+    await expect(page.locator('.rp-name', { hasText: longName })).toBeVisible()
+
+    // Keyboard: the first Tab stop is Download all with a visible focus ring.
+    await page.keyboard.press('Tab')
+    const outline = await page.locator('.rp-download-all').evaluate((el) => ({
+      focused: el === document.activeElement,
+      style: getComputedStyle(el).outlineStyle,
+    }))
+    expect(outline.focused).toBe(true)
+    expect(outline.style).not.toBe('none')
+
+    await page.setViewportSize({ width: 390, height: 844 })
+    expect(await noOverflow()).toBe(true)
+  })
+
   // ---- AC-003-2: Password gate → unlock → no re-prompt on refresh in same context ----
   test('AC-003-2 — password-protected link unlocks via correct password and survives refresh', async ({ page, request }) => {
     const PASSWORD = 'Passw0rd!42'

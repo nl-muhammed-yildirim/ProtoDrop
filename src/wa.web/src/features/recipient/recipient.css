@@ -23,12 +23,99 @@
 
 /* F-PRF-001: optional org logo beside the From heading (slot filled by US-021-04). */
 .rp-org-logo {
-  width: 40px;
-  height: 40px;
+  width: 56px;
+  height: 56px;
   object-fit: contain;
-  border-radius: var(--radius-sm);
-  vertical-align: middle;
-  margin-inline-end: 8px;
+  border-radius: var(--radius-md);
+}
+
+/* T-063-02-01 (US-063-02): active recipient screen - two-column grid, sender block + day strip left, files sheet right. */
+.rp.rp-active {
+  max-width: 1136px;
+}
+
+.rp-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr));
+  gap: 32px;
+}
+
+.rp-intro {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  min-width: 0;
+}
+
+.rp-sender {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.rp-org {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.rp-org-name {
+  color: var(--fg-muted);
+  font-size: var(--fs-body);
+  overflow-wrap: anywhere;
+}
+
+.rp-headline {
+  text-align: start;
+  font-size: clamp(var(--fs-h1), 5vw, 60px);
+  overflow-wrap: anywhere;
+}
+
+/* The files sheet: Download all + list. */
+.rp-files {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  padding: 32px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+/* File-type badge; the terminal screen keeps its own .rp-icon look. */
+.rp-row .rp-icon {
+  flex: none;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: var(--fs-tiny);
+  font-weight: 600;
+}
+
+/* EC-063-2.3: a collapsed ad slot must not keep a flex gap. */
+.rp-active > .rp-ad[data-state='collapsed'] {
+  display: none;
+}
+
+@media (min-width: 641px) {
+  .rp.rp-active {
+    padding: 56px 24px;
+  }
+
+  .rp-grid {
+    gap: 56px;
+  }
+
+  .rp-active .rp-download-all {
+    min-height: 64px;
+    font-size: 20px;
+  }
 }
 
 /* Error state — centered muted card; the dedicated terminal screens live in .rp-terminal below (T-003-03). */
@@ -43,15 +130,13 @@
   text-align: center;
 }
 
-/* Note — --bg-subtle blockquote (UI-Reference §5.3); overflow-wrap keeps long unbroken URLs from breaking layout. */
+/* Note — plain paragraph in a blockquote (T-063-02-01); overflow-wrap keeps long unbroken URLs from breaking layout. */
 .rp-note {
   margin: 0;
-  background: var(--bg-subtle);
-  border-left: 3px solid var(--accent-soft);
-  padding: 12px 16px;
-  border-radius: var(--radius-sm);
-  color: var(--fg-muted);
-  font-size: var(--fs-small);
+  max-width: 30em;
+  color: var(--fg);
+  font-size: 20px;
+  line-height: 1.4;
   overflow-wrap: anywhere;
 }
 
@@ -62,17 +147,17 @@
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  border-top: 1px solid var(--border);
 }
 
+/* No overflow:hidden here - it would clip the focus ring of the row button (EC-063-2.2). */
 .rp-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-  padding: 6px 12px;
-  background: var(--bg-subtle);
-  border-radius: var(--radius-sm);
-  overflow: hidden;
+  gap: 8px 16px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
 }
 
 .rp-icon {
@@ -81,12 +166,16 @@
   align-items: center;
 }
 
-/* Ellipsis + overflow-wrap so long names truncate instead of breaking the row. */
+/* EC-063-2.2: the full name stays visible - it wraps instead of truncating. */
+.rp-file {
+  flex: 1 1 220px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
 .rp-name {
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   overflow-wrap: anywhere;
 }
 
@@ -96,25 +185,15 @@
   white-space: nowrap;
 }
 
-/* Per-row Download — 44px min target like .sl-remove (existing pattern). */
+/* Per-row Download — .btn-secondary supplies colour/border (index.css); only compact sizing here; 44px min target. */
 .rp-download {
   min-height: 44px;
   min-width: 44px;
-  padding: 8px 12px;
+  padding: 8px 14px;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: none;
-  border: 1px solid var(--accent);
-  color: var(--accent);
   font-size: var(--fs-small);
-  cursor: pointer;
-  border-radius: var(--radius-sm);
-}
-
-.rp-download:hover {
-  background: var(--bg-elevated);
-  color: var(--fg);
 }
 
 /* Download all — primary button after the list (FR-003-1). */
@@ -127,7 +206,7 @@
   margin: 0;
   color: var(--fg-muted);
   font-size: var(--fs-small);
-  text-align: center;
+  text-align: start;
 }
 
 /* T-004-04 (FR-004-4): over-cap note under the file list - same muted small copy as the hint. */
@@ -135,7 +214,7 @@
   margin: 0;
   color: var(--fg-muted);
   font-size: var(--fs-small);
-  text-align: center;
+  text-align: start;
 }
 
 /* F-PRF-002 US-022-02 (FR-022-6): pre-due line above the file list - same muted small copy as .rp-cap-note. */
@@ -143,7 +222,7 @@
   margin: 0;
   color: var(--fg-muted);
   font-size: var(--fs-small);
-  text-align: center;
+  text-align: start;
 }
 
 /* T-004-03: inline spinner for the preparing label - currentColor only, rotation gated on reduced-motion (index.css .dz-toast precedent). */
@@ -173,7 +252,7 @@
   margin: 0;
   color: var(--fg-muted);
   font-size: var(--fs-small);
-  text-align: center;
+  text-align: start;
 }
 
 /* T-003-03 (FR-003-8/9, UI-Reference §4.6): shared terminal screen — icon, one line, one action.
@@ -192,15 +271,16 @@
   align-self: center;
 }
 
-/* T-003-07 (FR-003-7): growth panel — subtle card below the file list after a full download.
-   Mirrors .rp-note's --bg-subtle radius/padding conventions; one line + primary CTA. */
+/* T-003-07 (FR-003-7): growth panel below the file list after a full download; one line + secondary CTA. */
 .rp-growth {
-  background: var(--bg-subtle);
-  border-radius: var(--radius-sm);
-  padding: 12px 16px;
   display: flex;
-  flex-direction: column;
-  gap: 8px;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  border-top: 1px solid var(--border);
+  padding-top: 32px;
 }
 
 /* One line — calm question form (UI-Reference §7): no exclamation points. */
@@ -208,12 +288,11 @@
   margin: 0;
   color: var(--fg-muted);
   font-size: var(--fs-small);
-  text-align: center;
 }
 
-/* Primary CTA — same .btn-primary base as Download all / Unlock. */
+/* Secondary CTA (T-063-02-01: Download all is the only primary button on the screen). */
 .rp-growth-cta {
-  width: 100%;
+  white-space: normal;
 }
 
 /* T-003-05 (FR-003-6): password gate — the single centered card on a gated transfer. Only this section and its
@@ -329,5 +408,13 @@
   /* T-017-03 (AC-017-3): sender name/email in the heading wraps instead of forcing horizontal scroll at 360 px. */
   .rp-heading {
     overflow-wrap: anywhere;
+  }
+
+  .rp-files {
+    padding: 16px;
+  }
+
+  .rp-grid {
+    gap: 32px;
   }
 }

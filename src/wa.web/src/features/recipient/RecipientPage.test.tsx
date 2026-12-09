@@ -25,6 +25,7 @@ interface PublicTransferBody {
   orgName?: string | null
   orgLogoUrl?: string | null
   scheduledSendAt?: string | null
+  expiresAt?: string | null
 }
 
 // Live roots are tracked so afterEach can unmount them — React 18 warns on store updates hitting
@@ -106,7 +107,7 @@ describe('RecipientPage (App at /t/{linkId} — T-003-02)', () => {
     vi.restoreAllMocks()
   })
 
-  it(`renders "From: {senderName}" for an active transfer (AC-003-1)`, async () => {
+  it(`renders "{senderName} sent you N files" for an active transfer (AC-003-1, AC-063-2.1)`, async () => {
     const calls: string[] = []
     vi.stubGlobal(
       'fetch',
@@ -118,7 +119,7 @@ describe('RecipientPage (App at /t/{linkId} — T-003-02)', () => {
 
     const host = await renderApp(isActive)
 
-    expect(host.querySelector('.rp-heading')?.textContent).toBe('From: Studio Nova')
+    expect(host.querySelector('.rp-headline')?.textContent).toBe('Studio Nova sent you 2 files')
     // Endpoint 4 was hit with the linkId from the URL — no other URLs fetched.
     expect(calls).toEqual([`http://localhost:8080/api/v1/public/transfers/${LINK_ID}`])
     host.remove()
@@ -170,7 +171,7 @@ describe('RecipientPage (App at /t/{linkId} — T-003-02)', () => {
 
     const all = host.querySelector('.rp-download-all') as HTMLButtonElement
     expect(all).not.toBeNull()
-    expect(all.textContent).toBe('Download all')
+    expect(all.textContent).toBe('Download all, 2.00 GB')
     expect(calls.filter((u) => u.includes('/download-all-url'))).toHaveLength(0) // page view mints nothing (TA-4.2#4)
 
     await act(async () => {
@@ -214,7 +215,7 @@ describe('RecipientPage (App at /t/{linkId} — T-003-02)', () => {
 
     const all = host.querySelector('.rp-download-all') as HTMLButtonElement
     expect(all.disabled).toBe(true)
-    expect(all.textContent).toBe('Download all')
+    expect(all.textContent).toBe('Download all, 2.00 GB')
     expect(host.querySelector('.rp-download-all-hint')).toBeNull()
     expect(host.querySelector('.rp-spinner')).toBeNull()
     host.remove()
@@ -232,7 +233,7 @@ describe('RecipientPage (App at /t/{linkId} — T-003-02)', () => {
     expect(toast.textContent).toBe('Download preparation failed — try again')
     const all = host.querySelector('.rp-download-all') as HTMLButtonElement
     expect(all.disabled).toBe(false)
-    expect(all.textContent).toBe('Download all')
+    expect(all.textContent).toBe('Download all, 2.00 GB')
     host.remove()
   })
 
@@ -465,7 +466,7 @@ describe('RecipientPage (App at /t/{linkId} — T-003-02)', () => {
 
     window.history.replaceState(null, '', `/t/${LINK_ID}`)
     const recipient = await renderApp(isActive)
-    expect(recipient.querySelector('.rp-heading')?.textContent).toBe('From: Studio Nova')
+    expect(recipient.querySelector('.rp-headline')?.textContent).toBe('Studio Nova sent you 2 files')
     expect(recipient.querySelector('.dz-title')).toBeNull()
     recipient.remove()
   })
@@ -498,7 +499,7 @@ describe('RecipientPage (App at /t/{linkId} — T-003-02)', () => {
       // App reads window.location.pathname on mount — render a fresh tree per linkId (beforeEach's pushState is overwritten).
       window.history.pushState('', '', `/t/${linkId}`)
       const host = await renderApp(isActive)
-      expect(host.querySelector('.rp-heading')?.textContent).toBe('From: Studio Nova')
+      expect(host.querySelector('.rp-headline')?.textContent).toBe('Studio Nova sent you 2 files')
       expect(host.querySelector('.dz-title')).toBeNull() // not the landing page
       expect(calls.at(-1)).toBe(`http://localhost:8080/api/v1/public/transfers/${linkId}`) // endpoint 4 got the t/v linkId
       host.remove()
@@ -1437,27 +1438,28 @@ describe('RecipientPage (F-PRF-001 US-021-01 — org branding in the From headin
 
     const host = await renderApp(isActive)
 
-    expect(host.querySelector('.rp-heading')?.textContent).toBe('From: Anna K. · Studio Nova')
+    expect(host.querySelector('.rp-headline')?.textContent).toBe('Anna K. sent you 2 files')
+    expect(host.querySelector('.rp-org-name')?.textContent).toBe('Studio Nova')
     expect(host.querySelector('.rp-org-logo')).toBeNull()
     host.remove()
   })
 
-  it('shows plain "From: {name}" with no separator when orgName is null (AC-021-3)', async () => {
+  it('shows the plain name and no org row when orgName is null (AC-021-3)', async () => {
     stubFetch(200, activeBody({ from: 'Anna K.', orgName: null, orgLogoUrl: null }))
 
     const host = await renderApp(isActive)
 
-    expect(host.querySelector('.rp-heading')?.textContent).toBe('From: Anna K.')
-    expect(host.querySelector('.rp-heading')?.textContent).not.toContain('·')
+    expect(host.querySelector('.rp-headline')?.textContent).toBe('Anna K. sent you 2 files')
+    expect(host.querySelector('.rp-org')).toBeNull()
     host.remove()
   })
 
-  it('renders the logo img inside the heading when orgLogoUrl is set (D-5 slot)', async () => {
+  it('renders the logo img in the org row when orgLogoUrl is set (D-5 slot)', async () => {
     stubFetch(200, activeBody({ from: 'Anna K.', orgName: 'Studio Nova', orgLogoUrl: 'https://logo.example/l.png' }))
 
     const host = await renderApp(isActive)
 
-    const imgs = host.querySelectorAll('.rp-heading .rp-org-logo')
+    const imgs = host.querySelectorAll('.rp-org .rp-org-logo')
     expect(imgs).toHaveLength(1)
     expect(imgs[0].getAttribute('src')).toBe('https://logo.example/l.png')
     host.remove()
@@ -1477,26 +1479,27 @@ describe('RecipientPage (F-PRF-001 US-021-01 — org branding in the From headin
 
     const host = await renderApp(isActive)
 
-    expect(host.querySelector('.rp-heading')?.textContent).toBe('From: Anna · Studio Nova')
+    expect(host.querySelector('.rp-headline')?.textContent).toBe('Anna sent you 2 files')
+    expect(host.querySelector('.rp-org-name')?.textContent).toBe('Studio Nova')
     host.remove()
   })
 
-  it('drops the separator when the person name is blank', async () => {
+  it('moves the org into the headline when the person name is blank', async () => {
     stubFetch(200, activeBody({ from: '', orgName: 'Studio Nova' }))
 
     const host = await renderApp(isActive)
 
-    expect(host.querySelector('.rp-heading')?.textContent).toBe('From: Studio Nova')
-    expect(host.querySelector('.rp-heading')?.textContent).not.toContain('·')
+    expect(host.querySelector('.rp-headline')?.textContent).toBe('Studio Nova sent you 2 files')
+    expect(host.querySelector('.rp-org-name')).toBeNull()
     host.remove()
   })
 
-  it('falls back to Anonymous when both parts are blank', async () => {
+  it('falls back to the no-sender headline when both parts are blank', async () => {
     stubFetch(200, activeBody({ from: '', orgName: null }))
 
     const host = await renderApp(isActive)
 
-    expect(host.querySelector('.rp-heading')?.textContent).toBe('From: Anonymous')
+    expect(host.querySelector('.rp-headline')?.textContent).toBe('You received 2 files')
     host.remove()
   })
 
@@ -1572,6 +1575,144 @@ describe('RecipientPage (F-PRF-002 US-022-02 — pre-due line)', () => {
     const host = await renderApp(isGatedActive)
 
     expect(host.querySelector('.rp-scheduled-note')).toBeNull()
+    host.remove()
+  })
+})
+
+describe('RecipientPage (T-063-02-01 — desktop redesign, US-063-02)', () => {
+  const daysFromNow = (d: number): string => new Date(Date.now() + d * 86_400_000).toISOString()
+  const strictBody = (overrides?: Partial<PublicTransferBody>): PublicTransferBody =>
+    activeBody({ from: 'Elif Demir', orgName: 'Demir Photography', orgLogoUrl: 'https://logo.example/l.png', expiresAt: daysFromNow(5), ...overrides })
+
+  beforeEach(() => {
+    window.history.pushState('', '', `/t/${LINK_ID}`)
+  })
+
+  afterEach(() => {
+    for (const root of roots.splice(0)) act(() => { root.unmount() })
+    useRecipientStore.getState().reset()
+    window.history.replaceState(null, '', '/')
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('AC-063-2.1: headline, org row, note, day strip and one row per file', async () => {
+    stubFetch(200, strictBody({
+      files: [
+        { fileId: 'f1', name: 'a.zip', sizeBytes: 1024 },
+        { fileId: 'f2', name: 'b.mp4', sizeBytes: 2048 },
+        { fileId: 'f3', name: 'c.pdf', sizeBytes: 4096 },
+      ],
+    }))
+    const host = await renderApp(isActive)
+
+    expect(host.querySelector('.rp-headline')?.textContent).toBe('Elif Demir sent you 3 files')
+    expect(host.querySelector('.rp-org-name')?.textContent).toBe('Demir Photography')
+    expect(host.querySelector('.rp-org .rp-org-logo')).not.toBeNull()
+    expect(host.querySelector('.rp-note')?.textContent).toBe('Final renders — please review')
+    const strip = host.querySelector('.rp-intro .day-strip.day-strip-large')
+    expect(strip).not.toBeNull()
+    expect(strip?.querySelector('.day-strip-cells[aria-hidden="true"]')).not.toBeNull()
+    const text = strip?.querySelector('.day-strip-text')?.textContent ?? ''
+    expect(text).toMatch(/days? left/)
+    expect(text).toContain('Closes')
+    const rows = Array.from(host.querySelectorAll('.rp-row'))
+    expect(rows).toHaveLength(3)
+    for (const r of rows) {
+      expect((r.querySelector('.rp-name')?.textContent ?? '').length).toBeGreaterThan(0)
+      expect((r.querySelector('.rp-size')?.textContent ?? '').length).toBeGreaterThan(0)
+    }
+    host.remove()
+  })
+
+  it('AC-063-2.1: singular headline for one file', async () => {
+    stubFetch(200, strictBody({ files: [{ fileId: 'f1', name: 'a.zip', sizeBytes: 1024 }], hasDownloadAll: false }))
+    const host = await renderApp(isActive)
+    expect(host.querySelector('.rp-headline')?.textContent).toBe('Elif Demir sent you 1 file')
+    host.remove()
+  })
+
+  it('AC-063-2.2: total size on Download all, exactly one primary button, Download all before the list', async () => {
+    stubFetch(200, strictBody())
+    const host = await renderApp(isActive)
+
+    const all = host.querySelector('.rp-download-all') as HTMLButtonElement
+    expect(all.textContent).toBe('Download all, 2.00 GB')
+    const primaries = host.querySelectorAll('.btn-primary')
+    expect(primaries).toHaveLength(1)
+    expect(primaries[0]).toBe(all)
+    for (const b of Array.from(host.querySelectorAll('.rp-download'))) expect(b.classList.contains('btn-secondary')).toBe(true)
+    const list = host.querySelector('.rp-list') as HTMLElement
+    expect(all.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+    await act(async () => { useRecipientStore.setState({ growthPanelVisible: true }) })
+    expect(host.querySelectorAll('.btn-primary')).toHaveLength(1)
+    expect(host.querySelector('.rp-growth-cta')?.classList.contains('btn-secondary')).toBe(true)
+    host.remove()
+  })
+
+  it('AC-063-2.3: over-cap transfer shows the cap note inside the sheet and no primary button', async () => {
+    stubFetch(200, strictBody({ hasDownloadAll: false }))
+    const host = await renderApp(isActive)
+
+    expect(host.querySelector('.rp-download-all')).toBeNull()
+    expect(host.querySelector('.rp-files .rp-cap-note')?.textContent).toBe('Files are large — download individually.')
+    expect(host.querySelectorAll('.btn-primary')).toHaveLength(0)
+    host.remove()
+  })
+
+  it('AC-063-2.4: preparing keeps the old label and shows no size', async () => {
+    stubFetch(200, strictBody())
+    const host = await renderApp(isActive)
+
+    await act(async () => { useRecipientStore.setState({ downloadAllPhase: 'preparing' }) })
+    const all = host.querySelector('.rp-download-all') as HTMLButtonElement
+    expect(all.textContent).toBe('Preparing your download…')
+    expect(all.textContent).not.toContain('GB')
+    expect(all.disabled).toBe(true)
+    host.remove()
+  })
+
+  it('EC-063-2.1: no sender, org, logo, note or expiry renders no empty elements', async () => {
+    stubFetch(200, strictBody({ from: '', orgName: null, orgLogoUrl: null, note: null, expiresAt: null }))
+    const host = await renderApp(isActive)
+
+    expect(host.querySelector('.rp-headline')?.textContent).toBe('You received 2 files')
+    expect(host.querySelector('.rp-org')).toBeNull()
+    expect(host.querySelector('.rp-note')).toBeNull()
+    expect(host.querySelector('.day-strip')).toBeNull()
+    expect(host.querySelector('.rp-sender')?.children).toHaveLength(1)
+    host.remove()
+  })
+
+  it('EC-063-2.1: an invalid expiry renders no strip; Anonymous counts as no sender', async () => {
+    stubFetch(200, strictBody({ from: 'Anonymous', orgName: null, orgLogoUrl: null, expiresAt: 'not-a-date' }))
+    const host = await renderApp(isActive)
+
+    expect(host.querySelector('.day-strip')).toBeNull()
+    expect(host.querySelector('.rp-headline')?.textContent).toBe('You received 2 files')
+    host.remove()
+  })
+
+  it('EC-063-2.2: a 255-char file name stays fully visible with a PDF badge', async () => {
+    const name = 'a'.repeat(251) + '.pdf'
+    stubFetch(200, strictBody({ files: [{ fileId: 'f1', name, sizeBytes: 1024 }], hasDownloadAll: false }))
+    const host = await renderApp(isActive)
+
+    const nameEl = host.querySelector('.rp-name') as HTMLElement
+    expect(nameEl.textContent).toBe(name)
+    expect(nameEl.getAttribute('title')).toBe(name)
+    expect(host.querySelector('.rp-download')?.getAttribute('aria-label')).toContain(name)
+    expect(host.querySelector('.rp-icon')?.textContent).toBe('PDF')
+    host.remove()
+  })
+
+  it('keeps focus on the section and the polite live region', async () => {
+    stubFetch(200, strictBody())
+    const host = await renderApp(isActive)
+
+    expect(document.activeElement).toBe(host.querySelector('section.rp-active'))
+    expect(host.querySelector('.rp-active > [role="status"][aria-live="polite"]')).not.toBeNull()
     host.remove()
   })
 })
