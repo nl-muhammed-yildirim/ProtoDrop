@@ -1,6 +1,6 @@
 # T-065-02-01 — Toolbar, paging and empty states
 
-**Feature:** F-UXR-006 — My Files | **Story:** US-065-02 — Filter, search and start from empty | **Status:** pending | **Estimate:** 3
+**Feature:** F-UXR-006 — My Files | **Story:** US-065-02 — Filter, search and start from empty | **Status:** done (2026-12-09) | **Estimate:** 3
 
 ---
 
