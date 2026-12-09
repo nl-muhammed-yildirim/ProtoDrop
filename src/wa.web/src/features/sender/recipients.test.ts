@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { MAX_EMAILS, parseRecipients, validateAddress } from './recipients'
+import { parseRecipients, validateAddress } from './recipients'
 
 describe('parseRecipients', () => {
+  it('EC-064-2.1: pasted commas, spaces, newlines, semicolons and tabs all separate addresses', () => {
+    expect(parseRecipients('a@x.com, b@x.com\r\nc@x.com  d@x.com;\te@x.com')).toEqual(['a@x.com', 'b@x.com', 'c@x.com', 'd@x.com', 'e@x.com'])
+  })
+
   it('splits on commas and spaces, trims, drops empties, lowercases, dedupes', () => {
     expect(parseRecipients('a@x.com, b@y.com ')).toEqual(['a@x.com', 'b@y.com'])
   })
@@ -34,11 +38,5 @@ describe('validateAddress', () => {
 
   it('accepts Gmail alias addresses', () => {
     expect(validateAddress('user+1@gmail.com')).toBe(true)
-  })
-})
-
-describe('MAX_EMAILS', () => {
-  it('is 20', () => {
-    expect(MAX_EMAILS).toBe(20)
   })
 })

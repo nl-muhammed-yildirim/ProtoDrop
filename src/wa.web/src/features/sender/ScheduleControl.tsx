@@ -21,9 +21,9 @@ interface ScheduleControlProps {
 }
 
 /**
- * US-022-01 (FR-022-1, FR-022-3, AC-022-4): "Send now / Schedule" toggle + datetime picker on the link screen.
+ * US-022-01 (FR-022-1, FR-022-3, AC-022-4): "When" radios (Send now / Schedule) + datetime picker on the link screen.
  * Global gate feature.scheduling off -> nothing at all (FR-044-7: absent, never disabled). Gate on -> the plan read
- * decides: Pro+ gets the picker, Free / guest / failed read gets Schedule disabled with "Pro plan required" and a plan link.
+ * decides: Pro+ gets the picker, Free / guest / failed read gets the Schedule radio disabled with an "Included with Pro" plan link.
  * The server gate in the send handler stays the authority; the window min/max comes from the same plan read (US-022-03).
  */
 export function ScheduleControl({ mode, onModeChange, value, onValueChange, error, onWindowChange }: ScheduleControlProps) {
@@ -56,37 +56,27 @@ export function ScheduleControl({ mode, onModeChange, value, onValueChange, erro
   if (!gateOn || allowed === null) return null
 
   const params = { minMinutes: window_?.minMinutes, maxDays: window_?.maxDays }
-  const proRequired = i18n.t('link.schedule.proRequired')
-
   return (
-    <div className="ls-schedule">
-      <div className="ls-mode" role="group" aria-label={i18n.t('link.schedule.label')}>
-        <button
-          type="button"
-          className="ls-mode-btn"
-          aria-pressed={mode === 'now'}
-          onClick={() => onModeChange('now')}
-        >
-          {i18n.t('link.schedule.sendNow')}
-        </button>
-        <span className="ls-actions-wrap" title={allowed ? undefined : proRequired}>
-          <button
-            type="button"
-            className="ls-mode-btn"
-            aria-pressed={mode === 'schedule'}
+    <fieldset className="ls-schedule">
+      <legend className="ls-sender-label">{i18n.t('link.schedule.legend')}</legend>
+      <label className="ls-choice">
+        <input type="radio" className="ls-choice-input" name="ls-send-mode" checked={mode === 'now'} onChange={() => onModeChange('now')} />
+        {i18n.t('link.schedule.sendNow')}
+      </label>
+      <div className="ls-choice-row">
+        <label className={`ls-choice${allowed ? '' : ' ls-choice-disabled'}`}>
+          <input
+            type="radio"
+            className="ls-choice-input"
+            name="ls-send-mode"
+            checked={mode === 'schedule'}
             disabled={!allowed}
-            onClick={() => onModeChange('schedule')}
-          >
-            {i18n.t('link.schedule.schedule')}
-          </button>
-        </span>
+            onChange={() => onModeChange('schedule')}
+          />
+          {i18n.t('link.schedule.schedule')}
+        </label>
+        {!allowed && <a className="pf-plan-link" href={PLAN_PATH}>{i18n.t('link.schedule.includedWithPro')}</a>}
       </div>
-      {!allowed && (
-        <p className="ls-recipients-helper">
-          {proRequired}{' '}
-          <a className="pf-plan-link" href={PLAN_PATH}>{i18n.t('link.schedule.viewPlan')}</a>
-        </p>
-      )}
       {allowed && mode === 'schedule' && (
         <>
           <label className="ls-sender-label" htmlFor="schedule-at">{i18n.t('link.schedule.label')}</label>
@@ -96,16 +86,17 @@ export function ScheduleControl({ mode, onModeChange, value, onValueChange, erro
             className="ls-sender-input ls-schedule-input"
             value={value}
             onChange={(e: React.ChangeEvent<HTMLInputElement>) => onValueChange(e.target.value)}
-            aria-describedby={error !== null ? 'schedule-at-error' : undefined}
+            aria-describedby={error !== null ? 'schedule-at-helper schedule-at-error' : 'schedule-at-helper'}
+            aria-invalid={error !== null ? true : undefined}
           />
-          <p className="ls-recipients-helper">{i18n.t('link.schedule.helper', params)}</p>
+          <p id="schedule-at-helper" className="ls-recipients-helper">{i18n.t('link.schedule.helper', params)}</p>
           <p className="ls-recipients-helper">{i18n.t('link.schedule.semantics')}</p>
           {error !== null && (
             <p id="schedule-at-error" role="alert" className="ls-sender-error">{i18n.t(`link.schedule.${error}`, params)}</p>
           )}
         </>
       )}
-    </div>
+    </fieldset>
   )
 }
 

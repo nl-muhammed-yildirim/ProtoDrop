@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { formatBytes } from './formatBytes'
-import { checkLimits, getGuestLimits, getPlanLimits, limitMessage, resetPlanLimits, setPlanLimits } from './planLimits'
+import { checkLimits, getGuestLimits, getMaxEmails, getPlanLimits, limitMessage, resetPlanLimits, setMaxEmails, setPlanLimits } from './planLimits'
 
 // Free-plan seed (LimitsRecord.LimitsJson), the only values this module's default carries.
 const FREE_MAX_TRANSFER = 5368709120 // 5 GB — MAX_TRANSFER_SIZE free.
@@ -23,6 +23,16 @@ describe('planLimits module', () => {
   it('setPlanLimits swaps in a real per-user source without literals elsewhere', () => {
     setPlanLimits({ maxTransferSize: 21474836480, maxSingleFile: 21474836480, retentionDays: 30 }) // Pro seed.
     expect(getPlanLimits().maxTransferSize).toBe(21474836480)
+  })
+})
+
+describe('getMaxEmails (AC-064-2.3)', () => {
+  it('defaults to the Free MAX_EMAILS and resetPlanLimits restores it', () => {
+    expect(getMaxEmails()).toBe(20)
+    setMaxEmails(100)
+    expect(getMaxEmails()).toBe(100)
+    resetPlanLimits()
+    expect(getMaxEmails()).toBe(20)
   })
 })
 

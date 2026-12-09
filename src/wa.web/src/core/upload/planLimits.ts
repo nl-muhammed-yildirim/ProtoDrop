@@ -59,9 +59,25 @@ export function setPlanLimits(next: PlanLimits): void {
   limits = next
 }
 
+/** MAX_EMAILS Free: recipients per transfer (Open-Decisions Part 2); the seed until the plan read supplies a value. */
+const FREE_MAX_EMAILS = 20
+
+let maxEmails = FREE_MAX_EMAILS
+
+/** Recipients one transfer may name on the current plan (AC-064-2.3); Free value until the plan read says otherwise. */
+export function getMaxEmails(): number {
+  return maxEmails
+}
+
+/** Swap the recipient cap in place (plan read; tests). */
+export function setMaxEmails(next: number): void {
+  maxEmails = next
+}
+
 /** Restore the Free guest defaults (test cleanup). */
 export function resetPlanLimits(): void {
   limits = FREE_LIMITS
+  maxEmails = FREE_MAX_EMAILS
 }
 
 export function getPlanLimits(): PlanLimits {

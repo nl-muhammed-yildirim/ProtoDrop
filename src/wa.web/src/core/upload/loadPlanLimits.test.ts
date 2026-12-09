@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { loadPlanLimits } from './loadPlanLimits'
-import { checkLimits, getPlanLimits, resetPlanLimits } from './planLimits'
+import { checkLimits, getMaxEmails, getPlanLimits, resetPlanLimits } from './planLimits'
 
 const SIX_GIB = 6 * 1024 ** 3
 const PRO = 21474836480
@@ -35,6 +35,18 @@ describe('loadPlanLimits', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ planCode: 'pro', limits: { maxTransferSize: PRO, maxSingleFile: PRO } }) }))
     expect(await loadPlanLimits()).toBe(true)
     expect(getPlanLimits()).toEqual({ maxTransferSize: PRO, maxSingleFile: PRO, retentionDays: FREE_RETENTION })
+  })
+
+  it('applies limits.maxEmails when it is a positive integer (AC-064-2.3)', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ limits: { maxTransferSize: PRO, maxSingleFile: PRO, maxEmails: 100 } }) }))
+    expect(await loadPlanLimits()).toBe(true)
+    expect(getMaxEmails()).toBe(100)
+  })
+
+  it.each([undefined, 0, -5, 2.5, 'x'])('ignores maxEmails %s and keeps the Free cap', async (bad) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ limits: { maxTransferSize: PRO, maxSingleFile: PRO, maxEmails: bad } }) }))
+    expect(await loadPlanLimits()).toBe(true)
+    expect(getMaxEmails()).toBe(20)
   })
 
   it('non-ok response keeps the Free defaults', async () => {
