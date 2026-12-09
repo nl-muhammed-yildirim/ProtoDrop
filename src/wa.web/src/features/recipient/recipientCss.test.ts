@@ -89,8 +89,8 @@ describe('T-063-03-01 phone CSS contract', () => {
   })
 
   it('AC-063-3.1: the page reserves the bar height plus the safe-area inset', () => {
-    const btn = decls(phone, '.rp-download-single')
-    expect(btn).toContain('min-height: 60px')
+    expect(decls(phone, '.rp-download-bar .rp-download-all')).toContain('min-height: 60px')
+    expect(decls(phone, '.rp-download-single')).toContain('min-height: 60px')
     const section = decls(phone, '.rp.rp-active')
     const m = section.match(/calc\((\d+)px \+ env\(safe-area-inset-bottom, 0px\)\)/)
     expect(m).not.toBeNull()

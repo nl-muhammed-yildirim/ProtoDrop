@@ -340,7 +340,7 @@ export function RecipientPage({ linkId }: RecipientPageProps) {
           {/* EC-063-3.2 (T-063-03-01): one file, no Download all ⇒ the fixed bar's button downloads that file; hidden ≥641 px (row button only). */}
           {single !== null && (
             <div className="rp-download-bar rp-download-bar-single">
-              <button type="button" className="btn-primary rp-download-single" disabled={downloadingFileId !== null} onClick={() => handleDownload(single.fileId)}>
+              <button type="button" className="btn-primary rp-download-single" disabled={downloadingFileId !== null} aria-label={i18n.t('recipient.active.downloadAria', { name: single.name, size: formatBytes(single.sizeBytes) })} onClick={() => handleDownload(single.fileId)}>
                 {downloadingFileId === single.fileId ? i18n.t('recipient.active.downloading') : i18n.t('recipient.active.downloadFileSize', { size: formatBytes(single.sizeBytes) })}
               </button>
             </div>

@@ -1795,6 +1795,9 @@ describe('RecipientPage (T-063-03-01 — phone layout, US-063-03)', () => {
       const btn = host.querySelector('.rp-download-bar.rp-download-bar-single .rp-download-single') as HTMLButtonElement
       expect(btn).not.toBeNull()
       expect(btn.textContent).toBe('Download file, 2.00 GB')
+      // AC-063-3.2: the accessible name carries the file name (visible label stays short).
+      const fileName = host.querySelector('.rp-name')?.textContent ?? ' '
+      expect(btn.getAttribute('aria-label')).toContain(fileName)
       expect(host.querySelector('.rp-download-all')).toBeNull()
       expect(host.querySelectorAll('.btn-primary')).toHaveLength(1)
 
