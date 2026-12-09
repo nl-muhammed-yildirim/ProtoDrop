@@ -1,6 +1,6 @@
 # US-063-03 — Download easily on my phone
 
-**Feature:** F-UXR-004 — Recipient Page | **Status:** pending
+**Feature:** F-UXR-004 — Recipient Page | **Status:** done (2026-12-09)
 
 ---
 
