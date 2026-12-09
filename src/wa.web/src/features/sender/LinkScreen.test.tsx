@@ -815,25 +815,30 @@ describe('LinkScreen', () => {
     host.remove()
   })
 
-  it('EC-010-3: banner shows first file + "and N more files" for multi-file re-sends', () => {
+  it('AC-064-4.1: resendFiles renders the intro, the total line and one type-badge row per file', () => {
     const host = renderClient(createElement(LinkScreen, {
       linkId: 'Ab3dEf5g', transferId: '1',
-      bannerFiles: { firstFile: 'a.txt', count: 3 },
+      resendFiles: { files: [{ fileId: 'f1', name: 'a.txt' }, { fileId: 'f2', name: 'b.png' }, { fileId: 'f3', name: 'README' }], totalBytes: 2048 },
     }))
-    const banner = host.querySelector('.ls-banner') as HTMLElement
-    expect(banner).not.toBeNull()
-    expect(banner.textContent).toBe("Re-sending 'a.txt' and 2 more files. You can change the details before sending.")
+    expect((host.querySelector('.ls-banner') as HTMLElement).textContent).toBe('You are sending these files again. You can change the details before sending.')
+    expect((host.querySelector('#ls-files-total') as HTMLElement).textContent).toBe('3 files · 2.00 KB')
+    const rows = host.querySelectorAll('.ls-files .sl-row')
+    expect(rows.length).toBe(3)
+    expect(rows[2].querySelector('.sl-icon svg')).not.toBeNull()
+    expect(Array.from(host.querySelectorAll('.ls-files .sl-icon')).slice(0, 2).map((e) => e.textContent)).toEqual(['TXT', 'PNG'])
     host.remove()
   })
 
-  it('EC-010-3: banner shows single file without "and N more" for count=1', () => {
-    const host = renderClient(createElement(LinkScreen, {
-      linkId: 'Ab3dEf5g', transferId: '1',
-      bannerFiles: { firstFile: 'a.txt', count: 1 },
-    }))
-    const banner = host.querySelector('.ls-banner') as HTMLElement
-    expect(banner).not.toBeNull()
-    expect(banner.textContent).toBe("Re-sending 'a.txt'. You can change the details before sending.")
+  it('AC-064-4.1: no resendFiles → no file summary on the normal send flow', () => {
+    const host = renderClient(createElement(LinkScreen, { linkId: 'Ab3dEf5g', transferId: '1' }))
+    expect(host.querySelector('.ls-files')).toBeNull()
+    expect(host.querySelector('.ls-banner')).toBeNull()
+    host.remove()
+  })
+
+  it('AC-064-4.1: initialSenderEmail pre-fills the sender email field', () => {
+    const host = renderClient(createElement(LinkScreen, { linkId: 'Ab3dEf5g', transferId: '1', initialSenderEmail: 'ada@example.com' }))
+    expect((host.querySelector('#sender-email') as HTMLInputElement).value).toBe('ada@example.com')
     host.remove()
   })
 

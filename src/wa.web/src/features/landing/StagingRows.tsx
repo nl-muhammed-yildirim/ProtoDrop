@@ -1,20 +1,8 @@
 import i18n from '../../core/i18n/init'
+import { fileBadge } from '../../core/ui/fileBadge'
 import { formatBytes } from '../../core/upload/formatBytes'
 import { useUploadEngine } from '../../core/upload/UploadEngine'
 import type { StagedFile } from '../../core/upload/UploadEngine'
-
-/** Type badge (T-064-01-01): the 1-4 char extension uppercased, or the generic file icon when there is none. */
-function badgeFor(name: string) {
-  const dot = name.lastIndexOf('.')
-  const ext = dot > 0 ? name.slice(dot + 1) : ''
-  if (ext.length >= 1 && ext.length <= 4) return ext.toUpperCase()
-  return (
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9Z" />
-      <path d="M14 3v6h5" />
-    </svg>
-  )
-}
 
 /**
  * The staged-file rows (T-001-03 / T-001-07 / T-001-08 / T-016-04), extracted from StagingList so the landing page and the collection
@@ -30,7 +18,7 @@ export function StagingRows({ files, overFileIds }: { files: readonly StagedFile
     <ul className="sl-list">
       {files.map((f) => (
         <li key={f.id} className={`sl-row${overFileIds.has(f.id) ? ' sl-row-over' : ''}${f.status === 'failed' ? ' sl-row-failed' : ''}${f.status === 'done' ? ' sl-done' : ''}`}>
-          <span className="sl-icon" aria-hidden="true">{badgeFor(f.name)}</span>
+          <span className="sl-icon" aria-hidden="true">{fileBadge(f.name)}</span>
           <div className="sl-body">
             <span className="sl-name" title={f.name}>{f.name}</span>
             {/* FR-001-6 (T-001-08): row-local failure — danger text + Retry; the engine resumes from completed blocks. */}

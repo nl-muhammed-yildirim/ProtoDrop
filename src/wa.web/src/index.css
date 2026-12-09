@@ -698,7 +698,22 @@ main:has(.sl) .dz.dz-landing {
   padding: 8px 12px;
   border-radius: 4px;
   font-size: var(--fs-small);
-  margin-bottom: 12px;
+  margin: 0;
+}
+
+/* T-064-04-01 (AC-064-4.1): re-send file summary in the sending look. */
+.ls-files {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ls-files .sl-total {
+  margin: 0;
+}
+
+.ls-files-list .sl-row {
+  padding: 8px 0;
 }
 
 /* T-010-03 (FR-010-2): password field — same layout as .ls-sender, input styled like .ls-sender-input. */
@@ -722,37 +737,31 @@ main:has(.sl) .dz.dz-landing {
   flex: none;
 }
 
-/* T-010-03 (EC-010-3): FILES_GONE single-screen state — centered heading + one primary CTA (§4.6 terminal states). */
-.rs-filesgone {
-  display: flex;
-  flex-direction: column;
+/* T-064-04-01 (AC-064-4.2/4.3): re-send loading / files-deleted / load-failed cards. */
+.rs-state .ls-card {
   align-items: center;
-  gap: 16px;
-  padding: 48px 24px;
-}
-
-.rs-filesgone-heading {
-  font-size: var(--fs-h2);
-  color: var(--fg);
   text-align: center;
 }
 
-/* T-010-03: re-send screen loading + generic error states. */
-.rs-loading {
-  padding: 48px 24px;
+.rs-body {
+  margin: 0;
   color: var(--fg-muted);
-  text-align: center;
+  max-width: 44ch;
 }
 
-.rs-error {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 16px;
-  padding: 48px 24px;
+/* Layout only — visual props for the primary buttons live in the shared-controls block. */
+.rs-filesgone-upload,
+.rs-error-retry {
+  align-self: stretch;
+}
+
+.rs-loading {
+  margin: 0;
+  color: var(--fg-muted);
 }
 
 .rs-error-message {
+  margin: 0;
   color: var(--danger);
   font-size: var(--fs-small);
   text-align: center;

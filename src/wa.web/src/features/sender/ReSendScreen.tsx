@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { API_BASE } from '../../core/config/apiBase'
 import LinkScreen from './LinkScreen'
@@ -41,11 +41,21 @@ type ReSendState =
  * single-screen terminal state, no half-filled form) | error (non-410 failure — inline message + retry) |
  * ready (LinkScreen with the original's pre-filled values, all editable). The linkId/transferId passed to
  * LinkScreen are the NEW draft's minted values (endpoint 16 L68-74), not the original's.
+ * T-064-04-01 (US-064-04): the ready state is the sending details form with every original value pre-filled plus a file summary
+ * (total line + type-badge rows); filesGone / error are designed cards with focus placed on the heading / Try again. The password is never shown.
  */
 export function ReSendScreen({ originalTransferId, onUpload }: ReSendScreenProps) {
   const [state, setState] = useState<ReSendState>({ phase: 'loading' })
   // T-010-03: retry — bumping the key re-runs the mount effect (same pattern as RecipientPage's ?t= re-query).
   const [loadKey, setLoadKey] = useState(0)
+
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  const retryRef = useRef<HTMLButtonElement>(null)
+  // AC-064-4.2 / AC-064-4.3: entering a terminal state moves focus to its heading / Try again (each failed retry too).
+  useEffect(() => {
+    if (state.phase === 'filesGone') headingRef.current?.focus()
+    else if (state.phase === 'error') retryRef.current?.focus()
+  }, [state])
 
   useEffect(() => {
     let cancelled = false
@@ -80,25 +90,34 @@ export function ReSendScreen({ originalTransferId, onUpload }: ReSendScreenProps
   }, [originalTransferId, loadKey])
 
   if (state.phase === 'loading') {
-    return <p className="rs-loading" role="status">{i18n.t('link.resend.loading')}</p>
+    return (
+      <section className="ls rs-state" aria-busy="true">
+        <div className="ls-card"><p className="rs-loading" role="status">{i18n.t('link.resend.loading')}</p></div>
+      </section>
+    )
   }
 
   if (state.phase === 'filesGone') {
     // T-010-03 (EC-010-3): FILES_GONE is a screen-level state — no LinkScreen, no form, no error toast.
     return (
-      <section className="rs-filesgone" aria-label={i18n.t('link.resend.filesDeletedAria')}>
-        <h1 className="rs-filesgone-heading">{i18n.t('link.resend.filesDeletedHeading')}</h1>
-        <button type="button" className="btn-primary rs-filesgone-upload" onClick={onUpload}>{i18n.t('link.resend.uploadButton')}</button>
+      <section className="ls rs-state rs-filesgone" aria-label={i18n.t('link.resend.filesDeletedAria')}>
+        <div className="ls-card">
+          <h1 id="rs-filesgone-heading" className="ls-heading rs-filesgone-heading" ref={headingRef} tabIndex={-1}>{i18n.t('link.resend.filesDeletedHeading')}</h1>
+          <p className="rs-body">{i18n.t('link.resend.filesDeletedBody')}</p>
+          <button type="button" className="btn-primary rs-filesgone-upload" onClick={onUpload}>{i18n.t('link.resend.uploadButton')}</button>
+        </div>
       </section>
     )
   }
 
   if (state.phase === 'error') {
-    // T-010-03: generic error — non-410 failure → inline message + retry (same pattern as LinkScreen's sendError).
+    // T-010-03 / AC-064-4.3: generic error — non-410 failure → inline message + retry (focus lands on Try again).
     return (
-      <section className="rs-error" aria-label={i18n.t('link.resend.errorAria')}>
-        <p role="alert" className="rs-error-message">{i18n.t('link.resend.errorMessage')}</p>
-        <button type="button" className="btn-primary rs-error-retry" onClick={() => { setState({ phase: 'loading' }); setLoadKey((k) => k + 1) }}>{i18n.t('link.resend.tryAgain')}</button>
+      <section className="ls rs-state rs-error" aria-label={i18n.t('link.resend.errorAria')}>
+        <div className="ls-card">
+          <p role="alert" className="rs-error-message">{i18n.t('link.resend.errorMessage')}</p>
+          <button type="button" ref={retryRef} className="btn-primary rs-error-retry" onClick={() => { setState({ phase: 'loading' }); setLoadKey((k) => k + 1) }}>{i18n.t('link.resend.tryAgain')}</button>
+        </div>
       </section>
     )
   }
@@ -109,11 +128,13 @@ export function ReSendScreen({ originalTransferId, onUpload }: ReSendScreenProps
       linkId={result.linkId}
       transferId={result.id}
       senderName={result.senderName}
+      initialSenderEmail={result.senderEmail ?? ''}
       initialRecipients={result.recipients.join('\n')}
       initialNote={result.note ?? ''}
       passwordRequired={result.passwordRequired}
       sentHeading={i18n.t('link.resend.newLinkReady')}
-      bannerFiles={{ firstFile: result.files[0].name, count: result.files.length }}
+      resendFiles={{ files: result.files, totalBytes: result.totalBytes }}
+      onSendAgain={() => onUpload()}
     />
   )
 }
