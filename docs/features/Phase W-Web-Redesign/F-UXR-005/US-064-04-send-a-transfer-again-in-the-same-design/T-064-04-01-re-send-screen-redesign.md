@@ -1,6 +1,6 @@
 # T-064-04-01 — Re-send screen redesign
 
-**Feature:** F-UXR-005 — Send Flow | **Story:** US-064-04 — Send a transfer again in the same design | **Status:** pending | **Estimate:** 2
+**Feature:** F-UXR-005 — Send Flow | **Story:** US-064-04 — Send a transfer again in the same design | **Status:** done (2026-12-09) | **Estimate:** 2
 
 ---
 
