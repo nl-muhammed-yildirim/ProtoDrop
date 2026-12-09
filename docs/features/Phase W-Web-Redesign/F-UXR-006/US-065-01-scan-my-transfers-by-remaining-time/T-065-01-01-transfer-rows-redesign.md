@@ -1,6 +1,6 @@
 # T-065-01-01 — Transfer rows redesign
 
-**Feature:** F-UXR-006 — My Files | **Story:** US-065-01 — Scan my transfers by remaining time | **Status:** pending | **Estimate:** 5
+**Feature:** F-UXR-006 — My Files | **Story:** US-065-01 — Scan my transfers by remaining time | **Status:** done (2026-12-09) | **Estimate:** 5
 
 ---
 

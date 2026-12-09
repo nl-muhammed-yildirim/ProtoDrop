@@ -1,0 +1,61 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+
+import { describe, expect, it } from 'vitest'
+
+// T-065-01-01 (AC-065-1.3) CSS contract: jsdom applies no media queries, so read the stylesheet directly (precedent touchTargets.test.ts).
+const css = readFileSync(fileURLToPath(new URL('../../index.css', import.meta.url)), 'utf8')
+
+function mediaBlock(source: string, marker: string, query: string): string {
+  const at = source.indexOf(marker)
+  if (at < 0) throw new Error(`marker not found: ${marker}`)
+  const open = source.indexOf(`@media (${query}) {`, at)
+  if (open < 0) throw new Error('media block not found')
+  let depth = 0
+  for (let i = source.indexOf('{', open); i < source.length; i++) {
+    if (source[i] === '{') depth++
+    else if (source[i] === '}' && --depth === 0) return source.slice(open, i + 1)
+  }
+  throw new Error('unbalanced media block')
+}
+
+/** Declarations of the rule whose selector list contains `selector` (exact, comma-list aware). */
+function decls(source: string, selector: string): string {
+  const re = /([^{}]+)\{([^{}]*)\}/g
+  for (const m of source.matchAll(re)) {
+    const sels = m[1].replace(/\/\*[\s\S]*?\*\//g, '').split(',').map((s) => s.trim())
+    if (sels.includes(selector)) return m[2]
+  }
+  throw new Error(`rule not found: ${selector}`)
+}
+
+const wide = mediaBlock(css, 'T-065-01-01 (US-065-01', 'min-width: 1000px')
+const phone = mediaBlock(css, 'T-017-03 (FR-017-4/5', 'max-width: 640px')
+
+describe('T-065-01-01 My Files row columns (AC-065-1.3)', () => {
+  it('at >= 1000 px the life, status and actions columns have fixed widths and the name column flexes', () => {
+    expect(decls(wide, '.mf-main')).toMatch(/flex:\s*1 1 0/)
+    expect(decls(wide, '.mf-life')).toContain('flex: 0 0 160px')
+    expect(decls(wide, '.mf-status')).toContain('flex: 0 0 180px')
+    expect(decls(wide, '.mf-actions')).toContain('flex: 0 0 400px')
+    expect(decls(wide, '.mf-actions')).toContain('justify-content: flex-end')
+  })
+
+  it('rows wrap and the name column can shrink without overflowing', () => {
+    expect(decls(css, '.mf-row')).toContain('flex-wrap: wrap')
+    expect(decls(css, '.mf-main')).toContain('min-width: 0')
+    expect(decls(css, '.mf-name')).toContain('text-overflow: ellipsis')
+    expect(decls(css, '.mf-name')).toContain('overflow: hidden')
+    expect(decls(css, '.mf-meta')).toContain('overflow-wrap: anywhere')
+  })
+
+  it('the page container is definite-width so a long file name cannot widen it past the viewport', () => {
+    expect(decls(css, '.mf')).toContain('width: 100%')
+    expect(decls(css, '.mf')).toContain('box-sizing: border-box')
+    expect(decls(css, '.mf')).toContain('max-width: 1136px')
+  })
+
+  it('at <= 640 px the name column takes the full row so the rest stacks below it', () => {
+    expect(decls(phone, '.mf-main')).toContain('flex-basis: 100%')
+  })
+})

@@ -130,7 +130,7 @@ describe('FilesPage (T-009-05)', () => {
 
       const firstMeta = rowEls[0].querySelector('.mf-meta')!.textContent!
       expect(firstMeta).toContain(formatBytes(123456789))   // TA-8.5 — size via the existing formatBytes, never hand-formatted
-      expect(firstMeta).toContain('87/100')
+      expect(firstMeta).toContain('87 of 100 downloads')
       expect(firstMeta).toContain('1 file')                  // singular at 1
     } finally {
       cleanup()
@@ -271,7 +271,8 @@ describe('FilesPage (T-009-05)', () => {
       }
 
       const rowEl = host.querySelectorAll('.mf-row')[0] as HTMLElement
-      expect(rowEl.textContent).toContain('Expired')   // the countdown flipped to "Expired {date}" client-side.
+      expect(rowEl.querySelector('.mf-life .day-strip-text')!.textContent).toMatch(/^Closed/)   // the strip flipped to "Closed {date}" client-side.
+      expect(rowEl.querySelector('.mf-countdown')).toBeNull()
       expect(rowEl.textContent).not.toContain('expires in')
       expect(captured.calls.filter((c) => c.includes('/transfers')).length).toBe(initialFetchCount)   // no per-second server calls (AC-009-3 client half).
     } finally {
@@ -396,8 +397,8 @@ describe('FilesPage (T-009-05)', () => {
     }
   })
 
-  it.each([[0, false], [1, true], [2, true], [3, true], [5, true]])(
-    'status %i row: link actions (Copy link, View) shown = %s; Re-send and Delete always present',
+  it.each([[0, false], [1, true], [2, true], [3, true], [4, true], [5, true]])(
+    'status %i row: link actions (Copy link, View) shown = %s; Send again and Delete present',
     async (status, linkActions) => {
       const captured: { calls: string[] } = { calls: [] }
       stubFetch(captured, () => new Response(JSON.stringify({ items: [{ ...T6_BASE_ROW, status }], nextCursor: null }), { status: 200 }))
@@ -409,7 +410,7 @@ describe('FilesPage (T-009-05)', () => {
         const labels = (Array.from(host.querySelectorAll('.mf-actions button')) as HTMLButtonElement[]).map((b) => b.getAttribute('aria-label'))
         expect(labels.includes('Copy link')).toBe(linkActions)
         expect(labels.includes('View')).toBe(linkActions)
-        expect(labels).toContain('Re-send')
+        expect(labels.includes('Send again')).toBe(status !== 4)   // EC-065-1.2: never offered for a deleted transfer
         expect(labels).toContain('Delete')
       } finally {
         cleanup()
@@ -450,7 +451,7 @@ describe('FilesPage (T-009-05)', () => {
     }
   })
 
-  it('(k) Resend_NavigatesToResendRoute — clicking Re-send pushes /resend/{id} and mounts ReSendScreen (T-010-03)', async () => {
+  it('(k) Resend_NavigatesToResendRoute — clicking Send again pushes /resend/{id} and mounts ReSendScreen (T-010-03)', async () => {
     const captured: { calls: string[] } = { calls: [] }
     stubFetch(captured, (req) => {
       const url = new URL(req.url, 'http://localhost:8080')
@@ -470,9 +471,9 @@ describe('FilesPage (T-009-05)', () => {
       await flush()
 
       const resendBtn = Array.from(host.querySelectorAll('.mf-actions button')) as HTMLButtonElement[]
-      expect(resendBtn.find((b) => b.getAttribute('aria-label') === 'Re-send')).toBeDefined()
+      expect(resendBtn.find((b) => b.getAttribute('aria-label') === 'Send again')).toBeDefined()
       await act(async () => {
-        (resendBtn.find((b) => b.getAttribute('aria-label') === 'Re-send') as HTMLButtonElement).dispatchEvent(new MouseEvent('click', { bubbles: true }))
+        (resendBtn.find((b) => b.getAttribute('aria-label') === 'Send again') as HTMLButtonElement).dispatchEvent(new MouseEvent('click', { bubbles: true }))
       })
 
       // T-010-03 (FR-010-4): pushState to /resend/{originalTransferId} — dashed GUID form.
@@ -956,6 +957,100 @@ describe('FilesPage Collections section (US-025-01)', () => {
       await flush()
       expect(host.querySelectorAll('.mf-row').length).toBe(2)
       expect(host.querySelector('.mf-collections')).toBeNull()
+    } finally {
+      cleanup()
+    }
+  })
+})
+
+describe('T-065-01-01 transfer rows (US-065-01)', () => {
+  const T_ROW = {
+    ...(makeRows(1, 1, 5 * 86_400_000)[0] as object),
+    id: 'b1b2c3d4e5f67890abcdef1234567890', name: 'wedding-selects.zip', fileCount: 3, totalBytes: 2_400_000_000,
+    recipientCount: 2, downloadsCount: 4, maxDownloads: 100, linkId: 'ab3def5g',
+  }
+
+  async function renderRows(items: unknown[], gates?: boolean): Promise<{ host: HTMLElement; cleanup: () => void }> {
+    vi.useFakeTimers()
+    vi.setSystemTime(BASE_TIME)
+    stubFetch({ calls: [] }, (req) => {
+      if (gates && req.url.endsWith('/features')) return new Response(JSON.stringify({ 'feature.analytics': true }), { status: 200 })
+      if (gates && req.url.endsWith('/billing/plan')) return new Response(JSON.stringify({ features: { analytics: false } }), { status: 200 })
+      return new Response(JSON.stringify({ items, nextCursor: null }), { status: 200 })
+    })
+    const r = renderAppAtFiles()
+    await flush()
+    return r
+  }
+
+  it('AC-065-1.1 row shows first file + "and N more", count, size, recipients, downloads, day strip, status', async () => {
+    const { host, cleanup } = await renderRows([
+      T_ROW,
+      { ...T_ROW, id: 'c1b2c3d4e5f67890abcdef1234567890', name: 'solo.pdf', fileCount: 1, recipientCount: 0, maxDownloads: -1, downloadsCount: 1 },
+    ])
+    try {
+      const rows = host.querySelectorAll('.mf-row')
+      expect(rows[0].querySelector('.mf-name')!.textContent).toBe('wedding-selects.zip and 2 more')
+      expect(rows[0].querySelector('.mf-name')!.getAttribute('title')).toBe('wedding-selects.zip')
+      const meta = rows[0].querySelector('.mf-meta')!.textContent!
+      for (const part of ['3 files', formatBytes(2_400_000_000), 'Sent to 2 people', '4 of 100 downloads']) expect(meta).toContain(part)
+      expect(rows[0].querySelector('.mf-life .day-strip-compact')).not.toBeNull()
+      expect(rows[0].querySelectorAll('.mf-life .day-strip-cell').length).toBeGreaterThan(0)
+      expect(rows[0].querySelector('.mf-life .day-strip-text')!.textContent).toBe('5 days left')
+      expect(rows[0].querySelector('.mf-status .mf-chip')!.textContent).toBe('Active')
+      expect(rows[0].querySelector('.mf-countdown')).toBeNull()
+
+      expect(rows[1].querySelector('.mf-name')!.textContent).toBe('solo.pdf')
+      const meta2 = rows[1].querySelector('.mf-meta')!.textContent!
+      expect(meta2).toContain('Link only')
+      expect(meta2).toContain('1 download')
+      expect(meta2).not.toContain('downloads')
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('D3 a row closing within a day keeps the h/m countdown; an expired row has no countdown and only past cells', async () => {
+    const { host, cleanup } = await renderRows([
+      { ...T_ROW, expiresAtUtc: new Date(BASE_TIME + 4 * 3600_000 + 20 * 60_000).toISOString() },
+      { ...T_ROW, id: 'c1b2c3d4e5f67890abcdef1234567890', status: 2, expiresAtUtc: new Date(BASE_TIME - 86_400_000).toISOString() },
+    ])
+    try {
+      const rows = host.querySelectorAll('.mf-row')
+      expect(rows[0].querySelector('.mf-countdown')!.textContent).toBe('expires in 4h 20m')
+      expect(rows[1].querySelector('.mf-countdown')).toBeNull()
+      const cells = Array.from(rows[1].querySelectorAll('.day-strip-cell'))
+      expect(cells.length).toBeGreaterThan(0)
+      expect(cells.every((c) => c.classList.contains('is-past'))).toBe(true)
+      expect(rows[1].querySelector('.mf-status .mf-chip')!.textContent).toBe('Expired')
+    } finally {
+      cleanup()
+    }
+  })
+
+  it.each([[1, 'Copy link'], [5, 'Copy link'], [2, 'Send again'], [3, 'Send again'], [0, 'Send again']])(
+    'AC-065-1.2 status %i → first action "%s" is btn-secondary, the rest btn-quiet, Delete last (Downloads before it)',
+    async (status, first) => {
+      const { host, cleanup } = await renderRows([{ ...T_ROW, status }], true)
+      try {
+        const buttons = Array.from(host.querySelectorAll('.mf-actions button')) as HTMLButtonElement[]
+        expect(buttons[0].textContent).toBe(first)
+        expect(buttons[0].classList.contains('btn-secondary')).toBe(true)
+        for (const b of buttons.slice(1)) expect(b.classList.contains('btn-quiet')).toBe(true)
+        expect(buttons[buttons.length - 1].textContent).toBe('Delete')
+        expect(buttons[buttons.length - 2].textContent).toBe('Downloads')
+      } finally {
+        cleanup()
+      }
+    },
+  )
+
+  it('EC-065-1.2 a deleted (status 4) row offers no Send again', async () => {
+    const { host, cleanup } = await renderRows([{ ...T_ROW, status: 4 }])
+    try {
+      const texts = Array.from(host.querySelectorAll('.mf-actions button')).map((b) => b.textContent)
+      expect(texts).not.toContain('Send again')
+      expect(texts[0]).toBe('Copy link')
     } finally {
       cleanup()
     }
