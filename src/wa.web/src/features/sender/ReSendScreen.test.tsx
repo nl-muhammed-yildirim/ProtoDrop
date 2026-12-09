@@ -123,7 +123,7 @@ describe('ReSendScreen', () => {
     expect(note).not.toBeNull()
     expect(note.value).toBe('Original note')
 
-    // Banner visible with first file + "and 1 more files".
+    // resendIntro text is shown above the file summary.
     const banner = host.querySelector('.ls-banner') as HTMLElement
     expect(banner).not.toBeNull()
     expect(banner.textContent).toContain('You are sending these files again.')
