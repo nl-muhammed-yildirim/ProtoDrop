@@ -49,6 +49,12 @@ describe('T-065-01-01 My Files row columns (AC-065-1.3)', () => {
     expect(decls(css, '.mf-meta')).toContain('overflow-wrap: anywhere')
   })
 
+  it('the page container is definite-width so a long file name cannot widen it past the viewport', () => {
+    expect(decls(css, '.mf')).toContain('width: 100%')
+    expect(decls(css, '.mf')).toContain('box-sizing: border-box')
+    expect(decls(css, '.mf')).toContain('max-width: 1136px')
+  })
+
   it('at <= 640 px the name column takes the full row so the rest stacks below it', () => {
     expect(decls(phone, '.mf-main')).toContain('flex-basis: 100%')
   })

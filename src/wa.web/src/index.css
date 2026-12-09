@@ -1355,6 +1355,8 @@ main:has(.sl) .dz.dz-landing {
 
 .mf {
   padding: 32px 24px;
+  width: 100%; /* main is a centred flex column: without this a long file name sizes .mf past the viewport */
+  box-sizing: border-box;
   max-width: 1136px;
   margin: 0 auto;
 }

@@ -165,7 +165,7 @@ async function reserveDraftRequests(count: number): Promise<void> {
   }
 }
 
-/** Call BEFORE a UI action that makes a draft + finalize round trip through Front Door (guest upload, My Files Re-send). */
+/** Call BEFORE a UI action that makes a draft + finalize round trip through Front Door (guest upload, My Files Send again). */
 export async function noteUiDraft(): Promise<void> {
   await reserveDraftRequests(2)
 }
