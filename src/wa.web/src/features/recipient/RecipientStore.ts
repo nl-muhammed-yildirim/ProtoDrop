@@ -101,7 +101,7 @@ interface RecipientState {
   terminalMessage: string | null
   /** T-003-05 (AC-003-2): true while endpoint 5 is in flight — the gate keeps rendering, submit disabled. */
   unlocking: boolean
-  /** T-003-05 (AC-003-2): wrong-password alert text (server details or fallback copy); null = no error. */
+  /** T-003-05 (AC-003-2): wrong-password flag (holds WRONG_PASSWORD_CODE, never displayed; the page shows recipient.gate.wrongPassword); null = no error. */
   unlockError: string | null
   /** T-003-06: the fileId currently downloading — its row renders the in-flight indicator (UI notes). */
   downloadingFileId: string | null
