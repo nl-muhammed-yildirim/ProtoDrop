@@ -1123,6 +1123,7 @@ describe('T-065-02-01 toolbar, paging and empty states (US-065-02)', () => {
       await flush()
       expect(captured.calls.at(-1)!.endsWith('/transfers?status=all')).toBe(true)
       expect((Array.from(host.querySelectorAll('.mf-pill')) as HTMLButtonElement[])[0].getAttribute('aria-pressed')).toBe('true')
+      expect(document.activeElement).toBe(host.querySelector('.mf-pill'))
       expect(host.querySelectorAll('.mf-row').length).toBe(3)
     } finally {
       cleanup()

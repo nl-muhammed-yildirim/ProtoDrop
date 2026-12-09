@@ -112,6 +112,7 @@ export function FilesPage({ onNewTransfer }: FilesPageProps) {
 
   // T-016-03 (D-7): route-change focus — 'New transfer' is this page's primary action; focus it on mount.
   const newTransferRef = useRef<HTMLButtonElement>(null)
+  const allPillRef = useRef<HTMLButtonElement>(null)   // review r1: Show all transfers returns focus here.
   const searchInputRef = useRef<HTMLInputElement>(null)   // T-065-02-01 (D3): Clear search returns focus here.
   useEffect(() => { newTransferRef.current?.focus() }, [])
 
@@ -336,6 +337,7 @@ export function FilesPage({ onNewTransfer }: FilesPageProps) {
           {pills.map((p) => (
             <button
               key={p}
+              ref={p === 'all' ? allPillRef : undefined}
               type="button"
               className={`mf-pill${statusFilter === p ? ' mf-pill-active' : ''}`}
               aria-pressed={statusFilter === p}
@@ -446,7 +448,7 @@ export function FilesPage({ onNewTransfer }: FilesPageProps) {
           ) : statusFilter !== 'all' ? (
             <>
               <div className="mf-empty-copy"><p className="mf-empty-text">{statusFilter === 'active' ? i18n.t('files.empty.noActive') : i18n.t('files.empty.noExpired')}</p></div>
-              <button type="button" className="btn-secondary mf-empty-action" onClick={() => setStatusFilter('all')}>{i18n.t('files.empty.showAll')}</button>
+              <button type="button" className="btn-secondary mf-empty-action" onClick={() => { setStatusFilter('all'); allPillRef.current?.focus() }}>{i18n.t('files.empty.showAll')}</button>
             </>
           ) : (
             <>

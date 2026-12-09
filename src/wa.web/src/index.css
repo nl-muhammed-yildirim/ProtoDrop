@@ -1608,6 +1608,7 @@ main:has(.sl) .dz.dz-landing {
   color: var(--fg);
   border: 1px solid var(--border);
   border-radius: 8px;
+  font-family: inherit;
   font-size: var(--fs-body);
   cursor: pointer;
 }
@@ -1633,6 +1634,12 @@ main:has(.sl) .dz.dz-landing {
 .mf-search-input {
   flex: 1;
   min-width: 0;
+}
+
+.mf-search-input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
 }
 
 .mf-search-clear {
@@ -1911,9 +1918,11 @@ main:has(.sl) .dz.dz-landing {
 
 .mf-empty-heading {
   margin: 0;
-  font-size: var(--fs-body);
+  font-size: var(--fs-h1);
+  line-height: 1.2;
   font-weight: 700;
   color: var(--fg);
+  overflow-wrap: anywhere;
 }
 
 .mf-empty-text {

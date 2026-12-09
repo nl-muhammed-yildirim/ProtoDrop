@@ -76,4 +76,11 @@ describe('T-065-02-01 toolbar and empty-state CSS (US-065-02)', () => {
   it('at <= 640 px the search takes its own full-width row', () => {
     expect(decls(phone, '.mf-search')).toContain('flex-basis: 100%')
   })
+
+  it('review r1: pills use the page font, the empty heading uses --fs-h1, the native search cancel is hidden', () => {
+    expect(decls(css, '.mf-pill')).toContain('font-family: inherit')
+    expect(decls(css, '.mf-empty-heading')).toContain('font-size: var(--fs-h1)')
+    expect(decls(css, '.mf-empty-heading')).toContain('overflow-wrap: anywhere')
+    expect(decls(css, '.mf-search-input::-webkit-search-cancel-button')).toContain('display: none')
+  })
 })
