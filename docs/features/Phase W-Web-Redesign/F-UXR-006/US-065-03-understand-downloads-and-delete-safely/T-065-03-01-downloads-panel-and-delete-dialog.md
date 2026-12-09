@@ -1,6 +1,6 @@
 # T-065-03-01 — Downloads panel and delete dialog
 
-**Feature:** F-UXR-006 — My Files | **Story:** US-065-03 — Understand downloads and delete safely | **Status:** pending | **Estimate:** 3
+**Feature:** F-UXR-006 — My Files | **Story:** US-065-03 — Understand downloads and delete safely | **Status:** done (2026-12-09) | **Estimate:** 3
 
 ---
 
