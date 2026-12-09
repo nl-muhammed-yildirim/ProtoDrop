@@ -47,3 +47,11 @@ describe('T-063-04-02 error screen CSS contract', () => {
     expect(css).not.toContain('.es-hint')
   })
 })
+
+describe('T-063-04-02 fix: no forced vertical scroll', () => {
+  it('.es fills its flex parent instead of forcing 100vh under the header', () => {
+    const es = decls(css, '.es')
+    expect(es).not.toContain('100vh')
+    expect(es).toContain('flex: 1 1 auto')
+  })
+})

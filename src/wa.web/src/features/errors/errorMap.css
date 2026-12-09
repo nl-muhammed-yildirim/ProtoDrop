@@ -8,7 +8,8 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-height: 100vh;
+  /* Fills the space below the TopBar inside <main> (or the whole root when the boundary replaces the shell); no viewport-height minimum, so no forced scroll. */
+  flex: 1 1 auto;
   padding: 24px;
   text-align: center;
   box-sizing: border-box;

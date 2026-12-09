@@ -35,7 +35,7 @@ test.describe('T-013-02 Error screens E2E', () => {
     })
 
     // Navigate to a recipient page.
-    await page.goto('/t/testlink1')
+    await page.goto('/t/ab3def5g')
 
     // Verify the 500 screen renders with Ref + Try again.
     const es = page.locator('.es')
@@ -62,7 +62,7 @@ test.describe('T-013-02 Error screens E2E', () => {
     expect(fetchCount).toBeGreaterThan(initialFetchCount)
 
     // Verify no full reload happened — the page URL is still the same.
-    expect(page.url()).toContain('/t/testlink1')
+    expect(page.url()).toContain('/t/ab3def5g')
   })
 
   // ---- AC-013-4: SPA 404 → unknown route shows "Oops — this page moved." + Go to home, NO Ref line ----
@@ -91,7 +91,7 @@ test.describe('T-013-02 Error screens E2E', () => {
         body: JSON.stringify({ code: 'RATE_LIMITED', status: 429, correlationId: 'b2c3d4e5', details: 'Too many requests' }),
       })
     })
-    await page.goto('/t/testlink1')
+    await page.goto('/t/ab3def5g')
 
     const es = page.locator('.es')
     await expect(es).toBeVisible()
@@ -112,7 +112,7 @@ test.describe('T-013-02 Error screens E2E', () => {
         body: JSON.stringify({ code: 'INTERNAL', status: 500, correlationId: 'a1b2c3d4', details: 'Internal server error' }),
       })
     })
-    await page.goto('/t/testlink1')
+    await page.goto('/t/ab3def5g')
     await expect(page.locator('.es')).toBeVisible()
 
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
