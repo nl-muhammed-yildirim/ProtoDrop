@@ -1,6 +1,6 @@
 # T-063-02-01 — Recipient page redesign, desktop
 
-**Feature:** F-UXR-004 — Recipient Page | **Story:** US-063-02 — See who sent what and how long I have | **Status:** pending | **Estimate:** 5
+**Feature:** F-UXR-004 — Recipient Page | **Story:** US-063-02 — See who sent what and how long I have | **Status:** done (2026-12-09) | **Estimate:** 5
 
 ---
 

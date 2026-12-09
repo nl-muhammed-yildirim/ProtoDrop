@@ -1,8 +1,10 @@
 # PROGRESS.md — Session State (read at every session start)
 
-**Last updated:** 2026-12-06 (T-063-01-02, #775, done — recipient store reads expiresAt; see §2) | previous: 2026-12-06 (T-063-01-01, #774, done — expiresAt on the active public transfer response; see §2)
+**Last updated:** 2026-12-09 (T-063-02-01, #777, done — recipient page redesign, desktop; see §2) | previous: 2026-12-06 (T-063-01-02, #775, done — recipient store reads expiresAt; see §2)
 
 ## 1. Current task
+
+**T-063-02-01 (2026-12-09) — issue #777, branch feature/T-063-02-01 (from origin/develop).** Active recipient screen rebuilt to Recipient.dc.html on the existing store: two-column grid (intro: org row, headline via new `senderHeadline` — "{name} sent you N files" / "You received N files" when no real name, note, DayStrip large from page-open to expiresAt; files sheet: "Download all, {total}" as the only btn-primary, per-file + growth CTA btn-secondary, ext badge via new `fileBadge`). sectionRef focus, live region and all .rp-* hooks kept; long names wrap; collapsed ad display:none; section focus frame suppressed. 5 new keys × 8 locales. Plan cf7d5db, feat 971c83c, fix 4710377 (r1 major: de staging E2E exact label; minor: section focus frame). Reviewer PASS round 2, zero findings. Deferred: 375 px edge-to-edge sheet → T-063-03-01; mockup safety line / "One zip file." / "Send files back" omitted (plan Q3); strip shows no past days (only expiry is public, D-32); F-PRF-001 AC-021-1/2 "From:" wording now only on the password gate. Gate: wa.web lint pass, vitest 1448/1448, build pass, theme/contrast/PII pass; recipient E2E not run locally (no API stack).
 
 **T-063-01-02 (2026-12-06) — issue #775, branch feature/T-063-01-02 (from origin/develop).** RecipientStore gains `expiresAt: string | null` = `body.expiresAt ?? null` (mirrors scheduledSendAt); in LOADING_SHAPE so password/expired/download-limit/not-found/reset paths give null. No UI/locale change. Plan ea88932, feat 05f41ba, fix d7d9d20 (r1 minor: not-found test). Reviewer PASS round 2, zero findings. Gate: wa.web lint pass, vitest 1425/1425, build pass.
 
@@ -100,6 +102,7 @@ Resolved via the approved production fix: `AsNoTracking` on `PlansStore.GetAsync
 | T-062-04-01 (F-UXR-003, US-062-04) — done 2026-12-06 | Gated landing Collect band + header link behind feature.collect, CTA to /collections/new (guest sign-in stays there, Free sees plan requirement); plan 09cdbbd, feat 393472c, fix 1d5f279; reviewer clean PASS round 2; PR #879 |
 | T-062-05-02 (F-UXR-003, US-062-05) — done 2026-12-06 | Guest footer with language picker (reuses accountLocale + profile.language keys), at end of scrolling content; plan 10835a7, feat e606842, fix d9e953a; reviewer PASS round 2 |
 | T-063-01-01 (F-UXR-004, US-063-01) — done 2026-12-06 | `expiresAt` (ISO UTC) on the active public transfer response; terminal bodies unchanged; plan 6ce550d, feat 91dff2c, fix 5680841; reviewer PASS round 2 |
+| T-063-02-01 (F-UXR-004, US-063-02) — done 2026-12-09 | Recipient page desktop redesign (two-column, sized Download all as sole primary, DayStrip, sender headline, file badges), 8 locales; plan cf7d5db, feat 971c83c, fix 4710377; reviewer clean PASS round 2 |
 | T-063-01-02 (F-UXR-004, US-063-01) — done 2026-12-06 | RecipientStore reads `expiresAt` (null when absent / terminal / reset); plan ea88932, feat 05f41ba, fix d7d9d20; reviewer PASS round 2 |
 | T-062-05-01 (F-UXR-003, US-062-05) — done 2026-12-06 | Landing FAQ band (4 questions, region dropped per EC-062-5.1), 8 locales; plan fd49989, feat e887bae; reviewer clean PASS round 1 |
 | T-061-04-01 (F-UXR-002, US-061-04) — done 2026-12-05 | Pure day count logic `core/ui/dayCount.ts` (calendar days in viewer zone, 14-cell cap, nextChange for re-render) + tests; plan 7c55b6b, feat 209729b, fix f27a2d4; reviewer PASS round 2; PR #874 |
