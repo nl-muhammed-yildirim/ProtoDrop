@@ -374,6 +374,38 @@ describe('StagingList', () => {
     })
   })
 
+  describe('T-064-03-01: guest wiring to the link screen', () => {
+    const mountFinalized = async (guest: boolean | undefined): Promise<HTMLDivElement> => {
+      vi.stubGlobal('fetch', async () => new Response(JSON.stringify({
+        id: '1', linkId: 'Ab3dEf5g', status: 'Active', expiresAt: '2026-12-31T00:00:00Z', totalBytes: 0, fileCount: 0, recipients: [], scheduledSendAt: null,
+      }), { status: 201 }))
+      useFinalize.getState().setFinalized({ id: '1', linkId: 'Ab3dEf5g', status: 'Draft', expiresAt: '2026-12-31T00:00:00Z', totalBytes: 0, files: [] })
+      const host = document.createElement('div')
+      document.body.appendChild(host)
+      const root = createRoot(host)
+      act(() => { void root.render(guest === true ? createElement(StagingList as React.FC<{ guest?: boolean }>, { guest: true }) : createElement(StagingList)) })
+      await act(async () => { await Promise.resolve() })
+      await act(async () => { (Array.from(host.querySelectorAll('button')).find((b) => b.textContent === 'Send transfer') as HTMLButtonElement).click() })
+      await act(async () => { await Promise.resolve() })
+      return host
+    }
+
+    it('guest forwards to LinkScreen: the sent screen shows the sign-up invite', async () => {
+      const host = await mountFinalized(true)
+      expect(host.querySelector('.ls-invite')).not.toBeNull()
+      host.remove()
+      vi.unstubAllGlobals()
+    })
+
+    it('no guest prop: no invite on the sent screen', async () => {
+      const host = await mountFinalized(undefined)
+      expect(host.querySelector('.ls-heading')?.textContent).toBe('Your link is ready to share.')
+      expect(host.querySelector('.ls-invite')).toBeNull()
+      host.remove()
+      vi.unstubAllGlobals()
+    })
+  })
+
   describe('CHORE-folder-drop: Send waits for a running folder walk', () => {
     function mountLive(): { host: HTMLElement; unmount: () => void } {
       const host = document.createElement('div')

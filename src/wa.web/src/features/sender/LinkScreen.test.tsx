@@ -9,6 +9,7 @@ import { parseRecipients, validateAddress } from './recipients'
 import { NOTE_MAX_LENGTH, NOTE_WARN_AT } from './detailLimits'
 import { resetFeatureGates, useFeatureGateStore } from '../../core/features/featureGates'
 import { toUtcIso } from './schedule'
+import { formatDate, formatTime } from '../../core/i18n/format'
 import LinkScreen from './LinkScreen'
 
 // US-022-01: ScheduleControl kicks the shared gate read on mount; stubbed so the existing fetch call-count assertions never see GET /features.
@@ -1014,12 +1015,16 @@ describe('schedule', () => {
     const host = await mountScheduling()
     setRecipientsText(host, 'a@x.com')
     act(() => { scheduleRadio(host).click() })
-    setPicker(host, localPlus(2 * HOUR))
+    const local = localPlus(2 * HOUR)
+    setPicker(host, local)
 
     await act(async () => { btn(host, 'Send transfer').click() })
 
     expect(host.querySelector('h1')?.textContent).toBe('Your transfer is scheduled.')
     const sub = host.querySelector('.ls-sent-sub')?.textContent ?? ''
+    // The echoed instant is formatted by the same locale helpers the component uses (timezone-safe: same runtime zone).
+    expect(sub).toContain(formatDate(toUtcIso(local)!))
+    expect(sub).toContain(formatTime(toUtcIso(local)!))
     expect(sub).toContain('Emails go out')
     expect(sub).toContain('The link already works')
     expect(host.querySelector('.day-strip-large')).not.toBeNull()
