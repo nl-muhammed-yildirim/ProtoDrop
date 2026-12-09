@@ -75,6 +75,7 @@ function DeleteConfirmDialog({ targetRow, deleting, deleteError, onClose, onConf
  * role=status toast "Transfer deleted." auto-dismisses in 5 s. Nothing is sent until Confirm — Cancel/
  * Escape close only. US-045-01: when feature.search is on, a debounced search box above the pills sends q
  * to endpoint 14 (file name / recipient substring match); Clear resets to the full list.
+ * T-065-02-01 (US-065-02): toolbar = pills + labelled search; empty states first-use / filter-empty / no-match.
  */
 export function FilesPage({ onNewTransfer }: FilesPageProps) {
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'expired'>('all')
@@ -111,6 +112,8 @@ export function FilesPage({ onNewTransfer }: FilesPageProps) {
 
   // T-016-03 (D-7): route-change focus — 'New transfer' is this page's primary action; focus it on mount.
   const newTransferRef = useRef<HTMLButtonElement>(null)
+  const allPillRef = useRef<HTMLButtonElement>(null)   // review r1: Show all transfers returns focus here.
+  const searchInputRef = useRef<HTMLInputElement>(null)   // T-065-02-01 (D3): Clear search returns focus here.
   useEffect(() => { newTransferRef.current?.focus() }, [])
 
   // T-009-06 (D-6): files-page-owned success toast (NOT App's deleteToast — that is DropZone-scoped).
@@ -224,6 +227,7 @@ export function FilesPage({ onNewTransfer }: FilesPageProps) {
   function clearSearch(): void {
     setQuery('')
     setCommittedQ('')
+    searchInputRef.current?.focus()
   }
 
   /**
@@ -327,30 +331,35 @@ export function FilesPage({ onNewTransfer }: FilesPageProps) {
         </section>
       )}
 
-      {/* US-045-01 (FR-045-5): search toolbar — rendered only when feature.search is on. */}
-      {searchOn && (
-        <div className="mf-search" role="search">
-          <input type="search" className="mf-search-input" value={query} maxLength={SEARCH_MAX_LENGTH}
-            aria-label={i18n.t('files.search.label')} placeholder={i18n.t('files.search.placeholder')}
-            onChange={(e) => setQuery(e.target.value)} />
-          {query !== '' && (
-            <button type="button" className="mf-search-clear" aria-label={i18n.t('files.search.clear')} onClick={clearSearch}>×</button>
-          )}
+      {/* T-065-02-01 (US-065-02): toolbar — filter pills, then (feature.search on) the labelled search field. */}
+      <div className="mf-toolbar">
+        <div className="mf-pills">
+          {pills.map((p) => (
+            <button
+              key={p}
+              ref={p === 'all' ? allPillRef : undefined}
+              type="button"
+              className={`mf-pill${statusFilter === p ? ' mf-pill-active' : ''}`}
+              aria-pressed={statusFilter === p}
+              onClick={() => setStatusFilter(p)}
+            >
+              {p === 'all' ? i18n.t('files.pill.all') : p === 'active' ? i18n.t('files.status.active') : i18n.t('files.status.expired')}
+            </button>
+          ))}
         </div>
-      )}
-
-      <div className="mf-pills">
-        {pills.map((p) => (
-          <button
-            key={p}
-            type="button"
-            className={`mf-pill${statusFilter === p ? ' mf-pill-active' : ''}`}
-            aria-pressed={statusFilter === p}
-            onClick={() => setStatusFilter(p)}
-          >
-            {p === 'all' ? i18n.t('files.pill.all') : p === 'active' ? i18n.t('files.status.active') : i18n.t('files.status.expired')}
-          </button>
-        ))}
+        {/* US-045-01 (FR-045-5): search — rendered only when feature.search is on. */}
+        {searchOn && (
+          <div className="mf-search field" role="search">
+            <label htmlFor="mf-search-input" className="field-label">{i18n.t('files.search.label')}</label>
+            <div className="mf-search-box">
+              <input id="mf-search-input" ref={searchInputRef} type="search" className="mf-search-input" value={query} maxLength={SEARCH_MAX_LENGTH}
+                placeholder={i18n.t('files.search.placeholder')} onChange={(e) => setQuery(e.target.value)} />
+              {query !== '' && (
+                <button type="button" className="mf-search-clear" aria-label={i18n.t('files.search.clear')} onClick={clearSearch}>×</button>
+              )}
+            </div>
+          </div>
+        )}
       </div>
 
       {loading && <p className="mf-loading">{i18n.t('files.loading.label')}</p>}
@@ -418,30 +427,38 @@ export function FilesPage({ onNewTransfer }: FilesPageProps) {
           </ul>
 
           <div className="mf-paging">
-            <button type="button" className="mf-prev" disabled={prevDisabled} onClick={() => void goToPage(pageIndex - 1)}>
+            <button type="button" className="btn-secondary mf-prev" disabled={prevDisabled} onClick={() => void goToPage(pageIndex - 1)}>
               {i18n.t('files.pagination.prev')}
             </button>
-            <button type="button" className="mf-next" disabled={!hasNext} onClick={() => void goToPage(pageIndex + 1)}>
+            <button type="button" className="btn-secondary mf-next" disabled={!hasNext} onClick={() => void goToPage(pageIndex + 1)}>
               {i18n.t('files.pagination.next')}
             </button>
           </div>
         </>
       )}
 
-      {/* FR-009-5 empty state: rows.length === 0 && !loading && !error — US-045-01 adds activeQ === '' so a search miss shows the no-match block below. */}
-      {!loading && !error && rows.length === 0 && activeQ === '' && (
+      {/* FR-009-5 / US-065-02: one empty sheet — no-match (query), filter-empty, first-use. */}
+      {!loading && !error && rows.length === 0 && (
         <div className="mf-empty">
-          <div className="mf-empty-icon" aria-hidden="true">📁</div>
-          <p className="mf-empty-text">{i18n.t('files.empty.text')}</p>
-          <button type="button" className="mf-new-btn mf-empty-cta" onClick={onNewTransfer}>{i18n.t('files.empty.cta')}</button>
-        </div>
-      )}
-
-      {/* US-045-01 (FR-045-2): no-match state — the committed term found nothing; Clear resets to the full list. */}
-      {!loading && !error && rows.length === 0 && activeQ !== '' && (
-        <div className="mf-empty">
-          <p className="mf-empty-text">{i18n.t('files.search.noMatch', { query: activeQ })}</p>
-          <button type="button" className="mf-pill" onClick={clearSearch}>{i18n.t('files.search.clear')}</button>
+          {activeQ !== '' ? (
+            <>
+              <div className="mf-empty-copy"><p className="mf-empty-text">{i18n.t('files.search.noMatch', { query: activeQ })}</p></div>
+              <button type="button" className="btn-secondary mf-empty-action" onClick={clearSearch}>{i18n.t('files.search.clear')}</button>
+            </>
+          ) : statusFilter !== 'all' ? (
+            <>
+              <div className="mf-empty-copy"><p className="mf-empty-text">{statusFilter === 'active' ? i18n.t('files.empty.noActive') : i18n.t('files.empty.noExpired')}</p></div>
+              <button type="button" className="btn-secondary mf-empty-action" onClick={() => { setStatusFilter('all'); allPillRef.current?.focus() }}>{i18n.t('files.empty.showAll')}</button>
+            </>
+          ) : (
+            <>
+              <div className="mf-empty-copy">
+                <h2 className="mf-empty-heading">{i18n.t('files.empty.heading')}</h2>
+                <p className="mf-empty-text">{i18n.t('files.empty.text')}</p>
+              </div>
+              <button type="button" className="btn-primary mf-empty-cta" onClick={onNewTransfer}>{i18n.t('files.empty.cta')}</button>
+            </>
+          )}
         </div>
       )}
 

@@ -297,7 +297,7 @@ describe('FilesPage (T-009-05)', () => {
     }
   })
 
-  it('(g) ZeroTransfers_EmptyState_WithCtaToHome — items:[] → "No transfers yet." + "Send something" CTA pushes "/" (FR-009-5)', async () => {
+  it('(g) ZeroTransfers_EmptyState_WithChooseFiles — AC-065-2.2: heading + what will appear here + "Choose files" pushes "/" (FR-009-5)', async () => {
     const captured: { calls: string[] } = { calls: [] }
     stubFetch(captured, () => {
       return new Response(JSON.stringify({ items: [], nextCursor: null }), { status: 200 })
@@ -307,9 +307,12 @@ describe('FilesPage (T-009-05)', () => {
     try {
       await flush()
 
-      expect(host.textContent).toContain('No transfers yet.')   // FR-009-5 empty state copy
+      expect(host.querySelector('.mf-empty .mf-empty-heading')!.textContent).toBe('Send your first files')
+      expect(host.querySelector('.mf-empty .mf-empty-text')!.textContent).toBe('Transfers you send while signed in appear here with their end date.')
       const ctaBtn = host.querySelectorAll('.mf-empty-cta')[0] as HTMLButtonElement
-      expect(ctaBtn.textContent).toBe('Send something')
+      expect(ctaBtn.textContent).toBe('Choose files')
+      expect(ctaBtn.classList.contains('btn-primary')).toBe(true)
+      expect(host.querySelector('.mf-paging')).toBeNull()
 
       await act(async () => {
         ctaBtn.dispatchEvent(new MouseEvent('click', { bubbles: true }))
@@ -819,7 +822,7 @@ describe('FilesPage search (US-045-01)', () => {
     }
   })
 
-  it('NoMatch_ShowsMessage_ClearSearchRestores', async () => {
+  it('NoMatch_ShowsMessage_ClearSearchRestores — AC-065-2.3', async () => {
     // EC-045-1: a term with no match shows the interpolated copy; Clear resets to the full list.
     const captured: { calls: string[] } = { calls: [] }
 
@@ -845,9 +848,13 @@ describe('FilesPage search (US-045-01)', () => {
       expect(host.querySelectorAll('.mf-row').length).toBe(0)   // no rows for this term.
       expect(host.textContent).toContain("No transfers match 'logo'.")   // EC-045-1 copy with the term interpolated (en bundle).
 
-      const clearBtn = host.querySelector('.mf-empty .mf-pill') as HTMLButtonElement
+      expect(host.querySelector('.mf-empty-heading')).toBeNull()
+      expect(host.querySelector('.mf-empty-cta')).toBeNull()
+      const clearBtn = host.querySelector('.mf-empty .mf-empty-action') as HTMLButtonElement
+      expect(clearBtn.textContent).toBe('Clear search')
       await act(async () => { clearBtn.click() })
       await flush()
+      expect(document.activeElement).toBe(host.querySelector('.mf-search-input'))   // D3: focus returns to the input.
 
       expect((host.querySelector('.mf-search-input') as HTMLInputElement).value).toBe('')   // the input is emptied.
       expect(captured.calls.at(-1)!.includes('q=')).toBe(false)   // the next URL has no q=.
@@ -1051,6 +1058,122 @@ describe('T-065-01-01 transfer rows (US-065-01)', () => {
       const texts = Array.from(host.querySelectorAll('.mf-actions button')).map((b) => b.textContent)
       expect(texts).not.toContain('Send again')
       expect(texts[0]).toBe('Copy link')
+    } finally {
+      cleanup()
+    }
+  })
+})
+
+describe('T-065-02-01 toolbar, paging and empty states (US-065-02)', () => {
+  const featuresOn = (req: Request): Response | null =>
+    req.url.endsWith('/features') ? new Response(JSON.stringify({ 'feature.search': true }), { status: 200 }) : null
+
+  it('AC-065-2.1 Toolbar_HoldsPillsThenLabelledSearch', async () => {
+    stubFetch({ calls: [] }, (req) => featuresOn(req) ?? new Response(JSON.stringify({ items: makeRows(3, 1, 3600_000), nextCursor: null }), { status: 200 }))
+    const { host, cleanup } = renderAppAtFiles()
+    try {
+      await flush()
+      const toolbar = host.querySelector('.mf-toolbar') as HTMLElement
+      const pills = toolbar.querySelector('.mf-pills') as HTMLElement
+      const search = toolbar.querySelector('.mf-search') as HTMLElement
+      expect(pills).not.toBeNull()
+      expect(search).not.toBeNull()
+      expect(pills.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(toolbar.querySelector('label[for="mf-search-input"]')!.textContent).toBe('Search transfers')
+      expect(toolbar.querySelector('#mf-search-input')!.classList.contains('mf-search-input')).toBe(true)
+      const buttons = Array.from(pills.querySelectorAll('.mf-pill'))
+      expect(buttons.length).toBe(3)
+      expect(buttons.map((b) => b.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false'])
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('AC-065-2.1 Toolbar_GateOff_PillsOnly', async () => {
+    stubFetch({ calls: [] }, () => new Response(JSON.stringify({ items: makeRows(3, 1, 3600_000), nextCursor: null }), { status: 200 }))
+    const { host, cleanup } = renderAppAtFiles()
+    try {
+      await flush()
+      expect(host.querySelector('.mf-toolbar .mf-pills')).not.toBeNull()
+      expect(host.querySelector('.mf-search')).toBeNull()
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('FilterEmpty_ExpiredNoRows_ShowsFilterCopy_ShowAllRestores — AC-065-2.2', async () => {
+    const captured: { calls: string[] } = { calls: [] }
+    stubFetch(captured, (req) => {
+      const url = new URL(req.url, 'http://localhost:8080')
+      if (url.searchParams.get('status') === 'expired') return new Response(JSON.stringify({ items: [], nextCursor: null }), { status: 200 })
+      return new Response(JSON.stringify({ items: makeRows(3, 1, 3600_000), nextCursor: null }), { status: 200 })
+    })
+    const { host, cleanup } = renderAppAtFiles()
+    try {
+      await flush()
+      const expired = (Array.from(host.querySelectorAll('.mf-pill')) as HTMLButtonElement[])[2]
+      await act(async () => { expired.click() })
+      await flush()
+      expect(host.querySelector('.mf-empty-text')!.textContent).toBe('No expired transfers.')
+      expect(host.querySelector('.mf-empty-heading')).toBeNull()
+      expect(host.querySelector('.mf-empty-cta')).toBeNull()
+      const showAll = host.querySelector('.mf-empty-action') as HTMLButtonElement
+      expect(showAll.textContent).toBe('Show all transfers')
+      await act(async () => { showAll.click() })
+      await flush()
+      expect(captured.calls.at(-1)!.endsWith('/transfers?status=all')).toBe(true)
+      expect((Array.from(host.querySelectorAll('.mf-pill')) as HTMLButtonElement[])[0].getAttribute('aria-pressed')).toBe('true')
+      expect(document.activeElement).toBe(host.querySelector('.mf-pill'))
+      expect(host.querySelectorAll('.mf-row').length).toBe(3)
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('EC-065-2.1 Paging_KeepsFilterAndQuery', async () => {
+    const captured: { calls: string[] } = { calls: [] }
+    vi.useFakeTimers()
+    stubFetch(captured, (req) => {
+      const f = featuresOn(req)
+      if (f !== null) return f
+      const url = new URL(req.url, 'http://localhost:8080')
+      if (url.searchParams.get('status') === 'expired' && url.searchParams.get('q') === 'logo') {
+        return url.searchParams.get('cursor') === 'CURSOR_PAGE2'
+          ? new Response(JSON.stringify({ items: makeRows(5, 2, -3600_000), nextCursor: null }), { status: 200 })
+          : new Response(JSON.stringify({ items: makeRows(25, 2, -3600_000), nextCursor: 'CURSOR_PAGE2' }), { status: 200 })
+      }
+      return new Response(JSON.stringify({ items: makeRows(3, 1, 3600_000), nextCursor: null }), { status: 200 })
+    })
+    const { host, cleanup } = renderAppAtFiles()
+    try {
+      await flush()
+      await act(async () => { (Array.from(host.querySelectorAll('.mf-pill')) as HTMLButtonElement[])[2].click() })
+      await flush()
+      act(() => { typeInto(host.querySelector('.mf-search-input') as HTMLInputElement, 'logo') })
+      await act(async () => { vi.advanceTimersByTime(300) })
+      await flush()
+      expect(host.querySelectorAll('.mf-row').length).toBe(25)
+
+      const next = host.querySelector('.mf-next') as HTMLButtonElement
+      const prev = host.querySelector('.mf-prev') as HTMLButtonElement
+      expect(next.classList.contains('btn-secondary')).toBe(true)
+      expect(prev.classList.contains('btn-secondary')).toBe(true)
+      expect(next.textContent).toBe('Next')
+      expect(prev.textContent).toBe('Previous')
+      await act(async () => { next.click() })
+      await flush()
+      const paged = captured.calls.at(-1)!
+      expect(paged).toContain('status=expired')
+      expect(paged).toContain('q=logo')
+      expect(paged).toContain('cursor=CURSOR_PAGE2')
+      expect((Array.from(host.querySelectorAll('.mf-pill')) as HTMLButtonElement[])[2].getAttribute('aria-pressed')).toBe('true')
+      expect((host.querySelector('.mf-search-input') as HTMLInputElement).value).toBe('logo')
+      expect(host.querySelectorAll('.mf-row').length).toBe(5)
+
+      await act(async () => { (host.querySelector('.mf-prev') as HTMLButtonElement).click() })
+      await flush()
+      expect(captured.calls.at(-1)).toBe('http://localhost:8080/api/v1/transfers?status=expired&q=logo')
+      expect(host.querySelectorAll('.mf-row').length).toBe(25)
     } finally {
       cleanup()
     }

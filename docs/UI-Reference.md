@@ -127,7 +127,7 @@ Shared classes live at the end of `src/wa.web/src/index.css`; existing component
 - Filter pills: All / Active / Expired (F-TRF-009-4).
 - Rows: name/first-file, file count, size, recipients count, status chip (green/amber/gray), expiry countdown, downloads, row actions: copy, view, re-send, delete (confirm modal naming file count + size — AC-009-2).
 - Rows (T-065-01-01): `.mf-main` (first file + "and N more", meta: count · size · "Sent to N people" · "N of M downloads"), `.mf-life` (DayStrip compact from page open to expiry; h/m countdown only under 24 h), `.mf-status` chip, `.mf-actions` (first action `btn-secondary`, rest `btn-quiet`: live → Copy link first, expired/limit reached → Send again first, deleted → no Send again). ≥1000 px fixed columns 160/180/400 px so rows align; ≤640 px the row stacks; `.mf` is width 100% up to 1136 px.
-- Cursor paging; empty state: icon + "No transfers yet" + CTA to `/`.
+- Toolbar (T-065-02-01): `.mf-toolbar` row = filter pills + labelled search (`.mf-search-box`, full width ≤640 px). Cursor paging: `btn-secondary` Previous / Next. Empty state `.mf-empty` sheet (28 px heading): no match → query repeated + Clear search; Active/Expired filter empty → "No active/expired transfers" + Show all transfers; first use → "Send your first files" + explanation + Choose files (to `/`).
 
 ### 5.5 Auth (`/account/*`)
 - Single card: `Sign in` / `Sign up` tabs (sign-up = sign-in, F-TRF-008-3).
