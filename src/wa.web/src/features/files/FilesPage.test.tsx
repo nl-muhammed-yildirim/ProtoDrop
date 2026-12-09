@@ -751,7 +751,7 @@ describe('FilesPage Downloads action (US-023-01)', () => {
       await flush()
       expect(buttons[0].getAttribute('aria-expanded')).toBe('true')
       expect(host.querySelectorAll('.mf-dl-row')).toHaveLength(1)
-      expect(host.querySelector('.mf-dl-row')!.textContent).toContain('Pro plan required')
+      expect(host.querySelector('.mf-dl-row')!.textContent).toContain('See when people download')
 
       await act(async () => { buttons[1].click() })   // one open panel at a time
       await flush()
@@ -1174,6 +1174,128 @@ describe('T-065-02-01 toolbar, paging and empty states (US-065-02)', () => {
       await flush()
       expect(captured.calls.at(-1)).toBe('http://localhost:8080/api/v1/transfers?status=expired&q=logo')
       expect(host.querySelectorAll('.mf-row').length).toBe(25)
+    } finally {
+      cleanup()
+    }
+  })
+})
+
+describe('T-065-03-01 downloads panel and delete dialog (US-065-03)', () => {
+  const ANALYTICS = {
+    total: 6,
+    daily: [{ date: '2026-11-17', count: 1 }, { date: '2026-11-18', count: 2 }, { date: '2026-11-19', count: 3 }],
+    countries: [{ code: 'NL', count: 4 }, { code: '??', count: 2 }],
+    browsers: [{ family: 'Chrome', count: 5 }, { family: 'Other', count: 1 }],
+    files: [{ fileId: 'f1', name: 'report.pdf', count: 3 }],
+    downloadAll: null,
+    topFiles: [],
+  }
+  const ROW: Record<string, unknown> = {
+    ...makeRows(1, 1, 3600_000)[0] as object,
+    id: 'a1b2c3d4e5f67890abcdef1234567890', name: 'T65 row', fileCount: 3, totalBytes: 1288490188, linkId: 'ab3def5g',
+  }
+  const listOne = (): Response => new Response(JSON.stringify({ items: [ROW], nextCursor: null }), { status: 200 })
+
+  async function openDelete(host: HTMLElement): Promise<HTMLButtonElement> {
+    const deleteBtn = (Array.from(host.querySelectorAll('.mf-actions button')) as HTMLButtonElement[]).find((b) => b.getAttribute('aria-label') === 'Delete')!
+    deleteBtn.focus()
+    await act(async () => { deleteBtn.click() })
+    return deleteBtn
+  }
+
+  it('AC-065-3.1 ProDownloads_PanelOpensInsideRow_WithStatistics', async () => {
+    const captured: { calls: string[] } = { calls: [] }
+    stubFetch(captured, (req) => {
+      if (req.url.endsWith('/features')) return new Response(JSON.stringify({ 'feature.analytics': true }), { status: 200 })
+      if (req.url.endsWith('/billing/plan')) return new Response(JSON.stringify({ features: { analytics: true } }), { status: 200 })
+      if (req.url.includes('/analytics')) return new Response(JSON.stringify(ANALYTICS), { status: 200 })
+      return new Response(JSON.stringify({ items: makeRows(2, 1, 3600_000), nextCursor: null }), { status: 200 })
+    })
+    const { host, cleanup } = renderAppAtFiles()
+    try {
+      await flush()
+      const toggle = (Array.from(host.querySelectorAll('.mf-actions button')) as HTMLButtonElement[]).filter((b) => b.textContent === 'Downloads')[0]
+      await act(async () => { toggle.click() })
+      await flush()
+      await flush()
+
+      const panelRow = host.querySelector('.mf-dl-row') as HTMLElement
+      expect(host.querySelectorAll('.mf-dl-row')).toHaveLength(1)
+      expect(panelRow.closest('li.mf-row')).toBe(host.querySelector('.mf-row'))   // inside the first row
+      expect(panelRow.previousElementSibling!.classList.contains('mf-actions')).toBe(true)
+      expect(host.querySelectorAll('ul.mf-list > li')).toHaveLength(2)             // no extra list item for the panel
+      expect(host.querySelector('.mf-dl-panel')!.id).toBe(toggle.getAttribute('aria-controls'))
+      expect(host.querySelector('.mf-dl-panel svg[role="img"]')).not.toBeNull()
+      expect(host.querySelectorAll('.mf-dl-chip')).toHaveLength(3)
+      expect(captured.calls.some((c) => c.includes('/analytics'))).toBe(true)
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('AC-065-3.3 DeleteDialog_NamesCountAndSize_ToastConfirms_FocusLandsOnNewTransfer (EC-065-3.1)', async () => {
+    stubFetch({ calls: [] }, (req) => (req.method === 'DELETE' ? new Response(null, { status: 204 }) : listOne()))
+    const { host, cleanup } = renderAppAtFiles()
+    try {
+      await flush()
+      await openDelete(host)
+      const modal = host.querySelector('.pf-modal') as HTMLElement
+      expect(modal.classList.contains('mf-delete')).toBe(true)
+      expect(modal.querySelector('.mf-delete-what')!.textContent).toBe(`3 files, ${formatBytes(1288490188)}`)
+
+      await act(async () => {
+        (host.querySelector('.pf-modal-confirm') as HTMLButtonElement).click()
+        await Promise.resolve()
+      })
+      await flush()
+      expect((host.querySelector('[role="status"]') as HTMLElement).textContent).toBe('Transfer deleted.')
+      expect(host.querySelector('.pf-modal')).toBeNull()
+      expect(document.activeElement).toBe(host.querySelector('.mf-header .mf-new-btn'))
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('EC-065-3.2 DeleteFailed401_StaysInDialog_WithSignedOutReason_FocusStaysInside (EC-065-3.1)', async () => {
+    stubFetch({ calls: [] }, (req) => (req.method === 'DELETE'
+      ? new Response(JSON.stringify({ code: 'UNAUTHENTICATED' }), { status: 401 })
+      : listOne()))
+    const { host, cleanup } = renderAppAtFiles()
+    try {
+      await flush()
+      await openDelete(host)
+      await act(async () => {
+        (host.querySelector('.pf-modal-confirm') as HTMLButtonElement).click()
+        await Promise.resolve()
+      })
+      await flush()
+      expect((host.querySelector('[role="alert"]') as HTMLElement).textContent).toBe('You are signed out. Sign in again, then delete the transfer.')
+      expect(host.querySelector('.pf-modal')).not.toBeNull()
+      expect(host.querySelectorAll('.mf-row')).toHaveLength(1)
+      const confirm = host.querySelector('.pf-modal-confirm') as HTMLButtonElement
+      expect(confirm.disabled).toBe(false)
+      expect(document.activeElement).toBe(confirm)
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('EC-065-3.2 DeleteOffline_StaysInDialog_WithNetworkReason', async () => {
+    stubFetch({ calls: [] }, (req) => {
+      if (req.method === 'DELETE') throw new TypeError('Failed to fetch')
+      return listOne()
+    })
+    const { host, cleanup } = renderAppAtFiles()
+    try {
+      await flush()
+      await openDelete(host)
+      await act(async () => {
+        (host.querySelector('.pf-modal-confirm') as HTMLButtonElement).click()
+        await Promise.resolve()
+      })
+      await flush()
+      expect((host.querySelector('[role="alert"]') as HTMLElement).textContent).toBe('No connection. Check your network and try again.')
+      expect(host.querySelector('.pf-modal')).not.toBeNull()
     } finally {
       cleanup()
     }
