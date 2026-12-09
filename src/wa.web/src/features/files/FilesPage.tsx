@@ -41,7 +41,10 @@ function DeleteConfirmDialog({ targetRow, deleting, deleteError, onClose, onConf
 }): ReactElement {
   const dialogRef = useRef<HTMLDivElement>(null)
   const confirmRef = useRef<HTMLButtonElement>(null)
-  useFocusTrap(dialogRef, { onEscape: () => { if (!deleting) onClose() } })   // redundant with the window Escape listener in FilesPage but harmless; covers in-modal Escape too.
+  // review r2: useFocusTrap keeps the options from its post-mount effect, so a closure over `deleting` would go stale — read it through a ref.
+  const deletingRef = useRef(deleting)
+  deletingRef.current = deleting
+  useFocusTrap(dialogRef, { onEscape: () => { if (!deletingRef.current) onClose() } })   // redundant with the window Escape listener in FilesPage but harmless; covers in-modal Escape too.
 
   // T-065-03-01 (EC-065-3.1): on failure the Confirm button was disabled while focused (focus fell to body) — keep it inside the dialog.
   useEffect(() => {
@@ -49,7 +52,7 @@ function DeleteConfirmDialog({ targetRow, deleting, deleteError, onClose, onConf
   }, [deleteError])
 
   return (
-    <div className="pf-modal-backdrop" onClick={onClose} aria-hidden="true">
+    <div className="pf-modal-backdrop" onClick={() => { if (!deletingRef.current) onClose() }} aria-hidden="true">
       <div className="pf-modal mf-delete" role="dialog" aria-modal="true" aria-labelledby="mf-delete-title" ref={dialogRef} onClick={(e) => e.stopPropagation()}>
         <h2 className="pf-modal-title" id="mf-delete-title">{i18n.t('files.delete.title')}</h2>
         {/* AC-009-2: the copy names exactly what's going away — count + size from the ROW data (formatBytes). */}

@@ -1287,6 +1287,37 @@ describe('T-065-03-01 downloads panel and delete dialog (US-065-03)', () => {
     }
   })
 
+  it('review r2 EscapeAndBackdropAfterRerender_DuringInFlightDelete_KeepDialogOpen_FailureReasonShows', async () => {
+    vi.useFakeTimers()
+    let release: (r: Response) => void = () => undefined
+    const pending = new Promise<Response>((resolve) => { release = resolve })
+    stubFetch({ calls: [] }, (req) => (req.method === 'DELETE' ? pending : listOne()))
+    const { host, cleanup } = renderAppAtFiles()
+    try {
+      await flush()
+      await openDelete(host)
+      await act(async () => { vi.advanceTimersByTime(2000) })   // the 1 s tick re-renders the open dialog before Confirm.
+      await act(async () => {
+        (host.querySelector('.pf-modal-confirm') as HTMLButtonElement).click()
+        await Promise.resolve()
+      })
+      await act(async () => { vi.advanceTimersByTime(1000) })   // re-render while in flight.
+      await act(async () => {
+        (host.querySelector('.pf-modal') as HTMLElement).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      })
+      expect(host.querySelector('.pf-modal')).not.toBeNull()   // in-modal Escape ignored (focus-trap path)
+      await act(async () => { (host.querySelector('.pf-modal-backdrop') as HTMLElement).click() })
+      expect(host.querySelector('.pf-modal')).not.toBeNull()   // backdrop ignored while in flight
+
+      await act(async () => { release(new Response(JSON.stringify({ code: 'INTERNAL' }), { status: 500 })) })
+      await flush()
+      expect((host.querySelector('[role="alert"]') as HTMLElement).textContent).not.toBe('')
+      expect(host.querySelector('.pf-modal')).not.toBeNull()
+    } finally {
+      cleanup()
+    }
+  })
+
   it('EC-065-3.2 DeleteFailed401_StaysInDialog_WithSignedOutReason_FocusStaysInside (EC-065-3.1)', async () => {
     stubFetch({ calls: [] }, (req) => (req.method === 'DELETE'
       ? new Response(JSON.stringify({ code: 'UNAUTHENTICATED' }), { status: 401 })
