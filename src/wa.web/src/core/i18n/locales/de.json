@@ -266,6 +266,8 @@
   "error.ref.label": "Referenz:",
   "error.title.rateLimited": "Ein Moment der Ruhe, dann versuche es erneut.",
   "error.hint.rateLimited": "Bitte warte etwa 60 Sekunden, bevor du es erneut versuchst.",
+  "error.explanation.somethingWrong": "Das Problem liegt bei uns. Versuche es gleich noch einmal.",
+  "error.explanation.notFound": "Prüfe die Adresse oder starte eine neue Übertragung.",
   "link.ready.recipientsPlaceholder": "one@address.com",
   "link.ready.recipientErrorsSummary": "{{count}} Empfängeradresse(n) haben Fehler",
   "link.ready.emailPlaceholder": "you@example.com",

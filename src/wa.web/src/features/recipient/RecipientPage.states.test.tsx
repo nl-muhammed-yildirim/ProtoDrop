@@ -83,24 +83,23 @@ describe('RecipientPage states (T-063-04-01)', () => {
   })
 
   describe('AC-063-4.1: one heading, one explanation, one action', () => {
-    type Scenario = { name: string; arrange: () => void; settled: () => boolean; ownsExplanation: boolean }
+    type Scenario = { name: string; arrange: () => void; settled: () => boolean; explanation: '.rp-sub' | '.es-sub' }
     const wrongPasswordSettled = () => useRecipientStore.getState().unlockError !== null
     const scenarios: Scenario[] = [
-      { name: 'password', arrange: () => stubFetch(() => new Response(JSON.stringify(gatedBody()), { status: 200 })), settled: () => status() === 'active', ownsExplanation: true },
-      { name: 'expired', arrange: () => stubFetch(() => respond(410, problem(410, 'TRANSFER_EXPIRED'))), settled: isSettled, ownsExplanation: true },
-      { name: 'download limit', arrange: () => stubFetch(() => respond(410, problem(410, 'MAX_DOWNLOADS_REACHED'))), settled: isSettled, ownsExplanation: true },
-      { name: 'not found', arrange: () => stubFetch(() => respond(404, problem(404, 'TRANSFER_EXPIRED'))), settled: isSettled, ownsExplanation: true },
-      // Rate limited / server error: the explanation line arrives with T-063-04-02 (ErrorScreen); heading + action asserted here.
-      { name: 'rate limited', arrange: () => stubFetch(() => respond(429, problem(429, 'RATE_LIMITED'))), settled: isSettled, ownsExplanation: false },
-      { name: 'server error', arrange: () => stubFetch(() => respond(500, problem(500, 'INTERNAL'))), settled: isSettled, ownsExplanation: false },
+      { name: 'password', arrange: () => stubFetch(() => new Response(JSON.stringify(gatedBody()), { status: 200 })), settled: () => status() === 'active', explanation: '.rp-sub' },
+      { name: 'expired', arrange: () => stubFetch(() => respond(410, problem(410, 'TRANSFER_EXPIRED'))), settled: isSettled, explanation: '.rp-sub' },
+      { name: 'download limit', arrange: () => stubFetch(() => respond(410, problem(410, 'MAX_DOWNLOADS_REACHED'))), settled: isSettled, explanation: '.rp-sub' },
+      { name: 'not found', arrange: () => stubFetch(() => respond(404, problem(404, 'TRANSFER_EXPIRED'))), settled: isSettled, explanation: '.rp-sub' },
+      { name: 'rate limited', arrange: () => stubFetch(() => respond(429, problem(429, 'RATE_LIMITED'))), settled: isSettled, explanation: '.es-sub' },
+      { name: 'server error', arrange: () => stubFetch(() => respond(500, problem(500, 'INTERNAL'))), settled: isSettled, explanation: '.es-sub' },
     ]
 
-    it.each(scenarios)('$name', async ({ arrange, settled, ownsExplanation }) => {
+    it.each(scenarios)('$name', async ({ arrange, settled, explanation }) => {
       arrange()
       const host = await renderApp(settled)
       expect(host.querySelectorAll('h1')).toHaveLength(1)
       expect(host.querySelectorAll('.btn-primary')).toHaveLength(1)
-      if (ownsExplanation) expect(host.querySelectorAll('.rp-sub')).toHaveLength(1)
+      expect(host.querySelectorAll(explanation)).toHaveLength(1)
     })
 
     it('wrong password', async () => {

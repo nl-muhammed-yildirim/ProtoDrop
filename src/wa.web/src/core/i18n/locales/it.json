@@ -266,6 +266,8 @@
   "error.ref.label": "Rif:",
   "error.title.rateLimited": "Un momento di calma, poi riprova.",
   "error.hint.rateLimited": "Aspetta circa 60 secondi prima di riprovare.",
+  "error.explanation.somethingWrong": "Il problema è nostro. Riprova tra un momento.",
+  "error.explanation.notFound": "Controlla l'indirizzo o avvia un nuovo trasferimento.",
   "link.ready.recipientsPlaceholder": "one@address.com",
   "link.ready.recipientErrorsSummary": "{{count}} indirizzo/i di destinatario con errori",
   "link.ready.emailPlaceholder": "you@example.com",

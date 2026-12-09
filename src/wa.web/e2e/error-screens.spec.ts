@@ -7,6 +7,9 @@ import { expect, test } from '@playwright/test'
  * This test intercepts the transfer endpoint to return the same shape, then verifies:
  * - The 500 screen renders with "Ref:" + 8-hex id + Try again
  * - Re-issue (Try again) works without a full reload
+ *
+ * T-063-04-02 (AC-063-4.1/4.2): 500 / 429 / SPA 404 are one card: one heading, one explanation, one action;
+ * Ref on 500 and 429; no horizontal overflow at 390 px; the action is keyboard-reachable.
  */
 
 test.describe('T-013-02 Error screens E2E', () => {
@@ -32,7 +35,7 @@ test.describe('T-013-02 Error screens E2E', () => {
     })
 
     // Navigate to a recipient page.
-    await page.goto('/t/testlink1')
+    await page.goto('/t/ab3def5g')
 
     // Verify the 500 screen renders with Ref + Try again.
     const es = page.locator('.es')
@@ -40,6 +43,10 @@ test.describe('T-013-02 Error screens E2E', () => {
     await expect(es).toContainText('Something went wrong.')
     await expect(es).toContainText('Try again')
     await expect(es).toContainText(`Ref: ${CORRELATION_ID}`)
+    await expect(es.locator('h1')).toHaveCount(1)
+    await expect(es.locator('.es-sub')).toHaveCount(1)
+    await expect(es.locator('.es-sub')).toContainText('The problem is on our side')
+    await expect(es.locator('button')).toHaveCount(1)
 
     // Record the initial fetch count.
     const initialFetchCount = fetchCount
@@ -55,7 +62,7 @@ test.describe('T-013-02 Error screens E2E', () => {
     expect(fetchCount).toBeGreaterThan(initialFetchCount)
 
     // Verify no full reload happened — the page URL is still the same.
-    expect(page.url()).toContain('/t/testlink1')
+    expect(page.url()).toContain('/t/ab3def5g')
   })
 
   // ---- AC-013-4: SPA 404 → unknown route shows "Oops — this page moved." + Go to home, NO Ref line ----
@@ -71,5 +78,50 @@ test.describe('T-013-02 Error screens E2E', () => {
 
     // No Ref line (no API request happened for an unknown SPA route).
     await expect(es).not.toContainText('Ref:')
+    await expect(es.locator('.es-sub')).toContainText('Check the address, or start a new transfer.')
+    await expect(es.locator('button')).toHaveCount(1)
+  })
+
+  // ---- AC-063-4.1/4.2: rate limited ----
+  test('AC-063-4.1/4.2 — rate limited shows heading, explanation, Try again and Ref', async ({ page }) => {
+    await page.route('**/api/v1/public/transfers/**', async (route) => {
+      await route.fulfill({
+        status: 429,
+        contentType: 'application/problem+json',
+        body: JSON.stringify({ code: 'RATE_LIMITED', status: 429, correlationId: 'b2c3d4e5', details: 'Too many requests' }),
+      })
+    })
+    await page.goto('/t/ab3def5g')
+
+    const es = page.locator('.es')
+    await expect(es).toBeVisible()
+    await expect(es).toContainText('A moment of calm, then try again.')
+    await expect(es.locator('.es-sub')).toContainText('60 seconds')
+    await expect(es).toContainText('Try again')
+    await expect(es).toContainText('Ref: b2c3d4e5')
+    await expect(es).not.toContainText('Too many requests')
+  })
+
+  // ---- AC-063-4.1: 390 px, no horizontal overflow, keyboard reaches the action ----
+  test('AC-063-4.1 — 390 px has no horizontal overflow and the action is keyboard-focusable', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.route('**/api/v1/public/transfers/**', async (route) => {
+      await route.fulfill({
+        status: 500,
+        contentType: 'application/problem+json',
+        body: JSON.stringify({ code: 'INTERNAL', status: 500, correlationId: 'a1b2c3d4', details: 'Internal server error' }),
+      })
+    })
+    await page.goto('/t/ab3def5g')
+    await expect(page.locator('.es')).toBeVisible()
+
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
+    expect(overflow).toBe(true)
+
+    for (let i = 0; i < 10; i++) {
+      if (await page.locator('.es-action').evaluate((el) => el === document.activeElement)) break
+      await page.keyboard.press('Tab')
+    }
+    await expect(page.locator('.es-action')).toBeFocused()
   })
 })

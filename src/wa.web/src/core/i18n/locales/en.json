@@ -266,6 +266,8 @@
   "error.ref.label": "Ref:",
   "error.title.rateLimited": "A moment of calm, then try again.",
   "error.hint.rateLimited": "Please wait about 60 seconds before trying again.",
+  "error.explanation.somethingWrong": "The problem is on our side. Try again in a moment.",
+  "error.explanation.notFound": "Check the address, or start a new transfer.",
   "link.ready.recipientsPlaceholder": "one@address.com",
   "link.ready.recipientErrorsSummary": "{{count}} recipient address(es) have errors",
   "link.ready.emailPlaceholder": "you@example.com",

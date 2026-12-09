@@ -1,16 +1,33 @@
 /* T-013-02 (FR-013-1/2/5, UI-Reference §4.6): The single §4.6 error layout — full page, centered;
  * alert icon; one line at var(--fs-h1) (DECISION: no --fs-h2 in :root); one primary button;
- * optional ref line at var(--fs-tiny) with var(--fg-muted). Only existing :root tokens — no new tokens. */
+ * optional ref line at var(--fs-tiny) with var(--fg-muted). Only existing :root tokens — no new tokens.
+ * T-063-04-02: content sits in one card (same recipe as the recipient gate/terminal card). */
 
 .es {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-height: 100vh;
-  gap: 16px;
+  /* Fills the space below the TopBar inside <main> (or the whole root when the boundary replaces the shell); no viewport-height minimum, so no forced scroll. */
+  flex: 1 1 auto;
   padding: 24px;
   text-align: center;
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.es-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  max-width: 560px;
+  padding: 32px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  box-sizing: border-box;
 }
 
 .es-icon {
@@ -22,11 +39,12 @@
   margin: 0;
 }
 
-/* RATE_LIMITED hint — second line under the heading (EC-013-3: 60 s hint, no Ref). */
-.es-hint {
-  font-size: var(--fs-small);
+/* One explanation line under the heading (500, 404, 429). */
+.es-sub {
+  font-size: var(--fs-body);
   color: var(--fg-muted);
   margin: 0;
+  overflow-wrap: anywhere;
 }
 
 /* Primary button — reuses .btn-primary from index.css (L162); this only adds layout spacing. */
@@ -34,9 +52,20 @@
   margin-top: 8px;
 }
 
-/* Ref line — "Ref: {id8}" in --fs-tiny / --fg-muted (EC-013-3: label localized, id raw). */
+/* Ref line — "Ref: {id8}" in --fs-tiny / --fg-muted (label localized, id raw). */
 .es-ref {
   font-size: var(--fs-tiny);
   color: var(--fg-muted);
   margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 640px) {
+  .es {
+    padding: 24px 16px;
+  }
+
+  .es-card {
+    padding: 24px 16px;
+  }
 }

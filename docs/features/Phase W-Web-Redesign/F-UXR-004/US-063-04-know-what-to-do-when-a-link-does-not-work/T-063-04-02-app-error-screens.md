@@ -1,6 +1,6 @@
 # T-063-04-02 — App error screens
 
-**Feature:** F-UXR-004 — Recipient Page | **Story:** US-063-04 — Know what to do when a link does not work | **Status:** pending | **Estimate:** 2
+**Feature:** F-UXR-004 — Recipient Page | **Story:** US-063-04 — Know what to do when a link does not work | **Status:** done (2026-12-09) | **Estimate:** 2
 
 ---
 
