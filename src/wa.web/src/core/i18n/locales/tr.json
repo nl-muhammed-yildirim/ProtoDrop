@@ -266,6 +266,8 @@
   "error.ref.label": "Referans:",
   "error.title.rateLimited": "Bir an sakinlik, sonra tekrar dene.",
   "error.hint.rateLimited": "Tekrar denemeden önce yaklaşık 60 saniye bekleyin.",
+  "error.explanation.somethingWrong": "Sorun bizim tarafımızda. Biraz sonra tekrar deneyin.",
+  "error.explanation.notFound": "Adresi kontrol edin veya yeni bir aktarım başlatın.",
   "link.ready.recipientsPlaceholder": "one@address.com",
   "link.ready.recipientErrorsSummary": "{{count}} alıcı adresi hatalı",
   "link.ready.emailPlaceholder": "you@example.com",
