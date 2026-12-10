@@ -9,7 +9,6 @@ function plan(code: string, monthly: number | null, annual: number | null): Plan
     name: code,
     price: { currency: 'USD', monthly, annual, perSeatMonthly: null, billedPer: 'plan' },
     limits: { maxTransferSize: 1, maxSingleFile: 1, storageQuota: 1, retentionDays: 1, maxDownloads: null, maxEmails: 1, activeTransfersMax: null },
-    features: { scheduling: false, branding: false, analytics: false, collect: false },
   }
 }
 

@@ -91,17 +91,15 @@ function catalog(overrides: { businessMonthly?: number | null } = {}): { plans: 
   const limits = (n: number, extra: Partial<PlanCatalogItemDto['limits']> = {}): PlanCatalogItemDto['limits'] => ({
     maxTransferSize: 5 * n * GB, maxSingleFile: 5 * n * GB, storageQuota: 7 * n * GB, retentionDays: 7 * n, maxDownloads: 7777, maxEmails: 11 * n, activeTransfersMax: 20 * n, ...extra,
   })
-  const features = (on: boolean): PlanCatalogItemDto['features'] => ({ scheduling: on, branding: on, analytics: on, collect: on })
   return {
     plans: [
-      { code: 'free', name: 'Free', price: { currency: 'USD', monthly: 0, annual: 0, perSeatMonthly: null, billedPer: 'plan' }, limits: limits(1), features: features(false) },
-      { code: 'pro', name: 'Pro', price: { currency: 'USD', monthly: 900, annual: 9000, perSeatMonthly: null, billedPer: 'plan' }, limits: limits(2), features: features(true) },
+      { code: 'free', name: 'Free', price: { currency: 'USD', monthly: 0, annual: 0, perSeatMonthly: null, billedPer: 'plan' }, limits: limits(1) },
+      { code: 'pro', name: 'Pro', price: { currency: 'USD', monthly: 900, annual: 9000, perSeatMonthly: null, billedPer: 'plan' }, limits: limits(2) },
       {
         code: 'business',
         name: 'Business',
         price: { currency: 'USD', monthly: overrides.businessMonthly === undefined ? 1900 : overrides.businessMonthly, annual: 19000, perSeatMonthly: 1900, billedPer: 'seat' },
         limits: limits(3, { maxDownloads: null, activeTransfersMax: null }),
-        features: features(true),
       },
     ],
   }
@@ -207,14 +205,14 @@ describe('PlanPage (US-020-03, US-066-02)', () => {
     const { host, cleanup } = await render()
 
     const monthly = (code: string, minor: number) => expect(headerOf(host, code).textContent).toContain(`${formatMoney(minor, 'USD', 'en')} a month`)
-    monthly('free', 0)
+    expect(headerOf(host, 'free').textContent).not.toMatch(/a month|a year|\$/)
     monthly('pro', 900)
     monthly('business', 1900)
     expect(pill(host, 'Monthly').getAttribute('aria-pressed')).toBe('true')
 
     await click(pill(host, 'Annual'))
     const yearly = (code: string, minor: number) => expect(headerOf(host, code).textContent).toContain(`${formatMoney(minor, 'USD', 'en')} a year`)
-    yearly('free', 0)
+    expect(headerOf(host, 'free').textContent).not.toMatch(/a month|a year|\$/)
     yearly('pro', 9000)
     yearly('business', 19000)
     expect(pill(host, 'Annual').getAttribute('aria-pressed')).toBe('true')

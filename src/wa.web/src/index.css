@@ -2430,8 +2430,7 @@ html[data-theme='dark'] .tb-dropdown {
 }
 
 .bp-upgrade-highlight {
-  outline: 2px solid var(--warning);
-  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--warning);
 }
 
 .bp-error {

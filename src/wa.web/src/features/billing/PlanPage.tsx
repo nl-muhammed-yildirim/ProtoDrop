@@ -51,7 +51,6 @@ function Meter({ label, used, allowed, format, testId }: MeterProps) {
 
 interface Selection {
   planCode: string
-  interval: IntervalCode
 }
 
 function planDisplayName(plan: PlanCatalogItemDto): string {
@@ -102,7 +101,7 @@ export function PlanPage({ onRedirect = defaultRedirect }: PlanPageProps) {
 
   async function checkout(planCode: string) {
     // The selection is kept on failure (EC-066-2.3): a retry sends the same plan and interval.
-    setSelection({ planCode, interval })
+    setSelection({ planCode })
     setBusy(true)
     setFailure(null)
     try {
@@ -166,8 +165,6 @@ export function PlanPage({ onRedirect = defaultRedirect }: PlanPageProps) {
   const locale = i18n.language
   const count = new Intl.NumberFormat(locale)
   const unlimited = i18n.t('billing.compare.unlimited')
-  const yes = i18n.t('billing.compare.yes')
-  const no = i18n.t('billing.compare.no')
   const colClass = (code: string, header = false) => {
     const classes: string[] = []
     if (header && code === usage.planCode) classes.push('bp-col-current')
@@ -208,14 +205,15 @@ export function PlanPage({ onRedirect = defaultRedirect }: PlanPageProps) {
                   {plans.map((p) => {
                     const amount = priceFor(p, interval)
                     const priced = amount !== null && p.price.currency !== null
-                    const priceText = priced
+                    const isFree = p.code === 'free'
+                    const priceText = isFree ? null : priced
                       ? i18n.t(interval === 'annual' ? 'billing.compare.perYear' : 'billing.compare.perMonth', { price: formatMoney(amount, p.price.currency!, locale) })
                       : i18n.t('billing.compare.noPrice')
                     const seat = p.price.billedPer === 'seat' && p.price.perSeatMonthly !== null && p.price.currency !== null
                     return (
                       <th key={p.code} scope="col" className={colClass(p.code, true)} aria-describedby={p.code === usage.planCode ? `bp-current-${p.code}` : undefined}>
                         <span className="bp-plan-name">{planDisplayName(p)}</span>
-                        <span className="bp-plan-price">{priceText}</span>
+                        {priceText !== null && <span className="bp-plan-price">{priceText}</span>}
                         {seat && <span className="bp-plan-price">{i18n.t('billing.compare.perSeat', { price: formatMoney(p.price.perSeatMonthly!, p.price.currency!, locale) })}</span>}
                         {p.code === usage.planCode && <span className="bp-current-tag" id={`bp-current-${p.code}`}>{i18n.t('billing.compare.yourPlan')}</span>}
                       </th>
@@ -230,10 +228,6 @@ export function PlanPage({ onRedirect = defaultRedirect }: PlanPageProps) {
                 <FeatureRow label={i18n.t('billing.compare.rowRecipients')} plans={plans} colClass={colClass} cell={(p) => count.format(p.limits.maxEmails)} />
                 <FeatureRow label={i18n.t('billing.compare.rowStorage')} plans={plans} colClass={colClass} cell={(p) => formatBytesShort(p.limits.storageQuota)} />
                 <FeatureRow label={i18n.t('billing.compare.rowActiveTransfers')} plans={plans} colClass={colClass} cell={(p) => (p.limits.activeTransfersMax === null ? unlimited : count.format(p.limits.activeTransfersMax))} />
-                <FeatureRow label={i18n.t('billing.compare.rowScheduling')} plans={plans} colClass={colClass} cell={(p) => (p.features.scheduling ? yes : no)} />
-                <FeatureRow label={i18n.t('billing.compare.rowBranding')} plans={plans} colClass={colClass} cell={(p) => (p.features.branding ? yes : no)} />
-                <FeatureRow label={i18n.t('billing.compare.rowAnalytics')} plans={plans} colClass={colClass} cell={(p) => (p.features.analytics ? yes : no)} />
-                <FeatureRow label={i18n.t('billing.compare.rowCollect')} plans={plans} colClass={colClass} cell={(p) => (p.features.collect ? yes : no)} />
                 <tr>
                   <td />
                   {plans.map((p) => (

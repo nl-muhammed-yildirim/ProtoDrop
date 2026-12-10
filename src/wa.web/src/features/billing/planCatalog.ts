@@ -29,19 +29,11 @@ export interface PlanCatalogLimitsDto {
   activeTransfersMax: number | null
 }
 
-export interface PlanCatalogFeaturesDto {
-  scheduling: boolean
-  branding: boolean
-  analytics: boolean
-  collect: boolean
-}
-
 export interface PlanCatalogItemDto {
   code: string
   name: string
   price: PlanCatalogPriceDto
   limits: PlanCatalogLimitsDto
-  features: PlanCatalogFeaturesDto
 }
 
 export const PLANS_URL = `${API_BASE}/plans`
