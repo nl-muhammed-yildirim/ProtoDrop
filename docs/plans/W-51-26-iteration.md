@@ -6,9 +6,9 @@
 
 Already done: F-UXR-001 navigation, F-UXR-002 visual foundation (US-061-01 to US-061-04), the W-50 screens (recipient, send flow, My files, landing, plans), T-029-03.
 
-Board cleanup at planning time: stories and features whose tasks were all closed were set Done and closed (US-060-01 to 04 and F-UXR-001, US-061-01/02, F-COL-001/002/003 with their stories, US-029-01/02/03).
+Board cleanup at planning time: stories and features whose tasks were all closed were set Done and closed (US-060-01 to 04 and F-UXR-001, US-061-01/02, F-COL-001/002/003 with their stories, US-029-01/02/03, F-COL-005).
 
-18 tasks (16 plus 2 chores) and their 14 stories; T-068-03-01 (#822) is not in the iteration until D-34 is decided.
+19 tasks (17 plus 2 chores) and their 15 stories.
 
 ## Wave A: start now, nothing blocks these
 
@@ -20,6 +20,7 @@ Board cleanup at planning time: stories and features whose tasks were all closed
 | #813 | T-067-02-01 Profile layout and recipient preview | `Profile` |
 | #815 | T-067-03-01 Redeem and unsubscribe pages | `States` |
 | #818 | T-068-01-01 Create page with live preview | `CollectNew` |
+| #822 | T-068-03-01 Public collection: collector name and due date (D-34, API + client) | `CollectGuest` |
 | #827 | T-069-01-01 Admin shell and overview | `AdminOverview` |
 | #862 | CHORE-landing-sas-unknown (Claude pipeline; reproduce first) | none |
 | #863 | CHORE-finalize-idempotency (Claude pipeline; reproduce first; schema change needs a DECISION) | none |
@@ -30,21 +31,21 @@ Board cleanup at planning time: stories and features whose tasks were all closed
 |---|---|---|---|
 | #794 | T-064-05-02 Implement details during upload | #793 | `Upload` |
 | #820 | T-068-02-01 Submissions dashboard redesign | #449 (late flag lands on the dashboard first) | `CollectBoard` |
-| #824 | T-068-04-01 Contributor page redesign | #447 (past-due banner is on the same page) | `CollectGuest` |
+| #824 | T-068-04-01 Contributor page redesign | #447 (past-due banner is on the same page) and #822 (name and due date it shows) | `CollectGuest` |
 | #829 | T-069-02-01 Admin transfers redesign | #827 | `AdminTransfers` |
 | #831 → #832 | T-069-03-01 Users screen → T-069-03-02 Flags screen | #827 | `AdminLists` |
 | #834 | T-069-04-01 Suppressions and erasures screens | #827 | `AdminLists` |
 
 T-028 and the collect redesign touch the same dashboard and contributor-page files: run each pair in sequence, never in parallel.
 
-## Open decision
+## Decisions
 
-- **D-34** (blocks T-068-03-01, #822): expose the collector display name and due date on the public collection response. Recommended: option A, both (display name only, never the email; null when unset; PII convention tests). Once confirmed, log it in Part 3 of `docs/Open-Decisions-and-Constants.md` and add #822 (and US-068-03, #821) to this iteration.
+- **D-34** confirmed 2026-12-10 (option A): the public collection response carries the collector display name (never the email; null when unset) and the due date. Logged in Part 3 of `docs/Open-Decisions-and-Constants.md`; unblocks #822.
 
 ## End of iteration
 
-When every task is done: F-COL-004, F-COL-005, F-UXR-005, F-UXR-008, F-UXR-009 and F-UXR-010 with their stories to Done and closed where all children are closed.
+When every task is done: F-COL-004, F-UXR-005, F-UXR-008, F-UXR-009 and F-UXR-010 with their stories to Done and closed where all children are closed.
 
 ## Next iteration
 
-- **W-52-26:** F-UXR-011 release quality (#837, #839, #841 → #842) once F-UXR-002 to F-UXR-010 are done, plus anything that slips from W-51 (including #822 if D-34 is late).
+- **W-52-26:** F-UXR-011 release quality (#837, #839, #841 → #842) once F-UXR-002 to F-UXR-010 are done, plus anything that slips from W-51.

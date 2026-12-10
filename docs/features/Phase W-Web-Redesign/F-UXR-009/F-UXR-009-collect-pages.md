@@ -49,7 +49,7 @@ Collectors and contributors share one clear view of what is asked and when.
 
 ## Decisions needed before planning
 
-- [ ] proposed D-34: expose collector display name and due date on the public collection response (PII review)
+- [x] D-34 (confirmed 2026-12-10): expose collector display name and due date on the public collection response (PII review)
 
 ## Rules
 
