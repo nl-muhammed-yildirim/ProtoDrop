@@ -163,7 +163,8 @@ input[type='file'] {
 /* §4.2 Staging list (in-list state, §5.1) */
 .sl {
   width: 100%;
-  max-width: 560px;
+  max-width: 1136px;
+  margin-top:32px;
 }
 
 .sl-list {
@@ -414,12 +415,13 @@ main:has(.sl) .dz {
 
 /* T-062-01-01 (US-062-01): landing drop zone — mockup Main.dc.html */
 .dz.dz-landing {
-  max-width: 1136px;
-  min-height: 100%;
-  align-items: stretch;
-  text-align: left;
-  gap: 32px;
-  padding: clamp(24px, 5vw, 64px);
+    max-width: 1136px;
+    min-height: auto;
+    align-items: stretch;
+    text-align: left;
+    gap: 32px;
+    padding: clamp(24px, 5vw, 64px);
+    margin: clamp(24px, 5vw, 64px)
 }
 
 .dz-landing .dz-title {
