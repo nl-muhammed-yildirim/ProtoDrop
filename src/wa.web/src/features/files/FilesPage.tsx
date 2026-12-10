@@ -10,6 +10,9 @@ import { DayStrip } from '../../core/ui/DayStrip'
 import { useFocusTrap } from '../../core/ui/useFocusTrap'
 import { loadFeatureGates, useFeatureGate } from '../../core/features/featureGates'
 import { NEW_COLLECTION_PATH } from '../collections/collectionsRoute'
+import { PLAN_PATH } from '../billing/planRoute'
+import { loadStorageUsage } from '../billing/storageUsage'
+import type { StorageUsage } from '../billing/storageUsage'
 import { SEARCH_DEBOUNCE_MS, SEARCH_MAX_LENGTH, buildListUrl, normalizeQuery } from './search'
 import { DownloadsPanel, downloadsPanelId } from './DownloadsPanel'
 import {
@@ -86,6 +89,7 @@ function DeleteConfirmDialog({ targetRow, deleting, deleteError, onClose, onConf
  * to endpoint 14 (file name / recipient substring match); Clear resets to the full list.
  * T-065-02-01 (US-065-02): toolbar = pills + labelled search; empty states first-use / filter-empty / no-match.
  * T-065-03-01 (US-065-03): Downloads panel inside the row; delete dialog sheet with specific failure reasons.
+ * T-065-04-01 (US-065-04): storage line from GET /billing/plan in the toolbar; Collections section below the transfers.
  */
 export function FilesPage({ onNewTransfer }: FilesPageProps) {
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'expired'>('all')
@@ -103,6 +107,7 @@ export function FilesPage({ onNewTransfer }: FilesPageProps) {
   const analyticsOn = useFeatureGate('feature.analytics')
   // US-025-01 (F-COL-001): the Collections section exists only when feature.collect is on (absent, never disabled).
   const collectOn = useFeatureGate('feature.collect')
+  const [storage, setStorage] = useState<StorageUsage | null>(null)
   const [openAnalyticsId, setOpenAnalyticsId] = useState<string | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
 
@@ -196,6 +201,13 @@ export function FilesPage({ onNewTransfer }: FilesPageProps) {
 
     return () => { cancelled = true }
   }, [statusFilter, activeQ])
+
+  // T-065-04-01 (AC-065-4.2/4.3): storage line from GET /billing/plan — best effort, hidden on any failure.
+  useEffect(() => {
+    let cancelled = false
+    void loadStorageUsage().then((s) => { if (!cancelled) setStorage(s) })
+    return () => { cancelled = true }
+  }, [])
 
   // US-023-01 (FR-023-5, FR-044-7): the Downloads action exists only when feature.analytics is on (absent, never disabled).
   useEffect(() => { void loadFeatureGates() }, [])
@@ -347,15 +359,6 @@ export function FilesPage({ onNewTransfer }: FilesPageProps) {
         <button type="button" className="mf-new-btn" ref={newTransferRef} onClick={onNewTransfer}>{i18n.t('files.page.newTransfer')}</button>
       </div>
 
-      {/* US-025-01 (F-COL-001): Collections section; the My Collections rows arrive with T-042. */}
-      {collectOn && (
-        <section className="mf-collections" aria-labelledby="mf-collections-heading">
-          <h2 id="mf-collections-heading" className="mf-collections-heading">{i18n.t('files.collections.heading')}</h2>
-          <p className="mf-collections-tagline">{i18n.t('files.collections.tagline')}</p>
-          <button type="button" className="mf-new-btn" onClick={newCollection}>{i18n.t('files.collections.newCollection')}</button>
-        </section>
-      )}
-
       {/* T-065-02-01 (US-065-02): toolbar — filter pills, then (feature.search on) the labelled search field. */}
       <div className="mf-toolbar">
         <div className="mf-pills">
@@ -372,6 +375,14 @@ export function FilesPage({ onNewTransfer }: FilesPageProps) {
             </button>
           ))}
         </div>
+        {/* T-065-04-01 (AC-065-4.2/4.3): used of allowed + View plan; absent while loading and when usage cannot load. */}
+        {storage !== null && (
+          <p className="mf-storage">
+            {i18n.t('files.storage.used', { used: formatBytes(storage.usedBytes), allowed: formatBytes(storage.allowedBytes) })}
+            {' '}
+            <a className="mf-storage-link" href={PLAN_PATH}>{i18n.t('files.storage.viewPlan')}</a>
+          </p>
+        )}
         {/* US-045-01 (FR-045-5): search — rendered only when feature.search is on. */}
         {searchOn && (
           <div className="mf-search field" role="search">
@@ -483,6 +494,17 @@ export function FilesPage({ onNewTransfer }: FilesPageProps) {
             </>
           )}
         </div>
+      )}
+
+      {/* US-025-01 / T-065-04-01 (AC-065-4.1, EC-065-4.1): Collections below the transfers; no list endpoint yet (F-COL-001). */}
+      {collectOn && (
+        <section className="mf-collections" aria-labelledby="mf-collections-heading">
+          <div className="mf-collections-head">
+            <h2 id="mf-collections-heading" className="mf-collections-heading">{i18n.t('files.collections.heading')}</h2>
+            <button type="button" className="btn-secondary mf-collections-new" onClick={newCollection}>{i18n.t('files.collections.newCollection')}</button>
+          </div>
+          <p className="mf-collections-tagline">{i18n.t('files.collections.tagline')}</p>
+        </section>
       )}
 
       {/* T-009-06 (AC-009-2 client half): delete confirm modal — DangerZone.tsx structure mirrored exactly; T-016-03 (EC-016-2) focus trap lives inside DeleteConfirmDialog. */}

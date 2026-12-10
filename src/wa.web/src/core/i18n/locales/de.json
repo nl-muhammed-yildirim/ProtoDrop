@@ -387,6 +387,8 @@
   "files.collections.heading": "Sammlungen",
   "files.collections.newCollection": "Neue Sammlung",
   "files.collections.tagline": "Sammle Dateien von vielen Personen.",
+  "files.storage.used": "{{used}} von {{allowed}} belegt.",
+  "files.storage.viewPlan": "Tarif ansehen",
   "collect.create.heading": "Neue Sammlung",
   "collect.create.titleLabel": "Titel",
   "collect.create.descriptionLabel": "Beschreibung (optional)",

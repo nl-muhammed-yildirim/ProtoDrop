@@ -932,26 +932,54 @@ describe('FilesPage search (US-045-01)', () => {
   })
 })
 
-// US-025-01 (F-COL-001): the Collections section exists only with feature.collect on.
-describe('FilesPage Collections section (US-025-01)', () => {
+// US-025-01 / T-065-04-01 (F-COL-001): the Collections section exists only with feature.collect on; below the transfers.
+describe('FilesPage Collections section (US-025-01, US-065-04)', () => {
   const listResponder = (): Response => new Response(JSON.stringify({ items: makeRows(2, 1, 3600_000), nextCursor: null }), { status: 200 })
+  const gateOn = (list: () => Response = listResponder) => (req: Request): Response =>
+    req.url.endsWith('/features') ? new Response(JSON.stringify({ 'feature.collect': true }), { status: 200 }) : list()
 
-  it('GateOn_ShowsSectionAboveList_NewCollectionNavigates', async () => {
-    stubFetch({ calls: [] }, (req) => {
-      if (req.url.endsWith('/features')) return new Response(JSON.stringify({ 'feature.collect': true }), { status: 200 })
-      return listResponder()
-    })
+  it('AC-065-4.1 GateOn_SectionBelowTransfers_NewRowStyle', async () => {
+    stubFetch({ calls: [] }, gateOn())
     const { host, cleanup } = renderAppAtFiles()
     try {
       await flush()
       const section = host.querySelector('.mf-collections') as HTMLElement
       expect(section).not.toBeNull()
       expect(section.textContent).toContain('Collect files from many people.')
-      expect(section.compareDocumentPosition(host.querySelector('.mf-row')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      const row = host.querySelector('.mf-row')!
+      expect(row.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 
-      const button = Array.from(section.querySelectorAll('button')).find((b) => b.textContent === 'New collection') as HTMLButtonElement
+      const head = section.querySelector('.mf-collections-head') as HTMLElement
+      expect(head.querySelector('h2#mf-collections-heading')!.textContent).toBe('Collections')
+      const button = head.querySelector('button.btn-secondary') as HTMLButtonElement
+      expect(button.textContent).toBe('New collection')
+      expect(button.classList.contains('mf-new-btn')).toBe(false)
       await act(async () => { button.click() })
       expect(window.location.pathname).toBe('/collections/new')
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('EC-065-4.1 GateOn_NoCollectionsListRequest', async () => {
+    const captured = { calls: [] as string[] }
+    stubFetch(captured, gateOn())
+    const { cleanup } = renderAppAtFiles()
+    try {
+      await flush()
+      expect(captured.calls.some((c) => c.includes('/collections'))).toBe(false)
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('GateOn_EmptyList_SectionStillShown', async () => {
+    stubFetch({ calls: [] }, gateOn(() => new Response(JSON.stringify({ items: [], nextCursor: null }), { status: 200 })))
+    const { host, cleanup } = renderAppAtFiles()
+    try {
+      await flush()
+      expect(host.querySelector('.mf-empty')).not.toBeNull()
+      expect(host.querySelector('.mf-collections')).not.toBeNull()
     } finally {
       cleanup()
     }
@@ -964,6 +992,66 @@ describe('FilesPage Collections section (US-025-01)', () => {
       await flush()
       expect(host.querySelectorAll('.mf-row').length).toBe(2)
       expect(host.querySelector('.mf-collections')).toBeNull()
+    } finally {
+      cleanup()
+    }
+  })
+})
+
+describe('T-065-04-01 storage line (US-065-04)', () => {
+  const planBody = { planCode: 'free', storage: { usedBytes: 3_100_000_000, allowedBytes: 5_000_000_000 }, activeTransfers: { used: 1, allowed: 3 } }
+  const rowsBody = () => new Response(JSON.stringify({ items: makeRows(2, 1, 3600_000), nextCursor: null }), { status: 200 })
+  const withPlan = (plan: (req: Request) => Response) => (req: Request): Response =>
+    req.url.includes('/billing/plan') ? plan(req) : rowsBody()
+
+  it('AC-065-4.2 StorageLine_UsedOfAllowed_LinksToPlan', async () => {
+    stubFetch({ calls: [] }, withPlan(() => new Response(JSON.stringify(planBody), { status: 200 })))
+    const { host, cleanup } = renderAppAtFiles()
+    try {
+      await flush()
+      const line = host.querySelector('.mf-toolbar .mf-storage') as HTMLElement
+      expect(line).not.toBeNull()
+      expect(line.textContent).toContain(`${formatBytes(3_100_000_000)} of ${formatBytes(5_000_000_000)} used.`)
+      const link = line.querySelector('a.mf-storage-link') as HTMLAnchorElement
+      expect(link.getAttribute('href')).toBe('/account/plan')
+      expect(link.textContent).toBe('View plan')
+      const pills = host.querySelector('.mf-pills')!
+      expect(pills.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    } finally {
+      cleanup()
+    }
+  })
+
+  const failureCases: Array<[string, (req: Request) => Response]> = [
+    ['AC-065-4.3 StorageServerError_PageWorks', () => new Response(null, { status: 500 })],
+    ['AC-065-4.3 StorageNetworkError_PageWorks', () => { throw new TypeError('offline') }],
+  ]
+  it.each(failureCases)('%s', async (_name, plan) => {
+    const captured = { calls: [] as string[] }
+    stubFetch(captured, withPlan(plan))
+    const { host, cleanup } = renderAppAtFiles()
+    try {
+      await flush()
+      expect(host.querySelector('.mf-storage')).toBeNull()
+      expect(host.querySelectorAll('.mf-row').length).toBe(2)
+      expect(host.querySelector('[role="alert"]')).toBeNull()
+      const active = Array.from(host.querySelectorAll('.mf-pill')).find((b) => b.textContent === 'Active') as HTMLButtonElement
+      await act(async () => { active.click() })
+      await flush()
+      expect(captured.calls.some((c) => c.includes('/transfers?status=active'))).toBe(true)
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('StorageRequestedOnce_TransfersFirst', async () => {
+    const captured = { calls: [] as string[] }
+    stubFetch(captured, withPlan(() => new Response(JSON.stringify(planBody), { status: 200 })))
+    const { cleanup } = renderAppAtFiles()
+    try {
+      await flush()
+      expect(captured.calls[0]).toContain('/transfers?status=all')
+      expect(captured.calls.filter((c) => c.includes('/billing/plan')).length).toBe(1)
     } finally {
       cleanup()
     }

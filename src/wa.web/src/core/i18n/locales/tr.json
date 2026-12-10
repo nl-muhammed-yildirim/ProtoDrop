@@ -387,6 +387,8 @@
   "files.collections.heading": "Koleksiyonlar",
   "files.collections.newCollection": "Yeni koleksiyon",
   "files.collections.tagline": "Birçok kişiden dosya toplayın.",
+  "files.storage.used": "{{allowed}} alanın {{used}} kadarı kullanıldı.",
+  "files.storage.viewPlan": "Planı görüntüle",
   "collect.create.heading": "Yeni koleksiyon",
   "collect.create.titleLabel": "Başlık",
   "collect.create.descriptionLabel": "Açıklama (isteğe bağlı)",

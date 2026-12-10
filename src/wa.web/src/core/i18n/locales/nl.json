@@ -387,6 +387,8 @@
   "files.collections.heading": "Verzamelingen",
   "files.collections.newCollection": "Nieuwe verzameling",
   "files.collections.tagline": "Verzamel bestanden van veel mensen.",
+  "files.storage.used": "{{used}} van {{allowed}} gebruikt.",
+  "files.storage.viewPlan": "Abonnement bekijken",
   "collect.create.heading": "Nieuwe verzameling",
   "collect.create.titleLabel": "Titel",
   "collect.create.descriptionLabel": "Beschrijving (optioneel)",

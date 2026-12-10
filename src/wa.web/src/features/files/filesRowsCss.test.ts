@@ -107,3 +107,16 @@ describe('T-065-03-01 downloads panel and delete dialog CSS (US-065-03)', () => 
     expect(decls(phone, '.mf-delete')).toContain('padding: 24px')
   })
 })
+
+describe('T-065-04-01 collections and storage CSS (US-065-04)', () => {
+  it('the collections header row wraps and its heading can shrink', () => {
+    expect(decls(css, '.mf-collections-head')).toContain('flex-wrap: wrap')
+    expect(decls(css, '.mf-collections-heading')).toContain('min-width: 0')
+  })
+
+  it('the storage line wraps at the 44 px floor and the plan link is a 44 px target', () => {
+    expect(decls(css, '.mf-storage')).toContain('flex-wrap: wrap')
+    expect(decls(css, '.mf-storage')).toContain('min-height: 44px')
+    expect(decls(css, '.mf-storage-link')).toContain('min-height: 44px')
+  })
+})
