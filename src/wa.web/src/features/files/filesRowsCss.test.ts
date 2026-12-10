@@ -84,3 +84,26 @@ describe('T-065-02-01 toolbar and empty-state CSS (US-065-02)', () => {
     expect(decls(css, '.mf-search-input::-webkit-search-cancel-button')).toContain('display: none')
   })
 })
+
+describe('T-065-03-01 downloads panel and delete dialog CSS (US-065-03)', () => {
+  it('the panel row takes its own full line inside the row and can shrink', () => {
+    expect(decls(css, '.mf-dl-row')).toContain('flex: 1 1 100%')
+    expect(decls(css, '.mf-dl-row')).toContain('min-width: 0')
+  })
+
+  it('review r1: at >= 1000 px the panel still takes its own line (wrapping flex row, no wide-media override)', () => {
+    expect(decls(css, '.mf-row')).toContain('flex-wrap: wrap')
+    expect(decls(css, '.mf-dl-row')).toContain('flex: 1 1 100%')
+    expect(wide).not.toContain('.mf-dl-row')
+  })
+
+  it('the Free view wraps so the plans link drops under the copy on a phone', () => {
+    expect(decls(css, '.mf-dl-pro')).toContain('flex-wrap: wrap')
+    expect(decls(css, '.mf-dl-pro-copy')).toContain('min-width: 0')
+  })
+
+  it('the delete dialog is a sheet with side gutters, tighter padding on a phone', () => {
+    expect(decls(css, '.mf-delete')).toContain('width: calc(100% - 32px)')
+    expect(decls(phone, '.mf-delete')).toContain('padding: 24px')
+  })
+})

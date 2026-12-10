@@ -28,7 +28,7 @@ const CHART_H = 60
 
 /**
  * US-023-01 (UI-Reference §5.4, D-7): inline "Downloads" panel under a My Files row.
- * Free plan: "Pro plan required" and NO analytics request (AC-023-3 client half). Pro: daily polyline + three stat chips
+ * Free plan (and 403): what Pro adds + "Included with Pro" link to /account/plan (T-065-03-01, AC-065-3.2) and NO analytics request (AC-023-3 client half). Pro: daily polyline + three stat chips
  * (total / top country / top browser); zero downloads → "No downloads yet." only (EC-023-1); expired rows get a badge (EC-023-5).
  */
 export function DownloadsPanel({ transferId, status }: { transferId: string; status: number }): ReactElement {
@@ -57,8 +57,11 @@ export function DownloadsPanel({ transferId, status }: { transferId: string; sta
       {state.kind === 'error' && <p role="alert" className="mf-error">{i18n.t('files.analytics.error')}</p>}
       {state.kind === 'proRequired' && (
         <div className="mf-dl-pro">
-          <span>{i18n.t('files.analytics.proRequired')}</span>{' '}
-          <a className="pf-plan-link" href={PLAN_PATH}>{i18n.t('files.analytics.seePlans')}</a>
+          <div className="mf-dl-pro-copy">
+            <h3 className="mf-dl-pro-title">{i18n.t('files.analytics.proHeading')}</h3>
+            <p className="mf-dl-pro-text">{i18n.t('files.analytics.proText')}</p>
+          </div>
+          <a className="btn-secondary mf-dl-pro-link" href={PLAN_PATH}>{i18n.t('files.analytics.proLink')}</a>
         </div>
       )}
       {state.kind === 'ok' && state.data.total === 0 && (

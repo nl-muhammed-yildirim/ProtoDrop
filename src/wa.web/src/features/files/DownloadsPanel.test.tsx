@@ -53,13 +53,17 @@ const DATA = {
 afterEach(() => { vi.unstubAllGlobals(); document.body.innerHTML = '' })
 
 describe('DownloadsPanel', () => {
-  it('Free_ShowsProRequired_NoAnalyticsFetch (AC-023-3)', async () => {
+  it('Free_ExplainsPro_LinksToPlans_NoAnalyticsFetch (AC-065-3.2, AC-023-3)', async () => {
     const stub = stubApi({ allowed: false })
     const host = render()
     await flush()
 
-    expect(host.textContent).toContain('Pro plan required')
-    expect(host.querySelector('a')!.getAttribute('href')).toBe('/account/plan')
+    expect(host.querySelector('.mf-dl-pro-title')!.textContent).toBe('See when people download')
+    expect(host.querySelector('.mf-dl-pro-text')!.textContent).toBe('Downloads per day, per file and by country.')
+    const link = host.querySelector('a.mf-dl-pro-link')!
+    expect(link.getAttribute('href')).toBe('/account/plan')
+    expect(link.textContent).toBe('Included with Pro')
+    expect(link.classList.contains('btn-secondary')).toBe(true)
     expect(stub.calls.some((c) => c.includes('/analytics'))).toBe(false)
   })
 
@@ -76,6 +80,7 @@ describe('DownloadsPanel', () => {
     expect(chips[0]).toContain('6')
     expect(chips[1]).toContain('Netherlands')
     expect(chips[2]).toContain('Chrome')
+    expect(host.querySelector('.mf-dl-pro')).toBeNull()
   })
 
   it('Pro_ZeroDownloads_ShowsEmptyLineOnly', async () => {
@@ -129,7 +134,7 @@ describe('DownloadsPanel', () => {
     const host = render()
     await flush()
 
-    expect(host.textContent).toContain('Pro plan required')
+    expect(host.querySelector('.mf-dl-pro-title')!.textContent).toBe('See when people download')
     expect(host.querySelector('svg')).toBeNull()
   })
 
