@@ -1,6 +1,6 @@
 # T-065-04-01 — Collections section and storage line
 
-**Feature:** F-UXR-006 — My Files | **Story:** US-065-04 — See my collections and storage beside my transfers | **Status:** pending | **Estimate:** 3
+**Feature:** F-UXR-006 — My Files | **Story:** US-065-04 — See my collections and storage beside my transfers | **Status:** done (2026-12-10) | **Estimate:** 3
 
 ---
 
