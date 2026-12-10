@@ -14,6 +14,7 @@ public class CreateCheckoutSessionHandlerTests
     private const string AnnualPrice = "price_pro_annual";
     private static readonly Guid FreeId = Guid.NewGuid();
     private static readonly Guid ProId = Guid.NewGuid();
+    private static readonly Guid BusinessId = Guid.NewGuid();
     private static readonly Guid UserId = Guid.NewGuid();
 
     private sealed class Rig
@@ -27,6 +28,7 @@ public class CreateCheckoutSessionHandlerTests
         {
             Plans.Add(new Plan { Id = FreeId, Code = Plan.DefaultCode, PriceJson = Price(null, null) });
             Plans.Add(new Plan { Id = ProId, Code = "pro", PriceJson = Price(monthly, annual) });
+            Plans.Add(new Plan { Id = BusinessId, Code = "business", PriceJson = Price("price_business_monthly", "price_business_annual") });
             Users.User = new AppUser { Id = UserId, Email = "a@x.com", DisplayName = "A", PlanId = FreeId, Theme = "system" };
             var config = new ConfigurationBuilder()
                 .AddInMemoryCollection(new Dictionary<string, string?> { ["Wa:Url:Public"] = "https://app.example.com" })
@@ -62,6 +64,20 @@ public class CreateCheckoutSessionHandlerTests
         var rig = new Rig();
         await rig.Handler.Handle(new CreateCheckoutSessionCommand(UserId, "pro", BillingInterval.Annual), default);
         Assert.Equal(AnnualPrice, Assert.Single(rig.Gateway.Calls).PriceId);
+    }
+
+    /// <summary>EC-066-2.1: a Free user may check out for Business; the tier price follows the interval.</summary>
+    [Theory]
+    [InlineData(BillingInterval.Monthly, "price_business_monthly")]
+    [InlineData(BillingInterval.Annual, "price_business_annual")]
+    public async Task FreeToBusiness_SendsBusinessTierPrice(BillingInterval interval, string expectedPriceId)
+    {
+        var rig = new Rig();
+        await rig.Handler.Handle(new CreateCheckoutSessionCommand(UserId, "business", interval), default);
+
+        var call = Assert.Single(rig.Gateway.Calls);
+        Assert.Equal(UserId, call.UserId);
+        Assert.Equal(expectedPriceId, call.PriceId);
     }
 
     [Fact]

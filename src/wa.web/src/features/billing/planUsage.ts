@@ -29,17 +29,9 @@ export function meterState(used: number, allowed: number | null): MeterState {
   return { unlimited: false, percent, tone }
 }
 
-export type UpgradeAction = { kind: 'checkout'; planCode: 'pro' } | null
-
-/** Only Free is offered Upgrade (Checkout); Upgrade is hidden once subscribed (US-019-02). Pro / Business / unknown: null. */
-export function upgradeAction(planCode: string): UpgradeAction {
-  if (planCode === 'free') return { kind: 'checkout', planCode: 'pro' }
-  return null
-}
-
-/** Pro gets Manage billing (Billing Portal, US-019-02); Free / Business / unknown: none. */
+/** Paid plans (Pro, Business) get Manage billing (Billing Portal, US-019-02, EC-066-2.2); Free / unknown: none. */
 export function hasManageBilling(planCode: string): boolean {
-  return planCode === 'pro'
+  return planCode === 'pro' || planCode === 'business'
 }
 
 export function planNameKey(planCode: string): 'billing.plan.nameFree' | 'billing.plan.namePro' | 'billing.plan.nameBusiness' | null {
