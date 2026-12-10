@@ -39,12 +39,13 @@ Colors: `--bg #FFFFFF`, `--bg-subtle #F5F6F8`, `--bg-elevated #FFFFFF`, `--fg #1
 Typography/shape: `--fs-display 40px`, `--fs-h1 28px`, `--fs-body 16px`, `--fs-small 14px`,
 `--fs-tiny 12px`, `--radius-sm 6px`, `--radius-md 10px`, `--radius-lg 16px`.
 
-## 2. API surface (`src/wa.api/Endpoints/*Endpoints.cs`, mapped from `Program.cs` since CHORE-code-style-2; DI in `ApiServices.cs`) — **54 route+method mappings** (53 always-on + 1 Development-only; recounted from `Map*` calls 2026-11-28 — the earlier 45 had drifted and the table lacked `GET /features`, `GET /transfers/{id}/analytics`, `GET`+`POST /auth/me/export`, `GET /admin/erasures`. History: end of Phase 0 = 36; +3 F-BIL-002: checkout, portal, Stripe webhook; +1 F-BIL-003 US-020-03: `GET /billing/plan`; 39 always-on + 1 Development-only; +3 F-PRF-001 US-021-04: `GET/PUT/DELETE /auth/me/logo` = 42 always-on + 1 Development-only; +2 F-COL-001 US-025-01: `POST /collections`, `GET /public/collections/{linkId}`; +2 F-COL-002 US-026-01: submission draft + finalize)
+## 2. API surface (`src/wa.api/Endpoints/*Endpoints.cs`, mapped from `Program.cs` since CHORE-code-style-2; DI in `ApiServices.cs`) — **55 route+method mappings** (54 always-on + 1 Development-only; recounted from `Map*` calls 2026-11-28 — the earlier 45 had drifted and the table lacked `GET /features`, `GET /transfers/{id}/analytics`, `GET`+`POST /auth/me/export`, `GET /admin/erasures`. History: end of Phase 0 = 36; +3 F-BIL-002: checkout, portal, Stripe webhook; +1 F-BIL-003 US-020-03: `GET /billing/plan`; 39 always-on + 1 Development-only; +3 F-PRF-001 US-021-04: `GET/PUT/DELETE /auth/me/logo` = 42 always-on + 1 Development-only; +2 F-COL-001 US-025-01: `POST /collections`, `GET /public/collections/{linkId}`; +2 F-COL-002 US-026-01: submission draft + finalize; +1 F-UXR-007 US-066-01: `GET /plans` (anonymous, TA-4.2 #34))
 
 | Area | Route | Method |
 |---|---|---|
 | Infra | `/` · `/health` | GET · GET |
 | Features | `/api/v1/features` | GET |
+| Billing | `/api/v1/plans` | GET |
 | Infra (Development only) | `/api/v1/dev/chaos?kind=internal\|rate_limited` | GET |
 | Upload/send | `/api/v1/transfers/draft` | POST |
 | | `/api/v1/transfers/draft/{draftId}/finalize` | POST |
