@@ -115,7 +115,7 @@ describe('PlansSection (US-062-03)', () => {
   it('EC-062-3.1: unpriced plans hide amounts and keep limits and links', async () => {
     stub(catalog(false))
     await mount()
-    expect(host.querySelectorAll('.bp-plan-price')).toHaveLength(0)
+    expect([...host.querySelectorAll('.bp-plan-price')].map((n) => n.textContent)).toEqual([i18n.t('landing.plans.freeNote')])
     expect(host.textContent).not.toContain(i18n.t('billing.compare.noPrice'))
     expect(host.textContent).toContain('7,777')
     expect(host.querySelectorAll('a.bp-choose')).toHaveLength(2)
@@ -142,6 +142,28 @@ describe('PlansSection (US-062-03)', () => {
     await mount()
     expect(host.querySelector('tr.lp-plans-collect')).toBeNull()
     expect(host.querySelector('#lp-plans')).not.toBeNull()
+  })
+
+  it('matches the mockup rows: free note, storage label, password row, no active transfers, row order', async () => {
+    stub(catalog(), true)
+    await mount()
+    const free = host.querySelector('thead th[scope=col]:nth-child(2)')!
+    expect(free.querySelector('.bp-plan-price')!.textContent).toBe(i18n.t('landing.plans.freeNote'))
+    expect(host.querySelectorAll('thead .bp-plan-price')).toHaveLength(3)
+    const labels = [...host.querySelectorAll('tbody tr')].map((r) => r.querySelector('th')?.textContent ?? '')
+    expect(labels).toEqual([
+      i18n.t('billing.compare.rowTransferSize'),
+      i18n.t('billing.compare.rowRetention'),
+      i18n.t('billing.compare.rowDownloads'),
+      i18n.t('billing.compare.rowRecipients'),
+      i18n.t('landing.plans.rowStorage'),
+      i18n.t('landing.plans.rowPassword'),
+      i18n.t('landing.plans.rowCollect'),
+      '',
+    ])
+    expect(labels).not.toContain(i18n.t('billing.compare.rowActiveTransfers'))
+    const cells = [...host.querySelectorAll('tr.lp-plans-password td')].map((c) => c.textContent)
+    expect(cells).toEqual([i18n.t('landing.plans.yes'), i18n.t('landing.plans.yes'), i18n.t('landing.plans.yes')])
   })
 
   it('a failing or empty catalogue leaves the band absent', async () => {

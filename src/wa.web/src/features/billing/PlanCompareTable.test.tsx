@@ -92,4 +92,20 @@ describe('PlanCompareTable', () => {
     expect(cells[1].textContent).toBe('')
     expect(cells[3].textContent).toBe('')
   })
+
+  it('defaults keep the Active transfers row, the plain Storage label and no Free sub-line', () => {
+    mount(<PlanCompareTable plans={plans()} interval="monthly" labelledBy="h" renderAction={() => null} />)
+    const labels = [...host.querySelectorAll('tbody th[scope=row]')].map((n) => n.textContent)
+    expect(labels).toContain(i18n.t('billing.compare.rowActiveTransfers'))
+    expect(labels).toContain(i18n.t('billing.compare.rowStorage'))
+    expect(host.querySelectorAll('thead .bp-plan-price')).toHaveLength(2)
+  })
+
+  it('freeNote, storageLabel and showActiveTransfers=false apply to the landing variant', () => {
+    mount(<PlanCompareTable plans={plans()} interval="monthly" labelledBy="h" freeNote="Note" storageLabel="Store" showActiveTransfers={false} renderAction={() => null} />)
+    const labels = [...host.querySelectorAll('tbody th[scope=row]')].map((n) => n.textContent)
+    expect(labels).toContain('Store')
+    expect(labels).not.toContain(i18n.t('billing.compare.rowActiveTransfers'))
+    expect(host.querySelector('thead th:nth-child(2) .bp-plan-price')!.textContent).toBe('Note')
+  })
 })

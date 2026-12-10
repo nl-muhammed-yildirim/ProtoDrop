@@ -47,6 +47,12 @@ export interface PlanCompareTableProps {
   selectedCode?: string | null
   /** EC-062-3.1: show the plan name only when a plan has no price for the interval (no "No price set" line). */
   hideMissingPrice?: boolean
+  /** Landing only: sub-line under the Free plan name (e.g. "Free, no account needed"). */
+  freeNote?: string
+  /** Landing only: label for the Storage row; defaults to the plan page label. */
+  storageLabel?: string
+  /** Landing only: set false to drop the Active transfers row. Defaults to true. */
+  showActiveTransfers?: boolean
   /** Rows rendered after the limit rows and before the action row. */
   extraRows?: ReactNode
   /** Content of the action cell for a plan (button, link, or null). */
@@ -57,7 +63,7 @@ export interface PlanCompareTableProps {
  * US-066-02 + US-062-03 (EC-062-3.1): the Free / Pro / Business comparison table shared by /account/plan and the
  * landing Plans band. Prices and limits come from GET /plans only; the table scrolls inside its own region.
  */
-export function PlanCompareTable({ plans, interval, labelledBy, currentCode, selectedCode = null, hideMissingPrice = false, extraRows, renderAction }: PlanCompareTableProps) {
+export function PlanCompareTable({ plans, interval, labelledBy, currentCode, selectedCode = null, hideMissingPrice = false, freeNote, storageLabel, showActiveTransfers = true, extraRows, renderAction }: PlanCompareTableProps) {
   const locale = i18n.language
   const count = new Intl.NumberFormat(locale)
   const unlimited = i18n.t('billing.compare.unlimited')
@@ -78,7 +84,7 @@ export function PlanCompareTable({ plans, interval, labelledBy, currentCode, sel
               const amount = priceFor(p, interval)
               const priced = amount !== null && p.price.currency !== null
               const isFree = p.code === 'free'
-              const priceText = isFree ? null : priced
+              const priceText = isFree ? (freeNote ?? null) : priced
                 ? i18n.t(interval === 'annual' ? 'billing.compare.perYear' : 'billing.compare.perMonth', { price: formatMoney(amount, p.price.currency!, locale) })
                 : hideMissingPrice ? null : i18n.t('billing.compare.noPrice')
               const seat = p.price.billedPer === 'seat' && p.price.perSeatMonthly !== null && p.price.currency !== null
@@ -99,8 +105,8 @@ export function PlanCompareTable({ plans, interval, labelledBy, currentCode, sel
           <FeatureRow label={i18n.t('billing.compare.rowRetention')} plans={plans} colClass={colClass} cell={(p) => i18n.t('billing.compare.days', { count: p.limits.retentionDays })} />
           <FeatureRow label={i18n.t('billing.compare.rowDownloads')} plans={plans} colClass={colClass} cell={(p) => (p.limits.maxDownloads === null ? unlimited : count.format(p.limits.maxDownloads))} />
           <FeatureRow label={i18n.t('billing.compare.rowRecipients')} plans={plans} colClass={colClass} cell={(p) => count.format(p.limits.maxEmails)} />
-          <FeatureRow label={i18n.t('billing.compare.rowStorage')} plans={plans} colClass={colClass} cell={(p) => formatBytesShort(p.limits.storageQuota)} />
-          <FeatureRow label={i18n.t('billing.compare.rowActiveTransfers')} plans={plans} colClass={colClass} cell={(p) => (p.limits.activeTransfersMax === null ? unlimited : count.format(p.limits.activeTransfersMax))} />
+          <FeatureRow label={storageLabel ?? i18n.t('billing.compare.rowStorage')} plans={plans} colClass={colClass} cell={(p) => formatBytesShort(p.limits.storageQuota)} />
+          {showActiveTransfers && <FeatureRow label={i18n.t('billing.compare.rowActiveTransfers')} plans={plans} colClass={colClass} cell={(p) => (p.limits.activeTransfersMax === null ? unlimited : count.format(p.limits.activeTransfersMax))} />}
           {extraRows}
           <tr>
             <td />

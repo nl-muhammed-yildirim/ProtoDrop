@@ -55,12 +55,23 @@ export default function PlansSection({ onNavigate }: PlansSectionProps) {
           interval={interval}
           labelledBy={titleId}
           hideMissingPrice
-          extraRows={collectOn ? (
-            <tr className="lp-plans-collect">
-              <th scope="row">{t('landing.plans.rowCollect')}</th>
-              <td colSpan={plans.length}>{t('landing.collect.plans')}</td>
-            </tr>
-          ) : null}
+          freeNote={t('landing.plans.freeNote')}
+          storageLabel={t('landing.plans.rowStorage')}
+          showActiveTransfers={false}
+          extraRows={(
+            <>
+              <tr className="lp-plans-password">
+                <th scope="row">{t('landing.plans.rowPassword')}</th>
+                {plans.map((p) => <td key={p.code}>{t('landing.plans.yes')}</td>)}
+              </tr>
+              {collectOn && (
+                <tr className="lp-plans-collect">
+                  <th scope="row">{t('landing.plans.rowCollect')}</th>
+                  <td colSpan={plans.length}>{t('landing.collect.plans')}</td>
+                </tr>
+              )}
+            </>
+          )}
           renderAction={(p) => p.code === 'free' ? null : (
             <a
               data-plan={p.code}
