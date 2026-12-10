@@ -453,8 +453,9 @@ main:has(.sl) .dz {
 }
 
 main:has(.sl) .dz.dz-landing {
-  min-height: auto;
-  gap: 16px;
+    min-height: auto;
+    gap: 32px;
+    padding: clamp(24px, 5vw, 64px);
 }
 
 @media (max-width: 640px) {
