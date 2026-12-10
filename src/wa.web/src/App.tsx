@@ -17,6 +17,7 @@ import StagingList from './features/landing/StagingList'
 import LifecycleSection from './features/landing/LifecycleSection'
 import RecipientPreviewSection from './features/landing/RecipientPreviewSection'
 import CollectSection from './features/landing/CollectSection'
+import PlansSection from './features/landing/PlansSection'
 import FaqSection from './features/landing/FaqSection'
 import SiteFooter from './features/landing/SiteFooter'
 import { FeatureGate } from './core/features/FeatureGate'
@@ -136,9 +137,10 @@ export default function App() {
   // goHome only touches window + popstate (no state), so the empty dep list is correct.
   // US-062-04 (AC-062-4.3): a guest who signed in from the Collect CTA stays on /collections/new, where
   // CreateCollectionPage shows the form or the plan requirement; every other path goes home.
+  // US-062-03 (AC-062-3.2): a guest who chose a plan on the landing stays on /account/plan after signing in.
   const handleSignedIn = useCallback((p: StoredProfile) => {
     setSession(p)
-    if (!matchNewCollectionPath(window.location.pathname)) goHome()
+    if (!matchNewCollectionPath(window.location.pathname) && !matchPlanPath(window.location.pathname)) goHome()
   }, [])
 
   // Emailed-link redeem: MagicLinkRedeemPage has already REPLACED the /auth?ml=<token> entry with '/' (no push, so Back
@@ -251,6 +253,8 @@ export default function App() {
                   <RecipientPreviewSection limits={getGuestLimits()} />
                   {/* US-062-04 (AC-062-4.1/4.2): absent, not disabled, while feature.collect is off. */}
                   <FeatureGate gate="feature.collect"><CollectSection onNavigate={navigate} /></FeatureGate>
+                  {/* US-062-03 (AC-062-3.1): plan table from GET /plans; absent while the catalogue is unavailable. */}
+                  <PlansSection onNavigate={navigate} />
                   {/* US-062-05 (AC-062-5.1): FAQ is the last band. */}
                   <FaqSection />
                 </>

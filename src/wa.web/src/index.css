@@ -582,6 +582,7 @@ main:has(.sl) .dz.dz-landing {
   text-decoration: none;
 }
 .lp-cta:hover { text-decoration: underline; }
+.lp-plans-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
 .lp-cases { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 24px; min-width: 0; }
 .lp-cases li { display: flex; flex-direction: column; gap: 4px; }
 .lp-cases h3 { margin: 0; }
@@ -2569,6 +2570,15 @@ html[data-theme='dark'] .tb-dropdown {
 
 .bp-choose-outline:hover {
   background: var(--accent-soft);
+}
+
+/* US-062-03: anchor variant of .bp-choose (landing Plans band). */
+.bp-choose-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  text-decoration: none;
 }
 
 .bp-note {

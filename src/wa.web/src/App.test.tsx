@@ -396,3 +396,76 @@ describe('App gated Collect section (US-062-04)', () => {
     cleanup()
   })
 })
+
+describe('App landing plans (US-062-03)', () => {
+  const GB = 1024 * 1024 * 1024
+  const limits = { maxTransferSize: 5 * GB, maxSingleFile: 5 * GB, storageQuota: 7 * GB, retentionDays: 7, maxDownloads: 7777, maxEmails: 11, activeTransfersMax: 20 }
+  const plans = {
+    plans: [
+      { code: 'free', name: 'Free', price: { currency: 'USD', monthly: 0, annual: 0, perSeatMonthly: null, billedPer: 'plan' }, limits },
+      { code: 'pro', name: 'Pro', price: { currency: 'USD', monthly: 900, annual: 9000, perSeatMonthly: null, billedPer: 'plan' }, limits },
+      { code: 'business', name: 'Business', price: { currency: 'USD', monthly: 1900, annual: 19000, perSeatMonthly: null, billedPer: 'plan' }, limits },
+    ],
+  }
+
+  function stubApi(): void {
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+      if (url.endsWith('/plans')) return Promise.resolve(new Response(JSON.stringify(plans)))
+      if (url.endsWith('/features')) return Promise.resolve(new Response(JSON.stringify({ 'feature.collect': false })))
+      if (url.endsWith('/billing/plan')) {
+        return Promise.resolve(new Response(JSON.stringify({ planCode: 'free', storage: { usedBytes: 0, allowedBytes: GB }, activeTransfers: { used: 0, allowed: 3 } })))
+      }
+      if (url.endsWith('/auth/login') && init?.method === 'POST') {
+        return Promise.resolve(new Response(JSON.stringify({ userId: 'u1', email: 'a@b.c', displayName: 'A', theme: 'system', planCode: 'free' })))
+      }
+      return new Promise(() => {})
+    }))
+  }
+
+  async function flush(): Promise<void> {
+    for (let i = 0; i < 6; i++) await act(async () => { await Promise.resolve() })
+  }
+
+  function setNativeValue(el: HTMLInputElement, value: string): void {
+    const proto = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')
+    ;(proto?.set as ((v: string) => void) | undefined)?.call(el, value)
+    el.dispatchEvent(new Event('input', { bubbles: true }))
+  }
+
+  beforeEach(() => {
+    resetFeatureGates()
+    useUploadEngine.getState().reset()
+    window.history.pushState('', '', '/')
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    resetFeatureGates()
+    useUploadEngine.getState().reset()
+    window.history.pushState('', '', '/')
+  })
+
+  it('AC-062-3.2: a guest chooses Pro, signs in and lands on the plan page', async () => {
+    stubApi()
+    const { host, cleanup } = renderClientApp()
+    await flush()
+    const band = host.querySelector('#lp-plans')!
+    const faq = host.querySelector('#lp-faq')!
+    expect(band).not.toBeNull()
+    expect(band.compareDocumentPosition(faq) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    act(() => { host.querySelector('a.bp-choose[data-plan="pro"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 })) })
+    await flush()
+    expect(window.location.pathname).toBe('/account/plan')
+    setNativeValue(host.querySelector('#auth-email') as HTMLInputElement, 'a@b.c')
+    setNativeValue(host.querySelector('#auth-password') as HTMLInputElement, 'password123')
+    await act(async () => {
+      host.querySelector('.au-continue-btn')!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      await Promise.resolve()
+    })
+    await flush()
+    expect(window.location.pathname).toBe('/account/plan')
+    expect(host.querySelector('.bp-card')).not.toBeNull()
+    expect(host.querySelector('h1.pf-heading')?.textContent).toBe('Your plan')
+    cleanup()
+  })
+})
