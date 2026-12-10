@@ -1375,19 +1375,30 @@ main:has(.sl) .dz.dz-landing {
   color: var(--fg);
 }
 
-/* US-025-01 (F-COL-001): Collections section above the transfer list; the button reuses .mf-new-btn (44 px floor). */
+/* US-025-01 / T-065-04-01 (AC-065-4.1): Collections section below the transfer list; header row = h2 + New collection (.btn-secondary, 44 px floor). */
 .mf-collections {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: stretch;
   gap: 8px;
-  margin-bottom: 24px;
+  margin-top: 40px;
+}
+
+.mf-collections-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
 }
 
 .mf-collections-heading {
   margin: 0;
-  font-size: var(--fs-body);
+  min-width: 0;
+  font-size: 20px;
+  font-weight: 700;
   color: var(--fg);
+  overflow-wrap: anywhere;
 }
 
 .mf-collections-tagline {
@@ -1599,6 +1610,27 @@ main:has(.sl) .dz.dz-landing {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+/* T-065-04-01 (AC-065-4.2): storage line "used of allowed" + View plan link, in the toolbar (mockup Files.dc line 19). */
+.mf-storage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+  min-height: 44px;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--fg-muted);
+  overflow-wrap: anywhere;
+}
+
+.mf-storage-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--accent);
 }
 
 .mf-pill {

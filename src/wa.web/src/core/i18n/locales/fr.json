@@ -387,6 +387,8 @@
   "files.collections.heading": "Collections",
   "files.collections.newCollection": "Nouvelle collection",
   "files.collections.tagline": "Recevez des fichiers de plusieurs personnes.",
+  "files.storage.used": "{{used}} sur {{allowed}} utilisés.",
+  "files.storage.viewPlan": "Voir le forfait",
   "collect.create.heading": "Nouvelle collection",
   "collect.create.titleLabel": "Titre",
   "collect.create.descriptionLabel": "Description (facultatif)",
