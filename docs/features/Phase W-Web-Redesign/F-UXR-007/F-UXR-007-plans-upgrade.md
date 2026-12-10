@@ -2,7 +2,7 @@
 
 **Priority:** P1 | **Phase:** W — Web redesign
 **Spec source:** `docs/design/WEB-REDESIGN-proposal.md` | **Architecture:** TA-8 (web client), TA-4.2 (API changes where a story names one)
-**Status:** pending
+**Status:** done (2026-12-10)
 
 ---
 

@@ -1,6 +1,6 @@
 # T-066-02-01 — Plan comparison page
 
-**Feature:** F-UXR-007 — Plans & Upgrade | **Story:** US-066-02 — Compare and choose a plan | **Status:** pending | **Estimate:** 5
+**Feature:** F-UXR-007 — Plans & Upgrade | **Story:** US-066-02 — Compare and choose a plan | **Status:** done (2026-12-10) | **Estimate:** 5
 
 ---
 

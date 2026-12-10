@@ -1,6 +1,6 @@
 # US-066-02 — Compare and choose a plan
 
-**Feature:** F-UXR-007 — Plans & Upgrade | **Status:** pending
+**Feature:** F-UXR-007 — Plans & Upgrade | **Status:** done (2026-12-10)
 
 ---
 
