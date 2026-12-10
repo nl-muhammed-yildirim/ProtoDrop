@@ -10,7 +10,7 @@
 
 ## Blocked by
 
-- [ ] proposed D-34: expose collector display name and due date on the public collection response (PII review)
+- [x] D-34 (confirmed 2026-12-10): expose collector display name and due date on the public collection response (PII review)
 
 ## Acceptance criteria
 
