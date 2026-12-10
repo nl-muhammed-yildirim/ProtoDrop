@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Read or change a ProtoDrop board item's **Status** column (Projects v2 GraphQL).
 
-The dev process (see AGENTS.md): Claude Code is Architect + Reviewer, Hermes is
-Developer. A task in `Ready` gets moved to `In progress` before the Coder run and
-to `In review` when coding completes:
+The dev process (see CLAUDE.md): Claude Code runs every role; the Ready column
+is the implementation queue, top to bottom. A task moves to `In progress` when
+it starts and to `In review` when its PR is open:
 
     python scripts/board-status.py set 679 "In progress"   # before Coder
     python scripts/board-status.py set 679 "In review"     # after Coder PASS
@@ -19,7 +19,7 @@ GraphQL notes (verified against api.github.com schema, Nov 2026):
 - value shape for a single-select field: { singleSelectOptionId: <option id> } —
   the option IDs below, NOT the option name.
 
-Auth: gh CLI login at C:/Users/myild/AppData/Local/hermes/tools/gh/bin/gh.exe
+Auth: gh CLI login (legacy install path) at C:/Users/myild/AppData/Local/hermes/tools/gh/bin/gh.exe
 (its token has the required `project` scope — the GCM/GitHub-App token does NOT).
 """
 

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """List ProtoDrop GitHub Project (board) items in the **Ready** status column.
 
-The dev process (see AGENTS.md): Claude Code is Architect + Reviewer, Hermes is
-Developer. A task enters `Ready` when its plan file exists under docs/plans/.
+The dev process (see CLAUDE.md): Claude Code runs every role; the Ready column
+is the implementation queue, top to bottom.
 This script prints Ready items (one block per item); empty stdout = nothing ready.
 
-Auth: uses the gh CLI login at C:/Users/myild/AppData/Local/hermes/tools/gh/bin/gh.exe
+Auth: uses the gh CLI login (legacy install path) at C:/Users/myild/AppData/Local/hermes/tools/gh/bin/gh.exe
 (its token has the required `project` scope — the GCM/GitHub-App token does NOT).
 
 Usage: python scripts/board-ready.py [--json]
