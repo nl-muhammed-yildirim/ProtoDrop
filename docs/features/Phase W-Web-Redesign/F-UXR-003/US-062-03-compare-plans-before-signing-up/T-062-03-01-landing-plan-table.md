@@ -1,6 +1,6 @@
 # T-062-03-01 — Landing plan table
 
-**Feature:** F-UXR-003 — Landing Page | **Story:** US-062-03 — Compare plans before signing up | **Status:** pending | **Estimate:** 3
+**Feature:** F-UXR-003 — Landing Page | **Story:** US-062-03 — Compare plans before signing up | **Status:** done (2026-12-10) | **Estimate:** 3
 
 ---
 
