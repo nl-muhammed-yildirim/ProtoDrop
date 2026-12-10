@@ -1,6 +1,6 @@
 # US-066-01 — Serve plan prices and limits
 
-**Feature:** F-UXR-007 — Plans & Upgrade | **Status:** pending
+**Feature:** F-UXR-007 — Plans & Upgrade | **Status:** done (2026-12-10)
 
 ---
 

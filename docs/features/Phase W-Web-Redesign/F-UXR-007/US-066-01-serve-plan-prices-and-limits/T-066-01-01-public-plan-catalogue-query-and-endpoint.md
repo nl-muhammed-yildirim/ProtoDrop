@@ -1,6 +1,6 @@
 # T-066-01-01 — Public plan catalogue query and endpoint
 
-**Feature:** F-UXR-007 — Plans & Upgrade | **Story:** US-066-01 — Serve plan prices and limits | **Status:** pending | **Estimate:** 5
+**Feature:** F-UXR-007 — Plans & Upgrade | **Story:** US-066-01 — Serve plan prices and limits | **Status:** done (2026-12-10) | **Estimate:** 5
 
 ---
 

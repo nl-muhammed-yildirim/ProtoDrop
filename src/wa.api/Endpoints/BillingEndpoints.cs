@@ -6,12 +6,12 @@ using wa.api.Middleware;
 namespace wa.api.Endpoints;
 
 /// <summary>
-/// CHORE-code-style-2 (TA-2.1 / TA-2.4): the billing routes: Stripe webhook, checkout, portal and plan usage, moved verbatim from Program.cs in source order.
+/// CHORE-code-style-2 (TA-2.1 / TA-2.4): the billing routes: Stripe webhook, checkout, portal, plan usage and the public plan catalogue, moved verbatim from Program.cs in source order.
 /// </summary>
 internal static class BillingEndpoints
 {
     /// <summary>
-    /// Maps the billing routes: Stripe webhook, checkout, portal and plan usage. Registration order is the former Program.cs order.
+    /// Maps the billing routes: Stripe webhook, checkout, portal, plan usage and the public plan catalogue. Registration order is the former Program.cs order.
     /// </summary>
     /// <param name="endpoints">The endpoint route builder.</param>
     /// <param name="configuration">Configuration source read per request by the webhook route.</param>
@@ -112,6 +112,15 @@ internal static class BillingEndpoints
                 features = new { scheduling = r.Scheduling, analytics = r.Analytics, collect = r.Collect },   // US-022-01 (FR-022-3, D-6)
                 scheduleWindow = new { minMinutes = wa.domain.Transfers.ScheduleWindow.MinMinutes, maxDays = wa.domain.Transfers.ScheduleWindow.MaxDays }   // US-022-03 (FR-022-2)
             });
+        });
+
+        // US-066-01 (TA-4.2#34 / FR-066-1, D-33): GET /api/v1/plans — anonymous plan catalogue; no Stripe id, no user data.
+        // no-store: SessionMiddleware may append a renewed session cookie to any response, so no shared cache may keep it (EC-066-1.3).
+        endpoints.MapGet("/api/v1/plans", async (HttpContext ctx, ISender sender, CancellationToken ct) =>
+        {
+            var plans = await sender.Send(new wa.application.UseCases.Billing.GetPlanCatalogQuery(), ct);
+            ctx.Response.Headers.CacheControl = "no-store";
+            return Results.Ok(new { plans });
         });
 
         return endpoints;
