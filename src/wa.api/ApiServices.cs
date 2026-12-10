@@ -54,6 +54,7 @@ public static class ApiServices
         // T-001-05 (TA-4.2#1): limits resolution + draft SAS minting — every read through the caches (FR-053-4); guest plan resolves via seeded rows, never literals.
         var limitsTtl = TimeSpan.FromSeconds(int.TryParse(configuration["Wa:Flags:TtlSeconds"], out var ttlSecs) ? ttlSecs : 30); // TA-3.4 — both caches share this value (Caches doc comment).
         services.AddSingleton<IPlansStore>(sp => new PlansStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
+        services.AddSingleton<IPlanCatalogStore>(sp => new PlansStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>())); // US-066-01 (TA-4.2#34): plan code list for the public catalogue
         services.AddSingleton<IFlagsStore>(sp => new FlagsStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
         // T-001-10 (TA-4.2#2): finalize handler's DB surface — thin adapter over a per-call WaDbContext.
         services.AddSingleton<wa.application.UseCases.Transfers.ITransferStore>(sp => new wa.infrastructure.Persistence.TransferStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
