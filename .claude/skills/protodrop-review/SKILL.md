@@ -1,22 +1,22 @@
 ---
 name: protodrop-review
-description: Review a ProtoDrop task Hermes finished (board item In review) — find its PR from feature/<ID> into develop, run the Opus reviewer, then either merge the PR (clean PASS) or send every finding back to Hermes as a fix round (Ready + review file) and re-review later. Use when the user says "review task <n>", "review PR <n>", "review <US-xxx-yy>", or "/protodrop-review <n>".
+description: Review a ProtoDrop task whose PR is open (board item In review) — find its PR from feature/<ID> into develop, run the Opus reviewer, then either merge the PR (clean PASS, CI green) or run a Coder fix round for every finding and re-review. Use when the user says "review task <n>", "review PR <n>", "review <US-xxx-yy>", or "/protodrop-review <n>".
 argument-hint: "<issue number | US-xxx-yy | PR #n>"
 ---
 
-# ProtoDrop review — review Hermes' PR, merge or send back
+# ProtoDrop review — review the task PR, fix rounds, merge
 
-Process rule (user, 2026-11-22): Claude Code is **Architect + Reviewer**, Hermes is the Coder. After Hermes moves an item to `In review`, Claude reviews its PR:
-- **clean PASS (zero findings of any severity)** → Claude merges the PR into `develop` and sets the item `Done`;
-- **anything found (blocker / major / minor)** → Hermes fixes it: Claude writes the findings to a review file, sends the item back to `Ready` as a fix round, and re-reviews when it returns to `In review`. Claude does not fix code itself.
+Process rule (user, 2026-12-10): Claude Code runs every role; Hermes is retired. When an item is `In review`, Claude reviews its PR:
+- **clean PASS (zero findings of any severity) and CI green** → merge the PR into `develop` and set the item `Done`;
+- **anything found (blocker / major / minor)** → write the findings to a review file and run a `coder` subagent fix round on the same branch, then re-review. The item stays `In review` throughout.
 
-You never write `src/` or `tests/`. Tooling (Bash, repo root `C:/Users/myild/source/repos/ProtoDrop`):
+You never write `src/` or `tests/` yourself; only the `coder` subagent does. Tooling (Bash, repo root `C:/Users/myild/source/repos/ProtoDrop`):
 - `GH=/c/Users/myild/AppData/Local/hermes/tools/gh/bin/gh.exe` (has `repo` + `project` scope); repo `nl-muhammed-yildirim/ProtoDrop`.
-- `python scripts/board-status.py get|set|list`, `python scripts/board-watch.py release <n>`.
+- `python scripts/board-status.py get|set|list`.
 
 ## 1. Find the task and its PR
 1. Resolve to the **issue number** (PR number given → read its body/branch to find the issue; story id → search titles like `protodrop-start` step 1).
-2. `python scripts/board-status.py get <n>` must be `In review`. Otherwise stop and report (Hermes isn't done, or it's already merged).
+2. `python scripts/board-status.py get <n>` must be `In review`. Otherwise stop and report (not coded yet, or already merged).
 3. Read the issue body: `**Plan:**` path, `**Branch:**` `feature/<ID>`, any earlier `**Review:**` line (→ this is round N+1).
 4. PR: `"$GH" pr list -R nl-muhammed-yildirim/ProtoDrop --head feature/<ID> --state open --json number,title,baseRefName,headRefOid,url`. Exactly one, base `develop` — otherwise stop and report.
 5. Local checkout: `git status --short` clean of tracked changes (else stop), then `git fetch origin` → `git switch feature/<ID>` → `git merge --ff-only origin/feature/<ID>`. HEAD must equal the PR's `headRefOid`.
@@ -41,23 +41,20 @@ When the reviewer ran the design-fidelity check, commit its PNGs on `feature/<ID
 Only when the verdict is PASS with **zero** findings and CI is green (or has no checks):
 1. `"$GH" pr merge <pr> -R nl-muhammed-yildirim/ProtoDrop --merge` (merge commit, house style `Merge pull request #N from …`). Fallback if the API refuses: local `git switch develop && git merge --ff-only origin/develop && git merge --no-ff feature/<ID> -m "Merge pull request #<pr> from nl-muhammed-yildirim/feature/<ID>"` then push develop (step 3b recipe).
 2. Verify: `"$GH" pr view <pr> --json state,mergeCommit` → `MERGED`; `git fetch origin` and `git merge-base --is-ancestor <headRefOid> origin/develop`.
-3. `python scripts/board-status.py set <n> "Done"`; `"$GH" issue close <n> -R nl-muhammed-yildirim/ProtoDrop --comment "Merged in #<pr> after review PASS."`. If the issue has a same-title duplicate still open, list it in the report (don't close it unasked).
+3. `python scripts/board-status.py set <n> "Done"`; `"$GH" issue close <n> -R nl-muhammed-yildirim/ProtoDrop --comment "Merged in #<pr> after review PASS."`. If every task of the parent story is now closed, set the story `Done` and close it too. If the issue has a same-title duplicate still open, list it in the report (don't close it unasked).
 4. `git switch develop && git merge --ff-only origin/develop`.
 
-## 3b. Anything found → fix round for Hermes
-1. Write `docs/reviews/<ID>-review-r<N>.md`: verdict, every finding as a numbered item (severity, `file:line`, what is wrong, what done looks like), the AC coverage table, gate results. Hermes executes this file verbatim — make each item unambiguous.
+## 3b. Anything found → Coder fix round
+1. Write `docs/reviews/<ID>-review-r<N>.md`: verdict, every finding as a numbered item (severity, `file:line`, what is wrong, what done looks like), the AC coverage table, gate results. The Coder executes this file verbatim — make each item unambiguous.
 2. On `feature/<ID>`: `git add docs/reviews/<ID>-review-r<N>.md` → `git commit -m "docs: <ID> review round <N> — <k> findings"` → push the branch:
    `git -c credential.helper= push "https://x-access-token:$("$GH" auth token)@github.com/nl-muhammed-yildirim/ProtoDrop.git" feature/<ID>` (verify with `git ls-remote origin feature/<ID>`).
 3. PR comment: `"$GH" pr comment <pr> -R nl-muhammed-yildirim/ProtoDrop --body-file <scratch>` — summary + findings list + path of the review file.
 4. Issue body: replace (or add, after the `**Branch:**` line) the line ``**Review:** `docs/reviews/<ID>-review-r<N>.md` (round <N>)`` via `--body-file`; never touch the rest.
-5. Board, in **this order** (the watchdog wakes Hermes only on changed output):
-   1. `python scripts/board-status.py set <n> "Ready"`
-   2. `python scripts/board-watch.py release <n>` — the next tick re-renders the block with a `review :` line → one fix-round wake for Hermes.
-   Releasing before setting Ready would make the block vanish while `In review` and fire a false "completed" wake.
-6. `python scripts/board-ready.py` shows the item with its `review` line. Stop: re-review when the user says the item is back in `In review`.
+5. Spawn the `coder` subagent (Sonnet 5.5) for the fix round, with full context: repo root, issue # + PR #, branch `feature/<ID>` (checked out), plan path, the review file path ("fix **every** finding in it, no scope beyond the findings; the plan still applies"), and "per-task gate, one commit `fix: <ID> review round <N> — <one line>`". Check the commit, push it to the same branch (step 2 recipe) — the PR updates.
+6. Go back to step 2 (review) as round N+1 with the previous review file.
 
 ## Stop and surface to the user
 PR missing / several PRs / base not `develop`; HEAD ≠ PR head; merge conflict or refused merge; CI red for reasons outside the diff (prove with a run on `origin/develop`); a finding that is really a spec question (`DECISION:` format, `docs/AGENT.md` §8); round ≥ 3 with the same finding still open.
 
 ## Report
-1. **Task** — `#<n>`, PR `#<pr>`, round N. 2. **Review** — verdict, findings by severity, AC coverage, gates, CI. 3. **Outcome** — merged (merge sha, board Done, issue closed) or sent back (review file, PR comment, board Ready + released).
+1. **Task** — `#<n>`, PR `#<pr>`, round N. 2. **Review** — verdict, findings by severity, AC coverage, gates, CI. 3. **Outcome** — merged (merge sha, board Done, issue closed, story status) or stopped (why, review file, PR comment).
