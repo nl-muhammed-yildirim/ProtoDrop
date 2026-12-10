@@ -73,6 +73,8 @@ function stubFetch(
       if (String(input).endsWith('/auth/me') && !init?.method) return new Response(null, { status: 404 })
       // US-047-01: FeatureGate's mount read of the phase gates must not overwrite what these tests capture.
       if (String(input).endsWith('/api/v1/features')) return new Response(JSON.stringify(featuresBody), { status: 200 })
+      // US-062-03: the landing Plans band's anonymous catalogue read must not overwrite what these tests capture.
+      if (String(input).endsWith('/api/v1/plans')) return new Response(null, { status: 404 })
       captured.url = typeof input === 'string' ? input : String(input)
       captured.init = init
       const req = new Request(typeof input === 'string' ? input : String(input), { method: init?.method ?? 'GET' })
