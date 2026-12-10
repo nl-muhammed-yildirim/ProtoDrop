@@ -24,6 +24,7 @@ public class CheckoutEndpointTests : IAsyncLifetime
 {
     private const string TestSecret = "test-jwt-secret";
     private const string AnnualPriceId = "price_test_pro_annual";
+    private const string BusinessAnnualPriceId = "price_test_business_annual";
     private const string Path = "/api/v1/billing/checkout";
 
     private AzuriteContainer _azurite = null!;
@@ -63,6 +64,12 @@ public class CheckoutEndpointTests : IAsyncLifetime
         price.Monthly.StripePriceId = "price_test_pro_monthly";
         price.Annual.StripePriceId = AnnualPriceId;
         pro.PriceJson = JsonSerializer.Serialize(price);
+
+        var business = await _db.Set<Plan>().FirstAsync(p => p.Code == "business");
+        var businessPrice = PlanPrice.Read(business);
+        businessPrice.Monthly.StripePriceId = "price_test_business_monthly";
+        businessPrice.Annual.StripePriceId = BusinessAnnualPriceId;
+        business.PriceJson = JsonSerializer.Serialize(businessPrice);
 
         _userId = Guid.NewGuid();
         _db.Set<AppUser>().Add(new AppUser
@@ -114,6 +121,19 @@ public class CheckoutEndpointTests : IAsyncLifetime
 
         // Abandon case: nothing is written until a webhook arrives.
         Assert.Equal(0, await _db.Set<Subscription>().CountAsync());
+        Assert.Equal(_freeId, (await _db.Set<AppUser>().AsNoTracking().SingleAsync(u => u.Id == _userId)).PlanId);
+    }
+
+    /// <summary>EC-066-2.1: a Free user can check out for Business; the server picks the Business tier price.</summary>
+    [Fact]
+    public async Task FreeToBusiness_Annual_Returns200_WithBusinessAnnualPrice()
+    {
+        using var response = await PostAsync(new { planCode = "business", interval = "annual" });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var call = Assert.Single(_gateway.Calls);
+        Assert.Equal(_userId, call.UserId);
+        Assert.Equal(BusinessAnnualPriceId, call.PriceId);
         Assert.Equal(_freeId, (await _db.Set<AppUser>().AsNoTracking().SingleAsync(u => u.Id == _userId)).PlanId);
     }
 
