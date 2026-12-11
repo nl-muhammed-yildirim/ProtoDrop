@@ -13,6 +13,7 @@ using wa.application.Limits;
 using wa.application.Ports;
 using wa.application.UseCases.Collections;
 using wa.domain;
+using wa.domain.Collections;
 using wa.infrastructure.Persistence;
 
 namespace wa.api.integration;
@@ -213,7 +214,7 @@ public class CreateCollectionEndpointTests : IAsyncLifetime
         using var get = await _client.GetAsync($"/api/v1/public/collections/{linkId}"); // no cookie
         Assert.Equal(HttpStatusCode.OK, get.StatusCode);
         var pub = await JsonOf(get);
-        Assert.Equal(["description", "dueAt", "limits", "requireEmail", "requireFiles", "requireName", "status", "title"], pub.EnumerateObject().Select(p => p.Name).Order().ToArray());
+        Assert.Equal(["description", "dueAt", "graceEndsAt", "limits", "requireEmail", "requireFiles", "requireName", "status", "title"], pub.EnumerateObject().Select(p => p.Name).Order().ToArray());
         Assert.Equal("Line one\nLine two", pub.GetProperty("description").GetString());
     }
 
@@ -254,7 +255,10 @@ public class CreateCollectionEndpointTests : IAsyncLifetime
         Assert.Equal(CollectionStatus.PastDue, row.Status);
 
         using var get = await _client.GetAsync($"/api/v1/public/collections/{body.GetProperty("linkId").GetString()}");
-        Assert.Equal("pastDue", (await JsonOf(get)).GetProperty("status").GetString());
+        var pub = await JsonOf(get);
+        Assert.Equal("pastDue", pub.GetProperty("status").GetString());
+        // US-028-01 (AC-028-1 server half): the grace end is the due instant plus the D-29 grace, from the one domain constant.
+        Assert.Equal(due.UtcDateTime.AddDays(CollectionLifecycle.DueGraceDays), pub.GetProperty("graceEndsAt").GetDateTimeOffset().UtcDateTime);
     }
 
     [Fact]
@@ -268,6 +272,9 @@ public class CreateCollectionEndpointTests : IAsyncLifetime
         Assert.Equal("open", body.GetProperty("status").GetString());
         Assert.Equal(JsonValueKind.Null, body.GetProperty("dueAt").ValueKind);
         Assert.Null((await _db.Set<Collection>().AsNoTracking().SingleAsync()).DueAtUtc);
+
+        using var get = await _client.GetAsync($"/api/v1/public/collections/{body.GetProperty("linkId").GetString()}");
+        Assert.Equal(JsonValueKind.Null, (await JsonOf(get)).GetProperty("graceEndsAt").ValueKind); // FR-028-5: no due date, no grace end
     }
 
     [Fact]

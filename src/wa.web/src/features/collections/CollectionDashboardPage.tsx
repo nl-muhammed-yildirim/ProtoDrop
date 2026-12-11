@@ -8,10 +8,11 @@ import { copyText } from '../../core/ui/copyText'
 import { formatBytes } from '../../core/upload/formatBytes'
 import ErrorScreen from '../errors/ErrorScreen'
 import { SEARCH_DEBOUNCE_MS, SEARCH_MAX_LENGTH, normalizeQuery } from '../files/search'
-import { entryActions, entryStatusChip, fetchCollectionEntries, setEntryStatus } from './collectionEntries'
+import { collectionStatusChip, entryActions, entryStatusChip, fetchCollectionEntries, setEntryStatus } from './collectionEntries'
 import type { CollectionEntryDto, CollectionHeaderDto, EntriesFilter, EntryAction, EntryStatusFilter } from './collectionEntries'
 import { collectUrl } from './createCollection'
 import DoneConfirmDialog from './DoneConfirmDialog'
+import { pastDueUntil } from './dueDate'
 import { pollEntryZip } from './entryZip'
 
 const COPIED_MS = 2000
@@ -61,6 +62,7 @@ function navigate(path: string): void {
  * US-027-04 (FR-027-4): a filter bar (search box debounced 300 ms + status select) above the table. A filter change refetches page 0
  * without the loading screen (the input keeps focus); the total stays the unfiltered count; no match shows a muted line, not an error.
  * A request counter drops the outcome of any fetch that a newer one has superseded.
+ * US-028-01: a collection status chip + amber past-due banner with the grace end date (never for a collection without a due date).
  */
 export default function CollectionDashboardPage({ collectionId }: { collectionId: string }): ReactElement {
   const [phase, setPhase] = useState<Phase>({ kind: 'loading' })
@@ -251,12 +253,16 @@ export default function CollectionDashboardPage({ collectionId }: { collectionId
   }
   if (!collection) return <p role="status">{i18n.t('collect.dashboard.loading')}</p>
 
+  const stateChip = collectionStatusChip(collection.status)
+  const until = pastDueUntil(collection.status, collection.graceEndsAt)
+
   return (
     <section className="cd">
       <div className="cd-head">
         <h1 className="cd-heading" tabIndex={-1} ref={headingRef}>{collection.title}</h1>
-        {collection.status === 'closed' && <span className="cd-chip cd-chip-gray cd-closed">{i18n.t('collect.dashboard.closed')}</span>}
+        <span className={`cd-chip cd-chip-${stateChip.tone} cd-state`}>{stateChip.text}</span>
       </div>
+      {until && <p className="due-banner">{i18n.t('collect.dashboard.pastDueBanner', { date: formatDate(until) })}</p>}
       <p className="cd-count">{total === 1 ? i18n.t('collect.dashboard.countOne') : i18n.t('collect.dashboard.countMany', { count: total })}</p>
 
       {total === 0 ? (

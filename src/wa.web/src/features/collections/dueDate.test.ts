@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { dueDateToIso } from './dueDate'
+import { dueDateToIso, pastDueUntil } from './dueDate'
 
 describe('dueDateToIso (US-025-04, D-24)', () => {
   it('empty -> null', () => {
@@ -21,5 +21,22 @@ describe('dueDateToIso (US-025-04, D-24)', () => {
     const back = new Date(dueDateToIso('2026-12-05')!)
     expect([back.getFullYear(), back.getMonth(), back.getDate()]).toEqual([2026, 11, 5])
     expect([back.getHours(), back.getMinutes(), back.getSeconds(), back.getMilliseconds()]).toEqual([23, 59, 59, 999])
+  })
+})
+
+describe('pastDueUntil (US-028-01, FR-028-1/5)', () => {
+  it('pastDue with a grace end -> that instant', () => {
+    expect(pastDueUntil('pastDue', '2026-12-08T23:59:59.999Z')).toBe('2026-12-08T23:59:59.999Z')
+  })
+
+  it.each([
+    ['open', '2026-12-08T23:59:59.999Z'],
+    ['closed', '2026-12-08T23:59:59.999Z'],
+    ['pastDue', null],
+    ['pastDue', undefined],
+    ['pastDue', ''],
+    [undefined, '2026-12-08T23:59:59.999Z'],
+  ])('%j with grace %j -> no banner', (status, grace) => {
+    expect(pastDueUntil(status, grace)).toBeNull()
   })
 })

@@ -81,7 +81,8 @@ internal static class CollectionEndpoints
                     title = r.Collection.Title,
                     linkId = r.Collection.LinkId,
                     status = StatusWire(r.Collection.Status),
-                    dueAt = r.Collection.DueAtUtc is { } due ? EndpointFormatting.AsUtc(due) : (DateTime?)null
+                    dueAt = r.Collection.DueAtUtc is { } due ? EndpointFormatting.AsUtc(due) : (DateTime?)null,
+                    graceEndsAt = r.Collection.DueAtUtc is { } g ? EndpointFormatting.AsUtc(CollectionLifecycle.GraceEndsAtUtc(g)) : (DateTime?)null // US-028-01
                 },
                 total = r.Total,
                 items = r.Items.Select(e => new
@@ -150,6 +151,7 @@ internal static class CollectionEndpoints
                 requireFiles = r.RequireFiles,
                 status = StatusWire(r.Status),
                 dueAt = r.DueAtUtc is { } due ? EndpointFormatting.AsUtc(due) : (DateTime?)null,
+                graceEndsAt = r.DueAtUtc is { } g ? EndpointFormatting.AsUtc(CollectionLifecycle.GraceEndsAtUtc(g)) : (DateTime?)null, // US-028-01: due + D-29 grace; the client shows it on a pastDue collection
                 limits = new { maxTransferSize = r.MaxTransferSize, maxSingleFile = r.MaxSingleFile } // FR-026-4: the owner plan size limits, for the client pre-check (AC-026-3).
             }, statusCode: 200);
         }).RequireFeature(FeatureGates.Collect);
@@ -224,8 +226,7 @@ internal static class CollectionEndpoints
     /// <summary>Maps the stored status byte to its wire name.</summary>
     /// <param name="status">The <see cref="CollectionStatus"/> byte.</param>
     /// <returns><c>open</c>, <c>pastDue</c> or <c>closed</c>.</returns>
-    private static string StatusWire(byte status) =>
-        status == CollectionStatus.Open ? "open" : status == CollectionStatus.PastDue ? "pastDue" : "closed";
+    private static string StatusWire(byte status) => CollectionStatus.WireName(status);
 
     /// <summary>Maps the stored entry status byte to its wire name.</summary>
     /// <param name="status">The <see cref="CollectionEntryStatus"/> byte.</param>

@@ -3,6 +3,7 @@ using Microsoft.Azure.Functions.Worker.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using wa.application.UseCases.Billing;
+using wa.application.UseCases.Collections;
 using wa.application.UseCases.Transfers;
 using wa.domain.Correlation;
 
@@ -13,11 +14,13 @@ namespace wa.workers;
 /// Claims its window via JobRun (TA-6.1) so scale-out instances don't double-process (FR-005-9).
 /// T-005-04: HTTP trigger for E2E manual invocation.
 /// US-022-04: also runs the schedule sub-step (Scheduled → Active + transfer.created re-emit) after expiry.
+/// US-028-01: also runs the collection-due sub-step (Open → PastDue + collection.status_changed) after the billing steps.
 /// </summary>
 /// <param name="handler">Handler that marks overdue transfers expired.</param>
 /// <param name="scheduled">Handler that activates scheduled transfers that are due.</param>
 /// <param name="billingEmails">Handler that queues the payment-failed reminder emails.</param>
 /// <param name="billingGrace">Handler that downgrades users whose billing grace ended.</param>
+/// <param name="collectionDue">Handler that flips due Open collections to PastDue.</param>
 /// <param name="logger">Logger for the job run (carries the generated correlation ids).</param>
 /// <param name="config">Configuration source for the <c>Wa:Jobs:SignKey</c> that guards the HTTP trigger.</param>
 /// <param name="timeProvider">Clock source; <see cref="TimeProvider.System"/> in production.</param>
@@ -26,6 +29,7 @@ public partial class ExpireFunction(
     ActivateScheduledTransfersHandler scheduled,
     SendBillingEmailsHandler billingEmails,
     EndBillingGraceHandler billingGrace,
+    MarkCollectionsPastDueHandler collectionDue,
     ILogger<ExpireFunction> logger,
     IConfiguration config,
     TimeProvider timeProvider)
@@ -34,11 +38,12 @@ public partial class ExpireFunction(
     private readonly ActivateScheduledTransfersHandler _scheduled = scheduled;
     private readonly SendBillingEmailsHandler _billingEmails = billingEmails;
     private readonly EndBillingGraceHandler _billingGrace = billingGrace;
+    private readonly MarkCollectionsPastDueHandler _collectionDue = collectionDue;
     private readonly ILogger<ExpireFunction> _logger = logger;
     private readonly IConfiguration _config = config;
     private readonly TimeProvider _timeProvider = timeProvider;
 
-    /// <summary>Timer entry point (every 15 minutes): expires overdue transfers, then runs the scheduled-send, billing-email and billing-grace sub-steps in that order inside one try block; an exception in any step is logged and rethrown, so the remaining steps are skipped until the next run.</summary>
+    /// <summary>Timer entry point (every 15 minutes): expires overdue transfers, then runs the scheduled-send, billing-email, billing-grace and collection-due sub-steps in that order inside one try block; an exception in any step is logged and rethrown, so the remaining steps are skipped until the next run.</summary>
     /// <param name="context">Function invocation context.</param>
     /// <param name="trigger">Timer trigger metadata (schedule status); not used.</param>
     [Function("Expire")]
@@ -68,6 +73,10 @@ public partial class ExpireFunction(
             // US-019-05 (D-4): end expired billing grace periods (downgrade to Free), after the email step.
             var graceCount = await _billingGrace.RunAsync(now, context.CancellationToken);
             LogBillingGraceDowngraded(_logger, graceCount);
+
+            // US-028-01 (FR-028-6): flip due Open collections to PastDue and emit collection.status_changed (own JobRun claim).
+            var pastDue = await _collectionDue.RunAsync(now, context.CancellationToken);
+            LogCollectionsPastDue(_logger, pastDue);
         }
         catch (Exception ex)
         {
@@ -92,7 +101,9 @@ public partial class ExpireFunction(
         var count = await _handler.RunAsync(now, context.CancellationToken);
         // US-022-04: same order as the timer — expiry first, then the schedule step (its own "schedule" JobRun claim).
         var activated = await _scheduled.RunAsync(now, context.CancellationToken);
-        return JobAuth.CreateSuccess(req, new { expired = count, activated });
+        // US-028-01: then the collection-due step (its own "collection-due" claim), so E2E can accelerate it too.
+        var pastDue = await _collectionDue.RunAsync(now, context.CancellationToken);
+        return JobAuth.CreateSuccess(req, new { expired = count, activated, pastDue });
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "f-expire completed: {Count} transfers expired")]
@@ -106,6 +117,9 @@ public partial class ExpireFunction(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "f-expire billing grace: {Count} downgraded")]
     private static partial void LogBillingGraceDowngraded(ILogger logger, int count);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "f-expire collection due: {Count} past due")]
+    private static partial void LogCollectionsPastDue(ILogger logger, int count);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "f-expire failed")]
     private static partial void LogFailed(ILogger logger, Exception exception);

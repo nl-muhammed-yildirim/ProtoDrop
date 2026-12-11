@@ -67,6 +67,7 @@ public class WorkerServicesTests
         Assert.NotNull(sp.GetService<wa.application.UseCases.Transfers.IExpiryDeletionStore>());
         Assert.NotNull(sp.GetService<wa.application.UseCases.Transfers.IBlobDeletionStore>());
         Assert.NotNull(sp.GetService<wa.application.UseCases.Transfers.IEmailStore>());
+        Assert.NotNull(sp.GetService<wa.application.UseCases.Collections.ICollectionDueStore>());
         Assert.NotNull(sp.GetService<IPlansStore>());
     }
 
@@ -84,6 +85,14 @@ public class WorkerServicesTests
         using var sp = Build(InMemory(BaseSettings()));
 
         Assert.NotNull(sp.GetRequiredService<wa.application.UseCases.Transfers.ActivateScheduledTransfersHandler>());
+    }
+
+    [Fact]
+    public void MarkCollectionsPastDueHandler_Resolves() // US-028-01: f-expire collection-due sub-step is composed
+    {
+        using var sp = Build(InMemory(BaseSettings()));
+
+        Assert.NotNull(sp.GetRequiredService<wa.application.UseCases.Collections.MarkCollectionsPastDueHandler>());
     }
 
     [Fact]

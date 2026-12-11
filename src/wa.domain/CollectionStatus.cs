@@ -12,4 +12,9 @@ public static class CollectionStatus
     public const byte PastDue = 1;
     /// <summary>Closed by the owner (stored as 2).</summary>
     public const byte Closed = 2;
+
+    /// <summary>Wire name of a stored collection status, shared by the API and the collection.status_changed event (F-COL-004).</summary>
+    /// <param name="status">The stored <see cref="CollectionStatus"/> byte.</param>
+    /// <returns><c>open</c>, <c>pastDue</c> or <c>closed</c>.</returns>
+    public static string WireName(byte status) => status == Open ? "open" : status == PastDue ? "pastDue" : "closed";
 }

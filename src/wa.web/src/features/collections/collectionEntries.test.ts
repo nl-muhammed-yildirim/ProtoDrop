@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { NO_FILTER, entriesUrl, entryActions, entryStatusChip, entryStatusUrl, fetchCollectionEntries, setEntryStatus } from './collectionEntries'
+import { NO_FILTER, collectionStatusChip, entriesUrl, entryActions, entryStatusChip, entryStatusUrl, fetchCollectionEntries, setEntryStatus } from './collectionEntries'
 
 const ID = '0123456789abcdef0123456789abcdef'
 
@@ -92,6 +92,18 @@ describe('entryStatusChip (US-027-01, F-TRF-016)', () => {
 
   it('shows an unknown status as raw gray text', () => {
     expect(entryStatusChip('weird')).toEqual({ text: 'weird', tone: 'gray' })
+  })
+})
+
+describe('collectionStatusChip (US-028-01, F-TRF-016)', () => {
+  it('maps the three collection statuses to text + tone', () => {
+    expect(collectionStatusChip('open')).toEqual({ text: 'Open', tone: 'green' })
+    expect(collectionStatusChip('pastDue')).toEqual({ text: 'Past due', tone: 'amber' })
+    expect(collectionStatusChip('closed')).toEqual({ text: 'Closed', tone: 'gray' })
+  })
+
+  it('shows an unknown status as raw gray text', () => {
+    expect(collectionStatusChip('weird')).toEqual({ text: 'weird', tone: 'gray' })
   })
 })
 
