@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { formatDate } from '../../core/i18n/format'
 import { useUploadEngine } from '../../core/upload/UploadEngine'
 import { useFolderDrop } from '../landing/folderDrop'
 import CollectPage from './CollectPage'
@@ -123,6 +124,28 @@ describe('CollectPage (US-025-02)', () => {
     b.cleanup()
     expect(urls[0]).toContain('/public/collections/abcd2345')
     expect(urls[1]).toContain('/public/collections/wxyz6789')
+  })
+
+  it('pastDue -> past-due line with the grace date and the drop zone still active (US-028-01, AC-026-5)', async () => {
+    const iso = '2026-12-08T23:59:59.999Z'
+    stubFetch({ abcd2345: () => new Response(JSON.stringify({ title: 'Client onboarding', description: null, status: 'pastDue', graceEndsAt: iso }), { status: 200 }) })
+    const { host, cleanup } = render('abcd2345')
+    try {
+      await flush()
+      expect(host.querySelector('.due-banner')!.textContent).toBe(`This collection is past due — you can still submit until ${formatDate(iso)}.`)
+      const input = host.querySelector<HTMLInputElement>('input[type=file]')
+      expect(input).not.toBeNull()
+      expect(input!.disabled).toBe(false)
+    } finally { cleanup() }
+  })
+
+  it('open -> no past-due line (US-028-01)', async () => {
+    stubFetch({ abcd2345: () => new Response(JSON.stringify({ title: 'Client onboarding', description: null, status: 'open', graceEndsAt: '2026-12-08T23:59:59.999Z' }), { status: 200 }) })
+    const { host, cleanup } = render('abcd2345')
+    try {
+      await flush()
+      expect(host.querySelector('.due-banner')).toBeNull()
+    } finally { cleanup() }
   })
 
   it('description null -> no description paragraph', async () => {

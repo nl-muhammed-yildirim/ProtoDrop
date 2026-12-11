@@ -9,6 +9,7 @@ namespace wa.domain;
 /// The 14th (CollectionCreated) added for US-025-01 (F-COL-001).
 /// The 15th (CollectionEntryCreated) added for US-026-01 (F-COL-002).
 /// The 16th (CollectionEntryStatusChanged) added for US-027-03 (F-COL-003).
+/// The 17th (CollectionStatusChanged) added for US-028-01 (F-COL-004).
 /// </summary>
 [JsonConverter(typeof(EventTypeConverter))]
 public enum EventType
@@ -85,5 +86,11 @@ public enum EventType
     /// US-027-03 (F-COL-003): the owner changed a submission's status; the wire name is <c>collection.entry.status_changed</c>. 16th member.
     /// </summary>
     [JsonPropertyName("collection.entry.status_changed")]
-    CollectionEntryStatusChanged
+    CollectionEntryStatusChanged,
+
+    /// <summary>
+    /// US-028-01 (F-COL-004): a collection's status changed (Open→PastDue by the timer; later PastDue→Closed and re-open); the wire name is <c>collection.status_changed</c>. 17th member.
+    /// </summary>
+    [JsonPropertyName("collection.status_changed")]
+    CollectionStatusChanged
 }

@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { formatDate } from '../../core/i18n/format'
 import CollectionDashboardPage from './CollectionDashboardPage'
 
 /** Real implementation by default; a test sets `blobUrlFailure` to make the Azurite crypto.subtle path reject. */
@@ -26,9 +27,9 @@ function item(n: number, over: Partial<Item> = {}): Item {
   return { id: `e${n}`, senderName: `Sender ${n}`, senderEmail: `s${n}@x.com`, fileCount: 2, sizeBytes: 2048, status: 'received', submittedAt: '2026-11-01T10:00:00Z', ...over }
 }
 
-function page(items: Item[], extra: { total?: number; nextCursor?: string | null; status?: string } = {}): Response {
+function page(items: Item[], extra: { total?: number; nextCursor?: string | null; status?: string; graceEndsAt?: string | null } = {}): Response {
   return new Response(JSON.stringify({
-    collection: { id: ID, title: 'Client onboarding', linkId: 'abcd2345', status: extra.status ?? 'open', dueAt: null },
+    collection: { id: ID, title: 'Client onboarding', linkId: 'abcd2345', status: extra.status ?? 'open', dueAt: null, graceEndsAt: extra.graceEndsAt ?? null },
     total: extra.total ?? items.length,
     items,
     nextCursor: extra.nextCursor ?? null,
@@ -116,8 +117,42 @@ describe('CollectionDashboardPage (US-027-01)', () => {
     const { host, cleanup } = render()
     try {
       await flush()
-      expect(host.querySelector('.cd-closed')?.textContent).toBe('Closed')
+      expect(host.querySelector('.cd-state')?.textContent).toBe('Closed')
       expect(host.querySelectorAll('tbody tr')).toHaveLength(1)
+    } finally { cleanup() }
+  })
+
+  it('pastDue -> amber Past due chip + banner with the formatted grace date (AC-028-1)', async () => {
+    const iso = '2026-12-08T23:59:59.999Z'
+    stubFetch([() => page([item(1)], { status: 'pastDue', graceEndsAt: iso })])
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      const chip = host.querySelector('.cd-state')!
+      expect(chip.textContent).toBe('Past due')
+      expect(chip.className).toContain('cd-chip-amber')
+      expect(host.querySelector('.due-banner')!.textContent).toBe(`Past due — accepting late submissions until ${formatDate(iso)}.`)
+    } finally { cleanup() }
+  })
+
+  it('open with no due date -> Open green chip, no banner (FR-028-5)', async () => {
+    stubFetch([() => page([item(1)])])
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      const chip = host.querySelector('.cd-state')!
+      expect(chip.textContent).toBe('Open')
+      expect(chip.className).toContain('cd-chip-green')
+      expect(host.querySelector('.due-banner')).toBeNull()
+    } finally { cleanup() }
+  })
+
+  it('open (re-opened) with a past grace -> no banner', async () => {
+    stubFetch([() => page([item(1)], { status: 'open', graceEndsAt: '2026-12-08T23:59:59.999Z' })])
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      expect(host.querySelector('.due-banner')).toBeNull()
     } finally { cleanup() }
   })
 

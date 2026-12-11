@@ -28,4 +28,37 @@ public class CollectionLifecycleTests
         Assert.Equal(CollectionStatus.Open, CollectionLifecycle.InitialStatus(due, Now));
         Assert.Equal(CollectionStatus.PastDue, CollectionLifecycle.InitialStatus(due, due.AddTicks(1)));
     }
+
+    // ---- US-028-01 (FR-028-1/5, D-29): the timer predicate, the grace end and the wire names ----
+
+    [Fact]
+    public void IsPastDue_OpenDueEqualsNow_True() => Assert.True(CollectionLifecycle.IsPastDue(CollectionStatus.Open, Now, Now));
+
+    [Fact]
+    public void IsPastDue_OpenDueOneTickAhead_False() => Assert.False(CollectionLifecycle.IsPastDue(CollectionStatus.Open, Now.AddTicks(1), Now));
+
+    [Fact]
+    public void IsPastDue_NoDueDate_False() => Assert.False(CollectionLifecycle.IsPastDue(CollectionStatus.Open, null, Now));
+
+    [Theory]
+    [InlineData(CollectionStatus.PastDue)]
+    [InlineData(CollectionStatus.Closed)]
+    public void IsPastDue_NotOpen_False(byte status) => Assert.False(CollectionLifecycle.IsPastDue(status, Now.AddDays(-1), Now));
+
+    [Fact]
+    public void GraceEndsAtUtc_IsDuePlusGraceDays()
+    {
+        var due = Now.AddDays(-2);
+
+        Assert.Equal(due.AddDays(CollectionLifecycle.DueGraceDays), CollectionLifecycle.GraceEndsAtUtc(due));
+    }
+
+    [Fact]
+    public void DueGraceDays_IsSeven_D29() => Assert.Equal(7, CollectionLifecycle.DueGraceDays);
+
+    [Theory]
+    [InlineData(CollectionStatus.Open, "open")]
+    [InlineData(CollectionStatus.PastDue, "pastDue")]
+    [InlineData(CollectionStatus.Closed, "closed")]
+    public void WireName_MapsStoredByte(byte status, string expected) => Assert.Equal(expected, CollectionStatus.WireName(status));
 }

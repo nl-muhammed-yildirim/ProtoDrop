@@ -26,6 +26,8 @@ export interface CollectionHeaderDto {
   linkId: string
   status: 'open' | 'pastDue' | 'closed'
   dueAt: string | null
+  /** US-028-01: due + the D-29 grace, computed by the server; null without a due date. */
+  graceEndsAt?: string | null
 }
 
 export type EntriesOutcome =
@@ -78,6 +80,16 @@ export function entryStatusChip(status: string): { text: string; tone: ChipTone 
     case 'accepted': return { text: i18n.t('collect.dashboard.statusAccepted'), tone: 'blue' }
     case 'declined': return { text: i18n.t('collect.dashboard.statusDeclined'), tone: 'amber' }
     case 'done': return { text: i18n.t('collect.dashboard.statusDone'), tone: 'green' }
+    default: return { text: status, tone: 'gray' }
+  }
+}
+
+/** US-028-01: the collection's own status chip — text plus colour (F-TRF-016); an unknown status shows its raw text in gray. */
+export function collectionStatusChip(status: string): { text: string; tone: ChipTone } {
+  switch (status) {
+    case 'open': return { text: i18n.t('collect.dashboard.statusOpen'), tone: 'green' }
+    case 'pastDue': return { text: i18n.t('collect.dashboard.statusPastDue'), tone: 'amber' }
+    case 'closed': return { text: i18n.t('collect.dashboard.closed'), tone: 'gray' }
     default: return { text: status, tone: 'gray' }
   }
 }

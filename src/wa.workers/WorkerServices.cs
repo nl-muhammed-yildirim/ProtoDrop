@@ -120,6 +120,14 @@ public static class WorkerServices
             sp.GetRequiredService<wa.application.Telemetry.WaTelemetryReporter>(),
             sp.GetRequiredService<ILogger<EndBillingGraceHandler>>()));
 
+        // US-028-01 (FR-028-6): collection due sub-step of the f-expire pass — own JobRun key ("collection-due"), fresh DbContext per call.
+        services.AddSingleton<ICollectionDueStore>(sp => new CollectionDueStore(
+            sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
+        services.AddSingleton<MarkCollectionsPastDueHandler>(sp => new MarkCollectionsPastDueHandler(
+            sp.GetRequiredService<ICollectionDueStore>(),
+            sp.GetRequiredService<IEventPublisher>(),
+            sp.GetRequiredService<ILogger<MarkCollectionsPastDueHandler>>(), sp.GetRequiredService<TimeProvider>()));
+
         // T-005-02: f-delete-transfers job
         services.AddSingleton<IExpiryDeletionStore>(sp => new ExpiryDeletionStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>(), sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton<DeleteExpiredTransfersHandler>(sp => new DeleteExpiredTransfersHandler(

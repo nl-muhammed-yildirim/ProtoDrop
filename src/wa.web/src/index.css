@@ -2873,6 +2873,17 @@ html[data-theme='dark'] .tb-dropdown {
 }
 .day-strip-large .day-strip-text { font-size: var(--fs-body); }
 
+/* US-028-01 (FR-028-1): amber past-due banner, dashboard + contributor page; text stays the fg token, the amber is the border. */
+.due-banner {
+  border-left: 3px solid var(--warning);
+  background: var(--bg-elevated);
+  color: var(--fg);
+  font-size: var(--fs-small);
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  margin: 8px 0 12px;
+}
+
 /* T-061-03-01 shared controls (US-061-03, FR-061-3): mockup pd.css .b/.f/.in/.chip mapped to tokens.css.
    Existing component classes are grouped here (markup unchanged); their own rules keep layout only. Keep this block last. */
 .btn,

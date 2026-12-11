@@ -162,6 +162,7 @@ public class CollectionDashboardEndpointTests : IAsyncLifetime
         Assert.Equal("abcd2345", col.GetProperty("linkId").GetString());
         Assert.Equal("open", col.GetProperty("status").GetString());
         Assert.Equal(JsonValueKind.Null, col.GetProperty("dueAt").ValueKind);
+        Assert.Equal(JsonValueKind.Null, col.GetProperty("graceEndsAt").ValueKind);
 
         var items = body.GetProperty("items");
         Assert.Equal(3, items.GetArrayLength());

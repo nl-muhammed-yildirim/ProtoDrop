@@ -14,3 +14,8 @@ export function dueDateToIso(value: string): string | null {
   if (date.getFullYear() !== y || date.getMonth() !== m - 1 || date.getDate() !== d) return null
   return date.toISOString()
 }
+
+/** US-028-01 (FR-028-1/5): the grace-end ISO instant to show, or null — only a pastDue collection with a server grace end gets a banner. */
+export function pastDueUntil(status: unknown, graceEndsAt: unknown): string | null {
+  return status === 'pastDue' && typeof graceEndsAt === 'string' && graceEndsAt !== '' ? graceEndsAt : null
+}

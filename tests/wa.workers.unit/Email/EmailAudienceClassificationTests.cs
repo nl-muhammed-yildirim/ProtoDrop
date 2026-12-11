@@ -62,6 +62,7 @@ public class EmailAudienceClassificationTests
         [EventType.CollectionCreated] = None,
         [EventType.CollectionEntryCreated] = None, // US-026-01: the collector email ships with T-046 (F-COL-005)
         [EventType.CollectionEntryStatusChanged] = Recipient, // T-029-02/03: done, accepted, declined contributor emails
+        [EventType.CollectionStatusChanged] = None, // US-028-01: no email (grace/close emails are not in scope)
     };
 
     [Fact]

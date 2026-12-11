@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactElement } from 'react'
 
+import { formatDate } from '../../core/i18n/format'
 import i18n from '../../core/i18n/init'
 import { formatBytes } from '../../core/upload/formatBytes'
 import { checkLimits, limitMessage } from '../../core/upload/planLimits'
@@ -31,6 +32,7 @@ function navigate(path: string): void {
  * Send runs draft -> upload -> finalize (submission.ts) and the page swaps to the "Your files are in." confirmation.
  * US-026-03: Send something else returns to the form with name and email kept and everything else fresh (a second submission = a new entry).
  * US-029-03: ?resubmit adds a one-line pre-title; nothing is pre-filled, the send is a new entry (EC-029-1).
+ * US-028-01: a past-due collection shows the calm past-due line; the drop zone stays active (AC-026-5).
  * The upload store is global, so the page empties it on mount and unmount: files staged on the landing page never leak in.
  */
 export default function CollectPage({ linkId, resubmit = false }: { linkId: string; resubmit?: boolean }): ReactElement {
@@ -141,6 +143,7 @@ export default function CollectPage({ linkId, resubmit = false }: { linkId: stri
         {showResubmit && <p className="cp-pretitle">{i18n.t('collect.guest.resubmitPretitle', { title: phase.title })}</p>}
         <h1 className="cp-heading">{i18n.t('collect.guest.heading', { title: phase.title })}</h1>
         {phase.description && <p className="cp-description">{phase.description}</p>}
+        {phase.pastDueUntil && <p className="due-banner">{i18n.t('collect.guest.pastDue', { date: formatDate(phase.pastDueUntil) })}</p>}
         <form className="cp-form" noValidate onSubmit={(e) => void send(e)}>
           <div className="cp-fields">
             {contributorFields(phase.fieldSetup).map(({ key, required }) => {
