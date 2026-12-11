@@ -24,8 +24,8 @@ Events: `upload_started`, `upload_completed`, `upload_failed`, `transfer_page_vi
 Metrics: `upload.success_rate`, `link_to_download_seconds`, `expiry_job_lag_seconds`,
 `email_failures_1h`, `active_transfers`, `storage_bytes_active`, `api.requests{status}`.
 
-### Event types (`src/wa.domain/EventType.cs`) — **16 members** (TA-5.3 wire names)
-transfer.created, transfer.expired, transfer.deleted, email.sent, email.failed, download.completed, zip.generated, user.created, account.deleted, plan.changed, admin.action, auth.magic_link_requested, billing.email_requested, collection.created, collection.entry.created (US-026-01), collection.entry.status_changed (US-027-03). Unbackticked on purpose: verify_plan.py checks backticked dotted names against TelemetryEvents.
+### Event types (`src/wa.domain/EventType.cs`) — **17 members** (TA-5.3 wire names)
+transfer.created, transfer.expired, transfer.deleted, email.sent, email.failed, download.completed, zip.generated, user.created, account.deleted, plan.changed, admin.action, auth.magic_link_requested, billing.email_requested, collection.created, collection.entry.created (US-026-01), collection.entry.status_changed (US-027-03), collection.status_changed (US-028-01). Unbackticked on purpose: verify_plan.py checks backticked dotted names against TelemetryEvents.
 
 ### PII closed list (`src/wa.domain/Privacy/ErasureScope.cs`) — **17 columns** (T-069; +2 `CollectionEntry.SenderName/SenderEmail`, US-026-01)
 `ErasureScope.AllColumns` = every `[Pii]` column (3 AccountSoftDelete, 2 TransferHardDelete, 12 Retained); `[NotPii]` only on `DownloadEvent.IpHash` and `Plan.Name`. Tests in `tests/wa.application.unit/Privacy/` pin the count and the two-way sync. Event payload keys allowed to carry a raw address (R8, `scripts/check-telemetry-pii.mjs`): **5** — `emails`, `senderEmail`, `email`, `to`, `actor`.
