@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactElement } from 'react'
 
+import { formatDate } from '../../core/i18n/format'
 import i18n from '../../core/i18n/init'
 import { formatBytes } from '../../core/upload/formatBytes'
 import { checkLimits, limitMessage } from '../../core/upload/planLimits'
 import { useUploadEngine } from '../../core/upload/UploadEngine'
-import { formatDate } from '../../core/i18n/format'
 import ErrorScreen from '../errors/ErrorScreen'
 import DropZone from '../landing/DropZone'
 import StagingRows from '../landing/StagingRows'

@@ -54,7 +54,7 @@ public class CollectionDueTimerIntegrationTests : IAsyncLifetime
             DisplayName = "Collector",
             PlanId = planId,
             Theme = "system",
-            CreatedAtUtc = DateTime.UtcNow
+            CreatedAtUtc = T0.AddDays(-10)
         };
         _db.Set<AppUser>().Add(owner);
 
@@ -123,6 +123,27 @@ public class CollectionDueTimerIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Run_TwoHostsConcurrently_EachDueCollectionFlippedOnce() // AC-028-5 row-level guard
+    {
+        // Different 15-min windows, so both hosts win their JobRun claim and scan the same due rows:
+        // only the conditional UPDATE in TryMarkPastDueAsync decides who flips each collection.
+        var runs = await Task.WhenAll(
+            Task.Run(() => BuildTimer().RunAsync(T0.AddMinutes(1), CancellationToken.None)),
+            Task.Run(() => BuildTimer().RunAsync(T0.AddMinutes(16), CancellationToken.None)));
+
+        // At T0+1 min the collections a, b and c are all due for both hosts.
+        Assert.Equal(3, runs.Sum());
+        Assert.Equal(CollectionStatus.PastDue, await StatusOfAsync(_a));
+        Assert.Equal(CollectionStatus.PastDue, await StatusOfAsync(_b));
+        Assert.Equal(CollectionStatus.PastDue, await StatusOfAsync(_c));
+        Assert.Equal(CollectionStatus.Open, await StatusOfAsync(_d));
+        Assert.Equal(3, _publisher.Published.Count(e => e.Type == EventType.CollectionStatusChanged));
+        Assert.Equal(
+            new[] { _a, _b, _c }.Select(i => i.ToString("n")).Order().ToArray(),
+            _publisher.Published.Select(e => e.PartitionKey).Order().ToArray());
+    }
+
+    [Fact]
     public async Task Run_NextWindow_CatchesNewlyDue() // EC-028-2
     {
         await BuildTimer().RunAsync(T0, CancellationToken.None);
@@ -143,7 +164,7 @@ public class CollectionDueTimerIntegrationTests : IAsyncLifetime
 
         public Task<DomainEventRecord> PublishAsync(EventEnvelope envelope, CancellationToken cancellationToken)
         {
-            Published.Add(envelope);
+            lock (Published) Published.Add(envelope);
             return Task.FromResult(new DomainEventRecord { EventId = envelope.EventId, IsPublished = true });
         }
     }
