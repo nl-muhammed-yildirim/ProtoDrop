@@ -436,6 +436,7 @@
   "collect.dashboard.countMany": "{{count}} submissions",
   "collect.dashboard.closed": "Closed",
   "collect.dashboard.pastDueBanner": "Past due — accepting late submissions until {{date}}.",
+  "collect.dashboard.late": "late",
   "collect.dashboard.anonymous": "Anonymous",
   "collect.dashboard.colPerson": "Person",
   "collect.dashboard.colEmail": "Email",

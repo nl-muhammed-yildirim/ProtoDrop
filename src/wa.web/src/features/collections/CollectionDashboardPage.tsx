@@ -56,6 +56,7 @@ function navigate(path: string): void {
  * US-027-03 (FR-027-3): per-row ghost actions Accept / Decline / Mark done. Not optimistic: the row changes only on the server's 200;
  * any failure shows an alert and refetches the page. Mark done asks for confirmation first (it cannot be undone).
  * US-029-01: a Done row dims its meta (not the chip or actions).
+ * US-028-02: a late row shows a muted "late" text chip after its time.
  * US-027-02 (FR-027-2): a Zip ghost button on every row with files. One zip runs at a time (every Zip button is disabled meanwhile);
  * the active one shows a spinner and "Preparing zip…" while f-zip builds it, then the browser navigates to the zip. Too large and
  * failure each show an alert. Unmounting aborts the poll.
@@ -326,7 +327,10 @@ export default function CollectionDashboardPage({ collectionId }: { collectionId
                       <td>{row.fileCount}</td>
                       <td>{formatBytes(row.sizeBytes)}</td>
                       <td className="cd-status"><span className={`cd-chip cd-chip-${chip.tone}`}>{chip.text}</span></td>
-                      <td>{formatDate(row.submittedAt, { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</td>
+                      <td>
+                        {formatDate(row.submittedAt, { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                        {row.late === true && <span className="cd-late">{i18n.t('collect.dashboard.late')}</span>}
+                      </td>
                       <td className="cd-actions">
                         {entryActions(row.status).map((action) => (
                           <button

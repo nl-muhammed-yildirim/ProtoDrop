@@ -2811,6 +2811,13 @@ html[data-theme='dark'] .tb-dropdown {
   color: color-mix(in srgb, var(--fg) 75%, transparent);
 }
 
+/* US-028-02: late flag next to the row time — text, muted, tiny; tokens only (F-TRF-016: text, not colour-only). */
+.cd-late {
+  margin-left: 0.5em;
+  font-size: var(--fs-tiny);
+  color: var(--fg-muted);
+}
+
 /* US-027-02: the per-row Zip button. It is not .cd-action (the status-action focus rule keys on that class). */
 .cd-zip,
 .au-ghost-btn.cd-zip {

@@ -79,7 +79,7 @@ public class CollectionDashboardEndpointTests : IAsyncLifetime
         _client = _factory.CreateClient();
     }
 
-    private async Task<Guid> SeedCollectionAsync(Guid ownerId, string linkId, byte status = CollectionStatus.Open)
+    private async Task<Guid> SeedCollectionAsync(Guid ownerId, string linkId, byte status = CollectionStatus.Open, DateTime? dueAtUtc = null)
     {
         var c = new Collection
         {
@@ -88,6 +88,7 @@ public class CollectionDashboardEndpointTests : IAsyncLifetime
             Title = "Client onboarding",
             LinkId = linkId,
             Status = status,
+            DueAtUtc = dueAtUtc,
             CreatedAtUtc = DateTime.UtcNow,
             RequireName = true,
             RequireEmail = false,
@@ -186,6 +187,31 @@ public class CollectionDashboardEndpointTests : IAsyncLifetime
         Assert.Equal(2, items[2].GetProperty("fileCount").GetInt32());
         Assert.Equal(1234, items[2].GetProperty("sizeBytes").GetInt64());
         Assert.Equal("received", items[2].GetProperty("status").GetString());
+
+        // FR-028-5: no due date, never late.
+        foreach (var item in items.EnumerateArray())
+            Assert.Equal(JsonValueKind.False, item.GetProperty("late").ValueKind);
+    }
+
+    [Fact]
+    public async Task PastDue_LateAndOnTimeEntries_FlaggedByDueDate() // AC-028-2, FR-028-2
+    {
+        await StartAsync(gateOn: true);
+        var due = DateTime.UtcNow.AddDays(-4);
+        var cid = await SeedCollectionAsync(_proUserId, "abcd2345", CollectionStatus.PastDue, due);
+        var onTime = await SeedEntryAsync(cid, "Early", null, 1, 10, CollectionEntryStatus.Received, due.AddHours(-1));
+        var late = await SeedEntryAsync(cid, "Late", null, 1, 10, CollectionEntryStatus.Received, due.AddDays(3));
+
+        var body = await GetOkAsync(_proUserId, $"/api/v1/collections/{cid:N}/entries");
+
+        var items = body.GetProperty("items");
+        Assert.Equal(2, items.GetArrayLength());
+        var lateRow = items.EnumerateArray().Single(i => i.GetProperty("id").GetString() == late.ToString("n"));
+        var onTimeRow = items.EnumerateArray().Single(i => i.GetProperty("id").GetString() == onTime.ToString("n"));
+        Assert.True(lateRow.GetProperty("late").GetBoolean());
+        Assert.False(onTimeRow.GetProperty("late").GetBoolean());
+        Assert.Equal("received", lateRow.GetProperty("status").GetString());
+        Assert.Equal("received", onTimeRow.GetProperty("status").GetString());
     }
 
     [Fact]

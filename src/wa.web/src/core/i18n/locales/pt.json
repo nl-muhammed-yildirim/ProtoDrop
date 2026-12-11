@@ -436,6 +436,7 @@
   "collect.dashboard.countMany": "{{count}} envios",
   "collect.dashboard.closed": "Fechada",
   "collect.dashboard.pastDueBanner": "Vencida — envios atrasados aceitos até {{date}}.",
+  "collect.dashboard.late": "atrasado",
   "collect.dashboard.anonymous": "Anônimo",
   "collect.dashboard.colPerson": "Pessoa",
   "collect.dashboard.colEmail": "E-mail",

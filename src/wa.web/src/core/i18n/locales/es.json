@@ -436,6 +436,7 @@
   "collect.dashboard.countMany": "{{count}} envíos",
   "collect.dashboard.closed": "Cerrada",
   "collect.dashboard.pastDueBanner": "Vencida — se aceptan envíos tardíos hasta el {{date}}.",
+  "collect.dashboard.late": "tarde",
   "collect.dashboard.anonymous": "Anónimo",
   "collect.dashboard.colPerson": "Persona",
   "collect.dashboard.colEmail": "Correo",

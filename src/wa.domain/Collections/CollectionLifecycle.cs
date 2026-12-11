@@ -34,4 +34,10 @@ public static class CollectionLifecycle
     /// <param name="dueAtUtc">The due instant (UTC).</param>
     /// <returns>The grace end (UTC).</returns>
     public static DateTime GraceEndsAtUtc(DateTime dueAtUtc) => dueAtUtc + DueGrace;
+
+    /// <summary>True when an entry arrived after the collection's due instant (FR-028-2, US-028-02): computed on read, never stored. No due date is never late (FR-028-5); arriving exactly at the due instant is on time.</summary>
+    /// <param name="createdAtUtc">The entry's submit instant (UTC).</param>
+    /// <param name="dueAtUtc">The collection's optional due instant (UTC).</param>
+    /// <returns><see langword="true"/> when <paramref name="createdAtUtc"/> is after the due instant.</returns>
+    public static bool IsLate(DateTime createdAtUtc, DateTime? dueAtUtc) => dueAtUtc is { } due && createdAtUtc > due;
 }

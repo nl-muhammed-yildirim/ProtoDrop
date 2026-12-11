@@ -436,6 +436,7 @@
   "collect.dashboard.countMany": "{{count}} Einreichungen",
   "collect.dashboard.closed": "Geschlossen",
   "collect.dashboard.pastDueBanner": "Überfällig — verspätete Einsendungen werden bis {{date}} angenommen.",
+  "collect.dashboard.late": "verspätet",
   "collect.dashboard.anonymous": "Anonym",
   "collect.dashboard.colPerson": "Person",
   "collect.dashboard.colEmail": "E-Mail",

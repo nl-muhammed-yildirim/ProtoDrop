@@ -436,6 +436,7 @@
   "collect.dashboard.countMany": "{{count}} envois",
   "collect.dashboard.closed": "Fermée",
   "collect.dashboard.pastDueBanner": "En retard — envois tardifs acceptés jusqu’au {{date}}.",
+  "collect.dashboard.late": "en retard",
   "collect.dashboard.anonymous": "Anonyme",
   "collect.dashboard.colPerson": "Personne",
   "collect.dashboard.colEmail": "E-mail",

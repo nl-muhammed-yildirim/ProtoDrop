@@ -436,6 +436,7 @@
   "collect.dashboard.countMany": "{{count}} gönderim",
   "collect.dashboard.closed": "Kapalı",
   "collect.dashboard.pastDueBanner": "Süresi geçti — geç gönderimler {{date}} tarihine kadar kabul ediliyor.",
+  "collect.dashboard.late": "geç",
   "collect.dashboard.anonymous": "Anonim",
   "collect.dashboard.colPerson": "Kişi",
   "collect.dashboard.colEmail": "E-posta",
