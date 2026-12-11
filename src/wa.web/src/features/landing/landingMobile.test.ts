@@ -61,10 +61,14 @@ describe('T-017-01 mobile upload surface CSS contract', () => {
 })
 
 describe('T-062-01-01 landing drop zone CSS contract', () => {
-  it('.dz.dz-landing fills the first screen (EC-062-1.3)', () => {
+  // Owner design change (7470a2c / ffef326, confirmed 2026-12-11): the landing drop zone sizes to its content
+  // with fluid padding and margin instead of filling the first screen.
+  it('.dz.dz-landing sizes to its content with fluid padding (EC-062-1.3)', () => {
     const at = css.indexOf('.dz.dz-landing {')
     expect(at).toBeGreaterThanOrEqual(0)
-    expect(css.slice(at, css.indexOf('}', at))).toContain('min-height: 100%')
+    const block = css.slice(at, css.indexOf('}', at))
+    expect(block).toContain('min-height: auto')
+    expect(block).toContain('padding: clamp(24px, 5vw, 64px)')
   })
 })
 
