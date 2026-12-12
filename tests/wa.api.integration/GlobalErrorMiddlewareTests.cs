@@ -38,7 +38,6 @@ public class GlobalErrorMiddlewareTests
 
     [Theory]
     [InlineData(400)]
-    [InlineData(408)]
     [InlineData(413)] // Kestrel: body over the size limit while a hand-parsed endpoint reads it
     public async Task BadHttpRequestException_Returns400Validation_WarningOnly(int status)
     {
@@ -48,6 +47,20 @@ public class GlobalErrorMiddlewareTests
         Assert.Equal("VALIDATION", CodeOf(body));
         Assert.DoesNotContain(Marker, body, StringComparison.Ordinal);
         AssertWarningWithoutException();
+    }
+
+    [Fact]
+    public async Task BadHttpRequestException_408_StaysInternal500_LoggedAsError() // transient: the web client retries 408/5xx and keeps the draft
+    {
+        var thrown = new BadHttpRequestException(Marker, 408);
+
+        var (actual, body) = await RunAsync(_ => throw thrown);
+
+        Assert.Equal(500, actual);
+        Assert.Equal("INTERNAL", CodeOf(body));
+        var entry = Assert.Single(_logger.Entries);
+        Assert.Equal(LogLevel.Error, entry.Level);
+        Assert.Same(thrown, entry.Exception);
     }
 
     [Theory]

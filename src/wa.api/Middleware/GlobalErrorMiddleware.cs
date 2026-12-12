@@ -35,7 +35,8 @@ public sealed partial class GlobalErrorMiddleware(RequestDelegate next, ILogger<
             LogBusinessError(_logger, business.Code, business.Status);
             return;
         }
-        catch (BadHttpRequestException unreadable) // the server failed to read the request (for example a body over Kestrel's size limit) while an endpoint or handler read it
+        // 408 (body arrives too slowly) is a transient network failure, not an unreadable body: it stays 500 so the web client can retry and keep its draft.
+        catch (BadHttpRequestException unreadable) when (unreadable.StatusCode != StatusCodes.Status408RequestTimeout) // the server failed to read the request (for example a body over Kestrel's size limit) while an endpoint or handler read it
         {
             await WriteUnreadableRequestAsync(context, unreadable.StatusCode);
             return;
