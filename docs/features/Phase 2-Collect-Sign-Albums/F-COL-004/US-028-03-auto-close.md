@@ -39,7 +39,7 @@ Then contributors can submit again and the banner is gone
 - Timer double-run → `JobRun` de-dup, one transition (AC-028-5).
 - Closed collections are still **viewable** (entries + zip actions work) — closed ≠ deleted.
 - Re-open is unlimited in count (documented, EC-028-5).
-- **Re-open past the due date stays Open (T-028-03).** A re-open without a new date clears `DueAtUtc`, so the collection has no due date and the timer skips it (FR-028-5, "because it stays open"). A new date must be in the future; otherwise 400 VALIDATION field `dueAt`.
+- **Re-open past the due date stays Open (T-028-03).** A re-open without a new date clears `DueAtUtc`, so the collection has no due date and the timer skips it (FR-028-5, "because it stays open"). A new date must be in the future and its grace end must be a valid date (year 9999 limit, also on create); otherwise 400 VALIDATION field `dueAt`.
 - **A new future due date on a PastDue collection sets it back to `Open` (T-028-03, EC-028-4)** through the same re-open endpoint (TA-4.2 #32). The dashboard offers Re-open only on a closed collection; a due-date editor is a separate feature. `late` is computed from `DueAtUtc`, so old `late` flags disappear after a re-open without a date and follow the new date otherwise.
 
 ## UI notes
