@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import type { FormEvent, ReactElement } from 'react'
 
 import i18n from '../../core/i18n/init'
@@ -17,11 +17,14 @@ function ReopenConfirmDialog({ busy, failed, onClose, onConfirm }: {
   onClose: () => void
   onConfirm: () => void
 }): ReactElement {
-  const dialogRef = useRef<HTMLDivElement>(null)
-  useFocusTrap(dialogRef, { onEscape: onClose })
+  // The element sits in state (callback ref) so the trap activates exactly once, right after mount: useFocusTrap's effect depends on
+  // containerRef.current, which is null during the first render, and a ref object would re-run it on the next (busy) render and freeze that render's onEscape.
+  const [dialog, setDialog] = useState<HTMLDivElement | null>(null)
+  const trapRef = useMemo(() => ({ current: dialog }), [dialog])
+  useFocusTrap(trapRef, { onEscape: onClose })
   return (
     <div className="pf-modal-backdrop" onClick={onClose}>
-      <div className="pf-modal" role="dialog" aria-modal="true" aria-labelledby="cd-reopen-title" ref={dialogRef} onClick={(e) => e.stopPropagation()}>
+      <div className="pf-modal" role="dialog" aria-modal="true" aria-labelledby="cd-reopen-title" ref={setDialog} onClick={(e) => e.stopPropagation()}>
         <h2 className="pf-modal-title" id="cd-reopen-title">{i18n.t('collect.dashboard.reopenTitle')}</h2>
         <p className="pf-modal-copy">{i18n.t('collect.dashboard.reopenCopy')}</p>
         {failed && <p role="alert" className="pf-modal-error">{i18n.t('collect.dashboard.reopenFailed')}</p>}
@@ -47,14 +50,17 @@ export default function ReopenCollection({ collectionId, onReopened }: {
   const [dueRefused, setDueRefused] = useState(false) // the server refused a date the client accepted (e.g. too far ahead): neutral text, not "pick a later date"
   const dueRef = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
+  const busyRef = useRef(false) // set synchronously: a captured closure or a double click can never see a stale value
   const [failed, setFailed] = useState(false)
   const [confirming, setConfirming] = useState(false)
 
   async function reopen(dueAt: string | null): Promise<void> {
-    if (busy) return
+    if (busyRef.current) return
+    busyRef.current = true
     setBusy(true)
     setFailed(false)
     const outcome = await reopenCollection(collectionId, dueAt)
+    busyRef.current = false
     setBusy(false)
     if (outcome.kind === 'ok') onReopened(outcome.state)
     else if (outcome.kind === 'invalidDue' && dueAt !== null) setDueRefused(true)
@@ -63,7 +69,7 @@ export default function ReopenCollection({ collectionId, onReopened }: {
 
   function onSubmit(e: FormEvent): void {
     e.preventDefault()
-    if (busy) return
+    if (busyRef.current) return
     setFailed(false)
     setDueRefused(false)
     if (due === '') {
@@ -78,7 +84,7 @@ export default function ReopenCollection({ collectionId, onReopened }: {
   }
 
   function closeConfirm(): void {
-    if (busy) return
+    if (busyRef.current) return
     setConfirming(false)
     setFailed(false)
   }
@@ -92,7 +98,7 @@ export default function ReopenCollection({ collectionId, onReopened }: {
             aria-invalid={dueInvalid || dueRefused} aria-describedby={dueInvalid || dueRefused ? 'cd-reopen-due-error' : undefined}
             onChange={(e) => { setDue(e.target.value); setDueInvalid(false); setDueRefused(false) }} />
         </div>
-        <button type="submit" className="au-ghost-btn" disabled={busy} aria-busy={busy}>{i18n.t('collect.dashboard.reopen')}</button>
+        <button type="submit" className="au-ghost-btn" aria-disabled={busy} aria-busy={busy}>{i18n.t('collect.dashboard.reopen')}</button>
         {dueInvalid && <p id="cd-reopen-due-error" className="pf-error" role="alert">{i18n.t('collect.dashboard.reopenDueInvalid')}</p>}
         {dueRefused && <p id="cd-reopen-due-error" className="pf-error" role="alert">{i18n.t('collect.dashboard.reopenFailed')}</p>}
         {failed && !confirming && <p className="pf-error" role="alert">{i18n.t('collect.dashboard.reopenFailed')}</p>}

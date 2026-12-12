@@ -837,7 +837,7 @@ describe('CollectionDashboardPage re-open (US-028-03)', () => {
   type Post = { url: string; body: string }
 
   /** GET pages are served in order (the last repeats); the re-open POST is recorded and answered by `post`. */
-  function stubReopen(gets: (() => Response)[], post: () => Response = () => new Response(JSON.stringify({ id: ID, status: 'open', dueAt: null, graceEndsAt: null }), { status: 200 })): { posts: Post[]; getCount: () => number } {
+  function stubReopen(gets: (() => Response)[], post: () => Response | Promise<Response> = () => new Response(JSON.stringify({ id: ID, status: 'open', dueAt: null, graceEndsAt: null }), { status: 200 })): { posts: Post[]; getCount: () => number } {
     const posts: Post[] = []
     let getCount = 0
     vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
@@ -1008,6 +1008,89 @@ describe('CollectionDashboardPage re-open (US-028-03)', () => {
       expect(alert.textContent).toBe("Couldn't re-open the collection. Try again.")
       expect(alert.textContent).not.toContain('later date')
       expect(host.querySelector('#cd-reopen-due')!.getAttribute('aria-invalid')).toBe('true')
+    } finally { cleanup() }
+  })
+
+  /** A POST whose answer the test releases by hand, so the pending render is observable on its own (round 2). */
+  function delayedPost(): { post: () => Promise<Response>; release: (r: Response) => Promise<void>; sent: () => number } {
+    const waiting: ((r: Response) => void)[] = []
+    return {
+      post: () => new Promise<Response>((resolve) => { waiting.push(resolve) }),
+      release: async (r) => { waiting.shift()!(r); await flush() },
+      sent: () => waiting.length,
+    }
+  }
+  const fail = (): Response => new Response('{}', { status: 500 })
+  const dialogButton = (host: HTMLElement, label: string): HTMLButtonElement =>
+    Array.from(host.querySelectorAll('[role="dialog"] button')).find((b) => b.textContent === label) as HTMLButtonElement
+  const pressEscape = (host: HTMLElement): Promise<void> =>
+    act(async () => { host.querySelector('[role="dialog"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
+
+  it('round 2: while the re-open is pending Escape, Cancel and the backdrop leave the dialog open', async () => {
+    const d = delayedPost()
+    const { posts } = stubReopen([closedPage()], d.post)
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      await act(async () => { reopenButton(host).click() })
+      const confirm = dialogButton(host, 'Re-open')
+      confirm.focus()
+      await act(async () => { confirm.click() })
+      expect(confirm.getAttribute('aria-busy')).toBe('true')
+      await pressEscape(host)
+      await act(async () => { dialogButton(host, 'Cancel').click() })
+      await act(async () => { host.querySelector<HTMLElement>('.pf-modal-backdrop')!.click() })
+      expect(host.querySelector('[role="dialog"]')).not.toBeNull()
+      expect(posts).toHaveLength(1)
+      await d.release(fail())
+    } finally { cleanup() }
+  })
+
+  it('round 2: after a failure focus is on Re-open and Escape closes the dialog, also after a second failure; focus returns to the trigger', async () => {
+    const d = delayedPost()
+    stubReopen([closedPage()], d.post)
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      const trigger = reopenButton(host)
+      for (let round = 0; round < 2; round++) {
+        trigger.focus()
+        await act(async () => { trigger.click() })
+        const confirm = dialogButton(host, 'Re-open')
+        confirm.focus()
+        await act(async () => { confirm.click() })
+        await d.release(fail())
+        expect(host.querySelector('[role="dialog"] [role="alert"]')).not.toBeNull()
+        expect(document.activeElement).toBe(dialogButton(host, 'Re-open'))
+        if (round === 0) {
+          await act(async () => { dialogButton(host, 'Re-open').click() }) // retry stays possible and fails again
+          await d.release(fail())
+          expect(document.activeElement).toBe(dialogButton(host, 'Re-open'))
+        }
+        await pressEscape(host)
+        expect(host.querySelector('[role="dialog"]')).toBeNull()
+        expect(document.activeElement).toBe(trigger)
+      }
+    } finally { cleanup() }
+  })
+
+  it('round 2: a refused or failed re-open with a date keeps focus on the form button and a double submit sends one POST', async () => {
+    const d = delayedPost()
+    const { posts } = stubReopen([closedPage()], d.post)
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      setDate(host, '2099-01-31')
+      const button = reopenButton(host)
+      button.focus()
+      await act(async () => { button.click() })
+      expect(button.hasAttribute('disabled')).toBe(false)
+      expect(button.getAttribute('aria-disabled')).toBe('true')
+      await act(async () => { button.click() })
+      expect(posts).toHaveLength(1)
+      await d.release(new Response('{}', { status: 400 }))
+      expect(document.activeElement).toBe(button)
+      expect(button.getAttribute('aria-disabled')).toBe('false')
     } finally { cleanup() }
   })
 
