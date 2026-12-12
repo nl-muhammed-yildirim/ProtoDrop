@@ -1,6 +1,7 @@
 import i18n from '../../core/i18n/init'
 import { API_BASE } from '../../core/config/apiBase'
 import { parseProblem } from '../../core/api/errorMap'
+import { formatDate } from '../../core/i18n/format'
 import { getTraceParent } from '../../core/traceparent'
 
 /**
@@ -30,6 +31,8 @@ export interface CollectionHeaderDto {
   dueAt: string | null
   /** US-028-01: due + the D-29 grace, computed by the server; null without a due date. */
   graceEndsAt?: string | null
+  /** US-028-03: when the collection was closed; null while it is not. */
+  closedAt?: string | null
 }
 
 export type EntriesOutcome =
@@ -86,12 +89,12 @@ export function entryStatusChip(status: string): { text: string; tone: ChipTone 
   }
 }
 
-/** US-028-01: the collection's own status chip — text plus colour (F-TRF-016); an unknown status shows its raw text in gray. */
-export function collectionStatusChip(status: string): { text: string; tone: ChipTone } {
+/** US-028-01: the collection's own status chip — text plus colour (F-TRF-016); an unknown status shows its raw text in gray. US-028-03: a closed one shows its date when known. */
+export function collectionStatusChip(status: string, closedAt?: string | null): { text: string; tone: ChipTone } {
   switch (status) {
     case 'open': return { text: i18n.t('collect.dashboard.statusOpen'), tone: 'green' }
     case 'pastDue': return { text: i18n.t('collect.dashboard.statusPastDue'), tone: 'amber' }
-    case 'closed': return { text: i18n.t('collect.dashboard.closed'), tone: 'gray' }
+    case 'closed': return { text: closedAt ? i18n.t('collect.dashboard.closedOn', { date: formatDate(closedAt) }) : i18n.t('collect.dashboard.closed'), tone: 'gray' }
     default: return { text: status, tone: 'gray' }
   }
 }
@@ -128,6 +131,29 @@ export async function setEntryStatus(id: string, entryId: string, action: EntryA
     if (res.status !== 200) return { kind: 'error' }
     const dto = (await res.json()) as { status: EntryStatus }
     return { kind: 'ok', status: dto.status }
+  } catch {
+    return { kind: 'error' }
+  }
+}
+
+/** US-028-03 (FR-028-4): the collection state the server answers after a re-open. */
+export interface ReopenedState { status: CollectionHeaderDto['status']; dueAt: string | null; graceEndsAt: string | null }
+
+export type ReopenOutcome = { kind: 'ok'; state: ReopenedState } | { kind: 'invalidDue' } | { kind: 'error' }
+
+/** TA-4.2 #32. `dueAt` null = re-open without a due date (the server drops the old one). 400 = the date was refused. */
+export async function reopenCollection(id: string, dueAt: string | null): Promise<ReopenOutcome> {
+  try {
+    const res = await fetch(`${API_BASE}/collections/${id}/reopen`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json', traceparent: getTraceParent() },
+      body: JSON.stringify(dueAt === null ? {} : { dueAt }),
+    })
+    if (res.status === 400) return { kind: 'invalidDue' }
+    if (res.status !== 200) return { kind: 'error' }
+    const dto = (await res.json()) as ReopenedState
+    return { kind: 'ok', state: { status: dto.status, dueAt: dto.dueAt, graceEndsAt: dto.graceEndsAt } }
   } catch {
     return { kind: 'error' }
   }

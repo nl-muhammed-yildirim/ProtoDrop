@@ -83,6 +83,7 @@ public sealed partial class FinalizeSubmissionHandler(
         // copy up to the save deletes what was copied (best effort), then rethrows.
         var stopwatch = Stopwatch.StartNew();
         var copiedPaths = new List<string>();
+        var closed = false;
         try
         {
             foreach (var file in request.Files)
@@ -96,6 +97,10 @@ public sealed partial class FinalizeSubmissionHandler(
                 if (actualSize != file.SizeBytes)
                     throw new BlobSizeMismatchException(file.Name, file.SizeBytes, actualSize);
             }
+
+            // EC-026-2 / EC-028-3: the copy can take long; re-read the status so a collection the timer closed meanwhile stores the entry as Declined.
+            var current = await _store.FindTargetAsync(request.LinkId, cancellationToken);
+            closed = (current?.Collection ?? collection).Status == CollectionStatus.Closed;
         }
         catch
         {
@@ -113,8 +118,8 @@ public sealed partial class FinalizeSubmissionHandler(
             SenderEmail = senderEmail,
             SizeBytes = totalBytes,
             FileCount = request.Files.Count,
-            // EC-026-2: closed between the draft and this finalize — the files are kept, marked Declined.
-            Status = collection.Status == CollectionStatus.Closed ? CollectionEntryStatus.Declined : CollectionEntryStatus.Received,
+            // EC-026-2 / EC-028-3: closed before this entry is stored (draft, copy) — the files are kept, marked Declined.
+            Status = closed ? CollectionEntryStatus.Declined : CollectionEntryStatus.Received,
             CreatedAtUtc = now
         };
 

@@ -90,7 +90,7 @@ public class CollectionEntryZipEndpointTests : IAsyncLifetime
         _client = _factory.CreateClient();
     }
 
-    private async Task<Guid> SeedCollectionAsync(Guid ownerId, string linkId)
+    private async Task<Guid> SeedCollectionAsync(Guid ownerId, string linkId, byte status = CollectionStatus.Open)
     {
         var c = new Collection
         {
@@ -98,7 +98,7 @@ public class CollectionEntryZipEndpointTests : IAsyncLifetime
             OwnerAppUserId = ownerId,
             Title = "Client onboarding",
             LinkId = linkId,
-            Status = CollectionStatus.Open,
+            Status = status,
             CreatedAtUtc = DateTime.UtcNow,
             RequireName = true,
             RequireEmail = false,
@@ -261,6 +261,24 @@ public class CollectionEntryZipEndpointTests : IAsyncLifetime
         using var response = await SendAsync(Get(_proUserId, ZipPath(cid, eid)));
 
         Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task ClosedCollection_ZipStillWorks() // US-028-03: closed is not deleted
+    {
+        await StartAsync(gateOn: true);
+        var cid = await SeedCollectionAsync(_proUserId, "abcd2345", CollectionStatus.Closed);
+        var eid = await SeedEntryAsync(cid);
+        await SeedEntryFilesAsync(cid, eid, ("a.pdf", 10, 0));
+
+        using var first = await SendAsync(Get(_proUserId, ZipPath(cid, eid)));
+        Assert.Equal(HttpStatusCode.Accepted, first.StatusCode);
+
+        await UploadEntryZipAsync(cid, eid, Enumerable.Range(0, 512).Select(i => (byte)(i % 251)).ToArray());
+        using var hit = await SendAsync(Get(_proUserId, ZipPath(cid, eid)));
+
+        Assert.Equal(HttpStatusCode.OK, hit.StatusCode);
+        Assert.Equal(["url"], Keys(await JsonOf(hit)));
     }
 
     [Fact]

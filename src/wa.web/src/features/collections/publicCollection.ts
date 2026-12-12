@@ -14,10 +14,11 @@ import type { FieldSetup } from './fieldSetup'
  * US-026-01 (FR-026-4): the found outcome carries the OWNER's plan size limits, which bound a submission; a response without
  * valid limits falls back to the guest defaults (the server still enforces the real ones).
  * US-028-01 (F-COL-004): the found outcome carries `pastDueUntil` — the server's grace end, only while the collection is pastDue.
+ * US-028-03: and `closed` — true once the collection is closed (no form, no drop zone).
  */
 
 export type PublicCollectionOutcome =
-  | { kind: 'found'; title: string; description: string | null; fieldSetup: FieldSetup; limits: PlanLimits; pastDueUntil: string | null }
+  | { kind: 'found'; title: string; description: string | null; fieldSetup: FieldSetup; limits: PlanLimits; pastDueUntil: string | null; closed: boolean }
   | { kind: 'notFound' }
   | { kind: 'error'; correlationId?: string }
 
@@ -33,7 +34,7 @@ export async function fetchPublicCollection(linkId: string): Promise<PublicColle
     const res = await fetch(`${API_BASE}/public/collections/${linkId}`, { headers: { traceparent: getTraceParent() } })
     if (res.ok) {
       const dto = (await res.json()) as { title: string; description?: string | null; requireName?: unknown; requireEmail?: unknown; requireFiles?: unknown; status?: unknown; graceEndsAt?: unknown; limits?: { maxTransferSize?: unknown; maxSingleFile?: unknown } }
-      return { kind: 'found', title: dto.title, description: dto.description ?? null, fieldSetup: readFieldSetup(dto), limits: readLimits(dto.limits), pastDueUntil: pastDueUntil(dto.status, dto.graceEndsAt) }
+      return { kind: 'found', title: dto.title, description: dto.description ?? null, fieldSetup: readFieldSetup(dto), limits: readLimits(dto.limits), pastDueUntil: pastDueUntil(dto.status, dto.graceEndsAt), closed: dto.status === 'closed' }
     }
     if (res.status === 404) return { kind: 'notFound' }
     const problem = parseProblem(await res.json().catch(() => null))

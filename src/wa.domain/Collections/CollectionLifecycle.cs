@@ -35,6 +35,22 @@ public static class CollectionLifecycle
     /// <returns>The grace end (UTC).</returns>
     public static DateTime GraceEndsAtUtc(DateTime dueAtUtc) => dueAtUtc + DueGrace;
 
+    /// <summary>
+    /// True when the F-COL-004 timer must close the collection: it is PastDue and its grace has ended (FR-028-3). Exactly at the grace end counts as ended.
+    /// Mirrored in SQL by the collection-due store scan.
+    /// </summary>
+    /// <param name="status">The stored <see cref="CollectionStatus"/> byte.</param>
+    /// <param name="dueAtUtc">The optional due instant (UTC).</param>
+    /// <param name="nowUtc">The current UTC instant.</param>
+    /// <returns><see langword="true"/> when the collection is PastDue and its grace is over.</returns>
+    public static bool IsGraceOver(byte status, DateTime? dueAtUtc, DateTime nowUtc) =>
+        status == CollectionStatus.PastDue && dueAtUtc is { } due && GraceEndsAtUtc(due) <= nowUtc;
+
+    /// <summary>True when the owner can re-open a collection in this status (FR-028-4): any status except Open, which is already the target.</summary>
+    /// <param name="status">The stored <see cref="CollectionStatus"/> byte.</param>
+    /// <returns><see langword="true"/> for PastDue and Closed.</returns>
+    public static bool CanReopen(byte status) => status != CollectionStatus.Open;
+
     /// <summary>True when an entry arrived after the collection's due instant (FR-028-2, US-028-02): computed on read, never stored. No due date is never late (FR-028-5); arriving exactly at the due instant is on time.</summary>
     /// <param name="createdAtUtc">The entry's submit instant (UTC).</param>
     /// <param name="dueAtUtc">The collection's optional due instant (UTC).</param>

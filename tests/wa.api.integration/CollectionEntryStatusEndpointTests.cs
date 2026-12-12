@@ -83,7 +83,7 @@ public class CollectionEntryStatusEndpointTests : IAsyncLifetime
         _client = _factory.CreateClient();
     }
 
-    private async Task<Guid> SeedCollectionAsync(Guid ownerId, string linkId)
+    private async Task<Guid> SeedCollectionAsync(Guid ownerId, string linkId, byte status = CollectionStatus.Open)
     {
         var c = new Collection
         {
@@ -91,7 +91,7 @@ public class CollectionEntryStatusEndpointTests : IAsyncLifetime
             OwnerAppUserId = ownerId,
             Title = "Client onboarding",
             LinkId = linkId,
-            Status = CollectionStatus.Open,
+            Status = status,
             CreatedAtUtc = DateTime.UtcNow,
             RequireName = true,
             RequireEmail = false,
@@ -424,6 +424,19 @@ public class CollectionEntryStatusEndpointTests : IAsyncLifetime
         var eid = await SeedEntryAsync(cid, CollectionEntryStatus.Received);
 
         using var response = await SendAsync(Patch(_freeUserId, EntryPath(cid, eid), Body("accepted")));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(CollectionEntryStatus.Accepted, (await ReadEntryAsync(eid)).Status);
+    }
+
+    [Fact]
+    public async Task ClosedCollection_EntryStatusStillChanges() // US-028-03: closed is not deleted
+    {
+        await StartAsync(gateOn: true);
+        var cid = await SeedCollectionAsync(_proUserId, "abcd2345", CollectionStatus.Closed);
+        var eid = await SeedEntryAsync(cid, CollectionEntryStatus.Received);
+
+        using var response = await SendAsync(Patch(_proUserId, EntryPath(cid, eid), Body("accepted")));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(CollectionEntryStatus.Accepted, (await ReadEntryAsync(eid)).Status);

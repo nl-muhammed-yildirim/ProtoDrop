@@ -15,6 +15,12 @@ export function dueDateToIso(value: string): string | null {
   return date.toISOString()
 }
 
+/** US-028-03: today in the browser's zone as a native date input value (`YYYY-MM-DD`); the earliest date a re-open accepts (D-24: end of that day). */
+export function todayInputValue(now: Date = new Date()): string {
+  const pad = (n: number): string => String(n).padStart(2, '0')
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+}
+
 /** US-028-01 (FR-028-1/5): the grace-end ISO instant to show, or null — only a pastDue collection with a server grace end gets a banner. */
 export function pastDueUntil(status: unknown, graceEndsAt: unknown): string | null {
   return status === 'pastDue' && typeof graceEndsAt === 'string' && graceEndsAt !== '' ? graceEndsAt : null

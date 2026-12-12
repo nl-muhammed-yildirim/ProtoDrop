@@ -64,7 +64,7 @@ public static class TelemetryEvents
     public const string CollectionCreated = "collection_created";
     /// <summary>Event <c>collection_submitted</c> (US-026-01, F-COL-002): a contributor's files were stored as a collection entry; server-emitted with sizeBytes, durationMs and retries.</summary>
     public const string CollectionSubmitted = "collection_submitted";
-    /// <summary>Event <c>collection_status_changed</c> (US-027-03, F-COL-003): the owner changed a submission's status; server-only, carries no properties.</summary>
+    /// <summary>Event <c>collection_status_changed</c> (US-027-03, F-COL-003; US-028-03, F-COL-004): a submission's status or a collection's own status changed; server-only, carries no properties.</summary>
     public const string CollectionStatusChanged = "collection_status_changed";
 
     // ---- Metrics (TA-10.2 line 818) — same pipeline, no separate metrics SDK ----

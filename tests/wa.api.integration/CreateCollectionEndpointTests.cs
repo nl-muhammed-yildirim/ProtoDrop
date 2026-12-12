@@ -414,6 +414,8 @@ public class CreateCollectionEndpointTests : IAsyncLifetime
             throw new InvalidOperationException("AddAsync must not run after a double collision");
 
         public Task<Collection?> FindByLinkIdAsync(string linkId, CancellationToken ct) => Task.FromResult<Collection?>(null);
+
+        public Task<CollectionReopening?> ReopenAsync(Guid ownerId, Guid collectionId, DateTime? newDueAtUtc, CancellationToken ct) => throw new NotSupportedException();
     }
 
     private sealed class RecordingPublisher : IEventPublisher

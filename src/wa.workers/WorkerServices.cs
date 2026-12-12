@@ -126,6 +126,7 @@ public static class WorkerServices
         services.AddSingleton<MarkCollectionsPastDueHandler>(sp => new MarkCollectionsPastDueHandler(
             sp.GetRequiredService<ICollectionDueStore>(),
             sp.GetRequiredService<IEventPublisher>(),
+            sp.GetRequiredService<wa.application.Telemetry.WaTelemetryReporter>(),
             sp.GetRequiredService<ILogger<MarkCollectionsPastDueHandler>>(), sp.GetRequiredService<TimeProvider>()));
 
         // T-005-02: f-delete-transfers job

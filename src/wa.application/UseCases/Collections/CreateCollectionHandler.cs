@@ -1,4 +1,3 @@
-using System.Globalization;
 using MediatR;
 using wa.application.Limits;
 using wa.application.Ports;
@@ -47,7 +46,7 @@ public sealed class CreateCollectionHandler(ICollectionStore store, IPlanContext
         if (description is not null && description.Length > Collection.DescriptionMaxLength)
             throw CollectionValidationException.ForDescriptionTooLong();
 
-        var dueAtUtc = ParseDueAt(request.DueAt);
+        var dueAtUtc = CollectionDueAt.Parse(request.DueAt);
 
         // FR-025-2 / TA-9.6: mint; on collision mint once more; a second collision is a 500 (same rule as ResendTransferHandler).
         var linkId = LinkId.Mint();
@@ -90,18 +89,6 @@ public sealed class CreateCollectionHandler(ICollectionStore store, IPlanContext
 
         return new CreateCollectionResult(collection.Id, collection.LinkId, collection.Title, collection.Description, collection.Status, collection.CreatedAtUtc,
             collection.RequireName, collection.RequireEmail, collection.RequireFiles, collection.DueAtUtc);
-    }
-
-    /// <summary>Parses the optional ISO-8601 due instant; an offset-less value is read as UTC (D-24: the SPA always sends an instant).</summary>
-    /// <param name="raw">The raw <c>dueAt</c> from the request; null means no due date.</param>
-    /// <returns>The UTC due instant, or null when none was given.</returns>
-    /// <exception cref="CollectionValidationException">The value is not a parseable date-time.</exception>
-    private static DateTime? ParseDueAt(string? raw)
-    {
-        if (raw is null) return null;
-        if (!DateTimeOffset.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var parsed))
-            throw CollectionValidationException.ForDueAtInvalid();
-        return parsed.UtcDateTime;
     }
 
     /// <summary>Derives the correlation Guid from the W3C trace-id; falls back to a fresh Guid outside a request (same as DeleteTransferHandler).</summary>

@@ -92,5 +92,7 @@ public class GetPublicCollectionHandlerTests
             Calls++;
             return Task.FromResult(found);
         }
+
+        public Task<CollectionReopening?> ReopenAsync(Guid ownerId, Guid collectionId, DateTime? newDueAtUtc, CancellationToken ct) => throw new NotSupportedException();
     }
 }

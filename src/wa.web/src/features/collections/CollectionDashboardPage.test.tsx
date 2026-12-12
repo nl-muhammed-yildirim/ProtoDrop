@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { formatDate } from '../../core/i18n/format'
 import CollectionDashboardPage from './CollectionDashboardPage'
+import { dueDateToIso } from './dueDate'
 
 /** Real implementation by default; a test sets `blobUrlFailure` to make the Azurite crypto.subtle path reject. */
 let blobUrlFailure: Error | null = null
@@ -27,9 +28,9 @@ function item(n: number, over: Partial<Item> = {}): Item {
   return { id: `e${n}`, senderName: `Sender ${n}`, senderEmail: `s${n}@x.com`, fileCount: 2, sizeBytes: 2048, status: 'received', submittedAt: '2026-11-01T10:00:00Z', ...over }
 }
 
-function page(items: Item[], extra: { total?: number; nextCursor?: string | null; status?: string; graceEndsAt?: string | null } = {}): Response {
+function page(items: Item[], extra: { total?: number; nextCursor?: string | null; status?: string; graceEndsAt?: string | null; closedAt?: string | null } = {}): Response {
   return new Response(JSON.stringify({
-    collection: { id: ID, title: 'Client onboarding', linkId: 'abcd2345', status: extra.status ?? 'open', dueAt: null, graceEndsAt: extra.graceEndsAt ?? null },
+    collection: { id: ID, title: 'Client onboarding', linkId: 'abcd2345', status: extra.status ?? 'open', dueAt: null, graceEndsAt: extra.graceEndsAt ?? null, closedAt: extra.closedAt ?? null },
     total: extra.total ?? items.length,
     items,
     nextCursor: extra.nextCursor ?? null,
@@ -828,5 +829,154 @@ describe('CollectionDashboardPage (US-027-04)', () => {
         expect(host.textContent).not.toContain('First')
       } finally { cleanup() }
     } finally { vi.useRealTimers() }
+  })
+})
+
+describe('CollectionDashboardPage re-open (US-028-03)', () => {
+  const CLOSED_AT = '2026-12-10T08:00:00.000Z'
+  type Post = { url: string; body: string }
+
+  /** GET pages are served in order (the last repeats); the re-open POST is recorded and answered by `post`. */
+  function stubReopen(gets: (() => Response)[], post: () => Response = () => new Response(JSON.stringify({ id: ID, status: 'open', dueAt: null, graceEndsAt: null }), { status: 200 })): { posts: Post[]; getCount: () => number } {
+    const posts: Post[] = []
+    let getCount = 0
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      if (init?.method === 'POST') {
+        posts.push({ url: String(input), body: String(init.body) })
+        return post()
+      }
+      getCount++
+      const h = gets.length > 1 ? gets.shift()! : gets[0]
+      return h()
+    })
+    return { posts, getCount: () => getCount }
+  }
+
+  const closedPage = (items: Item[] = [item(1)]) => () => page(items, { status: 'closed', closedAt: CLOSED_AT })
+
+  function setDate(host: HTMLElement, value: string): void {
+    const input = host.querySelector<HTMLInputElement>('#cd-reopen-due')!
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+    act(() => {
+      setter.call(input, value)
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+  }
+
+  const reopenButton = (host: HTMLElement): HTMLButtonElement => host.querySelector<HTMLButtonElement>('.cd-reopen button[type=submit]')!
+
+  it('closed with a date: gray "Closed {date}" chip, Re-open ghost button, date input, rows keep their actions and Zip', async () => {
+    stubReopen([closedPage()])
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      const chip = host.querySelector('.cd-state')!
+      expect(chip.textContent).toBe(`Closed ${formatDate(CLOSED_AT)}`)
+      expect(chip.className).toContain('cd-chip-gray')
+      expect(reopenButton(host).textContent).toBe('Re-open')
+      expect(reopenButton(host).className).toContain('au-ghost-btn')
+      expect(host.querySelector('#cd-reopen-due')!.className).toContain('cc-input')
+      expect(actionTexts(host)).toEqual(['Accept', 'Decline', 'Mark done'])
+      expect(host.querySelector('.cd-zip')).not.toBeNull()
+    } finally { cleanup() }
+  })
+
+  it.each(['open', 'pastDue'])('%s -> no Re-open control', async (status) => {
+    stubReopen([() => page([item(1)], { status, graceEndsAt: status === 'pastDue' ? '2026-12-08T23:59:59.999Z' : null })])
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      expect(host.querySelector('.cd-reopen')).toBeNull()
+    } finally { cleanup() }
+  })
+
+  it('no date: the dialog asks first, Cancel closes it, confirm re-opens with {} and the page updates', async () => {
+    const { posts, getCount } = stubReopen([closedPage(), () => page([item(1)], { status: 'open' })])
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      await act(async () => { reopenButton(host).click() })
+      const dialog = host.querySelector('[role="dialog"]') as HTMLElement
+      expect(dialog.textContent).toContain('Re-open this collection?')
+      expect(posts).toHaveLength(0)
+
+      const cancel = Array.from(dialog.querySelectorAll('button')).find((b) => b.textContent === 'Cancel') as HTMLButtonElement
+      await act(async () => { cancel.click() })
+      expect(host.querySelector('[role="dialog"]')).toBeNull()
+      expect(posts).toHaveLength(0)
+
+      await act(async () => { reopenButton(host).click() })
+      const confirm = Array.from(host.querySelectorAll('[role="dialog"] button')).find((b) => b.textContent === 'Re-open') as HTMLButtonElement
+      await act(async () => { confirm.click() })
+      await flush()
+
+      expect(posts).toHaveLength(1)
+      expect(posts[0].url).toMatch(new RegExp(`/collections/${ID}/reopen$`))
+      expect(posts[0].body).toBe('{}')
+      expect(host.querySelector('.cd-state')!.textContent).toBe('Open')
+      expect(host.querySelector('.cd-state')!.className).toContain('cd-chip-green')
+      expect(host.querySelector('[role="dialog"]')).toBeNull()
+      expect(host.querySelector('.cd-reopen')).toBeNull()
+      expect(host.querySelector('.due-banner')).toBeNull()
+      expect(document.activeElement).toBe(host.querySelector('.cd-heading'))
+      expect(getCount()).toBe(2)
+    } finally { cleanup() }
+  })
+
+  it('a future date re-opens at once with that date and no dialog', async () => {
+    const { posts } = stubReopen([closedPage(), () => page([item(1)], { status: 'open' })])
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      setDate(host, '2099-01-31')
+      await act(async () => { reopenButton(host).click() })
+      await flush()
+      expect(host.querySelector('[role="dialog"]')).toBeNull()
+      expect(posts).toHaveLength(1)
+      expect(posts[0].body).toBe(JSON.stringify({ dueAt: dueDateToIso('2099-01-31') }))
+    } finally { cleanup() }
+  })
+
+  it('a past date shows the inline alert, sends nothing and marks the input invalid', async () => {
+    const { posts } = stubReopen([closedPage()])
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      setDate(host, '2020-01-01')
+      await act(async () => { reopenButton(host).click() })
+      expect(host.querySelector('.cd-reopen [role="alert"]')!.textContent).toBe('Pick today or a later date.')
+      expect(posts).toHaveLength(0)
+      expect(host.querySelector('#cd-reopen-due')!.getAttribute('aria-invalid')).toBe('true')
+    } finally { cleanup() }
+  })
+
+  it('a failing re-open shows the alert in the dialog, the dialog stays and the chip stays closed', async () => {
+    stubReopen([closedPage()], () => new Response('{}', { status: 500 }))
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      await act(async () => { reopenButton(host).click() })
+      const confirm = Array.from(host.querySelectorAll('[role="dialog"] button')).find((b) => b.textContent === 'Re-open') as HTMLButtonElement
+      await act(async () => { confirm.click() })
+      await flush()
+      expect(host.querySelector('[role="dialog"] [role="alert"]')!.textContent).toBe("Couldn't re-open the collection. Try again.")
+      expect(host.querySelector('.cd-state')!.textContent).toContain('Closed')
+    } finally { cleanup() }
+  })
+
+  it('zero submissions: the control works and the status region announces the re-open', async () => {
+    const { posts } = stubReopen([() => page([], { status: 'closed', closedAt: CLOSED_AT, total: 0 }), () => page([], { status: 'open', total: 0 })])
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      expect(host.querySelector('.cd-empty')).not.toBeNull()
+      await act(async () => { reopenButton(host).click() })
+      const confirm = Array.from(host.querySelectorAll('[role="dialog"] button')).find((b) => b.textContent === 'Re-open') as HTMLButtonElement
+      await act(async () => { confirm.click() })
+      await flush()
+      expect(posts).toHaveLength(1)
+      expect(host.querySelector('.cd-empty [role="status"]')!.textContent).toBe('Collection re-opened.')
+      expect(host.querySelector('.cd-reopen')).toBeNull()
+    } finally { cleanup() }
   })
 })
