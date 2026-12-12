@@ -64,11 +64,7 @@ internal static class PublicTransferEndpoints
             using var ms = new MemoryStream();
             await request.Body.CopyToAsync(ms, CancellationToken.None);
             if (ms.Length > 0)
-            {
-                ms.Position = 0;
-                using var bodyDoc = System.Text.Json.JsonDocument.Parse(ms);
-                password = bodyDoc.RootElement.TryGetProperty("password", out var pw) ? pw.GetString() : null;
-            }
+                password = RequestJson.Parse(ms, root => root.TryGetProperty("password", out var pw) ? pw.GetString() : null); // unreadable body -> 400 VALIDATION (TA-4.1.3)
 
             try
             {

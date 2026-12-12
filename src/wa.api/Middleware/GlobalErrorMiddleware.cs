@@ -5,13 +5,17 @@ namespace wa.api.Middleware;
 /// <summary>
 /// Second in the pipeline (after CorrelationMiddleware so its log context is active). Maps every failure to TA-4.1.3 Problem+JSON:
 /// <see cref="BusinessException"/> → its closed-list status + code (EC-056-2, never swallowed into 500), any other exception →
-/// 500 INTERNAL with the full stack in Serilog but none in the body (TA-10.5); logs carry the route template (never the raw path) and business codes (never their message) per TA-9.4. Minimal APIs answer unknown routes with an empty-body 404 —
+/// 500 INTERNAL with the full stack in Serilog but none in the body (TA-10.5); logs carry the route template (never the raw path) and business codes (never their message) per TA-9.4.
+/// A request the API cannot read (bare 400/413/415 from binding and routing, or a <see cref="BadHttpRequestException"/>) → 400 VALIDATION. Minimal APIs answer unknown routes with an empty-body 404 —
 /// rewritten here to a proper NOT_FOUND Problem so every 404/500 has the exact field set + correlationId.
 /// </summary>
 /// <param name="next">Next middleware in the pipeline.</param>
 /// <param name="logger">Logger for failures; logs route templates and business codes, never raw paths or messages.</param>
 public sealed partial class GlobalErrorMiddleware(RequestDelegate next, ILogger<GlobalErrorMiddleware> logger)
 {
+    /// <summary>TA-4.1.3 <c>details</c> text for a request the API cannot read; constant, so it never repeats the body, the parser message or a parameter name.</summary>
+    internal const string UnreadableRequestDetails = "The request body or a request parameter is missing or malformed.";
+
     private readonly RequestDelegate _next = next;
     private readonly ILogger<GlobalErrorMiddleware> _logger = logger;
 
@@ -31,6 +35,11 @@ public sealed partial class GlobalErrorMiddleware(RequestDelegate next, ILogger<
             LogBusinessError(_logger, business.Code, business.Status);
             return;
         }
+        catch (BadHttpRequestException unreadable) // the server failed to read the request (for example a body over Kestrel's size limit) while an endpoint or handler read it
+        {
+            await WriteUnreadableRequestAsync(context, unreadable.StatusCode);
+            return;
+        }
         catch (Exception unhandled) // non-business: 500 INTERNAL — stack stays in Serilog (TA-10.5), body gets the generic detail
         {
             LogUnhandledException(_logger, unhandled, LogRoute.Of(context)); // TA-9.4: route template, never the raw path
@@ -39,19 +48,36 @@ public sealed partial class GlobalErrorMiddleware(RequestDelegate next, ILogger<
             return;
         }
 
+        if (context.Response.HasStarted)
+            return;
+
         // Unknown route: minimal APIs set 404 with no body — rewrite to the exact TA-4.1.3 shape (correlationId included). Real 404s with a written body pass through untouched.
-        if (!context.Response.HasStarted && context.Response.StatusCode == StatusCodes.Status404NotFound)
-        {
-            // Kestrel's HttpResponseStream doesn't support Position — the empty-body check only works under TestServer, so treat it as best-effort evidence.
-            var bodyIsEmpty = true;
-            try { bodyIsEmpty = context.Response.Body.Position == 0; } catch (NotSupportedException) { }
-            if (bodyIsEmpty)
-                await ProblemWriter.WriteAsync(context, ProblemCodes.StatusOf(ProblemCodes.NotFound), ProblemCodes.NotFound, "No route matches this request.");
-        }
+        if (context.Response.StatusCode == StatusCodes.Status404NotFound && BodyIsEmpty(context))
+            await ProblemWriter.WriteAsync(context, ProblemCodes.StatusOf(ProblemCodes.NotFound), ProblemCodes.NotFound, "No route matches this request.");
+        // Request that could not be bound: routing (415) and minimal-API binding (400, 413) set a bare status before any handler runs.
+        else if (context.Response.StatusCode is StatusCodes.Status400BadRequest or StatusCodes.Status413PayloadTooLarge or StatusCodes.Status415UnsupportedMediaType && BodyIsEmpty(context))
+            await WriteUnreadableRequestAsync(context, context.Response.StatusCode);
+    }
+
+    /// <summary>Answers 400 VALIDATION for every unreadable request: the closed code table owns the status, the original one goes to the log only.</summary>
+    private async Task WriteUnreadableRequestAsync(HttpContext context, int originalStatus)
+    {
+        LogUnreadableRequest(_logger, LogRoute.Of(context), originalStatus); // TA-9.4: never the exception, its message can quote body text
+        if (!context.Response.HasStarted)
+            await ProblemWriter.WriteAsync(context, ProblemCodes.StatusOf(ProblemCodes.Validation), ProblemCodes.Validation, UnreadableRequestDetails);
+    }
+
+    // Kestrel's HttpResponseStream doesn't support Position — the empty-body check only works under TestServer, so treat it as best-effort evidence.
+    private static bool BodyIsEmpty(HttpContext context)
+    {
+        try { return context.Response.Body.Position == 0; } catch (NotSupportedException) { return true; }
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Business error {Code} (HTTP {Status})")]
     private static partial void LogBusinessError(ILogger logger, string code, int status);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Unreadable request on {Route} (HTTP {Status}) — mapped to 400 VALIDATION")]
+    private static partial void LogUnreadableRequest(ILogger logger, string route, int status);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Unhandled exception on {Route} — mapped to 500 INTERNAL")]
     private static partial void LogUnhandledException(ILogger logger, Exception exception, string route);
