@@ -14,13 +14,14 @@ namespace wa.workers;
 /// Claims its window via JobRun (TA-6.1) so scale-out instances don't double-process (FR-005-9).
 /// T-005-04: HTTP trigger for E2E manual invocation.
 /// US-022-04: also runs the schedule sub-step (Scheduled → Active + transfer.created re-emit) after expiry.
-/// US-028-01: also runs the collection-due sub-step (Open → PastDue + collection.status_changed) after the billing steps.
+/// US-028-01: also runs the collection-due sub-step (Open → PastDue + collection.status_changed) after the billing steps;
+/// US-028-03: the same step closes PastDue collections at the grace end (PastDue → Closed).
 /// </summary>
 /// <param name="handler">Handler that marks overdue transfers expired.</param>
 /// <param name="scheduled">Handler that activates scheduled transfers that are due.</param>
 /// <param name="billingEmails">Handler that queues the payment-failed reminder emails.</param>
 /// <param name="billingGrace">Handler that downgrades users whose billing grace ended.</param>
-/// <param name="collectionDue">Handler that flips due Open collections to PastDue.</param>
+/// <param name="collectionDue">Handler that flips due Open collections to PastDue and PastDue collections past their grace to Closed.</param>
 /// <param name="logger">Logger for the job run (carries the generated correlation ids).</param>
 /// <param name="config">Configuration source for the <c>Wa:Jobs:SignKey</c> that guards the HTTP trigger.</param>
 /// <param name="timeProvider">Clock source; <see cref="TimeProvider.System"/> in production.</param>
@@ -74,9 +75,10 @@ public partial class ExpireFunction(
             var graceCount = await _billingGrace.RunAsync(now, context.CancellationToken);
             LogBillingGraceDowngraded(_logger, graceCount);
 
-            // US-028-01 (FR-028-6): flip due Open collections to PastDue and emit collection.status_changed (own JobRun claim).
-            var pastDue = await _collectionDue.RunAsync(now, context.CancellationToken);
-            LogCollectionsPastDue(_logger, pastDue);
+            // US-028-01 (FR-028-6) + US-028-03 (FR-028-3): flip due Open collections to PastDue, then close PastDue ones past their grace,
+            // emitting collection.status_changed for each (own JobRun claim).
+            var due = await _collectionDue.RunAsync(now, context.CancellationToken);
+            LogCollectionsDue(_logger, due.PastDue, due.Closed);
         }
         catch (Exception ex)
         {
@@ -102,8 +104,8 @@ public partial class ExpireFunction(
         // US-022-04: same order as the timer — expiry first, then the schedule step (its own "schedule" JobRun claim).
         var activated = await _scheduled.RunAsync(now, context.CancellationToken);
         // US-028-01: then the collection-due step (its own "collection-due" claim), so E2E can accelerate it too.
-        var pastDue = await _collectionDue.RunAsync(now, context.CancellationToken);
-        return JobAuth.CreateSuccess(req, new { expired = count, activated, pastDue });
+        var due = await _collectionDue.RunAsync(now, context.CancellationToken);
+        return JobAuth.CreateSuccess(req, new { expired = count, activated, pastDue = due.PastDue, closed = due.Closed });
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "f-expire completed: {Count} transfers expired")]
@@ -118,8 +120,8 @@ public partial class ExpireFunction(
     [LoggerMessage(Level = LogLevel.Information, Message = "f-expire billing grace: {Count} downgraded")]
     private static partial void LogBillingGraceDowngraded(ILogger logger, int count);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "f-expire collection due: {Count} past due")]
-    private static partial void LogCollectionsPastDue(ILogger logger, int count);
+    [LoggerMessage(Level = LogLevel.Information, Message = "f-expire collection due: {PastDue} past due, {Closed} closed")]
+    private static partial void LogCollectionsDue(ILogger logger, int pastDue, int closed);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "f-expire failed")]
     private static partial void LogFailed(ILogger logger, Exception exception);

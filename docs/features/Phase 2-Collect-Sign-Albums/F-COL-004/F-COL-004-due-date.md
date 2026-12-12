@@ -20,7 +20,7 @@ A collection with a **due date** says "I need these by {date}". Past due, the co
 | FR-028-1 | Past due: dashboard banner (amber, "Past due — accepting late submissions until {date}.") and contributor page line (same state, calmer: "This collection is past due — you can still submit until {date}.") |
 | FR-028-2 | Grace: submissions are still accepted for `DUE_GRACE_DAYS` (7, D-29; constant in config, never a literal) after the due date. Late entries get a `late: true` flag in the dashboard (chip text "late"), no other special treatment. |
 | FR-028-3 | Auto-close: after the grace window, the timer sets `Status = Closed`, `ClosedAtUtc = now`. Contributor page: "This collection is closed." (no drop zone); dashboard: gray "Closed {date}" chip. |
-| FR-028-4 | Re-open: collector can re-open a closed collection (sets `Status = Open` again, clears `ClosedAtUtc`; new due date optional). Re-opens are finite in practice but unlimited in count (documented). |
+| FR-028-4 | Re-open: collector can re-open a closed collection (sets `Status = Open` again, clears `ClosedAtUtc`; new due date optional, must be in the future; none given clears the old due date, so the collection stays open). Re-opens are finite in practice but unlimited in count (documented). |
 | FR-028-5 | Collections without a due date stay `Open` forever (the normal case); the timer skips them. |
 | FR-028-6 | Timer: sub-step of the 15-minute `f-expire` pass with its own `JobRun` claim key (TA-6.1 de-dup, same pattern as F-PRF-002's schedule sub-step). |
 

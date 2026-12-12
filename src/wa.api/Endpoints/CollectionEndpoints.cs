@@ -14,7 +14,7 @@ namespace wa.api.Endpoints;
 /// US-025-01 (F-COL-001): the collection routes — create (TA-4.2 #25, session user, Pro+) and the anonymous public read (TA-4.2 #27).
 /// US-026-01 (F-COL-002): the anonymous submission draft (TA-4.2 #28) and finalize (TA-4.2 #29).
 /// US-027-01 (F-COL-003): the owner entry list (TA-4.2 #30).
-/// US-027-03: owner entry status change (TA-4.2 #31). US-027-02: per-entry zip (TA-4.2 #33). All sit behind the <c>feature.collect</c> phase gate (404 FEATURE_DISABLED while it is off).
+/// US-027-03: owner entry status change (TA-4.2 #31). US-027-02: per-entry zip (TA-4.2 #33). US-028-03: owner re-open (TA-4.2 #32). All sit behind the <c>feature.collect</c> phase gate (404 FEATURE_DISABLED while it is off).
 /// </summary>
 internal static class CollectionEndpoints
 {
@@ -82,7 +82,8 @@ internal static class CollectionEndpoints
                     linkId = r.Collection.LinkId,
                     status = StatusWire(r.Collection.Status),
                     dueAt = r.Collection.DueAtUtc is { } due ? EndpointFormatting.AsUtc(due) : (DateTime?)null,
-                    graceEndsAt = r.Collection.DueAtUtc is { } g ? EndpointFormatting.AsUtc(CollectionLifecycle.GraceEndsAtUtc(g)) : (DateTime?)null // US-028-01
+                    graceEndsAt = r.Collection.DueAtUtc is { } g ? EndpointFormatting.AsUtc(CollectionLifecycle.GraceEndsAtUtc(g)) : (DateTime?)null, // US-028-01
+                    closedAt = r.Collection.ClosedAtUtc is { } closed ? EndpointFormatting.AsUtc(closed) : (DateTime?)null // US-028-03: the dashboard chip "Closed {date}"
                 },
                 total = r.Total,
                 items = r.Items.Select(e => new
@@ -117,6 +118,31 @@ internal static class CollectionEndpoints
             if (r is null) throw new BusinessException(ProblemCodes.NotFound, ProblemCodes.TitleOf(ProblemCodes.NotFound));
 
             return Results.Json(new { id = r.EntryId.ToString("n"), status = EntryStatusWire(r.Status) }, statusCode: 200);
+        }).RequireFeature(FeatureGates.Collect);
+
+        // TA-4.2 #32 (FR-028-4, US-028-03): owner-only re-open, any status -> Open; optional new future dueAt, none clears the old one; already open = 200 no-op. Same 404 rules as #31; no plan gate (D-23 gates create only).
+        endpoints.MapPost("/api/v1/collections/{id}/reopen", async (string id, ReopenCollectionRequest? req, HttpContext ctx, ISender sender, CancellationToken ct) =>
+        {
+            if (ctx.Items[SessionMiddleware.SessionUserIdKey] is not Guid userId)
+                return Results.Json(ProblemWriter.Build(401, ProblemCodes.Unauthenticated, ProblemCodes.TitleOf(ProblemCodes.Unauthenticated)), statusCode: 401);
+            if (!Guid.TryParse(id, out var collectionId))
+                throw new BusinessException(ProblemCodes.NotFound, ProblemCodes.TitleOf(ProblemCodes.NotFound));
+
+            ReopenCollectionResult? r;
+            try { r = await sender.Send(new ReopenCollectionCommand(userId, collectionId, req?.DueAt), ct); }
+            catch (CollectionValidationException ex)
+            {
+                throw new BusinessException(ProblemCodes.Validation, ex.Message, ex) { Errors = [new ProblemFieldError(ex.Field, ex.Message)] };
+            }
+            if (r is null) throw new BusinessException(ProblemCodes.NotFound, ProblemCodes.TitleOf(ProblemCodes.NotFound));
+
+            return Results.Json(new
+            {
+                id = r.CollectionId.ToString("n"),
+                status = StatusWire(r.Status),
+                dueAt = r.DueAtUtc is { } due ? EndpointFormatting.AsUtc(due) : (DateTime?)null,
+                graceEndsAt = r.DueAtUtc is { } g ? EndpointFormatting.AsUtc(CollectionLifecycle.GraceEndsAtUtc(g)) : (DateTime?)null
+            }, statusCode: 200);
         }).RequireFeature(FeatureGates.Collect);
 
         // TA-4.2 #33 (FR-027-2, US-027-02): owner-only per-entry zip; 200 {url} | 202 {pollAfterSec}; same 404 rules as #31; 0-file entry is NOT_FOUND.

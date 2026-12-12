@@ -252,6 +252,27 @@ public class FinalizeSubmissionHandlerTests
     }
 
     [Fact]
+    public async Task ClosesDuringCopy_EntryDeclined_EC028_3()
+    {
+        var f = new Fixture();
+        f.Collection.Status = CollectionStatus.PastDue;
+        f.Store.LaterTarget = new SubmissionTarget(
+            new Collection { Id = f.Collection.Id, OwnerAppUserId = f.Collection.OwnerAppUserId, Title = f.Collection.Title, LinkId = Link, RequireFiles = true, Status = CollectionStatus.Closed },
+            "Ana");
+        var draft = Guid.NewGuid();
+        var a = F("a.txt", 1);
+        f.Blobs.Seed(draft, a, 1);
+
+        var r = await f.Run(draft, "Bo", null, a);
+
+        Assert.NotNull(r);
+        Assert.Equal(CollectionEntryStatus.Declined, r.Status);
+        Assert.Equal(CollectionEntryStatus.Declined, Assert.Single(f.Store.Entries).Status);
+        Assert.Single(f.Store.FileItems);
+        Assert.Single(f.Blobs.Copies);
+    }
+
+    [Fact]
     public async Task PastDue_LateSubmission_ReceivedAndDueUntouched_US028_02()
     {
         var f = new Fixture();
@@ -521,12 +542,15 @@ public class FinalizeSubmissionHandlerTests
     private sealed class StubStore : ISubmissionStore
     {
         public SubmissionTarget? Target { get; set; }
+        public SubmissionTarget? LaterTarget { get; set; }
+        private int _reads;
         public bool ThrowOnSave { get; set; }
         public List<CollectionEntry> Entries { get; } = [];
         public List<BlobRef> BlobRefs { get; } = [];
         public List<FileItem> FileItems { get; } = [];
 
-        public Task<SubmissionTarget?> FindTargetAsync(string linkId, CancellationToken ct) => Task.FromResult(Target);
+        public Task<SubmissionTarget?> FindTargetAsync(string linkId, CancellationToken ct) =>
+            Task.FromResult(++_reads >= 2 && LaterTarget is not null ? LaterTarget : Target);
 
         public Task SaveEntryAsync(CollectionEntry entry, IReadOnlyList<BlobRef> blobRefs, IReadOnlyList<FileItem> fileItems, CancellationToken ct)
         {

@@ -28,7 +28,7 @@ describe('fetchPublicCollection (US-025-02)', () => {
 
   it('200 -> found, description null kept', async () => {
     stub(new Response(JSON.stringify({ title: 'T', description: null }), { status: 200 }))
-    expect(await fetchPublicCollection('abcd2345')).toEqual({ kind: 'found', title: 'T', description: null, fieldSetup: DEFAULT_FIELD_SETUP, limits: getPlanLimits(), pastDueUntil: null })
+    expect(await fetchPublicCollection('abcd2345')).toEqual({ kind: 'found', title: 'T', description: null, fieldSetup: DEFAULT_FIELD_SETUP, limits: getPlanLimits(), pastDueUntil: null, closed: false })
   })
 
   it('200 with limits -> the owner plan limits are read (US-026-01, FR-026-4)', async () => {
@@ -46,7 +46,7 @@ describe('fetchPublicCollection (US-025-02)', () => {
   it('200 with the field setup -> mapped verbatim (US-025-03)', async () => {
     stub(new Response(JSON.stringify({ title: 'T', description: null, requireName: false, requireEmail: true, requireFiles: false }), { status: 200 }))
     expect(await fetchPublicCollection('abcd2345')).toEqual({
-      kind: 'found', title: 'T', description: null, fieldSetup: { requireName: false, requireEmail: true, requireFiles: false }, limits: getPlanLimits(), pastDueUntil: null,
+      kind: 'found', title: 'T', description: null, fieldSetup: { requireName: false, requireEmail: true, requireFiles: false }, limits: getPlanLimits(), pastDueUntil: null, closed: false,
     })
   })
 
@@ -63,6 +63,13 @@ describe('fetchPublicCollection (US-025-02)', () => {
     stub(new Response(JSON.stringify({ title: 'T', description: null, status: 'pastDue', graceEndsAt: null }), { status: 200 }))
     const noDue = await fetchPublicCollection('abcd2345')
     expect(noDue.kind === 'found' && noDue.pastDueUntil).toBeNull()
+  })
+
+  it('200 closed -> closed true and no pastDueUntil (US-028-03)', async () => {
+    stub(new Response(JSON.stringify({ title: 'T', description: null, status: 'closed', graceEndsAt: '2026-12-08T23:59:59.999Z' }), { status: 200 }))
+    const outcome = await fetchPublicCollection('abcd2345')
+    expect(outcome.kind === 'found' && outcome.closed).toBe(true)
+    expect(outcome.kind === 'found' && outcome.pastDueUntil).toBeNull()
   })
 
   it.each(['NOT_FOUND', 'FEATURE_DISABLED'])('404 %s -> notFound', async (code) => {

@@ -25,7 +25,7 @@ public sealed class CollectionEntryStore(IDbContextFactory<WaDbContext> factory)
         var header = await db.Set<Collection>()
             .AsNoTracking()
             .Where(c => c.Id == collectionId && c.OwnerAppUserId == ownerId)
-            .Select(c => new CollectionDashboardHeader(c.Id, c.Title, c.LinkId, c.Status, c.DueAtUtc))
+            .Select(c => new CollectionDashboardHeader(c.Id, c.Title, c.LinkId, c.Status, c.DueAtUtc, c.ClosedAtUtc))
             .FirstOrDefaultAsync(ct);
         if (header is null) return null;
 

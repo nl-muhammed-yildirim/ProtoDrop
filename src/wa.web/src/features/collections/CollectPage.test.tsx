@@ -344,6 +344,19 @@ describe('CollectPage submission (US-026-01)', () => {
     } finally { cleanup() }
   })
 
+  it('closed -> "This collection is closed.", no form, no file input (AC-028-3)', async () => {
+    stubFetch({ abcd2345: () => new Response(JSON.stringify({ title: 'Client onboarding', description: 'Send your ID.', status: 'closed', graceEndsAt: '2026-12-08T23:59:59.999Z' }), { status: 200 }) })
+    const { host, cleanup } = render('abcd2345')
+    try {
+      await flush()
+      expect(host.querySelector('.due-banner-closed')!.textContent).toBe('This collection is closed.')
+      expect(host.querySelector('form')).toBeNull()
+      expect(host.querySelector('input[type=file]')).toBeNull()
+      expect(host.querySelector('h1')!.textContent).toBe('Files for Client onboarding')
+      expect(document.activeElement).toBe(host.querySelector('section.cp'))
+    } finally { cleanup() }
+  })
+
   it('500 on finalize -> generic retry line', async () => {
     stubFetch({ ...submitHandlers(), finalize: () => new Response(JSON.stringify({ code: 'INTERNAL', status: 500 }), { status: 500 }) })
     fakeUploadDone()

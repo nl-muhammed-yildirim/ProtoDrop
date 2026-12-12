@@ -2818,6 +2818,37 @@ html[data-theme='dark'] .tb-dropdown {
   color: var(--fg-muted);
 }
 
+/* T-028-03: the re-open form button and dialog buttons keep focus while busy, so they are aria-disabled instead of disabled. */
+.cd-reopen .au-ghost-btn[aria-disabled='true'],
+.pf-modal-actions .btn-primary[aria-disabled='true'],
+.pf-modal-actions .pf-modal-cancel[aria-disabled='true'] {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* T-028-03: the native date picker icon follows the input's color-scheme; without it the icon is near-invisible on the dark input. Scopes mirror tokens.css (the pre-paint script resolves system dark to data-theme='dark'). */
+html[data-theme='dark'] .cc-input[type='date'] {
+  color-scheme: dark;
+}
+
+/* US-028-03: the Re-open control of a closed collection - optional date + ghost button; wraps on narrow screens. Floors come from .cc-input and .au-ghost-btn. */
+.cd-reopen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.cd-reopen-field {
+  flex: 0 1 240px;
+  min-width: 0;
+}
+
+.cd-reopen .pf-error {
+  flex: 1 1 100%;
+}
+
 /* US-027-02: the per-row Zip button. It is not .cd-action (the status-action focus rule keys on that class). */
 .cd-zip,
 .au-ghost-btn.cd-zip {
@@ -2889,6 +2920,11 @@ html[data-theme='dark'] .tb-dropdown {
   padding: 8px 12px;
   border-radius: var(--radius-sm);
   margin: 8px 0 12px;
+}
+
+/* US-028-03: gray closed variant of the banner on the contributor page. */
+.due-banner-closed {
+  border-left-color: var(--fg-muted);
 }
 
 /* T-061-03-01 shared controls (US-061-03, FR-061-3): mockup pd.css .b/.f/.in/.chip mapped to tokens.css.

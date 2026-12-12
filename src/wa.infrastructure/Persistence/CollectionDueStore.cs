@@ -2,12 +2,13 @@ using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using wa.application.UseCases.Collections;
 using wa.domain;
+using wa.domain.Collections;
 
 namespace wa.infrastructure.Persistence;
 
 /// <summary>
 /// US-028-01 (FR-028-1/6, TA-6.1): adapter for the f-expire collection-due sub-step. A fresh WaDbContext per call
-/// (IDbContextFactory). No schema change: reuses JobRun (JobKey "collection-due") and IX_Collection_Due.
+/// (IDbContextFactory); US-028-03 adds the grace-over close. No schema change: reuses JobRun (JobKey "collection-due") and IX_Collection_Due.
 /// </summary>
 public sealed class CollectionDueStore : ICollectionDueStore
 {
@@ -51,6 +52,47 @@ public sealed class CollectionDueStore : ICollectionDueStore
             .Where(c => c.Status == CollectionStatus.Open && c.DueAtUtc != null && c.DueAtUtc <= nowUtc)
             .OrderBy(c => c.DueAtUtc)
             .Select(c => c.Id);
+
+    /// <summary>
+    /// The grace-over scan (US-028-03). Mirrors <c>CollectionLifecycle.IsGraceOver</c> (EF cannot translate the call); the grace is subtracted from now
+    /// so the column stays bare and IX_Collection_Due (Status, DueAtUtc) covers it. Reads only Id; do not add other columns.
+    /// </summary>
+    /// <param name="collections">Collection query to filter, normally the untracked collection set.</param>
+    /// <param name="nowUtc">Current UTC time; PastDue collections whose grace ended at or before it are returned.</param>
+    /// <returns>A query of the ids of PastDue collections whose grace is over, oldest due first.</returns>
+    public static IQueryable<Guid> GraceOverQuery(IQueryable<Collection> collections, DateTime nowUtc)
+    {
+        var dueCutoff = nowUtc - CollectionLifecycle.DueGrace;
+        return collections
+            .Where(c => c.Status == CollectionStatus.PastDue && c.DueAtUtc != null && c.DueAtUtc <= dueCutoff)
+            .OrderBy(c => c.DueAtUtc)
+            .Select(c => c.Id);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<Guid>> GetGraceOverBatchAsync(DateTime nowUtc, int batchSize, CancellationToken ct)
+    {
+        await using var db = await _factory.CreateDbContextAsync(ct);
+        return await GraceOverQuery(db.Set<Collection>().AsNoTracking(), nowUtc).Take(batchSize).ToListAsync(ct);
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> TryCloseAsync(Guid collectionId, DateTime nowUtc, CancellationToken ct)
+    {
+        await using var db = await _factory.CreateDbContextAsync(ct);
+        var dueCutoff = nowUtc - CollectionLifecycle.DueGrace;
+
+        // Second guard (AC-028-5): status and ClosedAtUtc change in one atomic conditional UPDATE. Mirrors CollectionLifecycle.IsGraceOver.
+        var updated = await db.Set<Collection>()
+            .Where(c => c.Id == collectionId
+                        && c.Status == CollectionStatus.PastDue
+                        && c.DueAtUtc != null
+                        && c.DueAtUtc <= dueCutoff)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(c => c.Status, CollectionStatus.Closed)
+                .SetProperty(c => c.ClosedAtUtc, (DateTime?)nowUtc), ct);
+        return updated == 1;
+    }
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<Guid>> GetPastDueBatchAsync(DateTime nowUtc, int batchSize, CancellationToken ct)

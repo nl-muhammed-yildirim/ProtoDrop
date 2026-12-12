@@ -440,6 +440,33 @@ public class CollectionSubmissionEndpointTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ClosedBetweenDraftAndFinalize_201Declined_EntryKept() // EC-026-2
+    {
+        _collection.Status = CollectionStatus.PastDue;
+        _db.Set<Collection>().Update(_collection);
+        await _db.SaveChangesAsync();
+        await StartAsync();
+
+        using var draft = await DraftAsync(("a.txt", 2));
+        Assert.Equal(HttpStatusCode.Created, draft.StatusCode);
+        var body = await JsonOf(draft);
+        var draftId = body.GetProperty("draftId").GetString()!;
+        var fileId = body.GetProperty("files")[0].GetProperty("fileId").GetString()!;
+        await StageAsync(draftId, fileId, [1, 2]);
+        await _db.Set<Collection>().Where(c => c.Id == _collection.Id)
+            .ExecuteUpdateAsync(s => s.SetProperty(c => c.Status, CollectionStatus.Closed).SetProperty(c => c.ClosedAtUtc, (DateTime?)DateTime.UtcNow));
+
+        using var response = await FinalizeAsync(draftId, "Bo", null, [(fileId, "a.txt", 2)], $"submission-{draftId}");
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.Equal("declined", (await JsonOf(response)).GetProperty("status").GetString());
+        var entry = await _db.Set<CollectionEntry>().AsNoTracking().SingleAsync();
+        Assert.Equal(CollectionEntryStatus.Declined, entry.Status);
+        Assert.Equal(1, await _db.Set<FileItem>().AsNoTracking().CountAsync(f => f.CollectionEntryId == entry.Id));
+        Assert.Equal(CollectionStatus.Closed, await _db.Set<Collection>().AsNoTracking().Where(c => c.Id == _collection.Id).Select(c => c.Status).SingleAsync());
+    }
+
+    [Fact]
     public async Task DraftOnly_NoEntryRow() // EC-026-4
     {
         await StartAsync();

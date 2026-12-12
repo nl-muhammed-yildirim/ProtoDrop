@@ -10,7 +10,7 @@ public static class CollectionStatus
     public const byte Open = 0;
     /// <summary>Past its due date (stored as 1).</summary>
     public const byte PastDue = 1;
-    /// <summary>Closed by the owner (stored as 2).</summary>
+    /// <summary>No longer accepting files: the grace after the due date ended (stored as 2).</summary>
     public const byte Closed = 2;
 
     /// <summary>Wire name of a stored collection status, shared by the API and the collection.status_changed event (F-COL-004).</summary>

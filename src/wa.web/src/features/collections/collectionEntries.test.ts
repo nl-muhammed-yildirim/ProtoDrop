@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { NO_FILTER, collectionStatusChip, entriesUrl, entryActions, entryStatusChip, entryStatusUrl, fetchCollectionEntries, setEntryStatus } from './collectionEntries'
+import { formatDate } from '../../core/i18n/format'
+import { NO_FILTER, collectionStatusChip, entriesUrl, entryActions, entryStatusChip, entryStatusUrl, fetchCollectionEntries, reopenCollection, setEntryStatus } from './collectionEntries'
 
 const ID = '0123456789abcdef0123456789abcdef'
 
@@ -102,6 +103,12 @@ describe('collectionStatusChip (US-028-01, F-TRF-016)', () => {
     expect(collectionStatusChip('closed')).toEqual({ text: 'Closed', tone: 'gray' })
   })
 
+  it('a closed collection with a date shows it (US-028-03)', () => {
+    const iso = '2026-12-10T08:00:00.000Z'
+    expect(collectionStatusChip('closed', iso)).toEqual({ text: `Closed ${formatDate(iso)}`, tone: 'gray' })
+    expect(collectionStatusChip('closed', null)).toEqual({ text: 'Closed', tone: 'gray' })
+  })
+
   it('shows an unknown status as raw gray text', () => {
     expect(collectionStatusChip('weird')).toEqual({ text: 'weird', tone: 'gray' })
   })
@@ -142,5 +149,44 @@ describe('setEntryStatus (US-027-03)', () => {
   it('maps a network failure to error', async () => {
     vi.stubGlobal('fetch', async () => { throw new TypeError('offline') })
     expect(await setEntryStatus(ID, 'e1', 'done')).toEqual({ kind: 'error' })
+  })
+})
+
+describe('reopenCollection (US-028-03, TA-4.2 #32)', () => {
+  const state = { id: ID, status: 'open', dueAt: null, graceEndsAt: null }
+
+  it('POSTs {} with credentials and JSON content type when there is no date', async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify(state), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const r = await reopenCollection(ID, null)
+
+    expect(r).toEqual({ kind: 'ok', state: { status: 'open', dueAt: null, graceEndsAt: null } })
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+    expect(url).toMatch(new RegExp(`/collections/${ID}/reopen$`))
+    expect(init.method).toBe('POST')
+    expect(init.credentials).toBe('include')
+    expect((init.headers as Record<string, string>)['Content-Type']).toBe('application/json')
+    expect(init.body).toBe('{}')
+  })
+
+  it('sends the due date when one is given and maps the state', async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ ...state, dueAt: '2099-01-31T23:59:59.999Z', graceEndsAt: '2099-02-07T23:59:59.999Z' }), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const r = await reopenCollection(ID, '2099-01-31T23:59:59.999Z')
+
+    expect(r).toEqual({ kind: 'ok', state: { status: 'open', dueAt: '2099-01-31T23:59:59.999Z', graceEndsAt: '2099-02-07T23:59:59.999Z' } })
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+    expect(init.body).toBe('{"dueAt":"2099-01-31T23:59:59.999Z"}')
+  })
+
+  it('maps 400 to invalidDue, 404 to error and a network failure to error', async () => {
+    vi.stubGlobal('fetch', async () => new Response('{}', { status: 400 }))
+    expect(await reopenCollection(ID, null)).toEqual({ kind: 'invalidDue' })
+    vi.stubGlobal('fetch', async () => new Response('{}', { status: 404 }))
+    expect(await reopenCollection(ID, null)).toEqual({ kind: 'error' })
+    vi.stubGlobal('fetch', async () => { throw new TypeError('offline') })
+    expect(await reopenCollection(ID, null)).toEqual({ kind: 'error' })
   })
 })

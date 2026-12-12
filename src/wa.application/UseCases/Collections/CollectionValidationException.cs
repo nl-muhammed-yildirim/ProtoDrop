@@ -26,6 +26,10 @@ public sealed class CollectionValidationException : Exception
     /// <returns>A new exception for the <c>dueAt</c> field.</returns>
     public static CollectionValidationException ForDueAtInvalid() => new("dueAt", "Due date must be an ISO 8601 date-time.");
 
+    /// <summary>The new due date of a re-open is not in the future (US-028-03).</summary>
+    /// <returns>A new exception for the <c>dueAt</c> field.</returns>
+    public static CollectionValidationException ForDueAtNotFuture() => new("dueAt", "Due date must be in the future.");
+
     /// <summary>The collection requires files and the submission carries none.</summary>
     /// <returns>A new exception for the <c>files</c> field.</returns>
     public static CollectionValidationException ForFilesRequired() => new("files", "Add at least one file.");

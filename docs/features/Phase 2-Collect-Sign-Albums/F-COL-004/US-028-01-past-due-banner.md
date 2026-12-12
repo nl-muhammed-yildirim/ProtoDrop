@@ -1,6 +1,6 @@
 # US-028-01 — See when my collection is past due
 
-**Feature:** F-COL-004 — Due Date & Grace | **Status:** pending
+**Feature:** F-COL-004 — Due Date & Grace | **Status:** done
 
 ---
 

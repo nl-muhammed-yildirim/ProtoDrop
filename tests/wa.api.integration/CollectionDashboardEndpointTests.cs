@@ -79,7 +79,7 @@ public class CollectionDashboardEndpointTests : IAsyncLifetime
         _client = _factory.CreateClient();
     }
 
-    private async Task<Guid> SeedCollectionAsync(Guid ownerId, string linkId, byte status = CollectionStatus.Open, DateTime? dueAtUtc = null)
+    private async Task<Guid> SeedCollectionAsync(Guid ownerId, string linkId, byte status = CollectionStatus.Open, DateTime? dueAtUtc = null, DateTime? closedAtUtc = null)
     {
         var c = new Collection
         {
@@ -89,6 +89,7 @@ public class CollectionDashboardEndpointTests : IAsyncLifetime
             LinkId = linkId,
             Status = status,
             DueAtUtc = dueAtUtc,
+            ClosedAtUtc = closedAtUtc,
             CreatedAtUtc = DateTime.UtcNow,
             RequireName = true,
             RequireEmail = false,
@@ -164,6 +165,7 @@ public class CollectionDashboardEndpointTests : IAsyncLifetime
         Assert.Equal("open", col.GetProperty("status").GetString());
         Assert.Equal(JsonValueKind.Null, col.GetProperty("dueAt").ValueKind);
         Assert.Equal(JsonValueKind.Null, col.GetProperty("graceEndsAt").ValueKind);
+        Assert.Equal(JsonValueKind.Null, col.GetProperty("closedAt").ValueKind);
 
         var items = body.GetProperty("items");
         Assert.Equal(3, items.GetArrayLength());
@@ -281,12 +283,16 @@ public class CollectionDashboardEndpointTests : IAsyncLifetime
     public async Task ClosedCollection_StillListsEntries_StatusClosed()
     {
         await StartAsync(gateOn: true);
-        var cid = await SeedCollectionAsync(_proUserId, "abcd2345", CollectionStatus.Closed);
+        var closedAt = DateTime.UtcNow.AddDays(-1);
+        var cid = await SeedCollectionAsync(_proUserId, "abcd2345", CollectionStatus.Closed, closedAtUtc: closedAt);
         await SeedEntryAsync(cid, "Maria", null, 1, 10, CollectionEntryStatus.Done, DateTime.UtcNow.AddHours(-1));
 
         var body = await GetOkAsync(_proUserId, $"/api/v1/collections/{cid:N}/entries");
 
         Assert.Equal("closed", body.GetProperty("collection").GetProperty("status").GetString());
+        var closedAtWire = body.GetProperty("collection").GetProperty("closedAt").GetString()!;
+        Assert.EndsWith("Z", closedAtWire);
+        Assert.True(Math.Abs((DateTime.Parse(closedAtWire, null, System.Globalization.DateTimeStyles.RoundtripKind) - closedAt).TotalMilliseconds) <= 1);
         Assert.Equal("done", body.GetProperty("items")[0].GetProperty("status").GetString());
     }
 

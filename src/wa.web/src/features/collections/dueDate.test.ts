@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { dueDateToIso, pastDueUntil } from './dueDate'
+import { dueDateToIso, pastDueUntil, todayInputValue } from './dueDate'
 
 describe('dueDateToIso (US-025-04, D-24)', () => {
   it('empty -> null', () => {
@@ -38,5 +38,11 @@ describe('pastDueUntil (US-028-01, FR-028-1/5)', () => {
     [undefined, '2026-12-08T23:59:59.999Z'],
   ])('%j with grace %j -> no banner', (status, grace) => {
     expect(pastDueUntil(status, grace)).toBeNull()
+  })
+})
+
+describe('todayInputValue (US-028-03)', () => {
+  it('is the local date as YYYY-MM-DD, also late in the evening', () => {
+    expect(todayInputValue(new Date(2026, 0, 5, 23, 30))).toBe('2026-01-05')
   })
 })

@@ -87,4 +87,41 @@ public class CollectionLifecycleTests
         Assert.True(CollectionLifecycle.IsLate(Now, oldDue));
         Assert.False(CollectionLifecycle.IsLate(Now, oldDue.AddDays(10)));
     }
+
+    // ---- US-028-03 (FR-028-3/4, AC-028-3): the close predicate and the re-open rule ----
+
+    [Fact]
+    public void IsGraceOver_ExactlyGraceEnd_True() =>
+        Assert.True(CollectionLifecycle.IsGraceOver(CollectionStatus.PastDue, Now - CollectionLifecycle.DueGrace, Now));
+
+    [Fact]
+    public void IsGraceOver_OneTickBeforeGraceEnd_False() =>
+        Assert.False(CollectionLifecycle.IsGraceOver(CollectionStatus.PastDue, Now - CollectionLifecycle.DueGrace + TimeSpan.FromTicks(1), Now));
+
+    [Fact]
+    public void IsGraceOver_NoDueDate_False() => Assert.False(CollectionLifecycle.IsGraceOver(CollectionStatus.PastDue, null, Now));
+
+    [Theory]
+    [InlineData(CollectionStatus.Open)]
+    [InlineData(CollectionStatus.Closed)]
+    public void IsGraceOver_NotPastDue_False(byte status) =>
+        Assert.False(CollectionLifecycle.IsGraceOver(status, Now.AddDays(-30), Now));
+
+    [Theory]
+    [InlineData(CollectionStatus.Open, false)]
+    [InlineData(CollectionStatus.PastDue, true)]
+    [InlineData(CollectionStatus.Closed, true)]
+    public void CanReopen_OnlyWhenNotOpen(byte status, bool expected) => Assert.Equal(expected, CollectionLifecycle.CanReopen(status));
+
+    [Fact]
+    public void LatestDueAt_IsMaxValueMinusGrace_LastRepresentableAccepted_OneTickLaterRefused()
+    {
+        var latest = CollectionLifecycle.LatestDueAtUtc;
+
+        Assert.Equal(DateTime.MaxValue - CollectionLifecycle.DueGrace, latest);
+        Assert.True(CollectionLifecycle.IsDueAtRepresentable(latest));
+        Assert.Equal(DateTime.MaxValue, CollectionLifecycle.GraceEndsAtUtc(latest)); // does not overflow
+        Assert.False(CollectionLifecycle.IsDueAtRepresentable(latest.AddTicks(1)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => CollectionLifecycle.GraceEndsAtUtc(latest.AddTicks(1)));
+    }
 }

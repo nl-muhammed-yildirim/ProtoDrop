@@ -33,6 +33,7 @@ function navigate(path: string): void {
  * US-026-03: Send something else returns to the form with name and email kept and everything else fresh (a second submission = a new entry).
  * US-029-03: ?resubmit adds a one-line pre-title; nothing is pre-filled, the send is a new entry (EC-029-1).
  * US-028-01: a past-due collection shows the calm past-due line; the drop zone stays active (AC-026-5).
+ * US-028-03: a closed collection shows only the title and a gray closed line (no form, no drop zone).
  * The upload store is global, so the page empties it on mount and unmount: files staged on the landing page never leak in.
  */
 export default function CollectPage({ linkId, resubmit = false }: { linkId: string; resubmit?: boolean }): ReactElement {
@@ -94,6 +95,17 @@ export default function CollectPage({ linkId, resubmit = false }: { linkId: stri
     return (
       <section className="cp">
         <SubmissionConfirmation collectorName={collectorName} onSendAnother={sendAnother} onDone={() => navigate('/')} />
+      </section>
+    )
+  }
+
+  if (phase.closed) { // US-028-03 (AC-028-3): no form and no drop zone, only the state
+    return (
+      <section className="cp" ref={sectionRef} tabIndex={-1}>
+        <div className="cp-card">
+          <h1 className="cp-heading">{i18n.t('collect.guest.heading', { title: phase.title })}</h1>
+          <p className="due-banner due-banner-closed">{i18n.t('collect.guest.closed')}</p>
+        </div>
       </section>
     )
   }
