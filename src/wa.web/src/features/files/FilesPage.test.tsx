@@ -10,6 +10,7 @@ import { clearSession, writeSession } from '../../core/auth/session'
 import { resetFeatureGates } from '../../core/features/featureGates'
 import { formatBytes } from '../../core/upload/formatBytes'
 import { FILES_PATH } from './filesRoute'
+import { expectConfirmDialogContract, heldResponses } from '../../test/confirmDialogContract'
 
 ;(globalThis as unknown as Record<string, boolean>).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -1401,6 +1402,19 @@ describe('T-065-03-01 downloads panel and delete dialog (US-065-03)', () => {
       await flush()
       expect((host.querySelector('[role="alert"]') as HTMLElement).textContent).not.toBe('')
       expect(host.querySelector('.pf-modal')).not.toBeNull()
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('CHORE-dialog-a11y: the delete dialog meets the confirm dialog contract with a delayed response', async () => {
+    const held = heldResponses()
+    stubFetch({ calls: [] }, (req) => (req.method === 'DELETE' ? held.respond() : listOne()))
+    const { host, cleanup } = renderAppAtFiles()
+    try {
+      await flush()
+      const trigger = host.querySelector<HTMLButtonElement>('.mf-actions button[aria-label="Delete"]')!
+      await expectConfirmDialogContract(host, trigger, held)
     } finally {
       cleanup()
     }

@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
 import type { StoredProfile } from '../../core/auth/session'
 import { ME_BASE } from './ProfilePage'
 import { getTraceParent } from '../../core/traceparent'
 import i18n from '../../core/i18n/init'
+import { ConfirmDialog } from '../../core/ui/ConfirmDialog'
 
 interface DangerZoneProps {
   profile: StoredProfile           // display name feeds the modal copy interpolation only
@@ -19,24 +20,14 @@ interface DangerZoneProps {
  */
 export function DangerZone({ profile, onDeleteAccount }: DangerZoneProps) {
   const [open, setOpen] = useState(false)
-  const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  // Escape closes the modal (= cancel; no request has been sent or is in flight on close-after-failure).
-  useEffect(() => {
-    if (!open) return
-    function onKey(e: KeyboardEvent): void { if (e.key === 'Escape') setOpen(false) }
-    window.addEventListener('keydown', onKey)
-    return () => { window.removeEventListener('keydown', onKey) }
-  }, [open])
-
-  async function close(): Promise<void> {
+  function close(): void {
     setOpen(false)
     setError(null)   // a fresh open must not show the previous failure
   }
 
-  async function confirm() {
-    setDeleting(true)
+  async function confirm(): Promise<void> {
     setError(null)
     try {
       const res = await fetch(ME_BASE, { method: 'DELETE', credentials: 'include', headers: { traceparent: getTraceParent() } })
@@ -44,8 +35,6 @@ export function DangerZone({ profile, onDeleteAccount }: DangerZoneProps) {
       onDeleteAccount()   // App clears session + navigates to / — this component unmounts here; no state after.
     } catch {
       setError(i18n.t('profile.error.deleteAccountFailed'))
-    } finally {
-      setDeleting(false)  // only reachable when the modal is still mounted (the error path).
     }
   }
 
@@ -55,24 +44,24 @@ export function DangerZone({ profile, onDeleteAccount }: DangerZoneProps) {
         {i18n.t('profile.delete.button')}
       </button>
       {open && (
-        <div className="pf-modal-backdrop" onClick={close} aria-hidden="true">
-          <div className="pf-modal" role="dialog" aria-modal="true" aria-labelledby="pf-delete-title" onClick={(e) => e.stopPropagation()}>
-            <h2 className="pf-modal-title" id="pf-delete-title">{i18n.t('profile.delete.title')}</h2>
-            {/* Pinned GDPR copy (task spec instructions §2) — {display name} interpolates profile.displayName. */}
-            <p className="pf-modal-copy">
-              {i18n.t('profile.delete.gdprCopy', { name: profile.displayName })}
-            </p>
-            {/* US-047-02 (FR-047-7): the only user-visible GDPR line this feature adds. */}
-            <p className="pf-modal-copy">{i18n.t('profile.delete.telemetryNote')}</p>
-            {error && <p role="alert" className="pf-modal-error">{error}</p>}
-            <div className="pf-modal-actions">
-              <button type="button" className="pf-modal-cancel" disabled={deleting} onClick={() => void close()}>{i18n.t('profile.delete.cancel')}</button>
-              <button type="button" className="pf-modal-confirm" autoFocus disabled={deleting} onClick={() => void confirm()} aria-busy={deleting}>
-                {deleting ? i18n.t('profile.delete.deleting') : i18n.t('profile.delete.confirm')}
-              </button>
-            </div>
-          </div>
-        </div>
+        <ConfirmDialog
+          titleId="pf-delete-title"
+          title={i18n.t('profile.delete.title')}
+          error={error}
+          cancelLabel={i18n.t('profile.delete.cancel')}
+          confirmLabel={i18n.t('profile.delete.confirm')}
+          busyLabel={i18n.t('profile.delete.deleting')}
+          confirmClassName="pf-modal-confirm"
+          onClose={close}
+          onConfirm={confirm}
+        >
+          {/* Pinned GDPR copy (task spec instructions §2) — {display name} interpolates profile.displayName. */}
+          <p className="pf-modal-copy">
+            {i18n.t('profile.delete.gdprCopy', { name: profile.displayName })}
+          </p>
+          {/* US-047-02 (FR-047-7): the only user-visible GDPR line this feature adds. */}
+          <p className="pf-modal-copy">{i18n.t('profile.delete.telemetryNote')}</p>
+        </ConfirmDialog>
       )}
     </>
   )

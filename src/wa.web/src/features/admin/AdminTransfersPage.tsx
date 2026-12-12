@@ -6,6 +6,7 @@ import { statusLabel, statusTone } from './overviewData'
 import type { AdminTransferRowDto, SearchParams } from './transfersData'
 import { buildSearchQuery, formatCreatedAt, parseSearchResponse } from './transfersData'
 import { getTraceParent } from '../../core/traceparent'
+import { ConfirmDialog } from '../../core/ui/ConfirmDialog'
 
 interface AdminTransfersPageProps {
   role: 'SuperAdmin' | 'Operator'   // T-011-10 precedent — AdminShell narrows /auth/me's role and passes it down.
@@ -50,17 +51,8 @@ export function AdminTransfersPage({ role }: AdminTransfersPageProps) {
 
   // Force-delete confirm modal state (DangerZone.tsx precedent).
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null)
-  const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
-
-  // Escape closes the modal (= cancel; nothing sent on close-after-failure — DangerZone precedent).
-  useEffect(() => {
-    if (deleteTargetId === null) return
-    function onKey(e: KeyboardEvent): void { if (e.key === 'Escape') setDeleteTargetId(null) }
-    window.addEventListener('keydown', onKey)
-    return () => { window.removeEventListener('keydown', onKey) }
-  }, [deleteTargetId])
 
   // Initial load + refetch after a successful force-delete (refreshTick). Targets the CURRENT page —
   // a SuperAdmin on page 2+ must not be bounced back to page 1 when one row disappears.
@@ -120,7 +112,6 @@ export function AdminTransfersPage({ role }: AdminTransfersPageProps) {
   async function confirmDelete(): Promise<void> {
     const id = deleteTargetId
     if (id === null) return
-    setDeleting(true)
     setDeleteError(null)
     try {
       const res = await fetch(`${API_BASE}/admin/transfers/${id}`, { method: 'DELETE', credentials: 'include', headers: { traceparent: getTraceParent() } })
@@ -132,8 +123,6 @@ export function AdminTransfersPage({ role }: AdminTransfersPageProps) {
       setRefreshTick((t) => t + 1)   // refetch the current page — the row is gone server-side.
     } catch {
       setDeleteError('Could not force-delete the transfer. Please try again.')   // role=alert; modal stays open.
-    } finally {
-      setDeleting(false)   // only reachable when the modal is still mounted (the error path).
     }
   }
 
@@ -256,24 +245,24 @@ export function AdminTransfersPage({ role }: AdminTransfersPageProps) {
         <p className="ad-loading">No transfers found.</p>
       )}
 
-      {/* FR-011-4: force-delete confirm modal — DangerZone.tsx structure mirrored exactly. */}
+      {/* FR-011-4: force-delete confirm modal; CHORE-dialog-a11y: the shared ConfirmDialog owns focus, Escape and the pending state. */}
       {deleteTarget !== undefined && (
-        <div className="pf-modal-backdrop" onClick={closeDelete} aria-hidden="true">
-          <div className="pf-modal" role="dialog" aria-modal="true" aria-labelledby="ad-delete-title" onClick={(e) => e.stopPropagation()}>
-            <h2 className="pf-modal-title" id="ad-delete-title">Force-delete transfer?</h2>
-            {/* Pinned copy (F-TRF-011-admin.md L54): "Force-delete transfer {linkId}? {fileCount} files, {formatBytes(totalBytes)}." */}
-            <p className="pf-modal-copy">
-              Force-delete transfer {deleteTarget.linkId}? {deleteTarget.fileCount === 1 ? '1 file' : `${deleteTarget.fileCount} files`}, {formatBytes(deleteTarget.totalBytes)}.
-            </p>
-            {deleteError && <p role="alert" className="pf-modal-error">{deleteError}</p>}
-            <div className="pf-modal-actions">
-              <button type="button" className="pf-modal-cancel" disabled={deleting} onClick={closeDelete}>Cancel</button>
-              <button type="button" className="pf-modal-confirm" autoFocus disabled={deleting} onClick={() => void confirmDelete()} aria-busy={deleting}>
-                {deleting ? 'Force-deleting…' : 'Force-delete'}
-              </button>
-            </div>
-          </div>
-        </div>
+        <ConfirmDialog
+          titleId="ad-delete-title"
+          title="Force-delete transfer?"
+          error={deleteError}
+          cancelLabel="Cancel"
+          confirmLabel="Force-delete"
+          busyLabel="Force-deleting…"
+          confirmClassName="pf-modal-confirm"
+          onClose={closeDelete}
+          onConfirm={confirmDelete}
+        >
+          {/* Pinned copy (F-TRF-011-admin.md L54): "Force-delete transfer {linkId}? {fileCount} files, {formatBytes(totalBytes)}." */}
+          <p className="pf-modal-copy">
+            Force-delete transfer {deleteTarget.linkId}? {deleteTarget.fileCount === 1 ? '1 file' : `${deleteTarget.fileCount} files`}, {formatBytes(deleteTarget.totalBytes)}.
+          </p>
+        </ConfirmDialog>
       )}
 
       {/* Success state (EC-011-2): renders immediately after 204 — in-flight SAS may outlive the row. */}

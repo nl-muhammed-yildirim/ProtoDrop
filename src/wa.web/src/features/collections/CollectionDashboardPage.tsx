@@ -240,7 +240,6 @@ export default function CollectionDashboardPage({ collectionId }: { collectionId
   }
 
   function closeConfirm(): void {
-    if (pendingId !== null) return
     setConfirmId(null)
     setConfirmFailed(false)
   }
@@ -396,12 +395,11 @@ export default function CollectionDashboardPage({ collectionId }: { collectionId
       )}
       {confirmId !== null && (
         <DoneConfirmDialog
-          busy={pendingId !== null}
           failed={confirmFailed}
           onClose={closeConfirm}
-          onConfirm={() => {
+          onConfirm={async () => {
             const row = rows.find((x) => x.id === confirmId)
-            if (row) void changeStatus(row, 'done')
+            if (row) await changeStatus(row, 'done')
           }}
         />
       )}

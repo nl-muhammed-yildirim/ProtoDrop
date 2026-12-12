@@ -7,7 +7,7 @@ import type { ListTransfersResponse, MyTransferRowDto } from './formatting'
 import { getTraceParent } from '../../core/traceparent'
 import i18n from '../../core/i18n/init'
 import { DayStrip } from '../../core/ui/DayStrip'
-import { useFocusTrap } from '../../core/ui/useFocusTrap'
+import { ConfirmDialog } from '../../core/ui/ConfirmDialog'
 import { loadFeatureGates, useFeatureGate } from '../../core/features/featureGates'
 import { NEW_COLLECTION_PATH } from '../collections/collectionsRoute'
 import { PLAN_PATH } from '../billing/planRoute'
@@ -31,50 +31,6 @@ interface FilesPageProps {
 // T-009-05: fixed local port, no proxy, base from VITE_WA_API_BASE (CHORE-deploy-hardening) (AuthPage API_BASE line-14 precedent).
 
 /**
- * T-016-03 (EC-016-2): the delete-confirm dialog owns its own focus trap. The hook must be called by a
- * component that renders the container — useFocusTrap's effect keys on containerRef.current, which is only
- * non-null after this element commits (a top-level call with a conditionally-rendered ref never re-fires).
- */
-function DeleteConfirmDialog({ targetRow, deleting, deleteError, onClose, onConfirm }: {
-  targetRow: MyTransferRowDto
-  deleting: boolean
-  deleteError: string | null
-  onClose: () => void
-  onConfirm: () => void
-}): ReactElement {
-  const dialogRef = useRef<HTMLDivElement>(null)
-  const confirmRef = useRef<HTMLButtonElement>(null)
-  // review r2: useFocusTrap keeps the options from its post-mount effect, so a closure over `deleting` would go stale — read it through a ref.
-  const deletingRef = useRef(deleting)
-  deletingRef.current = deleting
-  useFocusTrap(dialogRef, { onEscape: () => { if (!deletingRef.current) onClose() } })   // redundant with the window Escape listener in FilesPage but harmless; covers in-modal Escape too.
-
-  // T-065-03-01 (EC-065-3.1): on failure the Confirm button was disabled while focused (focus fell to body) — keep it inside the dialog.
-  useEffect(() => {
-    if (deleteError !== null) confirmRef.current?.focus()
-  }, [deleteError])
-
-  return (
-    <div className="pf-modal-backdrop" onClick={() => { if (!deletingRef.current) onClose() }} aria-hidden="true">
-      <div className="pf-modal mf-delete" role="dialog" aria-modal="true" aria-labelledby="mf-delete-title" ref={dialogRef} onClick={(e) => e.stopPropagation()}>
-        <h2 className="pf-modal-title" id="mf-delete-title">{i18n.t('files.delete.title')}</h2>
-        {/* AC-009-2: the copy names exactly what's going away — count + size from the ROW data (formatBytes). */}
-        <p className="pf-modal-copy">
-          <strong className="mf-delete-what">{targetRow.fileCount === 1 ? i18n.t('files.delete.oneFile') : i18n.t('files.delete.filesMany', { count: targetRow.fileCount })}, {formatBytes(targetRow.totalBytes)}</strong>. {i18n.t('files.delete.cannotUndo')}
-        </p>
-        {deleteError && <p role="alert" className="pf-modal-error">{deleteError}</p>}
-        <div className="pf-modal-actions">
-          <button type="button" className="pf-modal-cancel" disabled={deleting} onClick={onClose}>{i18n.t('files.delete.cancel')}</button>
-          <button type="button" className="pf-modal-confirm" ref={confirmRef} disabled={deleting} onClick={onConfirm} aria-busy={deleting}>
-            {deleting ? i18n.t('files.delete.deleting') : i18n.t('files.action.deleteRow')}
-          </button>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-/**
  * T-009-05 (UI-Reference §5.4): My Files screen at /files (signed-in only — App guards the branch).
  * Cursor-paged transfer history from endpoint 14 (GET /api/v1/transfers?status=&cursor=, TA-4.2#14),
  * fixed server sort CreatedAtUtc DESC (TA-4.1.4). Filter pills All/Active/Expired forward the pill's
@@ -82,7 +38,7 @@ function DeleteConfirmDialog({ targetRow, deleting, deleteError, onClose, onConf
  * One 1s setInterval tick (AuthPage cooldown-interval precedent) drives every row's sub-day countdown — there
  * is exactly ONE interval for the whole list; each row's DayStrip arms its own day-boundary timeout (T-065-01-01), no polling.
  * T-009-06 (FR-009-3, AC-009-2 client half): per-row ghost actions (Copy link / View / Send again / Delete)
- * + delete confirm modal (DangerZone.tsx structure mirrored — pf-modal-* classes reused). Success = 204
+ * + delete confirm modal (the shared ConfirmDialog — pf-modal-* classes). Success = 204
  * NoContent OR 404 with problem body code === 'NOT_FOUND' (EC-009-2); the row is removed locally and a
  * role=status toast "Transfer deleted." auto-dismisses in 5 s. Nothing is sent until Confirm — Cancel/
  * Escape close only. US-045-01: when feature.search is on, a debounced search box above the pills sends q
@@ -102,7 +58,6 @@ export function FilesPage({ onNewTransfer }: FilesPageProps) {
 
   // T-009-06: delete confirm modal — files-page-owned (the row list is what it guards).
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null)
-  const [deleting, setDeleting] = useState(false)
   // US-023-01 (D-7): one open Downloads panel at a time.
   const analyticsOn = useFeatureGate('feature.analytics')
   // US-025-01 (F-COL-001): the Collections section exists only when feature.collect is on (absent, never disabled).
@@ -142,14 +97,6 @@ export function FilesPage({ onNewTransfer }: FilesPageProps) {
       if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current)
     }
   }, [])
-
-  // Escape closes the modal (= cancel; nothing sent on close-after-failure — DangerZone precedent).
-  useEffect(() => {
-    if (deleteTargetId === null) return
-    function onKey(e: KeyboardEvent): void { if (e.key === 'Escape' && !deleting) setDeleteTargetId(null) }   // review r1: no cancel while a delete is in flight.
-    window.addEventListener('keydown', onKey)
-    return () => { window.removeEventListener('keydown', onKey) }
-  }, [deleteTargetId, deleting])
 
   // T-065-03-01 (EC-065-3.1): the deleted row's trigger is gone — land on the page's primary action instead of body.
   useEffect(() => {
@@ -271,7 +218,6 @@ export function FilesPage({ onNewTransfer }: FilesPageProps) {
   async function confirmDelete(): Promise<void> {
     const id = deleteTargetId
     if (id === null) return
-    setDeleting(true)
     setDeleteError(null)
     let reason = i18n.t('files.error.deleteFailed')
     try {
@@ -291,8 +237,6 @@ export function FilesPage({ onNewTransfer }: FilesPageProps) {
       if (res.status === 401) reason = i18n.t('files.error.deleteSignedOut')   // EC-065-3.2: session gone.
     } catch {
       reason = i18n.t('files.error.deleteOffline')   // EC-065-3.2: the request never reached the server.
-    } finally {
-      setDeleting(false)   // only reachable when the modal is still mounted (the error path).
     }
     setDeleteError(reason)   // role=alert; modal stays open.
   }
@@ -507,8 +451,26 @@ export function FilesPage({ onNewTransfer }: FilesPageProps) {
         </section>
       )}
 
-      {/* T-009-06 (AC-009-2 client half): delete confirm modal — DangerZone.tsx structure mirrored exactly; T-016-03 (EC-016-2) focus trap lives inside DeleteConfirmDialog. */}
-      {deleteTarget !== undefined && <DeleteConfirmDialog targetRow={deleteTarget} deleting={deleting} deleteError={deleteError} onClose={closeDelete} onConfirm={() => void confirmDelete()} />}
+      {/* T-009-06 (AC-009-2 client half): delete confirm modal; CHORE-dialog-a11y: the shared ConfirmDialog owns focus, Escape and the pending state. */}
+      {deleteTarget !== undefined && (
+        <ConfirmDialog
+          titleId="mf-delete-title"
+          title={i18n.t('files.delete.title')}
+          error={deleteError}
+          cancelLabel={i18n.t('files.delete.cancel')}
+          confirmLabel={i18n.t('files.action.deleteRow')}
+          busyLabel={i18n.t('files.delete.deleting')}
+          confirmClassName="pf-modal-confirm"
+          className="mf-delete"
+          onClose={closeDelete}
+          onConfirm={confirmDelete}
+        >
+          {/* AC-009-2: the copy names exactly what's going away — count + size from the ROW data (formatBytes). */}
+          <p className="pf-modal-copy">
+            <strong className="mf-delete-what">{deleteTarget.fileCount === 1 ? i18n.t('files.delete.oneFile') : i18n.t('files.delete.filesMany', { count: deleteTarget.fileCount })}, {formatBytes(deleteTarget.totalBytes)}</strong>. {i18n.t('files.delete.cannotUndo')}
+          </p>
+        </ConfirmDialog>
+      )}
 
       {/* T-009-06 (D-6): files-page-owned status region — success toasts auto-dismiss in 5 s (reuses .dz-toast). */}
       {toast !== null && <p role="status" className="dz-toast">{toast}</p>}

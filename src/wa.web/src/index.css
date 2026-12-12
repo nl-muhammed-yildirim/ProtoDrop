@@ -2818,12 +2818,27 @@ html[data-theme='dark'] .tb-dropdown {
   color: var(--fg-muted);
 }
 
-/* T-028-03: the re-open form button and dialog buttons keep focus while busy, so they are aria-disabled instead of disabled. */
+/* T-028-03, CHORE-dialog-a11y: the re-open form button and confirm-dialog buttons keep focus while busy, so they are aria-disabled instead of disabled. */
 .cd-reopen .au-ghost-btn[aria-disabled='true'],
 .pf-modal-actions .btn-primary[aria-disabled='true'],
-.pf-modal-actions .pf-modal-cancel[aria-disabled='true'] {
+.pf-modal-actions .pf-modal-cancel[aria-disabled='true'],
+.pf-modal-actions .pf-modal-confirm[aria-disabled='true'] {
   opacity: 0.55;
   cursor: default;
+}
+
+/* Busy dialog buttons show no hover change: these restore the rest colours over the shared :hover:not(:disabled) rules. */
+.pf-modal-actions .btn-primary[aria-disabled='true']:hover {
+  background: var(--accent);
+}
+
+.pf-modal-actions .pf-modal-cancel[aria-disabled='true']:hover {
+  background: transparent;
+}
+
+.pf-modal-actions .pf-modal-confirm[aria-disabled='true']:hover {
+  background: transparent;
+  color: var(--danger);
 }
 
 /* T-028-03: the native date picker icon follows the input's color-scheme; without it the icon is near-invisible on the dark input. Scopes mirror tokens.css (the pre-paint script resolves system dark to data-theme='dark'). */

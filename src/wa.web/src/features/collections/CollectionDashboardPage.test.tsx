@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { formatDate } from '../../core/i18n/format'
 import CollectionDashboardPage from './CollectionDashboardPage'
 import { dueDateToIso } from './dueDate'
+import { expectConfirmDialogContract, heldResponses } from '../../test/confirmDialogContract'
 
 /** Real implementation by default; a test sets `blobUrlFailure` to make the Azurite crypto.subtle path reject. */
 let blobUrlFailure: Error | null = null
@@ -385,6 +386,17 @@ describe('CollectionDashboardPage row actions (US-027-03)', () => {
       expect(dialog).not.toBeNull()
       expect(dialog.querySelector('[role="alert"]')?.textContent).toContain('change the status')
       expect(chip(host).textContent).toBe('Received')
+    } finally { cleanup() }
+  })
+
+  it('CHORE-dialog-a11y: the Done dialog meets the confirm dialog contract with a delayed response', async () => {
+    const held = heldResponses()
+    stubApi([() => page([item(1)])], held.respond)
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      const trigger = btn(host, /Mark done: submission from/)
+      await expectConfirmDialogContract(host, trigger, held)
     } finally { cleanup() }
   })
 
