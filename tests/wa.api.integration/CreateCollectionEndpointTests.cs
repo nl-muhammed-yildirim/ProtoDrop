@@ -277,12 +277,15 @@ public class CreateCollectionEndpointTests : IAsyncLifetime
         Assert.Equal(JsonValueKind.Null, (await JsonOf(get)).GetProperty("graceEndsAt").ValueKind); // FR-028-5: no due date, no grace end
     }
 
-    [Fact]
-    public async Task MalformedDueDate_Validation_FieldDueAt_NoRow()
+    [Theory]
+    [InlineData("soon")]
+    [InlineData("9999-12-31T22:59:59.999Z")] // grace end would overflow DateTime (T-028-03 review r1)
+    [InlineData("9999-12-31T23:59:59-05:00")]
+    public async Task MalformedOrUnrepresentableDueDate_Validation_FieldDueAt_NoRow(string dueAt)
     {
         await StartAsync(gateOn: true);
 
-        using var post = await _client!.SendAsync(Post(_proUserId, "{\"title\":\"T\",\"dueAt\":\"soon\"}"));
+        using var post = await _client!.SendAsync(Post(_proUserId, $"{{\"title\":\"T\",\"dueAt\":\"{dueAt}\"}}"));
 
         Assert.Equal(HttpStatusCode.BadRequest, post.StatusCode);
         var body = await JsonOf(post);

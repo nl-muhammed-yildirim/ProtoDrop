@@ -112,4 +112,16 @@ public class CollectionLifecycleTests
     [InlineData(CollectionStatus.PastDue, true)]
     [InlineData(CollectionStatus.Closed, true)]
     public void CanReopen_OnlyWhenNotOpen(byte status, bool expected) => Assert.Equal(expected, CollectionLifecycle.CanReopen(status));
+
+    [Fact]
+    public void LatestDueAt_IsMaxValueMinusGrace_LastRepresentableAccepted_OneTickLaterRefused()
+    {
+        var latest = CollectionLifecycle.LatestDueAtUtc;
+
+        Assert.Equal(DateTime.MaxValue - CollectionLifecycle.DueGrace, latest);
+        Assert.True(CollectionLifecycle.IsDueAtRepresentable(latest));
+        Assert.Equal(DateTime.MaxValue, CollectionLifecycle.GraceEndsAtUtc(latest)); // does not overflow
+        Assert.False(CollectionLifecycle.IsDueAtRepresentable(latest.AddTicks(1)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => CollectionLifecycle.GraceEndsAtUtc(latest.AddTicks(1)));
+    }
 }

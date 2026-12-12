@@ -950,6 +950,67 @@ describe('CollectionDashboardPage re-open (US-028-03)', () => {
     } finally { cleanup() }
   })
 
+  it('the confirm dialog has no aria-hidden ancestor (finding 2)', async () => {
+    stubReopen([closedPage()])
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      await act(async () => { reopenButton(host).click() })
+      const dialog = host.querySelector('[role="dialog"]')!
+      expect(dialog.closest('[aria-hidden]')).toBeNull()
+    } finally { cleanup() }
+  })
+
+  it('after a failed re-open focus stays inside the dialog and Escape closes it (finding 3)', async () => {
+    stubReopen([closedPage()], () => new Response('{}', { status: 500 }))
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      await act(async () => { reopenButton(host).click() })
+      const dialog = host.querySelector('[role="dialog"]')!
+      const confirm = Array.from(dialog.querySelectorAll('button')).find((b) => b.textContent === 'Re-open') as HTMLButtonElement
+      confirm.focus()
+      await act(async () => { confirm.click() })
+      await flush()
+      expect(dialog.querySelector('[role="alert"]')).not.toBeNull()
+      expect(confirm.hasAttribute('disabled')).toBe(false)
+      expect(dialog.contains(document.activeElement)).toBe(true)
+      await act(async () => { dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
+      expect(host.querySelector('[role="dialog"]')).toBeNull()
+    } finally { cleanup() }
+  })
+
+  it('a half-typed date shows the inline date error instead of the dialog (finding 4)', async () => {
+    const { posts } = stubReopen([closedPage()])
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      const input = host.querySelector<HTMLInputElement>('#cd-reopen-due')!
+      Object.defineProperty(input, 'validity', { value: { badInput: true }, configurable: true }) // jsdom never reports badInput
+      await act(async () => { reopenButton(host).click() })
+      expect(host.querySelector('[role="dialog"]')).toBeNull()
+      expect(host.querySelector('.cd-reopen [role="alert"]')!.textContent).toBe('Pick today or a later date.')
+      expect(input.getAttribute('aria-invalid')).toBe('true')
+      expect(posts).toHaveLength(0)
+    } finally { cleanup() }
+  })
+
+  it('a date the server refuses (too far ahead) is not answered with "Pick today or a later date." (finding 1)', async () => {
+    const { posts } = stubReopen([closedPage()], () => new Response('{"code":"VALIDATION"}', { status: 400 }))
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      setDate(host, '9999-12-31')
+      await act(async () => { reopenButton(host).click() })
+      await flush()
+      expect(posts).toHaveLength(1)
+      const alert = host.querySelector('.cd-reopen [role="alert"]')!
+      expect(alert.textContent).toBe("Couldn't re-open the collection. Try again.")
+      expect(alert.textContent).not.toContain('later date')
+      expect(host.querySelector('#cd-reopen-due')!.getAttribute('aria-invalid')).toBe('true')
+    } finally { cleanup() }
+  })
+
   it('a failing re-open shows the alert in the dialog, the dialog stays and the chip stays closed', async () => {
     stubReopen([closedPage()], () => new Response('{}', { status: 500 }))
     const { host, cleanup } = render()

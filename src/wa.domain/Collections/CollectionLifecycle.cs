@@ -19,6 +19,14 @@ public static class CollectionLifecycle
     /// <summary>The grace window as a <see cref="TimeSpan"/> (<see cref="DueGraceDays"/> days).</summary>
     public static readonly TimeSpan DueGrace = TimeSpan.FromDays(DueGraceDays);
 
+    /// <summary>The latest due instant whose grace end is still a valid <see cref="DateTime"/>: <see cref="DateTime.MaxValue"/> minus <see cref="DueGrace"/>.</summary>
+    public static readonly DateTime LatestDueAtUtc = DateTime.MaxValue - DueGrace;
+
+    /// <summary>True when <see cref="GraceEndsAtUtc"/> can represent the grace end of this due instant; a later date would overflow after the write (T-028-03 review).</summary>
+    /// <param name="dueAtUtc">The due instant (UTC).</param>
+    /// <returns><see langword="true"/> when the due instant is not after <see cref="LatestDueAtUtc"/>.</returns>
+    public static bool IsDueAtRepresentable(DateTime dueAtUtc) => dueAtUtc <= LatestDueAtUtc;
+
     /// <summary>
     /// True when the F-COL-004 timer must flip the collection to PastDue: it is Open and its due instant is not after now (FR-028-1).
     /// A collection without a due date is never past due (FR-028-5). Mirrored in SQL by the collection-due store scan.

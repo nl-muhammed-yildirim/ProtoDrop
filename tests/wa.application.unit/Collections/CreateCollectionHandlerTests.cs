@@ -113,6 +113,32 @@ public class CreateCollectionHandlerTests
         Assert.Empty(f.Events.Published);
     }
 
+    [Theory]
+    [InlineData("9999-12-31T22:59:59.999Z")]
+    [InlineData("9999-12-31T23:59:59-05:00")] // UTC instant past DateTime.MaxValue: must be a validation error, not an exception
+    [InlineData("9999-12-31T23:59:59.9999999Z")]
+    public async Task DueWhoseGraceOverflows_ThrowsValidation_FieldDueAt_NoStore(string dueAt)
+    {
+        var f = new Fixture(collect: true);
+
+        var ex = await Assert.ThrowsAsync<CollectionValidationException>(() => Run(f, "T", dueAt: dueAt));
+
+        Assert.Equal("dueAt", ex.Field);
+        Assert.Empty(f.Store.Added);
+        Assert.Empty(f.Events.Published);
+    }
+
+    [Fact]
+    public async Task LastRepresentableDue_Accepted()
+    {
+        var f = new Fixture(collect: true);
+        var due = wa.domain.Collections.CollectionLifecycle.LatestDueAtUtc;
+
+        await Run(f, "T", dueAt: due.ToString("O"));
+
+        Assert.Equal(due, Assert.Single(f.Store.Added).DueAtUtc);
+    }
+
     [Fact]
     public async Task Free_WithMalformedDue_StillForbidden() // order pin: plan check before validation
     {

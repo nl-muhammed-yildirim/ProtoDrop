@@ -2818,6 +2818,18 @@ html[data-theme='dark'] .tb-dropdown {
   color: var(--fg-muted);
 }
 
+/* T-028-03: the re-open dialog keeps focus while busy, so its buttons are aria-disabled instead of disabled. */
+.pf-modal-actions .btn-primary[aria-disabled='true'],
+.pf-modal-actions .pf-modal-cancel[aria-disabled='true'] {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* T-028-03: the native date picker icon follows the input's color-scheme; without it the icon is near-invisible on the dark input. Scopes mirror tokens.css (the pre-paint script resolves system dark to data-theme='dark'). */
+html[data-theme='dark'] .cc-input[type='date'] {
+  color-scheme: dark;
+}
+
 /* US-028-03: the Re-open control of a closed collection - optional date + ghost button; wraps on narrow screens. Floors come from .cc-input and .au-ghost-btn. */
 .cd-reopen {
   display: flex;

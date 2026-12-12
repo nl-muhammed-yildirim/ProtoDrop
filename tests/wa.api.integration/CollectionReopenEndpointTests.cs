@@ -253,6 +253,8 @@ public class CollectionReopenEndpointTests : IAsyncLifetime
     [Theory]
     [InlineData("not-a-date")]
     [InlineData("2020-01-01T00:00:00Z")]
+    [InlineData("9999-12-31T22:59:59.999Z")] // grace end would overflow DateTime (T-028-03 review r1)
+    [InlineData("9999-12-31T23:59:59-05:00")]
     public async Task BadDate_400FieldDueAt_NothingChanged(string dueAt)
     {
         await StartAsync(gateOn: true);

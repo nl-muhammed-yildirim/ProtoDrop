@@ -90,6 +90,32 @@ public class ReopenCollectionHandlerTests
         Assert.Equal(0, f.Store.Calls);
     }
 
+    [Theory]
+    [InlineData("9999-12-31T22:59:59.999Z")]
+    [InlineData("9999-12-31T23:59:59-05:00")]
+    [InlineData("9999-12-31T23:59:59.9999999Z")]
+    public async Task DueWhoseGraceOverflows_Validation_StoreNotCalled_NoEvent(string dueAt)
+    {
+        var f = new Fixture(new CollectionReopening(CollectionStatus.Closed, null));
+
+        var ex = await Assert.ThrowsAsync<CollectionValidationException>(() => f.Run(dueAt));
+
+        Assert.Equal("dueAt", ex.Field);
+        Assert.Equal(0, f.Store.Calls);
+        Assert.Empty(f.Events.Published);
+    }
+
+    [Fact]
+    public async Task LastRepresentableDue_Reopens()
+    {
+        var f = new Fixture(new CollectionReopening(CollectionStatus.Closed, null));
+        var due = wa.domain.Collections.CollectionLifecycle.LatestDueAtUtc;
+
+        await f.Run(due.ToString("O"));
+
+        Assert.Equal(due, f.Store.NewDue);
+    }
+
     [Fact]
     public async Task NotOwned_ReturnsNull_NoEvent()
     {
