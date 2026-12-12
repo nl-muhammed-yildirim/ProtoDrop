@@ -1,6 +1,6 @@
 # US-028-02 — Accept late submissions during the grace window
 
-**Feature:** F-COL-004 — Due Date & Grace | **Status:** pending
+**Feature:** F-COL-004 — Due Date & Grace | **Status:** done
 
 ---
 
@@ -21,7 +21,7 @@
 ## Alternative flows
 
 - **After grace end**: collection is Closed — the normal closed state applies (US-028-03).
-- **Due date extended by the collector**: the grace end moves with the due date (EC-028-4).
+- **Due date extended by the collector**: the grace end moves with the due date (EC-028-4). `graceEndsAt` and `late` are computed from `DueAtUtc`, so they follow it; no endpoint can change the due date yet, so the `PastDue → Open` flip on extension is deferred (see US-028-03 edge cases).
 
 ## Acceptance criteria
 
