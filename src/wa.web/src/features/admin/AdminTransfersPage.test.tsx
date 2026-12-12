@@ -5,6 +5,7 @@ import { act } from 'react-dom/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import AdminTransfersPage from './AdminTransfersPage'
+import { expectConfirmDialogContract, heldResponses } from '../../test/confirmDialogContract'
 
 ;(globalThis as unknown as Record<string, boolean>).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -351,6 +352,21 @@ describe('AdminTransfersPage (T-011-11 / FR-011-3, FR-011-4)', () => {
       expect(alertEl.textContent).toBe('Could not force-delete the transfer. Please try again.')
       expect(host.querySelector('.pf-modal')).not.toBeNull()   // the modal is still open.
       expect(host.querySelectorAll('.ad-table tbody tr').length).toBe(1)   // the row is NOT removed on failure.
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('CHORE-dialog-a11y: the force-delete dialog meets the confirm dialog contract with a delayed response', async () => {
+    const held = heldResponses()
+    stubFetch({ calls: [] }, (req) => (req.method === 'DELETE'
+      ? held.respond()
+      : new Response(JSON.stringify({ items: makeRows(1), nextCursor: null }), { status: 200 })))
+    const { host, cleanup } = renderPage('SuperAdmin')
+    try {
+      await flush()
+      const trigger = host.querySelector<HTMLButtonElement>('.ad-row-actions button[aria-label="Force delete"]')!
+      await expectConfirmDialogContract(host, trigger, held)
     } finally {
       cleanup()
     }

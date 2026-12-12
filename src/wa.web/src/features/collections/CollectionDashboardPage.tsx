@@ -240,7 +240,6 @@ export default function CollectionDashboardPage({ collectionId }: { collectionId
   }
 
   function closeConfirm(): void {
-    if (pendingId !== null) return
     setConfirmId(null)
     setConfirmFailed(false)
   }
@@ -352,7 +351,7 @@ export default function CollectionDashboardPage({ collectionId }: { collectionId
                             className="au-ghost-btn cd-action"
                             disabled={pendingId !== null}
                             aria-label={i18n.t(ACTION_LABEL_FOR[action], { name })}
-                            onClick={() => { if (action === 'done') { setConfirmId(row.id); setConfirmFailed(false) } else { void changeStatus(row, action) } }}
+                            onClick={(e) => { if (action === 'done') { e.currentTarget.focus(); setConfirmId(row.id); setConfirmFailed(false) } else { void changeStatus(row, action) } }}
                           >
                             {i18n.t(ACTION_LABEL[action])}
                           </button>
@@ -396,12 +395,11 @@ export default function CollectionDashboardPage({ collectionId }: { collectionId
       )}
       {confirmId !== null && (
         <DoneConfirmDialog
-          busy={pendingId !== null}
           failed={confirmFailed}
           onClose={closeConfirm}
-          onConfirm={() => {
+          onConfirm={async () => {
             const row = rows.find((x) => x.id === confirmId)
-            if (row) void changeStatus(row, 'done')
+            if (row) await changeStatus(row, 'done')
           }}
         />
       )}

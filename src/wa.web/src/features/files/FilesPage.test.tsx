@@ -10,6 +10,7 @@ import { clearSession, writeSession } from '../../core/auth/session'
 import { resetFeatureGates } from '../../core/features/featureGates'
 import { formatBytes } from '../../core/upload/formatBytes'
 import { FILES_PATH } from './filesRoute'
+import { expectConfirmDialogContract, heldResponses } from '../../test/confirmDialogContract'
 
 ;(globalThis as unknown as Record<string, boolean>).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -1401,6 +1402,50 @@ describe('T-065-03-01 downloads panel and delete dialog (US-065-03)', () => {
       await flush()
       expect((host.querySelector('[role="alert"]') as HTMLElement).textContent).not.toBe('')
       expect(host.querySelector('.pf-modal')).not.toBeNull()
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('CHORE-dialog-a11y: the delete dialog meets the confirm dialog contract with a delayed response', async () => {
+    const held = heldResponses()
+    stubFetch({ calls: [] }, (req) => (req.method === 'DELETE' ? held.respond() : listOne()))
+    const { host, cleanup } = renderAppAtFiles()
+    try {
+      await flush()
+      const trigger = host.querySelector<HTMLButtonElement>('.mf-actions button[aria-label="Delete"]')!
+      await expectConfirmDialogContract(host, trigger, held)
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('review r1: a late answer for a row that left the list does not close or fail the dialog of another row', async () => {
+    const ROW_B = { ...ROW, id: 'b1b2c3d4e5f67890abcdef1234567890', name: 'T65 row B' }
+    let items: unknown[] = [ROW, ROW_B]
+    let release: (r: Response) => void = () => undefined
+    const pending = new Promise<Response>((resolve) => { release = resolve })
+    stubFetch({ calls: [] }, (req) => (req.method === 'DELETE'
+      ? pending
+      : new Response(JSON.stringify({ items, nextCursor: null }), { status: 200 })))
+    const { host, cleanup } = renderAppAtFiles()
+    try {
+      await flush()
+      await openDelete(host) // row A (the first)
+      await act(async () => { (host.querySelector('.pf-modal-confirm') as HTMLButtonElement).click(); await Promise.resolve() })
+      items = [ROW_B] // a refresh drops row A while its DELETE is pending: A's dialog unmounts
+      const active = Array.from(host.querySelectorAll('.mf-pill')).find((b) => b.textContent === 'Active') as HTMLButtonElement
+      await act(async () => { active.click() })
+      await flush()
+      expect(host.querySelector('.pf-modal')).toBeNull()
+      await openDelete(host) // row B
+      expect(host.querySelector('.pf-modal')).not.toBeNull()
+
+      await act(async () => { release(new Response(null, { status: 204 })) })
+      await flush()
+      expect((host.querySelector('[role="status"]') as HTMLElement).textContent).toBe('Transfer deleted.') // A's toast still shows
+      expect(host.querySelector('.pf-modal')).not.toBeNull() // B's dialog stays open
+      expect(document.activeElement).not.toBe(host.querySelector('.mf-header .mf-new-btn')) // and keeps the focus
     } finally {
       cleanup()
     }

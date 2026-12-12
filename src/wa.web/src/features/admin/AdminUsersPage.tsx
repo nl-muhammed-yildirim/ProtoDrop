@@ -5,6 +5,7 @@ import { formatBytes } from '../../core/upload/formatBytes'
 import type { AdminUserRowDto, SearchParams } from './usersData'
 import { PLANS, buildSearchQuery, formatCreatedAt, parseSearchResponse, planIdForName } from './usersData'
 import { getTraceParent } from '../../core/traceparent'
+import { ConfirmDialog } from '../../core/ui/ConfirmDialog'
 
 interface AdminUsersPageProps {
   role: 'SuperAdmin' | 'Operator'   // T-011-10 precedent — AdminShell narrows /auth/me's role and passes it down.
@@ -20,7 +21,7 @@ interface AdminUsersPageProps {
  * Plan change → PATCH /admin/users/{id}?planId={guid} (SuperAdmin-only via T-011-01 gate); the select
  * value derives from row data so it reverts automatically on failure (no optimistic update). Over-quota
  * downgrades are allowed in the UI — no client-side block (US-011-03 alternative flows). Force-delete →
- * DELETE /admin/users/{id} via the confirm modal (AdminTransfersPage precedent); success = 204 OR 404
+ * DELETE /admin/users/{id} via the shared ConfirmDialog; success = 204 OR 404
  * NOT_FOUND (EC-009-2 idempotency — treat as success, no error). Operator role: every plan <select> AND
  * every trash button disabled with a tooltip — NOT hidden.
  */
@@ -43,19 +44,11 @@ export function AdminUsersPage({ role }: AdminUsersPageProps) {
   // Plan-change error (inline role=alert above the table — the select reverts automatically).
   const [planError, setPlanError] = useState<string | null>(null)
 
-  // Force-delete confirm modal state (AdminTransfersPage precedent).
+  // Force-delete ConfirmDialog state.
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null)
-  const [deleting, setDeleting] = useState(false)
+  const deleteTargetIdRef = useRef<string | null>(null)   // review r1: the dialog's current target, read by a late answer (a captured id may be stale).
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
-
-  // Escape closes the modal (= cancel; nothing sent on close-after-failure — AdminTransfersPage precedent).
-  useEffect(() => {
-    if (deleteTargetId === null) return
-    function onKey(e: KeyboardEvent): void { if (e.key === 'Escape') setDeleteTargetId(null) }
-    window.addEventListener('keydown', onKey)
-    return () => { window.removeEventListener('keydown', onKey) }
-  }, [deleteTargetId])
 
   // Initial load + refetch after a successful plan-change / force-delete (refreshTick). Targets the
   // CURRENT page — a SuperAdmin on page 2+ must not be bounced back to page 1 when one row disappears.
@@ -123,29 +116,31 @@ export function AdminUsersPage({ role }: AdminUsersPageProps) {
   async function confirmDelete(): Promise<void> {
     const id = deleteTargetId
     if (id === null) return
-    setDeleting(true)
     setDeleteError(null)
     try {
       const res = await fetch(`${API_BASE}/admin/users/${id}`, { method: 'DELETE', credentials: 'include', headers: { traceparent: getTraceParent() } })
       const parsedBody = (await res.json().catch(() => null)) as { code?: string } | null
       const ok = res.status === 204 || (res.status === 404 && parsedBody?.code === 'NOT_FOUND')
       if (!ok) throw new Error('Could not force-delete the user. Please try again.')
-      setDeleteTargetId(null)
+      if (deleteTargetIdRef.current === id) {   // a late answer must not close another row's dialog
+        deleteTargetIdRef.current = null
+        setDeleteTargetId(null)
+      }
       setToast('User force-deleted.')
       setRefreshTick((t) => t + 1)   // refetch the current page — the row is gone server-side.
     } catch {
-      setDeleteError('Could not force-delete the user. Please try again.')   // role=alert; modal stays open.
-    } finally {
-      setDeleting(false)   // only reachable when the modal is still mounted (the error path).
+      if (deleteTargetIdRef.current === id) setDeleteError('Could not force-delete the user. Please try again.')   // role=alert; modal stays open.
     }
   }
 
   function openDelete(row: AdminUserRowDto): void {
     setDeleteError(null)   // a fresh open must not show the previous failure.
+    deleteTargetIdRef.current = row.id
     setDeleteTargetId(row.id)
   }
 
   function closeDelete(): void {
+    deleteTargetIdRef.current = null
     setDeleteTargetId(null)
     setDeleteError(null)
   }
@@ -228,7 +223,7 @@ export function AdminUsersPage({ role }: AdminUsersPageProps) {
                       aria-label="Force delete"
                       title={operator ? 'SuperAdmin only' : undefined}
                       disabled={operator}
-                      onClick={() => openDelete(row)}
+                      onClick={(e) => { e.currentTarget.focus(); openDelete(row) }}
                     >
                       {/* §6 icon set: trash — inline SVG, 1.5 px stroke, 24 px grid (TA-2.6: no icon fonts). */}
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -260,24 +255,24 @@ export function AdminUsersPage({ role }: AdminUsersPageProps) {
         <p className="ad-loading">No users found.</p>
       )}
 
-      {/* FR-011-2: force-delete confirm modal — AdminTransfersPage structure mirrored exactly. */}
+      {/* FR-011-2: force-delete confirm modal; CHORE-dialog-a11y: the shared ConfirmDialog owns focus, Escape and the pending state. */}
       {deleteTarget !== undefined && (
-        <div className="pf-modal-backdrop" onClick={closeDelete} aria-hidden="true">
-          <div className="pf-modal" role="dialog" aria-modal="true" aria-labelledby="ad-users-delete-title" onClick={(e) => e.stopPropagation()}>
-            <h2 className="pf-modal-title" id="ad-users-delete-title">Force-delete user?</h2>
-            {/* Decision (plan): "Force-delete {email}? Their active transfers will be re-homed to anonymous." */}
-            <p className="pf-modal-copy">
-              Force-delete {deleteTarget.email}? Their active transfers will be re-homed to anonymous.
-            </p>
-            {deleteError && <p role="alert" className="pf-modal-error">{deleteError}</p>}
-            <div className="pf-modal-actions">
-              <button type="button" className="pf-modal-cancel" disabled={deleting} onClick={closeDelete}>Cancel</button>
-              <button type="button" className="pf-modal-confirm" autoFocus disabled={deleting} onClick={() => void confirmDelete()} aria-busy={deleting}>
-                {deleting ? 'Force-deleting…' : 'Force-delete'}
-              </button>
-            </div>
-          </div>
-        </div>
+        <ConfirmDialog
+          titleId="ad-users-delete-title"
+          title="Force-delete user?"
+          error={deleteError}
+          cancelLabel="Cancel"
+          confirmLabel="Force-delete"
+          busyLabel="Force-deleting…"
+          confirmClassName="pf-modal-confirm"
+          onClose={closeDelete}
+          onConfirm={confirmDelete}
+        >
+          {/* Decision (plan): "Force-delete {email}? Their active transfers will be re-homed to anonymous." */}
+          <p className="pf-modal-copy">
+            Force-delete {deleteTarget.email}? Their active transfers will be re-homed to anonymous.
+          </p>
+        </ConfirmDialog>
       )}
 
       {/* Success state (EC-009-2): renders immediately after 204 / 404 NOT_FOUND. */}

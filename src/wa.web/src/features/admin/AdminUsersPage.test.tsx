@@ -5,6 +5,7 @@ import { act } from 'react-dom/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import AdminUsersPage from './AdminUsersPage'
+import { expectConfirmDialogContract, heldResponses } from '../../test/confirmDialogContract'
 
 ;(globalThis as unknown as Record<string, boolean>).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -352,6 +353,21 @@ describe('AdminUsersPage (T-011-12 / FR-011-2)', () => {
       expect(toastEl.textContent).toBe('User force-deleted.')
       expect(host.querySelector('.pf-modal')).toBeNull()   // the modal closed.
       expect(host.querySelector('[role="alert"]')).toBeNull()   // no error alert.
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('CHORE-dialog-a11y: the force-delete dialog meets the confirm dialog contract with a delayed response', async () => {
+    const held = heldResponses()
+    stubFetch({ calls: [] }, (req) => (req.method === 'DELETE'
+      ? held.respond()
+      : new Response(JSON.stringify({ items: makeRows(1), nextCursor: null }), { status: 200 })))
+    const { host, cleanup } = renderPage('SuperAdmin')
+    try {
+      await flush()
+      const trigger = host.querySelector<HTMLButtonElement>('.ad-row-actions button[aria-label="Force delete"]')!
+      await expectConfirmDialogContract(host, trigger, held)
     } finally {
       cleanup()
     }

@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { formatDate } from '../../core/i18n/format'
 import CollectionDashboardPage from './CollectionDashboardPage'
 import { dueDateToIso } from './dueDate'
+import { expectConfirmDialogContract, heldResponses } from '../../test/confirmDialogContract'
 
 /** Real implementation by default; a test sets `blobUrlFailure` to make the Azurite crypto.subtle path reject. */
 let blobUrlFailure: Error | null = null
@@ -385,6 +386,17 @@ describe('CollectionDashboardPage row actions (US-027-03)', () => {
       expect(dialog).not.toBeNull()
       expect(dialog.querySelector('[role="alert"]')?.textContent).toContain('change the status')
       expect(chip(host).textContent).toBe('Received')
+    } finally { cleanup() }
+  })
+
+  it('CHORE-dialog-a11y: the Done dialog meets the confirm dialog contract with a delayed response', async () => {
+    const held = heldResponses()
+    stubApi([() => page([item(1)])], held.respond)
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      const trigger = btn(host, /Mark done: submission from/)
+      await expectConfirmDialogContract(host, trigger, held)
     } finally { cleanup() }
   })
 
@@ -1071,6 +1083,39 @@ describe('CollectionDashboardPage re-open (US-028-03)', () => {
         expect(host.querySelector('[role="dialog"]')).toBeNull()
         expect(document.activeElement).toBe(trigger)
       }
+    } finally { cleanup() }
+  })
+
+  it('review r1: a mouse open of the Re-open dialog (focus on body) returns focus to the button after Escape and Cancel', async () => {
+    stubReopen([closedPage()], () => new Response('{}', { status: 500 }))
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      const trigger = reopenButton(host)
+      for (const how of ['Escape', 'Cancel']) {
+        ;(document.activeElement as HTMLElement | null)?.blur()
+        await act(async () => { trigger.click() })
+        expect(host.querySelector('[role="dialog"]')).not.toBeNull()
+        if (how === 'Escape') await pressEscape(host)
+        else await act(async () => { dialogButton(host, 'Cancel').click() })
+        expect(host.querySelector('[role="dialog"]')).toBeNull()
+        expect(document.activeElement).toBe(trigger)
+      }
+    } finally { cleanup() }
+  })
+
+  it('review r1: Enter in the date field (a synthetic click on Re-open) keeps focus on the field; focus returns there after Escape', async () => {
+    stubReopen([closedPage()], () => new Response('{}', { status: 500 }))
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      const field = host.querySelector<HTMLInputElement>('#cd-reopen-due')!
+      field.focus()
+      await act(async () => { reopenButton(host).click() })
+      expect(host.querySelector('[role="dialog"]')).not.toBeNull()
+      await pressEscape(host)
+      expect(host.querySelector('[role="dialog"]')).toBeNull()
+      expect(document.activeElement).toBe(field)
     } finally { cleanup() }
   })
 

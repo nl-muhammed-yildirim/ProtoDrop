@@ -13,6 +13,7 @@ import i18n from '../../core/i18n/init'
 // T-015-02 (FR-015-4): jsdom has no window.matchMedia — changeTheme's resolved-set path needs a controllable stub.
 import type { MatchMediaStub } from '../../test/matchMediaStub'
 import { installMatchMediaStub } from '../../test/matchMediaStub'
+import { expectConfirmDialogContract, heldResponses } from '../../test/confirmDialogContract'
 
 ;(globalThis as unknown as Record<string, boolean>).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -347,6 +348,19 @@ describe('ProfilePage (T-008-07)', () => {
     expect(window.location.pathname).toBe('/account/profile')
     root.unmount()
     host.remove()
+  })
+
+  it('CHORE-dialog-a11y: the delete-account dialog meets the confirm dialog contract with a delayed response', async () => {
+    const held = heldResponses()
+    stubFetch({}, held.respond)
+    const { host, cleanup } = renderProfilePage(BASE_PROFILE)
+    try {
+      await act(async () => { await Promise.resolve() })
+      const trigger = host.querySelector<HTMLButtonElement>('.pf-delete-btn')!
+      await expectConfirmDialogContract(host, trigger, held)
+    } finally {
+      cleanup()
+    }
   })
 
   it('GDPR copy pinned: the exact task-spec string with {display name} interpolated (exit check b)', async () => {
