@@ -28,6 +28,9 @@ public static class ApiServices
     /// <returns>The same <paramref name="services"/>, so calls can be chained.</returns>
     public static IServiceCollection AddApiServices(this IServiceCollection services, IConfiguration configuration)
     {
+        // TA-4.1.3: a request minimal APIs cannot bind is a bare status in every environment (the framework throws in Development only);
+        // GlobalErrorMiddleware turns it into 400 VALIDATION. PostConfigure runs after the framework's own Configure, whatever the registration order.
+        services.PostConfigure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = false);
         services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(typeof(PingCommand).Assembly));
         services.AddSingleton(TimeProvider.System); // CHORE-code-style-2: the one clock — handlers/stores take TimeProvider instead of reading DateTime.UtcNow
         services.AddSingleton<wa.application.Ports.IDbHealthProbe, WaDbHealthProbe>();

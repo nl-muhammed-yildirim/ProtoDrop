@@ -39,16 +39,7 @@ internal static class TransferWriteEndpoints
             var idempotencyKey = request.Headers["Idempotency-Key"].FirstOrDefault() ?? string.Empty;
             using var ms = new MemoryStream();
             await request.Body.CopyToAsync(ms, CancellationToken.None);
-            ms.Position = 0;
-            using var bodyDoc = System.Text.Json.JsonDocument.Parse(ms);
-            var files = bodyDoc.RootElement.GetProperty("files").EnumerateArray().Select(e => new FinalizeFile
-            {
-                FileId = Guid.Parse(e.GetProperty("fileId").GetString()!),
-                Name = e.GetProperty("name").GetString()!,
-                SizeBytes = e.GetProperty("sizeBytes").GetInt64(),
-                ContentType = e.TryGetProperty("contentType", out var ct) ? ct.GetString() : null,
-                Retries = e.TryGetProperty("retries", out var r) ? r.GetInt32() : 0
-            }).ToList();
+            var files = RequestJson.Parse(ms, RequestJson.FinalizeFiles); // unreadable body -> 400 VALIDATION (TA-4.1.3)
 
             // T-008-02 (TA-9.1): read owner AppUserId from the session middleware's Items (single parsing site — SessionMiddleware).
             // Missing/invalid/expired → guest (item null); same wire behavior as before, no inline HMAC decode.
@@ -84,27 +75,29 @@ internal static class TransferWriteEndpoints
 
             using var ms = new MemoryStream();
             await request.Body.CopyToAsync(ms, CancellationToken.None);
-            ms.Position = 0;
-            using var bodyDoc = System.Text.Json.JsonDocument.Parse(ms);
-            var root = bodyDoc.RootElement;
-            var emails = root.TryGetProperty("emails", out var e) ? e.EnumerateArray().Select(x => x.GetString() ?? string.Empty).ToList() : (IReadOnlyList<string>)[];
-            var senderName = root.TryGetProperty("senderName", out var sn) ? sn.GetString() : null;
-            var senderEmail = root.TryGetProperty("senderEmail", out var se) ? se.GetString() : null;
-            var note = root.TryGetProperty("note", out var n) ? n.GetString() : null;
-            var password = root.TryGetProperty("password", out var pw) ? pw.GetString() : null;
-
-            // US-022-01 (D-3): optional scheduledSendAt — ISO-8601 with offset; absent/null = send now; anything else → 400 VALIDATION.
-            DateTimeOffset? scheduledSendAt = null;
-            if (root.TryGetProperty("scheduledSendAt", out var sa) && sa.ValueKind != System.Text.Json.JsonValueKind.Null)
+            var command = RequestJson.Parse(ms, root => // unreadable body -> 400 VALIDATION (TA-4.1.3)
             {
-                if (sa.ValueKind != System.Text.Json.JsonValueKind.String || !sa.TryGetDateTimeOffset(out var parsedSchedule))
-                    throw new BusinessException(ProblemCodes.Validation, "scheduledSendAt must be an ISO 8601 date-time with an offset.");
-                scheduledSendAt = parsedSchedule;
-            }
+                var emails = root.TryGetProperty("emails", out var e) ? e.EnumerateArray().Select(x => x.GetString() ?? string.Empty).ToList() : (IReadOnlyList<string>)[];
+                var senderName = root.TryGetProperty("senderName", out var sn) ? sn.GetString() : null;
+                var senderEmail = root.TryGetProperty("senderEmail", out var se) ? se.GetString() : null;
+                var note = root.TryGetProperty("note", out var n) ? n.GetString() : null;
+                var password = root.TryGetProperty("password", out var pw) ? pw.GetString() : null;
+
+                // US-022-01 (D-3): optional scheduledSendAt — ISO-8601 with offset; absent/null = send now; anything else → 400 VALIDATION.
+                DateTimeOffset? scheduledSendAt = null;
+                if (root.TryGetProperty("scheduledSendAt", out var sa) && sa.ValueKind != System.Text.Json.JsonValueKind.Null)
+                {
+                    if (sa.ValueKind != System.Text.Json.JsonValueKind.String || !sa.TryGetDateTimeOffset(out var parsedSchedule))
+                        throw new BusinessException(ProblemCodes.Validation, "scheduledSendAt must be an ISO 8601 date-time with an offset.");
+                    scheduledSendAt = parsedSchedule;
+                }
+
+                return new SendTransferCommand(id, senderName, senderEmail, note, emails, password, ownerAppUserId, scheduledSendAt?.UtcDateTime);
+            });
 
             try
             {
-                var result = await sender.Send(new SendTransferCommand(id, senderName, senderEmail, note, emails, password, ownerAppUserId, scheduledSendAt?.UtcDateTime), ct);
+                var result = await sender.Send(command, ct);
                 if (result is null)
                     throw new BusinessException(ProblemCodes.NotFound, "Transfer not found.");
                 return Results.Json(new { id = result.TransferId.ToString("n"), linkId = result.LinkId, status = result.Status == wa.domain.TransferStatus.Scheduled ? "Scheduled" : "Active", expiresAt = result.ExpiresAtUtc, totalBytes = result.TotalBytes, fileCount = result.FileCount, recipients = result.Recipients, scheduledSendAt = result.ScheduledSendAtUtc }, statusCode: 201);

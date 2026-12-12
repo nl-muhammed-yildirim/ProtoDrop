@@ -511,6 +511,8 @@ CREATE TABLE dbo.IdempotencyKey (
 Machine `code` values (all of them, no others in MVP):
 `VALIDATION`, `UNAUTHENTICATED`, `FORBIDDEN`, `NOT_FOUND`, `TRANSFER_NOT_FINALIZED`, `TRANSFER_SIZE_EXCEEDED`, `STORAGE_QUOTA_EXCEEDED`, `MAX_DOWNLOADS_REACHED`, `WRONG_PASSWORD`, `TRANSFER_EXPIRED`, `TRANSFER_DELETED`, `FILES_GONE`, `IDEMPOTENCY_CONFLICT`, `RATE_LIMITED`, `STRIPE_WEBHOOK_MISMATCH`, `EMAIL_UNSUBSCRIBED`, `BILLING_UNAVAILABLE`, `LINK_EXPIRED`, `ACTIVE_TRANSFERS_EXCEEDED`, `FLAG_INVALID`, `FLAG_UNKNOWN`, `FEATURE_DISABLED`, `EXPORT_IN_FLIGHT`, `LOGO_TOO_LARGE`, `LOGO_TYPE_INVALID`, `SCHEDULE_OUT_OF_WINDOW`, `Q_TOO_LONG`, `INTERNAL`.
 
+A request the API cannot read (malformed JSON, wrong type, missing required body, unbindable route value, wrong content type, body over the server limit) is always 400 `VALIDATION` with a constant `details` text, in every environment; the parser message reaches neither the response nor the log.
+
 **TA-4.1.4 Pagination** — cursor: `?cursor={base64(created_at:id)}&limit=25`; response includes `nextCursor` (null when done).
 
 **TA-4.1.5 Idempotency** — `Idempotency-Key` header on `POST .../finalize` (transfer finalize #2 and, since US-026-01, collection submission finalize #29) and `POST .../send`. Stored in `IdempotencyKey` (24 h TTL); replay returns stored `ResultJson`. Key is SHA-256 hex.

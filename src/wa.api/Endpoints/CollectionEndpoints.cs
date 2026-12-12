@@ -201,30 +201,15 @@ internal static class CollectionEndpoints
         // TA-4.2 #29 (FR-026-1/2/5/6): POST /api/v1/public/collections/{linkId}/submissions/draft/{draftId}/finalize — anonymous; idempotent through the Idempotency-Key middleware.
         endpoints.MapPost("/api/v1/public/collections/{linkId}/submissions/draft/{draftId}/finalize", async (string linkId, Guid draftId, HttpRequest request, ISender sender, CancellationToken ct) =>
         {
-            FinalizeSubmissionCommand command;
-            try
+            using var ms = new MemoryStream();
+            await request.Body.CopyToAsync(ms, CancellationToken.None);
+            var command = RequestJson.Parse(ms, root => // unreadable body -> 400 VALIDATION (TA-4.1.3)
             {
-                using var ms = new MemoryStream();
-                await request.Body.CopyToAsync(ms, CancellationToken.None);
-                ms.Position = 0;
-                using var bodyDoc = JsonDocument.Parse(ms);
-                var root = bodyDoc.RootElement;
-                var files = root.GetProperty("files").EnumerateArray().Select(e => new FinalizeFile
-                {
-                    FileId = Guid.Parse(e.GetProperty("fileId").GetString()!),
-                    Name = e.GetProperty("name").GetString()!,
-                    SizeBytes = e.GetProperty("sizeBytes").GetInt64(),
-                    ContentType = e.TryGetProperty("contentType", out var contentType) ? contentType.GetString() : null,
-                    Retries = e.TryGetProperty("retries", out var retries) ? retries.GetInt32() : 0
-                }).ToList();
+                var files = RequestJson.FinalizeFiles(root);
                 var senderName = root.TryGetProperty("senderName", out var sn) && sn.ValueKind == JsonValueKind.String ? sn.GetString() : null;
                 var senderEmail = root.TryGetProperty("senderEmail", out var se) && se.ValueKind == JsonValueKind.String ? se.GetString() : null;
-                command = new FinalizeSubmissionCommand(linkId, draftId, senderName, senderEmail, files);
-            }
-            catch (Exception ex) when (ex is JsonException or KeyNotFoundException or FormatException or InvalidOperationException)
-            {
-                throw new BusinessException(ProblemCodes.Validation, "Request body is not a valid submission.", ex);
-            }
+                return new FinalizeSubmissionCommand(linkId, draftId, senderName, senderEmail, files);
+            });
 
             try
             {
