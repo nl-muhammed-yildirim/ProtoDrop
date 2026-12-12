@@ -34,6 +34,7 @@ export function ConfirmDialog({
 }: ConfirmDialogProps): ReactElement {
   const dialogRef = useRef<HTMLDivElement>(null)
   const [busy, setBusy] = useState(false)
+  const confirmRef = useRef<HTMLButtonElement>(null)
   const inFlight = useRef(false) // set synchronously: a second click in the same tick still sees busy=false
 
   function close(): void {
@@ -50,6 +51,9 @@ export function ConfirmDialog({
     } finally {
       inFlight.current = false
       setBusy(false)
+      // A click on the backdrop or dialog text while pending moved focus to body: bring it back (not if it is inside, e.g. on Cancel).
+      const dialog = dialogRef.current
+      if (dialog?.isConnected && !dialog.contains(document.activeElement)) confirmRef.current?.focus()
     }
   }
 
@@ -63,7 +67,7 @@ export function ConfirmDialog({
         {error !== null && <p role="alert" className="pf-modal-error">{error}</p>}
         <div className="pf-modal-actions">
           <button type="button" className="pf-modal-cancel" aria-disabled={busy} onClick={close}>{cancelLabel}</button>
-          <button type="button" className={confirmClassName} aria-disabled={busy} aria-busy={busy} onClick={(e) => { void confirm(e) }}>
+          <button type="button" ref={confirmRef} className={confirmClassName} aria-disabled={busy} aria-busy={busy} onClick={(e) => { void confirm(e) }}>
             {busy ? busyLabel : confirmLabel}
           </button>
         </div>

@@ -47,6 +47,7 @@ export async function expectConfirmDialogContract(host: HTMLElement, trigger: HT
     await act(async () => { dialog()?.parentElement!.click() })
     expect(dialog(), `round ${round}: stays open while pending`).not.toBeNull()
 
+    if (round === 2) (document.activeElement as HTMLElement | null)?.blur() // a click on the backdrop or dialog text moves focus to body
     await held.release(new Response('{}', { status: 500 }))
     expect.soft(dialog()!.querySelector('[role="alert"]'), `round ${round}: failure shown`).not.toBeNull()
     expect.soft(document.activeElement, `round ${round}: focus after failure`).toBe(confirm)
