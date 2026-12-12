@@ -18,6 +18,8 @@ export interface CollectionEntryDto {
   sizeBytes: number
   status: EntryStatus
   submittedAt: string
+  /** US-028-02 (FR-028-2): submitted after the due date; computed by the server. Missing = false. */
+  late?: boolean
 }
 
 export interface CollectionHeaderDto {

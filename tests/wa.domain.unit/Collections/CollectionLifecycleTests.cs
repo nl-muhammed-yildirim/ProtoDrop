@@ -61,4 +61,30 @@ public class CollectionLifecycleTests
     [InlineData(CollectionStatus.PastDue, "pastDue")]
     [InlineData(CollectionStatus.Closed, "closed")]
     public void WireName_MapsStoredByte(byte status, string expected) => Assert.Equal(expected, CollectionStatus.WireName(status));
+
+    // ---- US-028-02 (FR-028-2, AC-028-2, EC-028-4): the late flag is computed from the due date ----
+
+    [Fact]
+    public void IsLate_ThreeDaysAfterDue_True() => Assert.True(CollectionLifecycle.IsLate(Now, Now.AddDays(-3)));
+
+    [Fact]
+    public void IsLate_ExactlyDue_False() => Assert.False(CollectionLifecycle.IsLate(Now, Now));
+
+    [Fact]
+    public void IsLate_OneTickAfterDue_True() => Assert.True(CollectionLifecycle.IsLate(Now.AddTicks(1), Now));
+
+    [Fact]
+    public void IsLate_BeforeDue_False() => Assert.False(CollectionLifecycle.IsLate(Now.AddHours(-1), Now));
+
+    [Fact]
+    public void IsLate_NoDueDate_False() => Assert.False(CollectionLifecycle.IsLate(Now, null));
+
+    [Fact]
+    public void IsLate_FollowsExtendedDueDate()
+    {
+        var oldDue = Now.AddDays(-3);
+
+        Assert.True(CollectionLifecycle.IsLate(Now, oldDue));
+        Assert.False(CollectionLifecycle.IsLate(Now, oldDue.AddDays(10)));
+    }
 }

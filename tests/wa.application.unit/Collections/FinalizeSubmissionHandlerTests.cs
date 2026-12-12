@@ -252,6 +252,28 @@ public class FinalizeSubmissionHandlerTests
     }
 
     [Fact]
+    public async Task PastDue_LateSubmission_ReceivedAndDueUntouched_US028_02()
+    {
+        var f = new Fixture();
+        f.Collection.Status = CollectionStatus.PastDue;
+        var due = Now.AddDays(-3).UtcDateTime;
+        f.Collection.DueAtUtc = due;
+        var draft = Guid.NewGuid();
+        var a = F("a.txt", 1);
+        f.Blobs.Seed(draft, a, 1);
+
+        var r = await f.Run(draft, "Bo", null, a);
+
+        Assert.NotNull(r);
+        Assert.Equal(CollectionEntryStatus.Received, r.Status);
+        var entry = Assert.Single(f.Store.Entries);
+        Assert.Equal(CollectionEntryStatus.Received, entry.Status);
+        Assert.True(wa.domain.Collections.CollectionLifecycle.IsLate(entry.CreatedAtUtc, due));
+        Assert.Equal(due, f.Collection.DueAtUtc);
+        Assert.Equal(CollectionStatus.PastDue, f.Collection.Status);
+    }
+
+    [Fact]
     public async Task PastDue_EntryReceived_AC026_5()
     {
         var f = new Fixture();

@@ -1,4 +1,5 @@
 using System.Net;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Azure.Storage;
@@ -385,6 +386,42 @@ public class CollectionSubmissionEndpointTests : IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         Assert.Equal("received", (await JsonOf(response)).GetProperty("status").GetString());
+    }
+
+    [Fact]
+    public async Task PastDue_SubmissionThreeDaysAfterDue_AcceptedAndFlaggedLate() // AC-028-2
+    {
+        _collection.Status = CollectionStatus.PastDue;
+        _collection.DueAtUtc = DateTime.UtcNow.AddDays(-3);
+        _db.Set<Collection>().Update(_collection);
+        await _db.SaveChangesAsync();
+        var dueBefore = await _db.Set<Collection>().AsNoTracking().Where(c => c.Id == _collection.Id).Select(c => c.DueAtUtc).SingleAsync();
+        await StartAsync();
+
+        using var response = await SubmitAsync("Bo", null, [1, 2]);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.Equal("received", (await JsonOf(response)).GetProperty("status").GetString());
+        var after = await _db.Set<Collection>().AsNoTracking().Where(c => c.Id == _collection.Id).Select(c => new { c.DueAtUtc, c.Status }).SingleAsync();
+        Assert.Equal(dueBefore, after.DueAtUtc);
+        Assert.Equal(CollectionStatus.PastDue, after.Status);
+
+        using var list = await _client!.SendAsync(OwnerGet(_collection.OwnerAppUserId, $"/api/v1/collections/{_collection.Id:n}/entries"));
+        Assert.Equal(HttpStatusCode.OK, list.StatusCode);
+        var item = Assert.Single((await JsonOf(list)).GetProperty("items").EnumerateArray().ToList());
+        Assert.True(item.GetProperty("late").GetBoolean());
+        Assert.Equal("received", item.GetProperty("status").GetString());
+    }
+
+    private static HttpRequestMessage OwnerGet(Guid userId, string path)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, path);
+        var exp = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 300;
+        using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(TestSecret));
+        var unsigned = $"{userId:N}|{exp}";
+        var sig = Convert.ToBase64String(hmac.ComputeHash(Encoding.UTF8.GetBytes(unsigned)));
+        request.Headers.Add("Cookie", $"wa.session={Convert.ToBase64String(Encoding.UTF8.GetBytes($"{unsigned}|{sig}"))}");
+        return request;
     }
 
     [Fact]

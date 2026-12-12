@@ -52,7 +52,7 @@ internal static class CollectionEndpoints
             }
         }).RequireFeature(FeatureGates.Collect);
 
-        // TA-4.2 #30 (FR-027-1/5, US-027-01): owner-only entry list; foreign, unknown and malformed ids share one 404 NOT_FOUND. US-027-04: q search (ranked, search cursor, Q_TOO_LONG) + status filter.
+        // TA-4.2 #30 (FR-027-1/5, US-027-01): owner-only entry list; foreign, unknown and malformed ids share one 404 NOT_FOUND. US-027-04: q search (ranked, search cursor, Q_TOO_LONG) + status filter. US-028-02: each item carries a computed `late` flag.
         endpoints.MapGet("/api/v1/collections/{id}/entries", async (string id, HttpContext ctx, HttpRequest request, ISender sender, CancellationToken ct) =>
         {
             if (ctx.Items[SessionMiddleware.SessionUserIdKey] is not Guid userId)
@@ -93,7 +93,8 @@ internal static class CollectionEndpoints
                     fileCount = e.FileCount,
                     sizeBytes = e.SizeBytes,
                     status = EntryStatusWire(e.Status),
-                    submittedAt = EndpointFormatting.AsUtc(e.CreatedAtUtc)
+                    submittedAt = EndpointFormatting.AsUtc(e.CreatedAtUtc),
+                    late = CollectionLifecycle.IsLate(e.CreatedAtUtc, r.Collection.DueAtUtc) // US-028-02 (FR-028-2): computed, no column
                 }),
                 nextCursor = r.NextCursor
             }, statusCode: 200);

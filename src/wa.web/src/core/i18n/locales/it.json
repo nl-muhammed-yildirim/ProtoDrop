@@ -436,6 +436,7 @@
   "collect.dashboard.countMany": "{{count}} invii",
   "collect.dashboard.closed": "Chiusa",
   "collect.dashboard.pastDueBanner": "Scaduta — invii in ritardo accettati fino al {{date}}.",
+  "collect.dashboard.late": "in ritardo",
   "collect.dashboard.anonymous": "Anonimo",
   "collect.dashboard.colPerson": "Persona",
   "collect.dashboard.colEmail": "Email",

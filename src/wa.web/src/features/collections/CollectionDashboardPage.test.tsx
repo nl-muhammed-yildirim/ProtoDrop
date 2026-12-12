@@ -21,7 +21,7 @@ vi.mock('../../core/blob/azuriteSas', async (importActual) => {
 
 const ID = '0123456789abcdef0123456789abcdef'
 
-type Item = { id: string; senderName: string | null; senderEmail: string | null; fileCount: number; sizeBytes: number; status: string; submittedAt: string }
+type Item = { id: string; senderName: string | null; senderEmail: string | null; fileCount: number; sizeBytes: number; status: string; submittedAt: string; late?: boolean }
 
 function item(n: number, over: Partial<Item> = {}): Item {
   return { id: `e${n}`, senderName: `Sender ${n}`, senderEmail: `s${n}@x.com`, fileCount: 2, sizeBytes: 2048, status: 'received', submittedAt: '2026-11-01T10:00:00Z', ...over }
@@ -132,6 +132,25 @@ describe('CollectionDashboardPage (US-027-01)', () => {
       expect(chip.textContent).toBe('Past due')
       expect(chip.className).toContain('cd-chip-amber')
       expect(host.querySelector('.due-banner')!.textContent).toBe(`Past due — accepting late submissions until ${formatDate(iso)}.`)
+    } finally { cleanup() }
+  })
+
+  it('late row -> muted "late" chip after the time (AC-028-2)', async () => {
+    stubFetch([() => page([item(1, { late: true }), item(2, { late: false })], { status: 'pastDue', graceEndsAt: '2026-12-08T23:59:59.999Z' })])
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      expect(host.querySelector('tr[data-entry-id="e1"] .cd-late')?.textContent).toBe('late')
+      expect(host.querySelector('tr[data-entry-id="e2"] .cd-late')).toBeNull()
+    } finally { cleanup() }
+  })
+
+  it('no late field -> no chip', async () => {
+    stubFetch([() => page([item(1)])])
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      expect(host.querySelector('.cd-late')).toBeNull()
     } finally { cleanup() }
   })
 

@@ -436,6 +436,7 @@
   "collect.dashboard.countMany": "{{count}} inzendingen",
   "collect.dashboard.closed": "Gesloten",
   "collect.dashboard.pastDueBanner": "Over datum — late inzendingen worden geaccepteerd tot {{date}}.",
+  "collect.dashboard.late": "te laat",
   "collect.dashboard.anonymous": "Anoniem",
   "collect.dashboard.colPerson": "Persoon",
   "collect.dashboard.colEmail": "E-mail",
