@@ -1420,6 +1420,37 @@ describe('T-065-03-01 downloads panel and delete dialog (US-065-03)', () => {
     }
   })
 
+  it('review r1: a late answer for a row that left the list does not close or fail the dialog of another row', async () => {
+    const ROW_B = { ...ROW, id: 'b1b2c3d4e5f67890abcdef1234567890', name: 'T65 row B' }
+    let items: unknown[] = [ROW, ROW_B]
+    let release: (r: Response) => void = () => undefined
+    const pending = new Promise<Response>((resolve) => { release = resolve })
+    stubFetch({ calls: [] }, (req) => (req.method === 'DELETE'
+      ? pending
+      : new Response(JSON.stringify({ items, nextCursor: null }), { status: 200 })))
+    const { host, cleanup } = renderAppAtFiles()
+    try {
+      await flush()
+      await openDelete(host) // row A (the first)
+      await act(async () => { (host.querySelector('.pf-modal-confirm') as HTMLButtonElement).click(); await Promise.resolve() })
+      items = [ROW_B] // a refresh drops row A while its DELETE is pending: A's dialog unmounts
+      const active = Array.from(host.querySelectorAll('.mf-pill')).find((b) => b.textContent === 'Active') as HTMLButtonElement
+      await act(async () => { active.click() })
+      await flush()
+      expect(host.querySelector('.pf-modal')).toBeNull()
+      await openDelete(host) // row B
+      expect(host.querySelector('.pf-modal')).not.toBeNull()
+
+      await act(async () => { release(new Response(null, { status: 204 })) })
+      await flush()
+      expect((host.querySelector('[role="status"]') as HTMLElement).textContent).toBe('Transfer deleted.') // A's toast still shows
+      expect(host.querySelector('.pf-modal')).not.toBeNull() // B's dialog stays open
+      expect(document.activeElement).not.toBe(host.querySelector('.mf-header .mf-new-btn')) // and keeps the focus
+    } finally {
+      cleanup()
+    }
+  })
+
   it('EC-065-3.2 DeleteFailed401_StaysInDialog_WithSignedOutReason_FocusStaysInside (EC-065-3.1)', async () => {
     stubFetch({ calls: [] }, (req) => (req.method === 'DELETE'
       ? new Response(JSON.stringify({ code: 'UNAUTHENTICATED' }), { status: 401 })

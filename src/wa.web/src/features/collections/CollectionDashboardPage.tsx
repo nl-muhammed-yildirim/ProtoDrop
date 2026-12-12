@@ -351,7 +351,7 @@ export default function CollectionDashboardPage({ collectionId }: { collectionId
                             className="au-ghost-btn cd-action"
                             disabled={pendingId !== null}
                             aria-label={i18n.t(ACTION_LABEL_FOR[action], { name })}
-                            onClick={() => { if (action === 'done') { setConfirmId(row.id); setConfirmFailed(false) } else { void changeStatus(row, action) } }}
+                            onClick={(e) => { if (action === 'done') { e.currentTarget.focus(); setConfirmId(row.id); setConfirmFailed(false) } else { void changeStatus(row, action) } }}
                           >
                             {i18n.t(ACTION_LABEL[action])}
                           </button>

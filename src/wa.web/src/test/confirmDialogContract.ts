@@ -25,6 +25,16 @@ const escape = (target: EventTarget): Promise<void> =>
  */
 export async function expectConfirmDialogContract(host: HTMLElement, trigger: HTMLButtonElement, held: ReturnType<typeof heldResponses>): Promise<void> {
   const dialog = (): HTMLElement | null => host.querySelector('[role="dialog"]')
+  // Safari does not focus a clicked button, so a mouse open leaves focus on body: the trigger must still get it back.
+  for (const how of ['Escape', 'Cancel']) {
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    await act(async () => { trigger.click() })
+    expect(dialog(), `mouse open (${how})`).not.toBeNull()
+    if (how === 'Escape') await escape(document.body)
+    else await act(async () => { dialog()!.querySelector('button')!.click() })
+    expect.soft(dialog(), `mouse open: closed by ${how}`).toBeNull()
+    expect.soft(document.activeElement, `mouse open: focus returns to the trigger after ${how}`).toBe(trigger)
+  }
   trigger.focus()
   await act(async () => { trigger.click() })
   expect(dialog()).not.toBeNull()

@@ -23,7 +23,7 @@ const STATUS_OPTIONS = ['all', 'draft', 'active', 'expired', 'download_limit', '
  * size range (minBytes/maxBytes pair), date range (from/to pair). Pairs are only sent when BOTH are
  * filled — the server rejects an unpaired range with 400 VALIDATION. Cursor pagination at 25 rows
  * (TA-4.1.4): Next/Previous walk the opaque nextCursor; Previous is disabled on page 0.
- * FR-011-4: force-delete via the confirm modal (DangerZone.tsx precedent — pf-modal-* classes reused).
+ * FR-011-4: force-delete via the confirm modal (the shared ConfirmDialog).
  * Success = 204 NoContent OR 404 NOT_FOUND (EC-011-2: in-flight SAS may outlive the row — no client
  * special handling; render success immediately, then refetch). Operator role: both row action buttons
  * are disabled with a tooltip — NOT hidden (SuperAdmin-only force-delete via the T-011-01 gate).
@@ -49,8 +49,9 @@ export function AdminTransfersPage({ role }: AdminTransfersPageProps) {
   const [hasNext, setHasNext] = useState(false)
   const [refreshTick, setRefreshTick] = useState(0)      // force-delete success → refetch the current page.
 
-  // Force-delete confirm modal state (DangerZone.tsx precedent).
+  // Force-delete ConfirmDialog state.
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null)
+  const deleteTargetIdRef = useRef<string | null>(null)   // review r1: the dialog's current target, read by a late answer (a captured id may be stale).
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
 
@@ -118,20 +119,25 @@ export function AdminTransfersPage({ role }: AdminTransfersPageProps) {
       const parsedBody = (await res.json().catch(() => null)) as { code?: string } | null
       const ok = res.status === 204 || (res.status === 404 && parsedBody?.code === 'NOT_FOUND')
       if (!ok) throw new Error('Could not force-delete the transfer. Please try again.')
-      setDeleteTargetId(null)
+      if (deleteTargetIdRef.current === id) {   // a late answer must not close another row's dialog
+        deleteTargetIdRef.current = null
+        setDeleteTargetId(null)
+      }
       setToast('Transfer force-deleted.')
       setRefreshTick((t) => t + 1)   // refetch the current page — the row is gone server-side.
     } catch {
-      setDeleteError('Could not force-delete the transfer. Please try again.')   // role=alert; modal stays open.
+      if (deleteTargetIdRef.current === id) setDeleteError('Could not force-delete the transfer. Please try again.')   // role=alert; modal stays open.
     }
   }
 
   function openDelete(row: AdminTransferRowDto): void {
     setDeleteError(null)   // a fresh open must not show the previous failure.
+    deleteTargetIdRef.current = row.id
     setDeleteTargetId(row.id)
   }
 
   function closeDelete(): void {
+    deleteTargetIdRef.current = null
     setDeleteTargetId(null)
     setDeleteError(null)
   }
@@ -220,7 +226,7 @@ export function AdminTransfersPage({ role }: AdminTransfersPageProps) {
                       aria-label="Force delete"
                       title={role === 'Operator' ? 'SuperAdmin only' : undefined}
                       disabled={role === 'Operator'}
-                      onClick={() => openDelete(row)}
+                      onClick={(e) => { e.currentTarget.focus(); openDelete(row) }}
                     >
                       Force-delete
                     </button>

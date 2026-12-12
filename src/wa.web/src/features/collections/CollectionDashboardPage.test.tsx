@@ -1086,6 +1086,39 @@ describe('CollectionDashboardPage re-open (US-028-03)', () => {
     } finally { cleanup() }
   })
 
+  it('review r1: a mouse open of the Re-open dialog (focus on body) returns focus to the button after Escape and Cancel', async () => {
+    stubReopen([closedPage()], () => new Response('{}', { status: 500 }))
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      const trigger = reopenButton(host)
+      for (const how of ['Escape', 'Cancel']) {
+        ;(document.activeElement as HTMLElement | null)?.blur()
+        await act(async () => { trigger.click() })
+        expect(host.querySelector('[role="dialog"]')).not.toBeNull()
+        if (how === 'Escape') await pressEscape(host)
+        else await act(async () => { dialogButton(host, 'Cancel').click() })
+        expect(host.querySelector('[role="dialog"]')).toBeNull()
+        expect(document.activeElement).toBe(trigger)
+      }
+    } finally { cleanup() }
+  })
+
+  it('review r1: Enter in the date field (a synthetic click on Re-open) keeps focus on the field; focus returns there after Escape', async () => {
+    stubReopen([closedPage()], () => new Response('{}', { status: 500 }))
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      const field = host.querySelector<HTMLInputElement>('#cd-reopen-due')!
+      field.focus()
+      await act(async () => { reopenButton(host).click() })
+      expect(host.querySelector('[role="dialog"]')).not.toBeNull()
+      await pressEscape(host)
+      expect(host.querySelector('[role="dialog"]')).toBeNull()
+      expect(document.activeElement).toBe(field)
+    } finally { cleanup() }
+  })
+
   it('round 2: a refused or failed re-open with a date keeps focus on the form button and a double submit sends one POST', async () => {
     const d = delayedPost()
     const { posts } = stubReopen([closedPage()], d.post)

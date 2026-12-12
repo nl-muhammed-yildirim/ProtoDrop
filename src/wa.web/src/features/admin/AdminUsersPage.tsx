@@ -21,7 +21,7 @@ interface AdminUsersPageProps {
  * Plan change → PATCH /admin/users/{id}?planId={guid} (SuperAdmin-only via T-011-01 gate); the select
  * value derives from row data so it reverts automatically on failure (no optimistic update). Over-quota
  * downgrades are allowed in the UI — no client-side block (US-011-03 alternative flows). Force-delete →
- * DELETE /admin/users/{id} via the confirm modal (AdminTransfersPage precedent); success = 204 OR 404
+ * DELETE /admin/users/{id} via the shared ConfirmDialog; success = 204 OR 404
  * NOT_FOUND (EC-009-2 idempotency — treat as success, no error). Operator role: every plan <select> AND
  * every trash button disabled with a tooltip — NOT hidden.
  */
@@ -44,8 +44,9 @@ export function AdminUsersPage({ role }: AdminUsersPageProps) {
   // Plan-change error (inline role=alert above the table — the select reverts automatically).
   const [planError, setPlanError] = useState<string | null>(null)
 
-  // Force-delete confirm modal state (AdminTransfersPage precedent).
+  // Force-delete ConfirmDialog state.
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null)
+  const deleteTargetIdRef = useRef<string | null>(null)   // review r1: the dialog's current target, read by a late answer (a captured id may be stale).
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
 
@@ -121,20 +122,25 @@ export function AdminUsersPage({ role }: AdminUsersPageProps) {
       const parsedBody = (await res.json().catch(() => null)) as { code?: string } | null
       const ok = res.status === 204 || (res.status === 404 && parsedBody?.code === 'NOT_FOUND')
       if (!ok) throw new Error('Could not force-delete the user. Please try again.')
-      setDeleteTargetId(null)
+      if (deleteTargetIdRef.current === id) {   // a late answer must not close another row's dialog
+        deleteTargetIdRef.current = null
+        setDeleteTargetId(null)
+      }
       setToast('User force-deleted.')
       setRefreshTick((t) => t + 1)   // refetch the current page — the row is gone server-side.
     } catch {
-      setDeleteError('Could not force-delete the user. Please try again.')   // role=alert; modal stays open.
+      if (deleteTargetIdRef.current === id) setDeleteError('Could not force-delete the user. Please try again.')   // role=alert; modal stays open.
     }
   }
 
   function openDelete(row: AdminUserRowDto): void {
     setDeleteError(null)   // a fresh open must not show the previous failure.
+    deleteTargetIdRef.current = row.id
     setDeleteTargetId(row.id)
   }
 
   function closeDelete(): void {
+    deleteTargetIdRef.current = null
     setDeleteTargetId(null)
     setDeleteError(null)
   }
@@ -217,7 +223,7 @@ export function AdminUsersPage({ role }: AdminUsersPageProps) {
                       aria-label="Force delete"
                       title={operator ? 'SuperAdmin only' : undefined}
                       disabled={operator}
-                      onClick={() => openDelete(row)}
+                      onClick={(e) => { e.currentTarget.focus(); openDelete(row) }}
                     >
                       {/* §6 icon set: trash — inline SVG, 1.5 px stroke, 24 px grid (TA-2.6: no icon fonts). */}
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

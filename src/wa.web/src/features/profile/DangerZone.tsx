@@ -40,7 +40,7 @@ export function DangerZone({ profile, onDeleteAccount }: DangerZoneProps) {
 
   return (
     <>
-      <button type="button" className="pf-delete-btn" onClick={() => setOpen(true)}>
+      <button type="button" className="pf-delete-btn" onClick={(e) => { e.currentTarget.focus(); setOpen(true) }}>
         {i18n.t('profile.delete.button')}
       </button>
       {open && (

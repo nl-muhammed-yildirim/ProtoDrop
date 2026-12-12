@@ -67,7 +67,8 @@ export default function ReopenCollection({ collectionId, onReopened }: {
             aria-invalid={dueInvalid || dueRefused} aria-describedby={dueInvalid || dueRefused ? 'cd-reopen-due-error' : undefined}
             onChange={(e) => { setDue(e.target.value); setDueInvalid(false); setDueRefused(false) }} />
         </div>
-        <button type="submit" className="au-ghost-btn" aria-disabled={busy} aria-busy={busy}>{i18n.t('collect.dashboard.reopen')}</button>
+        <button type="submit" className="au-ghost-btn" aria-disabled={busy} aria-busy={busy}
+          onClick={(e) => { if (document.activeElement === document.body) e.currentTarget.focus() }}>{i18n.t('collect.dashboard.reopen')}</button>
         {dueInvalid && <p id="cd-reopen-due-error" className="pf-error" role="alert">{i18n.t('collect.dashboard.reopenDueInvalid')}</p>}
         {dueRefused && <p id="cd-reopen-due-error" className="pf-error" role="alert">{i18n.t('collect.dashboard.reopenFailed')}</p>}
         {failed && !confirming && <p className="pf-error" role="alert">{i18n.t('collect.dashboard.reopenFailed')}</p>}

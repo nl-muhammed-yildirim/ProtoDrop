@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { ButtonHTMLAttributes, ReactElement } from 'react'
+import type { ButtonHTMLAttributes, MouseEvent, ReactElement } from 'react'
 
 import { API_BASE } from '../../core/config/apiBase'
 import { formatBytes } from '../../core/upload/formatBytes'
@@ -58,6 +58,7 @@ export function FilesPage({ onNewTransfer }: FilesPageProps) {
 
   // T-009-06: delete confirm modal — files-page-owned (the row list is what it guards).
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null)
+  const deleteTargetIdRef = useRef<string | null>(null)   // review r1: the dialog's current target, read by a late answer (a captured id may be stale).
   // US-023-01 (D-7): one open Downloads panel at a time.
   const analyticsOn = useFeatureGate('feature.analytics')
   // US-025-01 (F-COL-001): the Collections section exists only when feature.collect is on (absent, never disabled).
@@ -193,10 +194,12 @@ export function FilesPage({ onNewTransfer }: FilesPageProps) {
   function openDelete(row: MyTransferRowDto): void {
     setDeleteError(null)   // a fresh open must not show the previous failure
     focusAfterDeleteRef.current = false   // review r1: a stale success flag must not steal focus from a later cancel.
+    deleteTargetIdRef.current = row.id
     setDeleteTargetId(row.id)
   }
 
   function closeDelete(): void {
+    deleteTargetIdRef.current = null
     setDeleteTargetId(null)
     setDeleteError(null)
   }
@@ -227,8 +230,11 @@ export function FilesPage({ onNewTransfer }: FilesPageProps) {
       if (ok) {
         // EC-009-2: remove the row locally (it's gone server-side — a NOT_FOUND on re-fetch is expected).
         setRows((prev) => prev.filter((r) => r.id !== id))
-        focusAfterDeleteRef.current = true   // EC-065-3.1: the trigger row is gone; focus lands on New transfer.
-        setDeleteTargetId(null)
+        if (deleteTargetIdRef.current === id) {   // a late answer must not close or steal focus from another row's dialog
+          focusAfterDeleteRef.current = true   // EC-065-3.1: the trigger row is gone; focus lands on New transfer.
+          deleteTargetIdRef.current = null
+          setDeleteTargetId(null)
+        }
         setToast(i18n.t('files.toast.deleted'))   // role=status below — D-6 files-page-owned region.
         if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current)
         toastTimerRef.current = window.setTimeout(() => setToast(null), 5000)   // 5 s auto-dismiss (App deleteToast precedent)
@@ -238,7 +244,7 @@ export function FilesPage({ onNewTransfer }: FilesPageProps) {
     } catch {
       reason = i18n.t('files.error.deleteOffline')   // EC-065-3.2: the request never reached the server.
     }
-    setDeleteError(reason)   // role=alert; modal stays open.
+    if (deleteTargetIdRef.current === id) setDeleteError(reason)   // role=alert; modal stays open.
   }
 
   /**
@@ -363,7 +369,7 @@ export function FilesPage({ onNewTransfer }: FilesPageProps) {
               // T-065-01-01 (AC-065-1.2): the first action is the primary one (btn-secondary); every other is btn-quiet.
               const buttons: ReactElement[] = []
               let index = 0
-              const rowButton = (key: string, label: string, onClick: () => void, extra?: ButtonHTMLAttributes<HTMLButtonElement>, ariaLabel: string | null = label): void => {
+              const rowButton = (key: string, label: string, onClick: (e: MouseEvent<HTMLButtonElement>) => void, extra?: ButtonHTMLAttributes<HTMLButtonElement>, ariaLabel: string | null = label): void => {
                 buttons.push(
                   <button key={key} type="button" className={index === 0 ? 'btn-secondary mf-action' : 'btn-quiet mf-action'} aria-label={ariaLabel ?? undefined} onClick={onClick} {...extra}>{label}</button>,
                 )
@@ -380,7 +386,7 @@ export function FilesPage({ onNewTransfer }: FilesPageProps) {
                   'aria-controls': openAnalyticsId === row.id ? downloadsPanelId(row.id) : undefined,
                 }, null)
               }
-              rowButton('delete', i18n.t('files.action.deleteRow'), () => openDelete(row))
+              rowButton('delete', i18n.t('files.action.deleteRow'), (e) => { e.currentTarget.focus(); openDelete(row) })
               return (
                 <li key={row.id} className="mf-row">
                   <div className="mf-main">
