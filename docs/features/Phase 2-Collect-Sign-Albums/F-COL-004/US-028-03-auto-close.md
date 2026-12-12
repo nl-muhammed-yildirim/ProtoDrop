@@ -40,6 +40,7 @@ Then contributors can submit again and the banner is gone
 - Closed collections are still **viewable** (entries + zip actions work) — closed ≠ deleted.
 - Re-open is unlimited in count (documented, EC-028-5).
 - **Re-open past the due date must stay Open (from T-028-01).** The f-expire `collection-due` step (`MarkCollectionsPastDueHandler`, T-028-01) flips every `Open` collection with `DueAtUtc <= now` to `PastDue`. A re-open that keeps a due date in the past would be flipped straight back on the next 15-min run. Re-open must either require a new future due date, clear `DueAtUtc`, or the timer predicate (`CollectionLifecycle.IsPastDue`, `CollectionDueStore.PastDueQuery` and the conditional UPDATE in `TryMarkPastDueAsync`) must skip re-opened collections; cover it with a test.
+- **A new future due date on a PastDue collection must set it back to `Open` (from T-028-02, EC-028-4).** `graceEndsAt` and the `late` flag already follow `DueAtUtc`; the status does not, because nothing writes `DueAtUtc` after create today. Whatever adds a due-date write must flip the status in the same change. Entries submitted after a kept old due date still read `late` after a re-open.
 
 ## UI notes
 
