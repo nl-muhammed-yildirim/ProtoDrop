@@ -25,3 +25,8 @@ export function todayInputValue(now: Date = new Date()): string {
 export function pastDueUntil(status: unknown, graceEndsAt: unknown): string | null {
   return status === 'pastDue' && typeof graceEndsAt === 'string' && graceEndsAt !== '' ? graceEndsAt : null
 }
+
+/** US-068-03: the due instant of a public collection (wire dueAt, the only source: EC-068-3.2), or null when missing, not a string, or not a date. */
+export function readDueAt(value: unknown): string | null {
+  return typeof value === 'string' && !Number.isNaN(Date.parse(value)) ? value : null
+}

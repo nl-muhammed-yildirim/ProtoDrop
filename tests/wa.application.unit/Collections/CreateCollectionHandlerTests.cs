@@ -308,8 +308,6 @@ public class CreateCollectionHandlerTests
             return Task.CompletedTask;
         }
 
-        public Task<Collection?> FindByLinkIdAsync(string linkId, CancellationToken ct) => Task.FromResult<Collection?>(null);
-
         public Task<CollectionReopening?> ReopenAsync(Guid ownerId, Guid collectionId, DateTime? newDueAtUtc, CancellationToken ct) => throw new NotSupportedException();
     }
 

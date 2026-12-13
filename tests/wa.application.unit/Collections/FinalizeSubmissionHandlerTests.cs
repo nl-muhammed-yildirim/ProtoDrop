@@ -498,6 +498,45 @@ public class FinalizeSubmissionHandlerTests
     }
 
     [Fact]
+    public async Task NoCollectorName_EntryStored_ResultNameNull() // US-068-03 (AC-068-3.3)
+    {
+        var f = new Fixture();
+        f.Store.Target = new SubmissionTarget(f.Collection, null);
+        var draft = Guid.NewGuid();
+        var a = F("a.txt", 3);
+        f.Blobs.Seed(draft, a, 3);
+
+        var r = await f.Run(draft, "Bo", "bo@example.com", a);
+
+        Assert.NotNull(r);
+        var entry = Assert.Single(f.Store.Entries);
+        Assert.Equal(CollectionEntryStatus.Received, entry.Status);
+        Assert.Null(r.CollectorName);
+    }
+
+    [Fact]
+    public async Task CollectorName_NotInEventOrTelemetry_EC068_3_1()
+    {
+        var f = new Fixture();
+        f.Store.Target = new SubmissionTarget(f.Collection, "Zelda Quill");
+        var draft = Guid.NewGuid();
+        var a = F("a.txt", 3);
+        f.Blobs.Seed(draft, a, 3);
+
+        var r = await f.Run(draft, "Bo", "bo@example.com", a);
+
+        Assert.NotNull(r);
+        Assert.Equal("Zelda Quill", r.CollectorName);
+        Assert.NotEmpty(f.Events.Published);
+        Assert.All(f.Events.Published, e => Assert.DoesNotContain("Zelda", JsonSerializer.Serialize(e.Payload)));
+        Assert.All(f.Logger.Entries, e =>
+        {
+            Assert.DoesNotContain("Zelda", e.RenderedText);
+            Assert.DoesNotContain(e.Args, x => x?.ToString()?.Contains("Zelda") == true);
+        });
+    }
+
+    [Fact]
     public async Task MalformedOrUnknownLink_ReturnsNull()
     {
         var f = new Fixture();

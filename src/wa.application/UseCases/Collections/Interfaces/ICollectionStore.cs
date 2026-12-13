@@ -17,12 +17,6 @@ public interface ICollectionStore
     /// <returns>A task that completes when the row is saved.</returns>
     Task AddAsync(Collection collection, CancellationToken ct);
 
-    /// <summary>Reads a collection by its public link ID.</summary>
-    /// <param name="linkId">The 8-char link ID.</param>
-    /// <param name="ct">Token that cancels the operation.</param>
-    /// <returns>The collection, or null when none matches.</returns>
-    Task<Collection?> FindByLinkIdAsync(string linkId, CancellationToken ct);
-
     /// <summary>
     /// US-028-03 (FR-028-4): sets an owned collection that is not Open back to Open under a row lock, clears ClosedAtUtc and replaces the due date.
     /// A null date removes the old one, so the timer skips the collection (FR-028-5). An already Open collection is left untouched.

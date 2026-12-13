@@ -143,6 +143,23 @@ public class CollectionSubmissionEndpointTests : IAsyncLifetime
 
     private Task<int> EntryCountAsync() => _db.Set<CollectionEntry>().AsNoTracking().CountAsync();
 
+    /// <summary>US-068-03: rewrites the collection owner's identity; call before <see cref="StartAsync"/>.</summary>
+    private Task SetOwnerAsync(string displayName, string email, DateTime? deletedAtUtc = null) =>
+        _db.Set<AppUser>().Where(u => u.Id == _collection.OwnerAppUserId).ExecuteUpdateAsync(s => s
+            .SetProperty(u => u.DisplayName, displayName)
+            .SetProperty(u => u.Email, email)
+            .SetProperty(u => u.DeletedAtUtc, deletedAtUtc));
+
+    /// <summary>US-068-03: the raw bodies of the public GET and of a finalize; asserts that both succeed.</summary>
+    private async Task<(string Get, string Finalize)> PublicBodiesAsync()
+    {
+        using var get = await _client!.GetAsync($"/api/v1/public/collections/{_collection.LinkId}");
+        Assert.Equal(HttpStatusCode.OK, get.StatusCode);
+        using var submitted = await SubmitAsync("Bo", "bo@example.com", [1, 2]);
+        Assert.Equal(HttpStatusCode.Created, submitted.StatusCode);
+        return (await get.Content.ReadAsStringAsync(), await submitted.Content.ReadAsStringAsync());
+    }
+
     /// <summary>US-026-02: sets the collection's required contributor fields; call before <see cref="StartAsync"/>.</summary>
     private async Task SetFieldSetupAsync(bool requireName, bool requireEmail)
     {
@@ -191,6 +208,70 @@ public class CollectionSubmissionEndpointTests : IAsyncLifetime
         var envelope = Assert.Single(_factory!.Publisher.Published);
         using var doc = JsonDocument.Parse(JsonSerializer.Serialize(envelope.Payload));
         Assert.Equal(JsonValueKind.Null, doc.RootElement.GetProperty("senderEmail").ValueKind);
+    }
+
+    [Fact]
+    public async Task CustomName_OnGetAndFinalize_WithDueAt_NoEmail() // US-068-03 AC-068-3.1, AC-068-3.2
+    {
+        var due = new DateTime(2031, 1, 31, 22, 59, 59, DateTimeKind.Utc);
+        _collection.DueAtUtc = due;
+        await _db.SaveChangesAsync();
+        await SetOwnerAsync("Ana Kaya", "priya.k@x.com");
+        await StartAsync();
+
+        var (get, finalized) = await PublicBodiesAsync();
+
+        using var getDoc = JsonDocument.Parse(get);
+        using var finalDoc = JsonDocument.Parse(finalized);
+        Assert.Equal("Ana Kaya", getDoc.RootElement.GetProperty("collectorName").GetString());
+        Assert.Equal("Ana Kaya", finalDoc.RootElement.GetProperty("collectorName").GetString());
+        Assert.Equal(due, getDoc.RootElement.GetProperty("dueAt").GetDateTimeOffset().UtcDateTime);
+        foreach (var body in new[] { get, finalized })
+        {
+            Assert.DoesNotContain("@", body);
+            Assert.DoesNotContain("priya.k", body, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    [Fact]
+    public async Task EmailDerivedName_NullOnGetAndFinalize() // US-068-03 D-34
+    {
+        await SetOwnerAsync("Priya.K", "priya.k@x.com");
+        await StartAsync();
+
+        var (get, finalized) = await PublicBodiesAsync();
+
+        using var getDoc = JsonDocument.Parse(get);
+        using var finalDoc = JsonDocument.Parse(finalized);
+        Assert.Equal(JsonValueKind.Null, getDoc.RootElement.GetProperty("collectorName").ValueKind);
+        Assert.Equal(JsonValueKind.Null, finalDoc.RootElement.GetProperty("collectorName").ValueKind);
+        foreach (var body in new[] { get, finalized })
+        {
+            Assert.DoesNotContain("@", body);
+            Assert.DoesNotContain("priya.k", body, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    [Fact]
+    public async Task DeletedOwner_NameNull_PageAndSubmitStillWork() // US-068-03 AC-068-3.3
+    {
+        await SetOwnerAsync("Ana Kaya", "priya.k@x.com", DateTime.UtcNow);
+        await StartAsync();
+
+        var (get, finalized) = await PublicBodiesAsync();
+
+        using var getDoc = JsonDocument.Parse(get);
+        using var finalDoc = JsonDocument.Parse(finalized);
+        Assert.Equal("Client onboarding", getDoc.RootElement.GetProperty("title").GetString());
+        Assert.Equal(JsonValueKind.Null, getDoc.RootElement.GetProperty("collectorName").ValueKind);
+        Assert.Equal(JsonValueKind.Null, finalDoc.RootElement.GetProperty("collectorName").ValueKind);
+        foreach (var body in new[] { get, finalized })
+        {
+            Assert.DoesNotContain("Ana Kaya", body);
+            Assert.DoesNotContain("@", body);
+            Assert.DoesNotContain("priya.k", body, StringComparison.OrdinalIgnoreCase);
+        }
+        Assert.Equal(1, await EntryCountAsync());
     }
 
     [Fact]

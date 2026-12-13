@@ -47,6 +47,29 @@ public class GetPublicCollectionHandlerTests
     }
 
     [Fact]
+    public async Task KnownLink_ReturnsCollectorName() // US-068-03 (AC-068-3.1)
+    {
+        var store = new StubStore(new Collection { Title = "T", LinkId = "abcd2345" });
+
+        var r = await new GetPublicCollectionHandler(store, new StubOwnerLimits()).Handle(new GetPublicCollectionQuery("abcd2345"), CancellationToken.None);
+
+        Assert.NotNull(r);
+        Assert.Equal("Ana", r.CollectorName);
+    }
+
+    [Fact]
+    public async Task NoCollectorName_StillReturnsTheCollection() // US-068-03 (AC-068-3.3)
+    {
+        var store = new StubStore(new Collection { Title = "Client onboarding", LinkId = "abcd2345" }, collectorName: null);
+
+        var r = await new GetPublicCollectionHandler(store, new StubOwnerLimits()).Handle(new GetPublicCollectionQuery("abcd2345"), CancellationToken.None);
+
+        Assert.NotNull(r);
+        Assert.Null(r.CollectorName);
+        Assert.Equal("Client onboarding", r.Title);
+    }
+
+    [Fact]
     public async Task UnknownWellFormedLink_ReturnsNull()
     {
         var store = new StubStore(null);
@@ -79,20 +102,17 @@ public class GetPublicCollectionHandlerTests
             Task.FromResult(new LimitsRecord { MaxTransferSize = 1000, MaxSingleFile = 400 });
     }
 
-    private sealed class StubStore(Collection? found) : ICollectionStore
+    private sealed class StubStore(Collection? found, string? collectorName = "Ana") : ISubmissionStore
     {
         public int Calls { get; private set; }
 
-        public Task<bool> LinkIdExistsAsync(string linkId, CancellationToken ct) => Task.FromResult(false);
-
-        public Task AddAsync(Collection collection, CancellationToken ct) => Task.CompletedTask;
-
-        public Task<Collection?> FindByLinkIdAsync(string linkId, CancellationToken ct)
+        public Task<SubmissionTarget?> FindTargetAsync(string linkId, CancellationToken ct)
         {
             Calls++;
-            return Task.FromResult(found);
+            return Task.FromResult(found is null ? null : new SubmissionTarget(found, collectorName));
         }
 
-        public Task<CollectionReopening?> ReopenAsync(Guid ownerId, Guid collectionId, DateTime? newDueAtUtc, CancellationToken ct) => throw new NotSupportedException();
+        public Task SaveEntryAsync(CollectionEntry entry, IReadOnlyList<BlobRef> blobRefs, IReadOnlyList<FileItem> fileItems, CancellationToken ct) =>
+            throw new NotSupportedException();
     }
 }

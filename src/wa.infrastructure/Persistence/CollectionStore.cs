@@ -29,13 +29,6 @@ public sealed class CollectionStore(IDbContextFactory<WaDbContext> factory) : IC
     }
 
     /// <inheritdoc />
-    public async Task<Collection?> FindByLinkIdAsync(string linkId, CancellationToken ct)
-    {
-        await using var db = await _factory.CreateDbContextAsync(ct);
-        return await db.Set<Collection>().AsNoTracking().FirstOrDefaultAsync(c => c.LinkId == linkId, ct);
-    }
-
-    /// <inheritdoc />
     /// <remarks>The row is read under UPDLOCK, ROWLOCK in one transaction, so concurrent re-opens serialise and the timer's conditional UPDATE re-checks after the lock.</remarks>
     public async Task<CollectionReopening?> ReopenAsync(Guid ownerId, Guid collectionId, DateTime? newDueAtUtc, CancellationToken ct)
     {

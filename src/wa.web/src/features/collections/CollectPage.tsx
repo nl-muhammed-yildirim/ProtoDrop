@@ -44,7 +44,7 @@ export default function CollectPage({ linkId, resubmit = false }: { linkId: stri
   const [errors, setErrors] = useState<Partial<Record<'name' | 'email', string>>>({}) // resolved inline texts under the name / email fields
   const [sending, setSending] = useState(false)
   const [problem, setProblem] = useState<string | null>(null) // the inline line under the files after a refused or failed submission
-  const [collectorName, setCollectorName] = useState<string | null>(null) // set = the confirmation shows
+  const [confirmation, setConfirmation] = useState<{ collectorName: string | null } | null>(null) // set = the confirmation shows; the name in it may be null (D-34)
   const [showResubmit, setShowResubmit] = useState(resubmit) // the ?resubmit pre-title is for the first form view only
   const sectionRef = useRef<HTMLElement>(null)
   const files = useUploadEngine((s) => s.files)
@@ -68,8 +68,8 @@ export default function CollectPage({ linkId, resubmit = false }: { linkId: stri
 
   const found = phase.kind === 'found'
   useEffect(() => { // EC-016-3 precedent: focus lands on the page, never <body>.
-    if (found && collectorName === null) sectionRef.current?.focus() // also after Send something else (US-026-03): the clicked button unmounts
-  }, [found, collectorName])
+    if (found && confirmation === null) sectionRef.current?.focus() // also after Send something else (US-026-03): the clicked button unmounts
+  }, [found, confirmation])
 
   if (phase.kind === 'loading') {
     return <p role="status">{i18n.t('collect.guest.loading')}</p>
@@ -81,7 +81,7 @@ export default function CollectPage({ linkId, resubmit = false }: { linkId: stri
     return <ErrorScreen titleKey="somethingWrongTitle" actionLabelKey="tryAgain" correlationId={phase.correlationId} onAction={() => setAttempt((n) => n + 1)} />
   }
 
-  if (collectorName !== null) {
+  if (confirmation !== null) {
     // US-026-03: a fresh submission with no reload. Name and email stay (the same person sends more, held only in state, gone on Done or unmount);
     // files, the pending draft (new draft + idempotency key), inline errors and the problem line reset.
     const sendAnother = (): void => {
@@ -89,12 +89,12 @@ export default function CollectPage({ linkId, resubmit = false }: { linkId: stri
       resetPendingSubmission()
       setErrors({})
       setProblem(null)
-      setCollectorName(null)
+      setConfirmation(null)
       setShowResubmit(false)
     }
     return (
       <section className="cp">
-        <SubmissionConfirmation collectorName={collectorName} onSendAnother={sendAnother} onDone={() => navigate('/')} />
+        <SubmissionConfirmation collectorName={confirmation.collectorName} onSendAnother={sendAnother} onDone={() => navigate('/')} />
       </section>
     )
   }
@@ -135,7 +135,7 @@ export default function CollectPage({ linkId, resubmit = false }: { linkId: stri
     setProblem(null)
     try {
       const outcome = await submitToCollection(linkId, { name, email })
-      if (outcome.kind === 'submitted') setCollectorName(outcome.collectorName)
+      if (outcome.kind === 'submitted') setConfirmation({ collectorName: outcome.collectorName })
       else if (outcome.kind === 'invalidField') { // the server refused a sender field the client let through; the draft is kept
         setErrors({ [outcome.field]: outcome.details ?? errorText(outcome.field, 'invalid') })
         document.getElementById(`cp-${outcome.field}`)?.focus()

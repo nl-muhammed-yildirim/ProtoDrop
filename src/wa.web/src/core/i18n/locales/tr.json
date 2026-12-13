@@ -512,6 +512,7 @@
   "collect.guest.sendFailed": "Bir şeyler ters gitti. Tekrar dene.",
   "collect.confirm.title": "Dosyaların ulaştı.",
   "collect.confirm.notified": "{{collectorName}} bilgilendirildi.",
+  "collect.confirm.notifiedNoName": "İsteği yapan kişi bilgilendirildi.",
   "collect.confirm.sendAnother": "Başka bir şey gönder",
   "collect.confirm.done": "Bitti",
   "ui.dayStrip.daysLeft_one": "1 gün kaldı",

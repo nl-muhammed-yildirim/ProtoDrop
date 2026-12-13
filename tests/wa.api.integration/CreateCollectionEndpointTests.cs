@@ -214,7 +214,7 @@ public class CreateCollectionEndpointTests : IAsyncLifetime
         using var get = await _client.GetAsync($"/api/v1/public/collections/{linkId}"); // no cookie
         Assert.Equal(HttpStatusCode.OK, get.StatusCode);
         var pub = await JsonOf(get);
-        Assert.Equal(["description", "dueAt", "graceEndsAt", "limits", "requireEmail", "requireFiles", "requireName", "status", "title"], pub.EnumerateObject().Select(p => p.Name).Order().ToArray());
+        Assert.Equal(["collectorName", "description", "dueAt", "graceEndsAt", "limits", "requireEmail", "requireFiles", "requireName", "status", "title"], pub.EnumerateObject().Select(p => p.Name).Order().ToArray());
         Assert.Equal("Line one\nLine two", pub.GetProperty("description").GetString());
     }
 
@@ -274,7 +274,9 @@ public class CreateCollectionEndpointTests : IAsyncLifetime
         Assert.Null((await _db.Set<Collection>().AsNoTracking().SingleAsync()).DueAtUtc);
 
         using var get = await _client.GetAsync($"/api/v1/public/collections/{body.GetProperty("linkId").GetString()}");
-        Assert.Equal(JsonValueKind.Null, (await JsonOf(get)).GetProperty("graceEndsAt").ValueKind); // FR-028-5: no due date, no grace end
+        var publicBody = await JsonOf(get);
+        Assert.Equal(JsonValueKind.Null, publicBody.GetProperty("dueAt").ValueKind); // US-068-03 EC-068-3.2: one due field, null without a date
+        Assert.Equal(JsonValueKind.Null, publicBody.GetProperty("graceEndsAt").ValueKind); // FR-028-5: no due date, no grace end
     }
 
     [Theory]
@@ -415,8 +417,6 @@ public class CreateCollectionEndpointTests : IAsyncLifetime
 
         public Task AddAsync(Collection collection, CancellationToken ct) =>
             throw new InvalidOperationException("AddAsync must not run after a double collision");
-
-        public Task<Collection?> FindByLinkIdAsync(string linkId, CancellationToken ct) => Task.FromResult<Collection?>(null);
 
         public Task<CollectionReopening?> ReopenAsync(Guid ownerId, Guid collectionId, DateTime? newDueAtUtc, CancellationToken ct) => throw new NotSupportedException();
     }

@@ -512,6 +512,7 @@
   "collect.guest.sendFailed": "Qualcosa è andato storto. Riprova.",
   "collect.confirm.title": "I tuoi file sono stati inviati.",
   "collect.confirm.notified": "{{collectorName}} è stato avvisato.",
+  "collect.confirm.notifiedNoName": "La persona che ha fatto la richiesta è stata avvisata.",
   "collect.confirm.sendAnother": "Invia altro",
   "collect.confirm.done": "Fatto",
   "ui.dayStrip.daysLeft_one": "Manca 1 giorno",

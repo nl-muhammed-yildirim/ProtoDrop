@@ -5,5 +5,5 @@ namespace wa.application.UseCases.Collections;
 /// <param name="Status">The entry status byte; see <see cref="wa.domain.CollectionEntryStatus"/>.</param>
 /// <param name="FileCount">Number of files stored.</param>
 /// <param name="SizeBytes">Total size of the stored files in bytes.</param>
-/// <param name="CollectorName">Display name of the collection owner, for the "has been notified" confirmation.</param>
-public sealed record FinalizeSubmissionResult(Guid EntryId, byte Status, int FileCount, long SizeBytes, string CollectorName);
+/// <param name="CollectorName">The owner's public name (D-34) for the "has been notified" confirmation; null when there is none to show.</param>
+public sealed record FinalizeSubmissionResult(Guid EntryId, byte Status, int FileCount, long SizeBytes, string? CollectorName);

@@ -164,7 +164,7 @@ internal static class CollectionEndpoints
             };
         }).RequireFeature(FeatureGates.Collect);
 
-        // TA-4.2 #27 (proposed): GET /api/v1/public/collections/{linkId} — anonymous, title + description + field setup + due state; malformed and unknown links share one 404.
+        // TA-4.2 #27 (proposed): GET /api/v1/public/collections/{linkId} — anonymous, title + description + collector name (D-34) + field setup + due state; malformed and unknown links share one 404.
         endpoints.MapGet("/api/v1/public/collections/{linkId}", async (string linkId, ISender sender, CancellationToken ct) =>
         {
             var r = await sender.Send(new GetPublicCollectionQuery(linkId), ct);
@@ -173,6 +173,7 @@ internal static class CollectionEndpoints
             {
                 title = r.Title,
                 description = r.Description,
+                collectorName = r.CollectorName, // D-34 (US-068-03): the collector's public name or null; never an email
                 requireName = r.RequireName,
                 requireEmail = r.RequireEmail,
                 requireFiles = r.RequireFiles,

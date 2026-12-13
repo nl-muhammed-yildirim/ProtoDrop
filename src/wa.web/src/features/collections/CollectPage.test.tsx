@@ -289,6 +289,30 @@ describe('CollectPage submission (US-026-01)', () => {
     } finally { cleanup() }
   })
 
+  it.each([null, undefined, '  '])('a finalize reply with collectorName %j shows the nameless sentence; Send something else closes it (US-068-03)', async (collectorName) => {
+    stubFetch({
+      ...submitHandlers(),
+      finalize: () => new Response(JSON.stringify({ entryId: 'e', status: 'received', fileCount: 1, sizeBytes: 3, collectorName }), { status: 201 }),
+    })
+    fakeUploadDone()
+    const { host, cleanup } = render('abcd2345')
+    try {
+      await flush()
+      act(() => { useUploadEngine.getState().addFiles([{ name: 'a.txt', size: 3 }]) })
+      typeInto(host.querySelector('#cp-name') as HTMLInputElement, 'Bo')
+      await act(async () => { (host.querySelector('.cp-submit') as HTMLButtonElement).click() })
+      await flush()
+      const h1 = host.querySelector('h1')!
+      expect(h1.textContent).toBe('Your files are in.')
+      expect(host.querySelector('.cp-confirm-notified')!.textContent).toBe('The person who asked has been notified.')
+      expect(document.activeElement).toBe(h1)
+
+      const another = Array.from(host.querySelectorAll('button')).find((b) => b.textContent === 'Send something else')!
+      await act(async () => { another.click() })
+      expect(host.querySelector('h1')!.textContent).toBe('Files for Client onboarding')
+    } finally { cleanup() }
+  })
+
   it('Send something else -> files cleared, name kept; Done -> /', async () => {
     stubFetch(submitHandlers())
     fakeUploadDone()

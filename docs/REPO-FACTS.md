@@ -2,7 +2,7 @@
 
 **Purpose:** Architect reads this instead of exploring from scratch. Coder cites it. Reviewer checks against it.
 **Rule:** any API shape below that changes MUST change here in the same commit; `verify_plan.py` fails on drift between plans and these facts.
-**Last updated:** 2026-12-12 (US-028-03 re-open collection: +1 endpoint; 2026-12-04: US-027-02 per-entry zip: +1 endpoint, +f-zip entry trigger, +collections entry zip blob; US-027-03 set entry status: +1 endpoint, +collection_status_changed, +collection.entry.status_changed; US-027-01 submissions dashboard: +1 endpoint; US-026-01 guest submission: +2 endpoints, +collection_submitted, +collection.entry.created, +2 PII columns, +collections container; US-025-01 create collection: +2 endpoints, +collection_created; 2026-11-19: F-PRF-001 branding close-out; 2026-11-17: Phase 0 gap sweep: endpoint table, telemetry count, token location; T-014-05 accountLocale key)
+**Last updated:** 2026-12-13 (T-068-03-01 collector name on the public collection: no endpoint added; 2026-12-12: US-028-03 re-open collection: +1 endpoint; 2026-12-04: US-027-02 per-entry zip: +1 endpoint, +f-zip entry trigger, +collections entry zip blob; US-027-03 set entry status: +1 endpoint, +collection_status_changed, +collection.entry.status_changed; US-027-01 submissions dashboard: +1 endpoint; US-026-01 guest submission: +2 endpoints, +collection_submitted, +collection.entry.created, +2 PII columns, +collections container; US-025-01 create collection: +2 endpoints, +collection_created; 2026-11-19: F-PRF-001 branding close-out; 2026-11-17: Phase 0 gap sweep: endpoint table, telemetry count, token location; T-014-05 accountLocale key)
 
 ## 1. Closed sets (counts are load-bearing — cite them, don't re-enumerate in plans)
 
@@ -63,9 +63,9 @@ Typography/shape: `--fs-display 40px`, `--fs-h1 28px`, `--fs-body 16px`, `--fs-s
 | | `/api/v1/collections/{id}/reopen` (owner, `feature.collect` gate; body `{ dueAt? }`; US-028-03) | POST |
 | | `/api/v1/collections/{id}/entries/{entryId}` (owner, `feature.collect` gate; body `{ status }`) | PATCH |
 | | `/api/v1/collections/{id}/entries/{entryId}/download-all-url` (owner, `feature.collect` gate; 200 `{ url }` / 202 `{ pollAfterSec }`) | GET |
-| | `/api/v1/public/collections/{linkId}` (`feature.collect` gate; returns owner-plan `limits`) | GET |
+| | `/api/v1/public/collections/{linkId}` (`feature.collect` gate; returns nullable `collectorName` and `dueAt`, owner-plan `limits`) | GET |
 | | `/api/v1/public/collections/{linkId}/submissions/draft` (anonymous, `feature.collect` gate) | POST |
-| | `/api/v1/public/collections/{linkId}/submissions/draft/{draftId}/finalize` (anonymous, `feature.collect` gate, `Idempotency-Key`) | POST |
+| | `/api/v1/public/collections/{linkId}/submissions/draft/{draftId}/finalize` (anonymous, `feature.collect` gate, `Idempotency-Key`; 201 `collectorName` is nullable) | POST |
 | Email | `/unsubscribe/{token}` | GET |
 | Auth | `/api/v1/auth/signup` · `/magic-link` · `/magic-link/redeem` · `/forgot-password` · `/login` · `/logout` | POST (each) |
 | | `/api/v1/auth/me` | GET / PATCH / DELETE |

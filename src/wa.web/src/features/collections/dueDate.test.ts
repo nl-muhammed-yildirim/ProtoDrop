@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { dueDateToIso, pastDueUntil, todayInputValue } from './dueDate'
+import { dueDateToIso, pastDueUntil, readDueAt, todayInputValue } from './dueDate'
 
 describe('dueDateToIso (US-025-04, D-24)', () => {
   it('empty -> null', () => {
@@ -44,5 +44,15 @@ describe('pastDueUntil (US-028-01, FR-028-1/5)', () => {
 describe('todayInputValue (US-028-03)', () => {
   it('is the local date as YYYY-MM-DD, also late in the evening', () => {
     expect(todayInputValue(new Date(2026, 0, 5, 23, 30))).toBe('2026-01-05')
+  })
+})
+
+describe('readDueAt (US-068-03, EC-068-3.2)', () => {
+  it('returns a valid ISO instant unchanged', () => {
+    expect(readDueAt('2031-01-31T22:59:59.999Z')).toBe('2031-01-31T22:59:59.999Z')
+  })
+
+  it.each([undefined, null, 5, '', '  ', 'soon'])('returns null for %j', (value) => {
+    expect(readDueAt(value)).toBeNull()
   })
 })

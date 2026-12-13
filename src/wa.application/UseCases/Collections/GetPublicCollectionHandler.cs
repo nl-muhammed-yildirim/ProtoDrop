@@ -8,11 +8,11 @@ namespace wa.application.UseCases.Collections;
 /// answers null too, so the endpoint's 404 carries no enumeration signal. The result carries the owner's plan size limits (FR-026-4)
 /// so the contributor's client can check a selection before uploading.
 /// </summary>
-/// <param name="store">Persistence port for collections.</param>
+/// <param name="store">Persistence port that reads the collection with its owner's public name.</param>
 /// <param name="ownerLimits">Resolves the collection owner's plan limits.</param>
-public sealed class GetPublicCollectionHandler(ICollectionStore store, IOwnerPlanLimits ownerLimits) : IRequestHandler<GetPublicCollectionQuery, GetPublicCollectionResult?>
+public sealed class GetPublicCollectionHandler(ISubmissionStore store, IOwnerPlanLimits ownerLimits) : IRequestHandler<GetPublicCollectionQuery, GetPublicCollectionResult?>
 {
-    private readonly ICollectionStore _store = store;
+    private readonly ISubmissionStore _store = store;
     private readonly IOwnerPlanLimits _ownerLimits = ownerLimits;
 
     /// <inheritdoc />
@@ -20,12 +20,13 @@ public sealed class GetPublicCollectionHandler(ICollectionStore store, IOwnerPla
     {
         if (!LinkId.IsWellFormed(request.LinkId)) return null;
 
-        var collection = await _store.FindByLinkIdAsync(request.LinkId, cancellationToken);
-        if (collection is null) return null;
+        var target = await _store.FindTargetAsync(request.LinkId, cancellationToken);
+        if (target is null) return null;
 
+        var collection = target.Collection;
         var limits = await _ownerLimits.ForOwnerAsync(collection.OwnerAppUserId, cancellationToken);
         return new GetPublicCollectionResult(
             collection.Title, collection.Description, collection.RequireName, collection.RequireEmail, collection.RequireFiles,
-            collection.Status, collection.DueAtUtc, limits.MaxTransferSize, limits.MaxSingleFile);
+            collection.Status, collection.DueAtUtc, limits.MaxTransferSize, limits.MaxSingleFile, target.CollectorName);
     }
 }

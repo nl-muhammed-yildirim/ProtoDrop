@@ -88,6 +88,14 @@ describe('submitToCollection (US-026-01)', () => {
     })
   })
 
+  it.each([{}, { collectorName: null }, { collectorName: '  ' }, { collectorName: 7 }])('a finalize body %j without a usable name -> submitted with a null name (US-068-03)', async (body) => {
+    useUploadEngine.getState().addFiles([{ name: 'a.txt', size: 3 }])
+    fakeStart('done')
+    stubFetch(json(201, draftBody(1)), json(201, body))
+
+    expect(await submitToCollection(LINK, { name: 'Bo', email: '' })).toEqual({ kind: 'submitted', collectorName: null })
+  })
+
   it('a 0-byte file is stored by an empty PUT before the finalize call (EC-001-3)', async () => {
     useUploadEngine.setState({ start: realStart })
     useUploadEngine.getState().addFiles([{ name: 'empty.txt', size: 0, file: new File([], 'empty.txt') }])
