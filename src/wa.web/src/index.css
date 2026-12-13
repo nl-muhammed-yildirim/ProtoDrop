@@ -1556,10 +1556,10 @@ main:has(.sl) .dz.dz-landing {
 .cc-check-input:checked::after {
   content: '';
   position: absolute;
-  left: 18px;
+  left: 19px;
   top: 14px;
-  width: 5px;
-  height: 10px;
+  width: 6px;
+  height: 12px;
   box-sizing: border-box;
   border: solid var(--on-accent);
   border-width: 0 2px 2px 0;
