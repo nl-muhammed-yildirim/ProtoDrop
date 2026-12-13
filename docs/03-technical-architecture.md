@@ -908,6 +908,7 @@ Admin endpoints reject non-admins with `FORBIDDEN`.
 
 - Serilog everywhere: `Serilog.AspNetCore` (API), `Serilog` (Functions).
 - Levels: Information for request/transfer lifecycle, Warning for retries, Error for 5xx/DLQ.
+- Request log (API): one line per request that gets past the rate limiter and the idempotency replay, with the status the client receives (4xx Information, 5xx Error), the correlationId and the route template. It carries no mapped exception: the stack of a 500, and the cause of a 5xx business error, is logged once by `GlobalErrorMiddleware`; a 4xx logs code and status only (TA-9.4).
 - Rule: no PII in default level; `Log.Information("{Message:Pii}", ...)` for PII slots.
 - Log streaming: Container Apps → App Insights; Functions → App Insights (host setting).
 

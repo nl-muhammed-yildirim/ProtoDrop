@@ -4,7 +4,7 @@ using Serilog.Context;
 namespace wa.api.Middleware;
 
 /// <summary>
-/// First middleware in the pipeline (FR-056-1): validates or generates the W3C traceparent, stores it in
+/// Runs before every middleware that logs (FR-056-1; only the security headers and CORS run earlier): validates or generates the W3C traceparent, stores it in
 /// <see cref="CorrelationContext"/>, and pushes correlationId + traceparent into Serilog's log context so every
 /// log line for this request/response pair carries them. Echoes the header back (TA-10.1 "traceparent in → out").
 /// </summary>

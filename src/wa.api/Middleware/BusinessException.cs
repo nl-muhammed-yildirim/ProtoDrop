@@ -14,10 +14,10 @@ public sealed class BusinessException : Exception
     public BusinessException(string code, string details)
         : base(details) => Code = code;
 
-    /// <summary>Preserves the inner exception so its stack trace survives — the wire shape still comes from <see cref="Code"/> + the pipeline.</summary>
+    /// <summary>Keeps the cause. It is logged only when <see cref="Code"/> is a 5xx code (TA-10.5); for a 4xx code nothing of the chain reaches the log (TA-9.4). The wire shape still comes from <see cref="Code"/> + the pipeline.</summary>
     /// <param name="code">A closed TA-4.1.3 problem code from <see cref="ProblemCodes"/>.</param>
     /// <param name="details">Human-readable explanation returned to the client as the problem <c>details</c> field.</param>
-    /// <param name="innerException">The original exception; only its stack trace is kept, the response is built from <paramref name="code"/>.</param>
+    /// <param name="innerException">The original exception; never sent to the client, the response is built from <paramref name="code"/>.</param>
     public BusinessException(string code, string details, Exception innerException)
         : base(details, innerException) => Code = code;
 

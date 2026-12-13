@@ -13,8 +13,8 @@ namespace wa.api.Middleware;
 ///   POST /api/v1/transfers/{id}/send
 ///   POST /api/v1/public/collections/{linkId}/submissions/draft/{draftId}/finalize
 ///
-/// Pipeline position: after IpRateLimiting, before GlobalErrorMiddleware — on replay the cached
-/// response is written directly (bypassing error handling); on miss the full pipeline runs and
+/// Pipeline position: after IpRateLimiting, before SessionMiddleware, the request log and GlobalErrorMiddleware — on replay the
+/// cached response is written directly (bypassing all three); on miss the full pipeline runs and
 /// the resulting status + body are captured for future replays.
 /// </summary>
 /// <param name="next">Next middleware in the pipeline.</param>

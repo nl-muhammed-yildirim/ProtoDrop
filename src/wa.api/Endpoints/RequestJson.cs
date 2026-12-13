@@ -27,7 +27,7 @@ internal static class RequestJson
         }
         catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException or FormatException or ArgumentException or OverflowException)
         {
-            // TA-9.4: no inner exception on purpose. The parser message can quote body text and the request log writes the whole exception chain.
+            // TA-9.4: no inner exception on purpose. The parser message can quote body text, so it must not travel with an exception that a later log line could write.
             throw new BusinessException(ProblemCodes.Validation, GlobalErrorMiddleware.UnreadableRequestDetails);
         }
     }

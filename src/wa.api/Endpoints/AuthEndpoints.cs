@@ -39,7 +39,7 @@ internal static class AuthEndpoints
             catch (SignupValidationException ex)
             {
                 // T-056 pipeline maps BusinessException → Problem+JSON; no new code — reuse VALIDATION (TA-4.1.3).
-                // Preserve the exception chain: the inner keeps its stack trace (Serilog), wire shape still comes from Code + the pipeline.
+                // The inner exception is for debugging only: a 4xx logs its code and status, never the chain (TA-9.4). The wire shape comes from Code + the pipeline.
                 throw new BusinessException(ProblemCodes.Validation, ex.Message, ex);
             }
             catch (LoginWrongPasswordException ex)
