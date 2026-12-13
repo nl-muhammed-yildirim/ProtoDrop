@@ -3,7 +3,7 @@ using wa.domain.Errors;
 namespace wa.api.Middleware;
 
 /// <summary>
-/// Second in the pipeline (after CorrelationMiddleware so its log context is active). Maps every failure to TA-4.1.3 Problem+JSON:
+/// Directly inside the request log (so that line reports the mapped status) and, like it, inside CorrelationMiddleware (its log context is active). Maps every failure to TA-4.1.3 Problem+JSON:
 /// <see cref="BusinessException"/> → its closed-list status + code (EC-056-2, never swallowed into 500), any other exception →
 /// 500 INTERNAL with the full stack in Serilog but none in the body (TA-10.5); logs carry the route template (never the raw path) and business codes (never their message) per TA-9.4.
 /// A request the API cannot read (bare 400/413/415 from binding and routing, or a <see cref="BadHttpRequestException"/>) → 400 VALIDATION. Minimal APIs answer unknown routes with an empty-body 404 —
@@ -32,7 +32,11 @@ public sealed partial class GlobalErrorMiddleware(RequestDelegate next, ILogger<
             if (!context.Response.HasStarted)
                 await ProblemWriter.WriteAsync(context, business.Status, business.Code, business.Message, business.Errors);
             // TA-9.4: the message can carry a file name — it stays in the Problem body only; the log gets code + status (correlationId links them).
-            LogBusinessError(_logger, business.Code, business.Status);
+            // TA-10.5: a 5xx business code (billing down) is an Error and keeps its cause; nothing else logs it.
+            if (business.Status >= StatusCodes.Status500InternalServerError && business.InnerException is { } cause)
+                LogBusinessServerError(_logger, cause, business.Code, business.Status);
+            else
+                LogBusinessError(_logger, business.Code, business.Status);
             return;
         }
         // 408 (body arrives too slowly) is a transient network failure, not an unreadable body: it stays 500 so the web client can retry and keep its draft.
@@ -76,6 +80,9 @@ public sealed partial class GlobalErrorMiddleware(RequestDelegate next, ILogger<
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Business error {Code} (HTTP {Status})")]
     private static partial void LogBusinessError(ILogger logger, string code, int status);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Business error {Code} (HTTP {Status}) caused by a failed dependency")]
+    private static partial void LogBusinessServerError(ILogger logger, Exception exception, string code, int status);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Unreadable request on {Route} (HTTP {Status}) — mapped to 400 VALIDATION")]
     private static partial void LogUnreadableRequest(ILogger logger, string route, int status);
