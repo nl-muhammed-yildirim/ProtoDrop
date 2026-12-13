@@ -512,6 +512,7 @@
   "collect.guest.sendFailed": "Er ging iets mis. Probeer het opnieuw.",
   "collect.confirm.title": "Je bestanden zijn binnen.",
   "collect.confirm.notified": "{{collectorName}} is op de hoogte gebracht.",
+  "collect.confirm.notifiedNoName": "De persoon die erom vroeg, is op de hoogte gebracht.",
   "collect.confirm.sendAnother": "Nog iets sturen",
   "collect.confirm.done": "Klaar",
   "ui.dayStrip.daysLeft_one": "Nog 1 dag",

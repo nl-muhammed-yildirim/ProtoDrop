@@ -28,7 +28,28 @@ describe('fetchPublicCollection (US-025-02)', () => {
 
   it('200 -> found, description null kept', async () => {
     stub(new Response(JSON.stringify({ title: 'T', description: null }), { status: 200 }))
-    expect(await fetchPublicCollection('abcd2345')).toEqual({ kind: 'found', title: 'T', description: null, fieldSetup: DEFAULT_FIELD_SETUP, limits: getPlanLimits(), pastDueUntil: null, closed: false })
+    expect(await fetchPublicCollection('abcd2345')).toEqual({ kind: 'found', title: 'T', description: null, fieldSetup: DEFAULT_FIELD_SETUP, limits: getPlanLimits(), pastDueUntil: null, closed: false, collectorName: null, dueAt: null })
+  })
+
+  it('200 open with a collector name and a due date -> both are carried (US-068-03)', async () => {
+    stub(new Response(JSON.stringify({ title: 'T', description: null, status: 'open', collectorName: 'Ana Kaya', dueAt: '2031-01-31T22:59:59.999Z' }), { status: 200 }))
+    const outcome = await fetchPublicCollection('abcd2345')
+    expect(outcome.kind === 'found' && outcome.collectorName).toBe('Ana Kaya')
+    expect(outcome.kind === 'found' && outcome.dueAt).toBe('2031-01-31T22:59:59.999Z')
+  })
+
+  it.each([
+    [undefined, undefined],
+    [null, null],
+    [7, 7],
+    ['   ', '  '],
+    ['', 'soon'],
+  ])('200 with collectorName %j and dueAt %j -> both null, still found (US-068-03)', async (collectorName, dueAt) => {
+    stub(new Response(JSON.stringify({ title: 'T', description: null, collectorName, dueAt }), { status: 200 }))
+    const outcome = await fetchPublicCollection('abcd2345')
+    expect(outcome.kind).toBe('found')
+    expect(outcome.kind === 'found' && outcome.collectorName).toBeNull()
+    expect(outcome.kind === 'found' && outcome.dueAt).toBeNull()
   })
 
   it('200 with limits -> the owner plan limits are read (US-026-01, FR-026-4)', async () => {
@@ -46,7 +67,7 @@ describe('fetchPublicCollection (US-025-02)', () => {
   it('200 with the field setup -> mapped verbatim (US-025-03)', async () => {
     stub(new Response(JSON.stringify({ title: 'T', description: null, requireName: false, requireEmail: true, requireFiles: false }), { status: 200 }))
     expect(await fetchPublicCollection('abcd2345')).toEqual({
-      kind: 'found', title: 'T', description: null, fieldSetup: { requireName: false, requireEmail: true, requireFiles: false }, limits: getPlanLimits(), pastDueUntil: null, closed: false,
+      kind: 'found', title: 'T', description: null, fieldSetup: { requireName: false, requireEmail: true, requireFiles: false }, limits: getPlanLimits(), pastDueUntil: null, closed: false, collectorName: null, dueAt: null,
     })
   })
 

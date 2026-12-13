@@ -148,8 +148,6 @@ public class ReopenCollectionHandlerTests
 
         public Task AddAsync(Collection collection, CancellationToken ct) => throw new NotSupportedException();
 
-        public Task<Collection?> FindByLinkIdAsync(string linkId, CancellationToken ct) => throw new NotSupportedException();
-
         public Task<CollectionReopening?> ReopenAsync(Guid ownerId, Guid collectionId, DateTime? newDueAtUtc, CancellationToken ct)
         {
             Calls++;

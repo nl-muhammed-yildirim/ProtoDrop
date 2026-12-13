@@ -512,6 +512,7 @@
   "collect.guest.sendFailed": "Algo correu mal. Tente novamente.",
   "collect.confirm.title": "Os seus ficheiros foram enviados.",
   "collect.confirm.notified": "{{collectorName}} foi notificado.",
+  "collect.confirm.notifiedNoName": "A pessoa que fez o pedido foi notificada.",
   "collect.confirm.sendAnother": "Enviar outra coisa",
   "collect.confirm.done": "Concluído",
   "ui.dayStrip.daysLeft_one": "Resta 1 dia",

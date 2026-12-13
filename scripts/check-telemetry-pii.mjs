@@ -27,7 +27,7 @@
  *   R7  logger call        — T-012-06: any ILogger call (`.Log[Trace|Debug|Information|Warning|Error|Critical](..)` on ANY receiver) in src/**\/*.cs
  *                            whose template / arguments carry PII: an email literal, a {placeholder} or argument identifier naming
  *                            email / mail / address / ip / password / passwd / secret / sas / sig / signature, or a file / sender / display /
- *                            user / recipient / owner name (bare `name` is NOT flagged — container / account / event names are config, not PII).
+ *                            user / recipient / owner / collector name (bare `name` is NOT flagged — container / account / event names are config, not PII).
  *                            Sanctioned slot-wrapped spans (FileNameSlot / IpSlot / PiiTransforms.*) are stripped first. Log an id instead (TA-9.4).
  *                            CHORE-code-style-2: source-generated logging is covered too. Every `[LoggerMessage(Level = .., Message = "..")]` template gets the same
  *                            template checks (email literal, {placeholder} identifiers); the declaration must be `private static partial void Name(ILogger ..`
@@ -109,7 +109,7 @@ const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/
 /** R7: ILogger call on any receiver (does not match reporter `LogEvent(` — the level group is followed directly by `(`). */
 const LOG_CALL_RE = /\.\s*Log(?:Trace|Debug|Information|Warning|Error|Critical)?\s*\(/g
 const LOG_PII_WORDS = new Set(['email', 'mail', 'address', 'ip', 'password', 'passwd', 'secret', 'sas', 'sig', 'signature'])
-const NAME_QUALIFIERS = new Set(['file', 'sender', 'display', 'user', 'recipient', 'owner', 'original', 'org'])
+const NAME_QUALIFIERS = new Set(['file', 'sender', 'display', 'user', 'recipient', 'owner', 'collector', 'original', 'org'])
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Lexing helpers
@@ -790,6 +790,10 @@ function runSelfTest() {
     ['S40', 'payload', 'R8', 'Payload = new { orgName = user.OrgName }'],
     ['S41', 'payload', 'R8', 'Payload = new { userAgent = ctx.Request.Headers.UserAgent }'],
     ['S38', 'log', 'R7', '_logger.LogInformation("sent {Email:Pii}", email);'],
+    ['S42', 'log', 'R7', '_logger.LogInformation("{Who}", target.CollectorName);'],
+    ['S43', 'logmsg', 'R7', '[LoggerMessage(Level = LogLevel.Information, Message = "submitted to {CollectorName}")]\nprivate static partial void LogSubmitted(ILogger logger, string collectorName);'],
+    ['S44', 'payload', 'R8', 'Payload = new { entryId = entry.Id, collectorName = target.CollectorName }'],
+    ['S45', 'ts', 'R5', "trackClientEvent('upload_failed', { reason: outcome.collectorName })"],
   ]
   const clean = [
     ['C1', 'ts', "if (x) {\n  trackClientEvent('upload_failed', { fileId: id, retries: fileAttempts.get(id)?.retries, ...(isBlobUnavailable ? { reason: 'blob_unavailable' } : {}) })\n}"],

@@ -512,6 +512,7 @@
   "collect.guest.sendFailed": "Une erreur s'est produite. Réessayez.",
   "collect.confirm.title": "Vos fichiers sont bien reçus.",
   "collect.confirm.notified": "{{collectorName}} a été prévenu.",
+  "collect.confirm.notifiedNoName": "La personne qui a fait la demande a été prévenue.",
   "collect.confirm.sendAnother": "Envoyer autre chose",
   "collect.confirm.done": "Terminé",
   "ui.dayStrip.daysLeft_one": "1 jour restant",

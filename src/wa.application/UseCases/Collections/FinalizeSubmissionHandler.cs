@@ -173,7 +173,7 @@ public sealed partial class FinalizeSubmissionHandler(
 
         _telemetry.CollectionSubmitted(totalBytes, stopwatch.ElapsedMilliseconds, totalRetries);
 
-        return new FinalizeSubmissionResult(entry.Id, entry.Status, entry.FileCount, entry.SizeBytes, target.OwnerDisplayName);
+        return new FinalizeSubmissionResult(entry.Id, entry.Status, entry.FileCount, entry.SizeBytes, target.CollectorName);
     }
 
     /// <summary>Best-effort delete of blobs copied by a finalize that failed; a delete failure is logged and swallowed so the original error surfaces.</summary>

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using wa.application.UseCases.Collections;
 using wa.domain;
+using wa.domain.Collections;
 
 namespace wa.infrastructure.Persistence;
 
@@ -16,11 +17,13 @@ public sealed class SubmissionStore(IDbContextFactory<WaDbContext> factory) : IS
     public async Task<SubmissionTarget?> FindTargetAsync(string linkId, CancellationToken ct)
     {
         await using var db = await _factory.CreateDbContextAsync(ct);
+        // No DeletedAtUtc predicate: a deleted owner's link keeps working, only the name is withheld (AC-068-3.3).
         var row = await db.Set<Collection>().AsNoTracking()
             .Where(c => c.LinkId == linkId)
-            .Join(db.Set<AppUser>().AsNoTracking(), c => c.OwnerAppUserId, u => u.Id, (c, u) => new { Collection = c, u.DisplayName })
+            .Join(db.Set<AppUser>().AsNoTracking(), c => c.OwnerAppUserId, u => u.Id,
+                (c, u) => new { Collection = c, u.DisplayName, u.Email, Deleted = u.DeletedAtUtc != null })
             .FirstOrDefaultAsync(ct);
-        return row is null ? null : new SubmissionTarget(row.Collection, row.DisplayName);
+        return row is null ? null : new SubmissionTarget(row.Collection, PublicCollectorName.Resolve(row.DisplayName, row.Email, row.Deleted));
     }
 
     /// <inheritdoc />

@@ -4,6 +4,7 @@ import { toBrowserBlobUrl } from '../../core/blob/azuriteSas'
 import { getTraceParent } from '../../core/traceparent'
 import { stagedHandles, useUploadEngine } from '../../core/upload/UploadEngine'
 import type { Draft, StagedFile } from '../../core/upload/UploadEngine'
+import { readCollectorName } from './collectorName'
 import { buildFinalizePayload } from '../landing/finalize'
 import type { FinalizeFileRow, MintedFile } from '../landing/finalize'
 
@@ -23,7 +24,7 @@ export interface SubmissionFields { name: string; email: string }
 export interface SubmissionPayload { senderName: string | null; senderEmail: string | null; files: FinalizeFileRow[] }
 
 export type SubmissionOutcome =
-  | { kind: 'submitted'; collectorName: string }
+  | { kind: 'submitted'; collectorName: string | null }
   | { kind: 'tooLarge'; details?: string }
   | { kind: 'invalidField'; field: 'name' | 'email'; details?: string }
   | { kind: 'closed' }
@@ -167,7 +168,7 @@ async function finalize(draft: PendingDraft, fields: SubmissionFields, run: Read
   const forget = (): void => { if (pending === draft) pending = null }
   if (res.ok) {
     forget()
-    return { kind: 'submitted', collectorName: (body as { collectorName?: string } | null)?.collectorName ?? '' }
+    return { kind: 'submitted', collectorName: readCollectorName((body as { collectorName?: unknown } | null)?.collectorName) }
   }
   const failure = failureOutcome(res, body)
   const server = res.status >= 500 || res.status === 408
