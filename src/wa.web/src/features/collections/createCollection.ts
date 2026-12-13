@@ -1,5 +1,6 @@
 import { API_BASE } from '../../core/config/apiBase'
 import { getTraceParent } from '../../core/traceparent'
+import { readCollectorName } from './collectorName'
 import type { FieldSetup } from './fieldSetup'
 
 /**
@@ -23,15 +24,23 @@ export type CreateCollectionOutcome =
   | { kind: 'invalid'; field: 'title' | 'description' | null }
   | { kind: 'error' }
 
-/** true / false from `features.collect`; null when the read failed (the page then shows the form and lets the server decide). */
-export async function fetchCollectEntitlement(): Promise<boolean | null> {
+export interface CollectPlan {
+  /** From features.collect; null when the read failed (the page then shows the form and lets the server decide). */
+  entitled: boolean | null
+  /** US-068-01 (D-34): the name contributors will see, decided by the server; null = none. PII: never pass it to telemetry. */
+  collectorName: string | null
+}
+
+/** GET /billing/plan: whether the plan has Collect, and the public collector name for the preview. */
+export async function fetchCollectPlan(): Promise<CollectPlan> {
+  const failed: CollectPlan = { entitled: null, collectorName: null }
   try {
     const res = await fetch(PLAN_URL, { credentials: 'include', headers: { traceparent: getTraceParent() } })
-    if (!res.ok) return null
-    const dto = (await res.json()) as { features?: { collect?: unknown } }
-    return dto.features?.collect === true
+    if (!res.ok) return failed
+    const dto = (await res.json()) as { features?: { collect?: unknown }; collectorName?: unknown }
+    return { entitled: dto.features?.collect === true, collectorName: readCollectorName(dto.collectorName) }
   } catch {
-    return null
+    return failed
   }
 }
 

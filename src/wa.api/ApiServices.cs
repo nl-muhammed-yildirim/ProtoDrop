@@ -70,6 +70,7 @@ public static class ApiServices
         services.AddSingleton<wa.application.UseCases.Collections.ICollectionEntryZipSource>(sp => new wa.infrastructure.Persistence.CollectionEntryZipSource(sp.GetRequiredService<IDbContextFactory<WaDbContext>>())); // US-027-02
         // US-026-01 (F-COL-002): contributor submission persistence port + the owner-plan limits it checks against (FR-026-4).
         services.AddSingleton<wa.application.UseCases.Collections.ISubmissionStore>(sp => new wa.infrastructure.Persistence.SubmissionStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
+        services.AddSingleton<wa.application.UseCases.Collections.ICollectorNameStore>(sp => new wa.infrastructure.Persistence.CollectorNameStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>())); // US-068-01 (D-34): collector preview
         services.AddSingleton<wa.application.UseCases.Collections.IOwnerPlanLimits>(sp => new wa.application.UseCases.Collections.OwnerPlanLimits(sp.GetRequiredService<wa.application.Ports.IUserPlanStore>(), sp.GetRequiredService<wa.application.Limits.ILimitsProvider>()));
         // T-002-04 (TA-4.2#3): send handler's DB surface — thin adapter over a per-call WaDbContext.
         // T-010-02: IBlobStore (the gate primitive, registered as a singleton at L53) — SendStore's FILES_GONE gate checks physical presence via ExistsAsync.

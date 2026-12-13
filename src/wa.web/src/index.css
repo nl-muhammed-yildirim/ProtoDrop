@@ -1446,6 +1446,7 @@ main:has(.sl) .dz.dz-landing {
 .cc-gate,
 .cc-created-title {
   margin: 0;
+  overflow-wrap: anywhere;
   font-size: var(--fs-body);
   color: var(--fg);
 }
@@ -1469,6 +1470,87 @@ main:has(.sl) .dz.dz-landing {
 
 .cc-helper {
   margin: 0;
+}
+
+/* T-068-01-01 (US-068-01): create page = form + live preview; two columns from about 860 px, stacked below. Top-aligned, so the form does not move while the preview grows. */
+.cc-split {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr));
+  align-items: start;
+  gap: 40px 56px;
+  max-width: 1136px;
+  margin-top: 0;
+  padding: 40px clamp(16px, 4vw, 24px) 72px;
+}
+
+.cc-form {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
+
+.cc-form .cc-heading {
+  font-size: var(--fs-display);
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.cc-intro {
+  margin: 4px 0 0;
+  font-size: 18px;
+  color: var(--fg-muted);
+}
+
+.cc-form .cc-helper {
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+}
+
+.cc-form > .mf-new-btn {
+  align-self: flex-start;
+}
+
+.cc-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.cc-preview-heading {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.35;
+  color: var(--fg);
+}
+
+.cc-preview-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  padding: clamp(20px, 4vw, 40px);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+.cc-preview-fields {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--border);
+}
+
+.cc-preview-fields li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
 }
 
 /* US-025-02 (F-COL-001): guest collection page; mirrors .cc-card. */
@@ -1496,14 +1578,34 @@ main:has(.sl) .dz.dz-landing {
   overflow-wrap: anywhere;
 }
 
+.cp-heading.is-empty {
+  color: var(--fg-muted);
+}
+
 /* US-029-03: .cp-pretitle = the "Resubmit to {title}" line above the heading, same muted style. */
 .cp-description,
+.cp-asks,
 .cp-pretitle {
   margin: 0;
   font-size: var(--fs-body);
   color: var(--fg-muted);
   white-space: pre-line; /* EC-025-3: the description keeps its LF line breaks */
   overflow-wrap: anywhere;
+}
+
+/* T-068-01-01: the request block, shared by the create preview and the contributor page. */
+.cp-request {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.cp-due {
+  margin: 0;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--fg);
 }
 
 /* US-025-03: guest fields (name / email / files) with a Required / Optional mark. */

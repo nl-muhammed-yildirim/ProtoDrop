@@ -46,6 +46,7 @@ Typography/shape: `--fs-display 40px`, `--fs-h1 28px`, `--fs-body 16px`, `--fs-s
 | Infra | `/` · `/health` | GET · GET |
 | Features | `/api/v1/features` | GET |
 | Billing | `/api/v1/plans` | GET |
+|  | `/api/v1/billing/plan` (cookie; plan, usage, limits, features, nullable `collectorName` by the D-34 rule, US-068-01) | GET |
 | Infra (Development only) | `/api/v1/dev/chaos?kind=internal\|rate_limited` | GET |
 | Upload/send | `/api/v1/transfers/draft` | POST |
 | | `/api/v1/transfers/draft/{draftId}/finalize` | POST |

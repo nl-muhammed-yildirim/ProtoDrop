@@ -27,13 +27,13 @@ describe('CollectLinkField (US-025-02)', () => {
     try {
       expect(host.querySelector('.ls-url')!.textContent).toBe('http://x/collect/abcd2345')
       const btn = host.querySelector('.ls-copy-btn') as HTMLButtonElement
-      expect(btn.textContent).toBe('Copy')
+      expect(btn.textContent).toBe('Copy link')
       await act(async () => { btn.click() })
       expect(writeText).toHaveBeenCalledWith('http://x/collect/abcd2345')
       expect(btn.textContent).toContain('Copied')
       expect(host.querySelector('.ls-copy-success[role="status"]')).not.toBeNull()
       act(() => { vi.advanceTimersByTime(2000) })
-      expect(btn.textContent).toBe('Copy')
+      expect(btn.textContent).toBe('Copy link')
       expect(host.querySelector('.ls-copy-success')).toBeNull()
     } finally { cleanup() }
   })

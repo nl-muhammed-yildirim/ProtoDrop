@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Testcontainers.Azurite;
 using Testcontainers.MsSql;
+using wa.application.Limits;
 using wa.domain;
 using wa.infrastructure.Persistence;
 
@@ -137,6 +138,35 @@ public class PlanUsageEndpointTests : IAsyncLifetime
         Assert.Equal(21474836480L, doc2.RootElement.GetProperty("limits").GetProperty("maxSingleFile").GetInt64());
     }
 
+    [Fact]
+    public async Task CollectorName_FollowsThePublicRule_OwnerOnly() // US-068-01, D-34
+    {
+        // The gate row is set before the first request, so the flag cache is still cold.
+        await _db.Set<FeatureFlag>().Where(f => f.Key == FeatureGates.Collect)
+            .ExecuteUpdateAsync(s => s.SetProperty(f => f.Value, "true"));
+        var named = await SeedUserAsync("pro", "  Elif Demir ", "elif@example.com");
+        var defaulted = await SeedUserAsync("pro", "Maya.Osei", "maya.osei@example.com");
+        var withEmail = await SeedUserAsync("pro", "Ana (ana@example.com)", "ana.k@example.com");
+        var free = await SeedUserAsync("free", "Free Person", "free.person@example.com");
+
+        Assert.Equal("Elif Demir", await NameOfAsync(named));
+        Assert.Null(await NameOfAsync(defaulted));
+        Assert.Null(await NameOfAsync(withEmail));
+        Assert.Null(await NameOfAsync(free)); // no Collect on the plan: the name is not read
+
+        Assert.DoesNotContain("collectorName", await _client.GetStringAsync("/api/v1/plans"), StringComparison.OrdinalIgnoreCase);
+
+        async Task<string?> NameOfAsync(Guid userId)
+        {
+            using var response = await GetAsync(userId);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            var body = await response.Content.ReadAsStringAsync();
+            Assert.DoesNotContain("@example.com", body, StringComparison.OrdinalIgnoreCase);
+            using var doc = JsonDocument.Parse(body);
+            return doc.RootElement.GetProperty("collectorName").GetString(); // present for everyone, null when there is no name
+        }
+    }
+
     // ---- Helpers ----
 
     private async Task<LimitsRecord> LimitsOfAsync(string planCode)
@@ -145,14 +175,14 @@ public class PlanUsageEndpointTests : IAsyncLifetime
         return JsonSerializer.Deserialize<LimitsRecord>(json)!;
     }
 
-    private async Task<Guid> SeedUserAsync(string planCode)
+    private async Task<Guid> SeedUserAsync(string planCode, string displayName = "Plan Usage Test", string? email = null)
     {
         var planId = await _db.Set<Plan>().Where(p => p.Code == planCode).Select(p => p.Id).FirstAsync();
         var user = new AppUser
         {
             Id = Guid.NewGuid(),
-            Email = $"plan-usage-{Guid.NewGuid():N}@example.com",
-            DisplayName = "Plan Usage Test",
+            Email = email ?? $"plan-usage-{Guid.NewGuid():N}@example.com",
+            DisplayName = displayName,
             PlanId = planId,
             Theme = "system",
             CreatedAtUtc = DateTime.UtcNow

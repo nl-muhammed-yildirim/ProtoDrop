@@ -12,4 +12,5 @@ namespace wa.application.UseCases.Billing;
 /// <param name="Analytics">True when the plan includes download analytics.</param>
 /// <param name="Collect">True when the plan may create collections (and the feature gate is on).</param>
 /// <param name="RetentionDays">Plan retention in days (RETENTION_DAYS): how long a transfer stays available after upload.</param>
-public sealed record PlanUsageResult(string PlanCode, long StorageUsedBytes, long StorageAllowedBytes, int ActiveTransfersUsed, int? ActiveTransfersAllowed, long MaxTransferSize, long MaxSingleFile, bool Scheduling = false, bool Analytics = false, bool Collect = false, int RetentionDays = 0);
+/// <param name="CollectorName">The name contributors see on the user's collections (D-34); null when they see none or the plan has no Collect. PII: response only, never logged.</param>
+public sealed record PlanUsageResult(string PlanCode, long StorageUsedBytes, long StorageAllowedBytes, int ActiveTransfersUsed, int? ActiveTransfersAllowed, long MaxTransferSize, long MaxSingleFile, bool Scheduling = false, bool Analytics = false, bool Collect = false, int RetentionDays = 0, string? CollectorName = null);
