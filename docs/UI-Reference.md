@@ -147,6 +147,12 @@ Shared classes live at the end of `src/wa.web/src/index.css`; existing component
 ### 5.7 Billing (P1)
 - Plan screen: current plan card, limits meter (used/allowed for storage & active transfers), upgrade CTA, monthly/annual toggle.
 
+### 5.8 New collection (`/collections/new`, T-068-01-01)
+- Form left, live preview right from about 860 px; stacked below (form first). Counters under title and description; the due-date helper states the last day for late files.
+- Preview sheet = `CollectionRequest` (who asks, title, description, due line; shared with the contributor page, T-068-04-01) + field list with Required / Optional. No name to show: "You have been asked to send files".
+- Field switches: 20 px `--accent` box drawn inside a 44 px input (`.cc-check`).
+- Created state: copy field with **Copy link** focused and the only primary; View submissions `secondary`, Back to My Files `quiet`.
+
 ## 6. Icon set
 
 Inline SVG, 1.5 px stroke, 24 px grid: `upload`, `file-generic`, `file-image`, `file-video`, `file-audio`, `file-pdf`, `file-zip`, `file-code`, `download`, `copy`, `check`, `trash`, `clock`, `user`, `shield`, `link`, `alert`, `chevron-down`, `close`.

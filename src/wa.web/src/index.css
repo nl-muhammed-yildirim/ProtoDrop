@@ -1446,6 +1446,7 @@ main:has(.sl) .dz.dz-landing {
 .cc-gate,
 .cc-created-title {
   margin: 0;
+  overflow-wrap: anywhere;
   font-size: var(--fs-body);
   color: var(--fg);
 }
@@ -1469,6 +1470,175 @@ main:has(.sl) .dz.dz-landing {
 
 .cc-helper {
   margin: 0;
+}
+
+/* T-068-01-01 (US-068-01): create page = form + live preview; two columns from about 860 px, stacked below. Top-aligned, so the form does not move while the preview grows. */
+.cc-split {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr));
+  align-items: start;
+  gap: 40px 56px;
+  max-width: 1136px;
+  margin-top: 0;
+  padding: 40px clamp(16px, 4vw, 24px) 72px;
+}
+
+.cc-form {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
+
+.cc-form .cc-heading {
+  font-size: var(--fs-display);
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.cc-intro {
+  margin: 4px 0 0;
+  font-size: 18px;
+  color: var(--fg-muted);
+}
+
+.cc-form .cc-helper {
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+}
+
+.cc-form > .mf-new-btn {
+  align-self: flex-start;
+}
+
+/* Review r1: a field error sits 6 px below its counter. */
+.cc-form .cc-helper + .pf-error {
+  margin-top: 6px;
+}
+
+/* Review r1: field-setup checkboxes — the mockup's 20 px accent box drawn inside a 44 px input (the tap-target floor, as .ls-choice-input). -12px inline-start margin puts the box flush with the form column. */
+.cc-check {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: var(--fs-body);
+  text-align: left;
+  cursor: pointer;
+}
+
+.cc-check-input {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0 0 0 -12px;
+  background: transparent;
+  cursor: inherit;
+}
+
+.cc-check-input::before {
+  content: '';
+  position: absolute;
+  inset: 12px;
+  box-sizing: border-box;
+  border: 1px solid var(--fg-muted);
+  border-radius: 4px;
+  background: var(--bg-elevated);
+}
+
+.cc-check-input:checked::before {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.cc-check-input:checked::after {
+  content: '';
+  position: absolute;
+  left: 19px;
+  top: 14px;
+  width: 6px;
+  height: 12px;
+  box-sizing: border-box;
+  border: solid var(--on-accent);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.cc-check-input:focus-visible {
+  outline: none;
+}
+
+.cc-check-input:focus-visible::before {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  .cc-check-input::before {
+    border-color: ButtonText;
+    background: Canvas;
+  }
+
+  .cc-check-input:checked::before {
+    border-color: Highlight;
+    background: Highlight;
+  }
+
+  .cc-check-input:checked::after {
+    border-color: HighlightText;
+  }
+}
+
+/* Review r1: on phones the created and gated cards keep a 16 px gutter; the form view (.cc-split) has its own. */
+@media (max-width: 640px) {
+  .cc:not(.cc-split) {
+    box-sizing: border-box;
+    padding-inline: 16px;
+  }
+}
+
+.cc-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.cc-preview-heading {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.35;
+  color: var(--fg);
+}
+
+.cc-preview-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  padding: clamp(20px, 4vw, 40px);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+.cc-preview-fields {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--border);
+}
+
+.cc-preview-fields li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
 }
 
 /* US-025-02 (F-COL-001): guest collection page; mirrors .cc-card. */
@@ -1496,14 +1666,38 @@ main:has(.sl) .dz.dz-landing {
   overflow-wrap: anywhere;
 }
 
+.cp-heading.is-empty {
+  color: var(--fg-muted);
+}
+
 /* US-029-03: .cp-pretitle = the "Resubmit to {title}" line above the heading, same muted style. */
 .cp-description,
+.cp-asks,
 .cp-pretitle {
   margin: 0;
   font-size: var(--fs-body);
   color: var(--fg-muted);
   white-space: pre-line; /* EC-025-3: the description keeps its LF line breaks */
   overflow-wrap: anywhere;
+}
+
+/* T-068-01-01: the request block, shared by the create preview and the contributor page. */
+.cp-request {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.cp-request .cp-description {
+  color: var(--fg);
+}
+
+.cp-due {
+  margin: 0;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--fg);
 }
 
 /* US-025-03: guest fields (name / email / files) with a Required / Optional mark. */

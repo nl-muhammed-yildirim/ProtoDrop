@@ -1,5 +1,6 @@
 using wa.application.Limits;
 using wa.application.UseCases.Billing;
+using wa.application.UseCases.Collections;
 using wa.application.UseCases.Transfers;
 using wa.domain;
 
@@ -17,7 +18,7 @@ public class GetPlanUsageHandlerTests
     public async Task Handle_FreeContext_MapsLimitsAndLiveUsage()
     {
         var store = new StubTransferStore { Bytes = 1234, Count = 3 };
-        var handler = new GetPlanUsageHandler(new StubPlanContext("free", Limits(5368709120L, 20)), store);
+        var handler = new GetPlanUsageHandler(new StubPlanContext("free", Limits(5368709120L, 20)), store, new StubCollectorNames());
 
         var r = await handler.Handle(new GetPlanUsageQuery(UserId), default);
 
@@ -37,7 +38,7 @@ public class GetPlanUsageHandlerTests
     public async Task Handle_ProContext_MapsPerUploadLimitsFromPlanContext()
     {
         var store = new StubTransferStore();
-        var handler = new GetPlanUsageHandler(new StubPlanContext("pro", Limits(107374182400L, 100, 10737418240L, 10737418240L, 30)), store);
+        var handler = new GetPlanUsageHandler(new StubPlanContext("pro", Limits(107374182400L, 100, 10737418240L, 10737418240L, 30)), store, new StubCollectorNames());
 
         var r = await handler.Handle(new GetPlanUsageQuery(UserId), default);
 
@@ -50,7 +51,7 @@ public class GetPlanUsageHandlerTests
     public async Task Handle_InfiniteActiveTransfers_AllowedNull_UsedStillCounted()
     {
         var store = new StubTransferStore { Bytes = 10, Count = 500 };
-        var handler = new GetPlanUsageHandler(new StubPlanContext("business", Limits(1099511627776L, -1)), store);
+        var handler = new GetPlanUsageHandler(new StubPlanContext("business", Limits(1099511627776L, -1)), store, new StubCollectorNames());
 
         var r = await handler.Handle(new GetPlanUsageQuery(UserId), default);
 
@@ -62,7 +63,7 @@ public class GetPlanUsageHandlerTests
     public async Task Handle_OverQuotaAfterDowngrade_ReturnsRawUsedAboveAllowed()
     {
         var store = new StubTransferStore { Bytes = 0, Count = 100 };
-        var handler = new GetPlanUsageHandler(new StubPlanContext("free", Limits(5368709120L, 20)), store);
+        var handler = new GetPlanUsageHandler(new StubPlanContext("free", Limits(5368709120L, 20)), store, new StubCollectorNames());
 
         var r = await handler.Handle(new GetPlanUsageQuery(UserId), default);
 
@@ -76,7 +77,7 @@ public class GetPlanUsageHandlerTests
     public async Task Handle_Scheduling_MirrorsPlanContextFeature(bool scheduling)
     {
         var handler = new GetPlanUsageHandler(
-            new StubPlanContext("pro", Limits(107374182400L, 100), new PlanFeatures { Scheduling = scheduling }), new StubTransferStore());
+            new StubPlanContext("pro", Limits(107374182400L, 100), new PlanFeatures { Scheduling = scheduling }), new StubTransferStore(), new StubCollectorNames());
 
         var r = await handler.Handle(new GetPlanUsageQuery(UserId), default);
 
@@ -89,11 +90,54 @@ public class GetPlanUsageHandlerTests
     public async Task Handle_Analytics_MirrorsPlanContextFeature(bool analytics)
     {
         var handler = new GetPlanUsageHandler(
-            new StubPlanContext("pro", Limits(107374182400L, 100), new PlanFeatures { Analytics = analytics }), new StubTransferStore());
+            new StubPlanContext("pro", Limits(107374182400L, 100), new PlanFeatures { Analytics = analytics }), new StubTransferStore(), new StubCollectorNames());
 
         var r = await handler.Handle(new GetPlanUsageQuery(UserId), default);
 
         Assert.Equal(analytics, r.Analytics);
+    }
+
+    [Fact]
+    public async Task Handle_CollectPlan_ReturnsPublicCollectorName()
+    {
+        var names = new StubCollectorNames("Ana");
+        var handler = new GetPlanUsageHandler(
+            new StubPlanContext("pro", Limits(107374182400L, 100), new PlanFeatures { Collect = true }), new StubTransferStore(), names);
+
+        var r = await handler.Handle(new GetPlanUsageQuery(UserId), default);
+
+        Assert.Equal("Ana", r.CollectorName);
+        Assert.Equal(UserId, names.AskedFor);
+    }
+
+    [Fact]
+    public async Task Handle_CollectPlan_NoPublicName_ReturnsNull()
+    {
+        var handler = new GetPlanUsageHandler(
+            new StubPlanContext("pro", Limits(107374182400L, 100), new PlanFeatures { Collect = true }), new StubTransferStore(), new StubCollectorNames(null));
+
+        var r = await handler.Handle(new GetPlanUsageQuery(UserId), default);
+
+        Assert.Null(r.CollectorName);
+    }
+
+    [Fact]
+    public async Task Handle_PlanWithoutCollect_DoesNotReadTheName()
+    {
+        var names = new StubCollectorNames("Ana");
+        var handler = new GetPlanUsageHandler(
+            new StubPlanContext("free", Limits(5368709120L, 20), new PlanFeatures { Collect = false }), new StubTransferStore(), names);
+
+        var r = await handler.Handle(new GetPlanUsageQuery(UserId), default);
+
+        Assert.Null(r.CollectorName);
+        Assert.Null(names.AskedFor);
+    }
+
+    private sealed class StubCollectorNames(string? name = null) : ICollectorNameStore
+    {
+        public Guid? AskedFor { get; private set; }
+        public Task<string?> FindPublicNameAsync(Guid userId, CancellationToken ct) { AskedFor = userId; return Task.FromResult(name); }
     }
 
     private sealed class StubPlanContext(string code, LimitsRecord limits, PlanFeatures? features = null) : IPlanContextAccessor

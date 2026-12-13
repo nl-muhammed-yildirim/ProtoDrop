@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { DEFAULT_FIELD_SETUP } from './fieldSetup'
-import { collectUrl, createCollection, fetchCollectEntitlement } from './createCollection'
+import { collectUrl, createCollection, fetchCollectPlan } from './createCollection'
 
 afterEach(() => { vi.unstubAllGlobals() })
 
@@ -59,13 +59,17 @@ describe('createCollection client (US-025-01)', () => {
     expect(await createCollection('T', null, DEFAULT_FIELD_SETUP)).toEqual({ kind: 'error' })
   })
 
-  it('entitlement: true / false / non-ok -> null', async () => {
+  it('fetchCollectPlan: entitled and collectorName from GET /billing/plan', async () => {
+    stub(new Response(JSON.stringify({ features: { collect: true }, collectorName: ' Ana ' }), { status: 200 }))
+    expect(await fetchCollectPlan()).toEqual({ entitled: true, collectorName: 'Ana' })
+    stub(new Response(JSON.stringify({ features: { collect: false }, collectorName: null }), { status: 200 }))
+    expect(await fetchCollectPlan()).toEqual({ entitled: false, collectorName: null })
     stub(new Response(JSON.stringify({ features: { collect: true } }), { status: 200 }))
-    expect(await fetchCollectEntitlement()).toBe(true)
-    stub(new Response(JSON.stringify({ features: { collect: false } }), { status: 200 }))
-    expect(await fetchCollectEntitlement()).toBe(false)
+    expect(await fetchCollectPlan()).toEqual({ entitled: true, collectorName: null })
     stub(new Response('', { status: 500 }))
-    expect(await fetchCollectEntitlement()).toBeNull()
+    expect(await fetchCollectPlan()).toEqual({ entitled: null, collectorName: null })
+    stub(new Error('offline'))
+    expect(await fetchCollectPlan()).toEqual({ entitled: null, collectorName: null })
   })
 
   it('collectUrl is origin + /collect/ + linkId', () => {

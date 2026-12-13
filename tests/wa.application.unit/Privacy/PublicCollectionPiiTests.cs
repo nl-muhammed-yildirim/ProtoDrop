@@ -1,3 +1,4 @@
+using wa.application.UseCases.Billing;
 using wa.application.UseCases.Collections;
 
 namespace wa.application.unit.Privacy;
@@ -12,6 +13,17 @@ public class PublicCollectionPiiTests
     public void PublicPathRecord_OnlyPiiStringIsCollectorName(Type record)
     {
         var pii = record.GetProperties()
+            .Where(p => p.PropertyType == typeof(string) && PiiConvention.IsPiiLookingName(p.Name))
+            .Select(p => p.Name);
+
+        Assert.Equal(["CollectorName"], pii);
+    }
+
+    /// <summary>US-068-01: the owner-only plan response carries the same single name and no email.</summary>
+    [Fact]
+    public void PlanUsageResult_OnlyPiiStringIsCollectorName()
+    {
+        var pii = typeof(PlanUsageResult).GetProperties()
             .Where(p => p.PropertyType == typeof(string) && PiiConvention.IsPiiLookingName(p.Name))
             .Select(p => p.Name);
 

@@ -30,3 +30,18 @@ export function pastDueUntil(status: unknown, graceEndsAt: unknown): string | nu
 export function readDueAt(value: unknown): string | null {
   return typeof value === 'string' && !Number.isNaN(Date.parse(value)) ? value : null
 }
+
+/** US-068-01 (D-29): days late files are accepted after the due date; mirrors CollectionLifecycle.DueGraceDays (dueDate.test.ts reads the C# file). */
+export const DUE_GRACE_DAYS = 7
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/** US-068-01 (AC-068-1.2): the grace end of a due instant, as the server computes it: fixed 24 h days, so a DST change can move the local date. */
+export function graceEndsAtIso(dueAt: string): string {
+  return new Date(Date.parse(dueAt) + DUE_GRACE_DAYS * DAY_MS).toISOString()
+}
+
+/** True when the instant is not after now. */
+export function hasPassed(iso: string, now: number = Date.now()): boolean {
+  return Date.parse(iso) <= now
+}

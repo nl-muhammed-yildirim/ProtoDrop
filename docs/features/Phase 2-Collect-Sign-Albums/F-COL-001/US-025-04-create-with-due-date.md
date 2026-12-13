@@ -38,7 +38,7 @@ Then the collection is PastDue (F-COL-004 banner shows)
 
 ## UI notes
 
-- Date picker (native `<input type=date>`), optional; helper "Contributors can still submit during the grace window after this date."
+- Date picker (native `<input type=date>`), optional; helper "Contributors can still submit during the grace window after this date." Once a date is picked, the helper states the last day for late files instead (US-068-01).
 
 ## Technical notes
 

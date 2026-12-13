@@ -6,13 +6,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { resetFeatureGates } from '../../core/features/featureGates'
 import CreateCollectionPage from './CreateCollectionPage'
-import { dueDateToIso } from './dueDate'
+import { formatDate } from '../../core/i18n/format'
+import { dueDateToIso, graceEndsAtIso, todayInputValue } from './dueDate'
 
 ;(globalThis as unknown as Record<string, boolean>).IS_REACT_ACT_ENVIRONMENT = true
 
 interface Routes {
   gateOn?: boolean
   collect?: boolean | 'fail'
+  collectorName?: string | null
   post?: () => Response | Promise<Response>
 }
 
@@ -23,7 +25,7 @@ function stubFetch(routes: Routes): { posts: { body: string }[] } {
     if (url.endsWith('/features')) return new Response(JSON.stringify({ 'feature.collect': routes.gateOn ?? true }), { status: 200 })
     if (url.endsWith('/billing/plan')) {
       if (routes.collect === 'fail') return new Response('', { status: 500 })
-      return new Response(JSON.stringify({ features: { collect: routes.collect ?? true } }), { status: 200 })
+      return new Response(JSON.stringify({ features: { collect: routes.collect ?? true }, collectorName: routes.collectorName }), { status: 200 })
     }
     if (url.endsWith('/collections') && init?.method === 'POST') {
       posts.push({ body: String(init.body) })
@@ -100,6 +102,22 @@ describe('CreateCollectionPage (US-025-01)', () => {
       await submit(host)
       expect(host.textContent).toContain('Add a title.')
       expect(posts).toHaveLength(0)
+    } finally { cleanup() }
+  })
+
+  it('editing a field clears that field error and leaves the other (review r1)', async () => {
+    stubFetch({ post: () => new Response(JSON.stringify({ errors: [{ field: 'title', message: 'x' }] }), { status: 400 }) })
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      setValue(host.querySelector('#cc-title') as HTMLInputElement, 'T')
+      await submit(host)
+      expect(host.querySelector('#cc-title-error')).not.toBeNull()
+      act(() => { setValue(host.querySelector('#cc-description') as HTMLTextAreaElement, 'd') })
+      expect(host.querySelector('#cc-title-error')).not.toBeNull()
+      act(() => { setValue(host.querySelector('#cc-title') as HTMLInputElement, 'Tx') })
+      expect(host.querySelector('#cc-title-error')).toBeNull()
+      expect(host.querySelector('#cc-title')!.getAttribute('aria-describedby')).toBe('cc-title-count')
     } finally { cleanup() }
   })
 
@@ -210,7 +228,7 @@ describe('CreateCollectionPage (US-025-01)', () => {
       setValue(host.querySelector('#cc-title') as HTMLInputElement, 'T')
       await submit(host)
       expect(host.querySelector('#cc-title-error')!.textContent).toBe('Use at most 80 characters.')
-      expect(host.querySelector('#cc-title')!.getAttribute('aria-describedby')).toBe('cc-title-error')
+      expect(host.querySelector('#cc-title')!.getAttribute('aria-describedby')).toBe('cc-title-error cc-title-count')
     } finally { cleanup() }
   })
 
@@ -241,5 +259,149 @@ describe('CreateCollectionPage (US-025-01)', () => {
       expect((host.querySelector('button[type="submit"]') as HTMLButtonElement).disabled).toBe(false)
       expect(host.textContent).toContain('Something went wrong. Try again.')
     } finally { cleanup() }
+  })
+})
+
+describe('CreateCollectionPage preview (US-068-01)', () => {
+  const created = () => new Response(JSON.stringify({ id: 'x', linkId: 'abcd2345', title: 'T', description: null }), { status: 201 })
+  const text = (host: HTMLElement, sel: string): string | undefined => host.querySelector(sel)?.textContent ?? undefined
+  const dayFromNow = (days: number): string => todayInputValue(new Date(Date.now() + days * 24 * 60 * 60 * 1000))
+
+  it('AC-068-1.1: preview follows title, description and switches, normalized as stored', async () => {
+    stubFetch({})
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      act(() => { setValue(host.querySelector('#cc-title') as HTMLInputElement, '  Client onboarding  ') })
+      act(() => { setValue(host.querySelector('#cc-description') as HTMLTextAreaElement, '  one\ntwo  ') })
+      expect(text(host, '.cc-preview .cp-heading')).toBe('Client onboarding')
+      expect(text(host, '.cc-preview .cp-description')).toBe('one\ntwo')
+      const rows = Array.from(host.querySelectorAll('.cc-preview-fields li')).map((li) => li.textContent ?? '')
+      expect(rows).toHaveLength(3)
+      expect(rows[0]).toContain('Your name'); expect(rows[0]).toContain('Required')
+      expect(rows[1]).toContain('Your email'); expect(rows[1]).toContain('Optional')
+      expect(rows[2]).toContain('Files'); expect(rows[2]).toContain('Required')
+      act(() => { (host.querySelector('#cc-require-email') as HTMLInputElement).click() })
+      expect(host.querySelectorAll('.cc-preview-fields li')[1].textContent).toContain('Required')
+    } finally { cleanup() }
+  })
+
+  it('AC-068-1.1: an empty or blank title shows the placeholder', async () => {
+    stubFetch({})
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      expect(text(host, '.cc-preview .cp-heading')).toBe('Your title appears here')
+      act(() => { setValue(host.querySelector('#cc-title') as HTMLInputElement, '   ') })
+      const heading = host.querySelector('.cc-preview .cp-heading')!
+      expect(heading.textContent).toBe('Your title appears here')
+      expect(heading.classList.contains('is-empty')).toBe(true)
+    } finally { cleanup() }
+  })
+
+  it("shows the server's collector name; no name or a failed read -> neutral line", async () => {
+    stubFetch({ collectorName: 'Elif Demir' })
+    const named = render()
+    try {
+      await flush()
+      expect(text(named.host, '.cc-preview .cp-asks')).toBe('Elif Demir asks for files')
+    } finally { named.cleanup() }
+    for (const routes of [{ collectorName: null }, { collectorName: undefined }, { collect: 'fail' as const }]) {
+      stubFetch(routes)
+      const r = render()
+      try {
+        await flush()
+        expect(text(r.host, '.cc-preview .cp-asks')).toBe('You have been asked to send files')
+      } finally { r.cleanup() }
+    }
+  })
+
+  it('AC-068-1.2: a due date states the last day for late files and shows in the preview', async () => {
+    stubFetch({})
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      const value = dayFromNow(30)
+      act(() => { setValue(host.querySelector('#cc-due') as HTMLInputElement, value) })
+      const date = formatDate(graceEndsAtIso(dueDateToIso(value)!), { month: 'long' })
+      expect(text(host, '#cc-due-helper')).toBe(`Late files are accepted until ${date}. Then the collection closes.`)
+      expect(host.querySelector('.cc-preview .cp-due')).not.toBeNull()
+      act(() => { setValue(host.querySelector('#cc-due') as HTMLInputElement, '') })
+      expect(text(host, '#cc-due-helper')).toBe('Contributors can still submit during the grace window after this date.')
+      expect(host.querySelector('.cc-preview .cp-due')).toBeNull()
+    } finally { cleanup() }
+  })
+
+  it('AC-068-1.2: a date in the past', async () => {
+    stubFetch({})
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      const yesterday = dayFromNow(-1)
+      act(() => { setValue(host.querySelector('#cc-due') as HTMLInputElement, yesterday) })
+      const date = formatDate(graceEndsAtIso(dueDateToIso(yesterday)!), { month: 'long' })
+      expect(text(host, '#cc-due-helper')).toBe(`Late files are accepted until ${date}. Then the collection closes.`)
+      act(() => { setValue(host.querySelector('#cc-due') as HTMLInputElement, dayFromNow(-60)) })
+      expect(text(host, '#cc-due-helper')).toBe('This date is too far in the past. The collection closes soon after you create it.')
+    } finally { cleanup() }
+  })
+
+  it('EC-068-1.2: counters follow the caps', async () => {
+    stubFetch({})
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      expect(text(host, '#cc-title-count')).toBe('0 of 80 characters')
+      expect(text(host, '#cc-description-count')).toBe('0 of 500 characters')
+      act(() => { setValue(host.querySelector('#cc-title') as HTMLInputElement, 'abcde') })
+      act(() => { setValue(host.querySelector('#cc-description') as HTMLTextAreaElement, 'abcde') })
+      expect(text(host, '#cc-title-count')).toBe('5 of 80 characters')
+      expect(text(host, '#cc-description-count')).toBe('5 of 500 characters')
+      expect(host.querySelector('#cc-title')!.getAttribute('aria-describedby')).toContain('cc-title-count')
+      expect(host.querySelector('#cc-description')!.getAttribute('aria-describedby')).toContain('cc-description-count')
+      for (const el of [host.querySelector('#cc-title-count')!, host.querySelector('#cc-description-count')!, host.querySelector('.cc-preview')!]) {
+        expect(el.hasAttribute('role')).toBe(false)
+        expect(el.hasAttribute('aria-live')).toBe(false)
+      }
+    } finally { cleanup() }
+  })
+
+  it('AC-068-1.3: after creating, Copy link is focused, first and the only primary button', async () => {
+    stubFetch({ post: created })
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      act(() => { setValue(host.querySelector('#cc-title') as HTMLInputElement, 'T') })
+      await submit(host)
+      const buttons = Array.from(host.querySelectorAll('.cc-card button')) as HTMLButtonElement[]
+      expect(buttons.map((b) => b.textContent)).toEqual(['Copy link', 'View submissions', 'Back to My Files'])
+      expect(document.activeElement).toBe(buttons[0])
+      expect(buttons[1].classList.contains('btn-secondary')).toBe(true)
+      expect(buttons[2].classList.contains('btn-quiet')).toBe(true)
+      expect(host.querySelector('.cc-card .mf-new-btn')).toBeNull()
+      expect(host.querySelector('.cc-card .btn-primary')).toBeNull()
+    } finally { cleanup() }
+  })
+
+  it('EC-068-1.1: a Free user and a POST 403 see the plan requirement, no form and no preview', async () => {
+    stubFetch({ collect: false })
+    const free = render()
+    try {
+      await flush()
+      expect(free.host.querySelector('.cc-preview')).toBeNull()
+      expect(free.host.querySelector('#cc-title')).toBeNull()
+      expect(free.host.querySelector('a.pf-plan-link')).not.toBeNull()
+    } finally { free.cleanup() }
+
+    stubFetch({ post: () => new Response('{}', { status: 403 }) })
+    const denied = render()
+    try {
+      await flush()
+      act(() => { setValue(denied.host.querySelector('#cc-title') as HTMLInputElement, 'T') })
+      await submit(denied.host)
+      expect(denied.host.querySelector('.cc-preview')).toBeNull()
+      expect(denied.host.querySelector('#cc-title')).toBeNull()
+      expect(denied.host.querySelector('a.pf-plan-link')).not.toBeNull()
+    } finally { denied.cleanup() }
   })
 })

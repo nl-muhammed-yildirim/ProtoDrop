@@ -1,6 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { dueDateToIso, pastDueUntil, readDueAt, todayInputValue } from './dueDate'
+import { formatDate } from '../../core/i18n/format'
+import { DUE_GRACE_DAYS, dueDateToIso, graceEndsAtIso, hasPassed, pastDueUntil, readDueAt, todayInputValue } from './dueDate'
 
 describe('dueDateToIso (US-025-04, D-24)', () => {
   it('empty -> null', () => {
@@ -54,5 +56,39 @@ describe('readDueAt (US-068-03, EC-068-3.2)', () => {
 
   it.each([undefined, null, 5, '', '  ', 'soon'])('returns null for %j', (value) => {
     expect(readDueAt(value)).toBeNull()
+  })
+})
+
+describe('graceEndsAtIso (US-068-01, AC-068-1.2)', () => {
+  afterEach(() => { vi.unstubAllEnvs() })
+
+  it('DUE_GRACE_DAYS mirrors CollectionLifecycle.DueGraceDays', () => {
+    const cs = readFileSync(new URL('../../../../wa.domain/Collections/CollectionLifecycle.cs', import.meta.url), 'utf8')
+    expect(Number(/DueGraceDays = (\d+);/.exec(cs)?.[1])).toBe(DUE_GRACE_DAYS)
+  })
+
+  it('is the due instant plus the grace in fixed 24 h days, like the server', () => {
+    const due = dueDateToIso('2026-12-05')!
+    expect(Date.parse(graceEndsAtIso(due)) - Date.parse(due)).toBe(DUE_GRACE_DAYS * 24 * 60 * 60 * 1000)
+  })
+
+  it("spring DST: states the day the server's grace end falls on", () => {
+    vi.stubEnv('TZ', 'Europe/Amsterdam')
+    const grace = graceEndsAtIso(dueDateToIso('2027-03-27')!)
+    expect(grace).toBe('2027-04-03T22:59:59.999Z')
+    expect(formatDate(grace, { month: 'long' })).toBe('April 4, 2027')
+  })
+
+  it('autumn DST: states the day the server\'s grace end falls on', () => {
+    vi.stubEnv('TZ', 'Europe/Amsterdam')
+    const grace = graceEndsAtIso(dueDateToIso('2027-10-30')!)
+    expect(grace).toBe('2027-11-06T21:59:59.999Z')
+    expect(formatDate(grace, { month: 'long' })).toBe('November 6, 2027')
+  })
+
+  it('hasPassed: an instant after now has not passed; now exactly has', () => {
+    const now = Date.parse('2026-12-13T12:00:00.000Z')
+    expect(hasPassed('2026-12-13T12:00:00.001Z', now)).toBe(false)
+    expect(hasPassed('2026-12-13T12:00:00.000Z', now)).toBe(true)
   })
 })

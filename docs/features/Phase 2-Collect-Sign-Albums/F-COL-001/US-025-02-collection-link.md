@@ -42,7 +42,7 @@ Then they differ and each resolves to its own page
 
 ## UI notes
 
-- Copy field pattern (4.4) verbatim from transfers — consistency across products.
+- Copy field pattern (4.4) verbatim from transfers — consistency across products. Since US-068-01 the button reads "Copy link".
 
 ## Technical notes
 

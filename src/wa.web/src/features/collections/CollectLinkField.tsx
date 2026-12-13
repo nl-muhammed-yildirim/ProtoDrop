@@ -9,7 +9,7 @@ const COPIED_MS = 2000
 
 /**
  * US-025-02 (UI-Reference §4.4, "verbatim from transfers"): the link + Copy field, same markup and classes as LinkScreen.
- * `autoFocus` puts focus on Copy at mount (the primary action of the created view, T-016-03 D-7 precedent).
+ * The label names the action ("Copy link", AC-068-1.3). `autoFocus` puts focus on it at mount (the primary action of the created view, T-016-03 D-7 precedent).
  */
 export default function CollectLinkField({ url, autoFocus = false }: { url: string; autoFocus?: boolean }): ReactElement {
   const [copied, setCopied] = useState(false)
@@ -38,7 +38,7 @@ export default function CollectLinkField({ url, autoFocus = false }: { url: stri
       <div className="ls-field">
         <span className="ls-url">{url}</span>
         <button type="button" className="ls-copy-btn" ref={btnRef} onClick={() => void handleCopy()}>
-          {copied ? i18n.t('link.ready.copied') : i18n.t('link.ready.copy')}
+          {copied ? i18n.t('link.ready.copied') : i18n.t('collect.dashboard.copyLink')}
         </button>
       </div>
       {copied && <p className="ls-copy-success" role="status">{i18n.t('link.ready.copied')}</p>}
