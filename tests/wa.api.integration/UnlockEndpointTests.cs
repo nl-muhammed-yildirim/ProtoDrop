@@ -320,20 +320,24 @@ public class UnlockEndpointTests : IAsyncLifetime
 
     private const string GateNote = "gate-note-7f3a";
 
+    private static readonly DateTime GateExpiry = new(2099, 12, 20, 9, 30, 0, DateTimeKind.Utc); // second precision — exact datetime2 round trip
+
+    private const string GateExpiryJson = "2099-12-20T09:30:00Z"; // GateExpiry on the wire (TA-4.2#4: ISO UTC)
+
     private const string GateBody =
         "{\"from\":\"Alice\",\"note\":null,\"files\":[],\"hasDownloadAll\":false,\"downloadsLeft\":null,\"passwordRequired\":true,"
-        + "\"orgName\":null,\"orgLogoUrl\":null,\"scheduledSendAt\":null,\"adsEnabled\":false}";
+        + "\"orgName\":null,\"orgLogoUrl\":null,\"scheduledSendAt\":null,\"adsEnabled\":false,\"expiresAt\":null}";
 
     private static string FullBody(Guid first, Guid second) =>
         "{\"from\":\"Alice\",\"note\":\"" + GateNote + "\",\"files\":["
         + "{\"fileId\":\"" + first.ToString("n") + "\",\"name\":\"first-gate.txt\",\"sizeBytes\":734003},"
         + "{\"fileId\":\"" + second.ToString("n") + "\",\"name\":\"second-gate.txt\",\"sizeBytes\":421117}],"
         + "\"hasDownloadAll\":true,\"downloadsLeft\":3,\"passwordRequired\":false,"
-        + "\"orgName\":null,\"orgLogoUrl\":null,\"scheduledSendAt\":null,\"adsEnabled\":false}";
+        + "\"orgName\":null,\"orgLogoUrl\":null,\"scheduledSendAt\":null,\"adsEnabled\":false,\"expiresAt\":\"" + GateExpiryJson + "\"}";
 
     private async Task<(Guid First, Guid Second)> SeedGateAsync(string linkId, string? password, int status = 1)
     {
-        var transferId = await SeedTransferAsync(status, linkId, maxDownloads: 5, downloadsCount: 2, password: password, note: GateNote);
+        var transferId = await SeedTransferAsync(status, linkId, maxDownloads: 5, downloadsCount: 2, password: password, note: GateNote, expiresAtUtc: GateExpiry);
         var first = Guid.NewGuid();
         var second = Guid.NewGuid();
         await SeedFileItemsAsync(transferId, [(first, "first-gate.txt", 734003L), (second, "second-gate.txt", 421117L)]);
@@ -364,7 +368,7 @@ public class UnlockEndpointTests : IAsyncLifetime
         Assert.Equal(GateBody, body);
         string[] fullViewValues =
         [
-            "first-gate.txt", "second-gate.txt", "734003", "421117", "1155120", GateNote,
+            "first-gate.txt", "second-gate.txt", "734003", "421117", "1155120", GateNote, "2099-12-20", // the date part of GateExpiry
             first.ToString("n"), second.ToString("n"), first.ToString("D"), second.ToString("D")
         ];
         Assert.All(fullViewValues, value => Assert.DoesNotContain(value, body, StringComparison.OrdinalIgnoreCase));
@@ -507,7 +511,7 @@ public class UnlockEndpointTests : IAsyncLifetime
 
     // ---- Helpers (seeded directly via WaDbContext — same pattern as PublicTransferEndpointTests; D7: rows control columns precisely) ----
 
-    private async Task<Guid> SeedTransferAsync(int status, string linkId, string? senderEmail = null, int maxDownloads = 1, int downloadsCount = 0, long totalBytes = 0, string? password = null, string? note = null)
+    private async Task<Guid> SeedTransferAsync(int status, string linkId, string? senderEmail = null, int maxDownloads = 1, int downloadsCount = 0, long totalBytes = 0, string? password = null, string? note = null, DateTime? expiresAtUtc = null)
     {
         var id = Guid.NewGuid();
 
@@ -522,7 +526,7 @@ public class UnlockEndpointTests : IAsyncLifetime
             Id = id,
             LinkId = linkId, // CHAR(8) — all in the LinkId charset (TA-9.6)
             Status = (byte)status,
-            ExpiresAtUtc = DateTime.UtcNow.AddDays(7),
+            ExpiresAtUtc = expiresAtUtc ?? DateTime.UtcNow.AddDays(7),
             MaxDownloads = maxDownloads,
             DownloadsCount = downloadsCount,
             SenderName = "Alice",
