@@ -65,6 +65,10 @@ export default function CreateCollectionPage(): ReactElement | null {
     return () => { cancelled = true }
   }, [])
 
+  function clearFieldError(field: FieldName): void {
+    setFieldError((current) => (current?.field === field ? null : current))
+  }
+
   async function onSubmit(e: FormEvent): Promise<void> {
     e.preventDefault()
     if (pendingRef.current) return
@@ -154,7 +158,7 @@ export default function CreateCollectionPage(): ReactElement | null {
           <label className="pf-label" htmlFor="cc-title">{i18n.t('collect.create.titleLabel')}</label>
           <input id="cc-title" className="cc-input" type="text" value={title} maxLength={COLLECTION_TITLE_MAX}
             aria-invalid={titleError !== null} aria-describedby={titleError ? 'cc-title-error cc-title-count' : 'cc-title-count'}
-            onChange={(e) => setTitle(e.target.value)} />
+            onChange={(e) => { setTitle(e.target.value); clearFieldError('title') }} />
           <p id="cc-title-count" className="cc-helper">{i18n.t('link.ready.noteCounter', { used: title.length, max: COLLECTION_TITLE_MAX })}</p>
           {titleError && <p id="cc-title-error" className="pf-error" role="alert">{titleError}</p>}
         </div>
@@ -163,7 +167,7 @@ export default function CreateCollectionPage(): ReactElement | null {
           <label className="pf-label" htmlFor="cc-description">{i18n.t('collect.create.descriptionLabel')}</label>
           <textarea id="cc-description" className="cc-input cc-textarea" value={description} maxLength={COLLECTION_DESCRIPTION_MAX}
             aria-invalid={descriptionError !== null} aria-describedby={descriptionError ? 'cc-description-error cc-description-count' : 'cc-description-count'}
-            onChange={(e) => setDescription(e.target.value)} />
+            onChange={(e) => { setDescription(e.target.value); clearFieldError('description') }} />
           <p id="cc-description-count" className="cc-helper">{i18n.t('link.ready.noteCounter', { used: description.length, max: COLLECTION_DESCRIPTION_MAX })}</p>
           {descriptionError && <p id="cc-description-error" className="pf-error" role="alert">{descriptionError}</p>}
         </div>
@@ -178,8 +182,8 @@ export default function CreateCollectionPage(): ReactElement | null {
         <fieldset className="cc-fields">
           <legend className="pf-label">{i18n.t('collect.fields.legend')}</legend>
           {SETUP_SWITCHES.map(({ key, id, labelKey }) => (
-            <label key={key} className="pf-switch" htmlFor={id}>
-              <input id={id} className="pf-switch-input" type="checkbox" role="switch" checked={fieldSetup[key]}
+            <label key={key} className="cc-check" htmlFor={id}>
+              <input id={id} className="cc-check-input" type="checkbox" role="switch" checked={fieldSetup[key]}
                 onChange={(e) => setFieldSetup((s) => ({ ...s, [key]: e.target.checked }))} />
               <span>{i18n.t(labelKey)}</span>
             </label>

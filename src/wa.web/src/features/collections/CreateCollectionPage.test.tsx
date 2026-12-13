@@ -105,6 +105,22 @@ describe('CreateCollectionPage (US-025-01)', () => {
     } finally { cleanup() }
   })
 
+  it('editing a field clears that field error and leaves the other (review r1)', async () => {
+    stubFetch({ post: () => new Response(JSON.stringify({ errors: [{ field: 'title', message: 'x' }] }), { status: 400 }) })
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      setValue(host.querySelector('#cc-title') as HTMLInputElement, 'T')
+      await submit(host)
+      expect(host.querySelector('#cc-title-error')).not.toBeNull()
+      act(() => { setValue(host.querySelector('#cc-description') as HTMLTextAreaElement, 'd') })
+      expect(host.querySelector('#cc-title-error')).not.toBeNull()
+      act(() => { setValue(host.querySelector('#cc-title') as HTMLInputElement, 'Tx') })
+      expect(host.querySelector('#cc-title-error')).toBeNull()
+      expect(host.querySelector('#cc-title')!.getAttribute('aria-describedby')).toBe('cc-title-count')
+    } finally { cleanup() }
+  })
+
   it('field setup defaults name on / email off / files on; toggles reach the POST (US-025-03)', async () => {
     const { posts } = stubFetch({ post: () => new Response(JSON.stringify({ id: 'x', linkId: 'abcd2345', title: 'T', description: null }), { status: 201 }) })
     const { host, cleanup } = render()

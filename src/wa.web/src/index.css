@@ -1511,6 +1511,94 @@ main:has(.sl) .dz.dz-landing {
   align-self: flex-start;
 }
 
+/* Review r1: a field error sits 6 px below its counter. */
+.cc-form .cc-helper + .pf-error {
+  margin-top: 6px;
+}
+
+/* Review r1: field-setup checkboxes — the mockup's 20 px accent box drawn inside a 44 px input (the tap-target floor, as .ls-choice-input). -12px inline-start margin puts the box flush with the form column. */
+.cc-check {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: var(--fs-body);
+  text-align: left;
+  cursor: pointer;
+}
+
+.cc-check-input {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0 0 0 -12px;
+  background: transparent;
+  cursor: inherit;
+}
+
+.cc-check-input::before {
+  content: '';
+  position: absolute;
+  inset: 12px;
+  box-sizing: border-box;
+  border: 1px solid var(--fg-muted);
+  border-radius: 4px;
+  background: var(--bg-elevated);
+}
+
+.cc-check-input:checked::before {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.cc-check-input:checked::after {
+  content: '';
+  position: absolute;
+  left: 18px;
+  top: 14px;
+  width: 5px;
+  height: 10px;
+  box-sizing: border-box;
+  border: solid var(--on-accent);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.cc-check-input:focus-visible {
+  outline: none;
+}
+
+.cc-check-input:focus-visible::before {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  .cc-check-input::before {
+    border-color: ButtonText;
+    background: Canvas;
+  }
+
+  .cc-check-input:checked::before {
+    border-color: Highlight;
+    background: Highlight;
+  }
+
+  .cc-check-input:checked::after {
+    border-color: HighlightText;
+  }
+}
+
+/* Review r1: on phones the created and gated cards keep a 16 px gutter; the form view (.cc-split) has its own. */
+@media (max-width: 640px) {
+  .cc:not(.cc-split) {
+    box-sizing: border-box;
+    padding-inline: 16px;
+  }
+}
+
 .cc-preview {
   display: flex;
   flex-direction: column;
@@ -1599,6 +1687,10 @@ main:has(.sl) .dz.dz-landing {
   flex-direction: column;
   gap: 12px;
   min-width: 0;
+}
+
+.cp-request .cp-description {
+  color: var(--fg);
 }
 
 .cp-due {
