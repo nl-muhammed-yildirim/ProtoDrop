@@ -166,6 +166,14 @@ public class CollectionDashboardEndpointTests : IAsyncLifetime
         Assert.Equal(JsonValueKind.Null, col.GetProperty("dueAt").ValueKind);
         Assert.Equal(JsonValueKind.Null, col.GetProperty("graceEndsAt").ValueKind);
         Assert.Equal(JsonValueKind.Null, col.GetProperty("closedAt").ValueKind);
+        // US-068-02 [Q1]: the sorted keys are exactly these, createdAt is the creation instant in UTC.
+        Assert.Equal(new[] { "closedAt", "createdAt", "dueAt", "graceEndsAt", "id", "linkId", "status", "title" },
+            col.EnumerateObject().Select(p => p.Name).OrderBy(n => n, StringComparer.Ordinal).ToArray());
+        var createdAt = col.GetProperty("createdAt").GetString()!;
+        Assert.EndsWith("Z", createdAt);
+        Assert.InRange(Math.Abs((DateTime.Parse(createdAt, null, System.Globalization.DateTimeStyles.RoundtripKind) - DateTime.UtcNow).TotalMinutes), 0, 5);
+        // US-068-02 [Q2]: one Received entry in this collection (the other collection's one does not count).
+        Assert.Equal(1, body.GetProperty("receivedCount").GetInt32());
 
         var items = body.GetProperty("items");
         Assert.Equal(3, items.GetArrayLength());
@@ -275,6 +283,7 @@ public class CollectionDashboardEndpointTests : IAsyncLifetime
         var body = await GetOkAsync(_proUserId, $"/api/v1/collections/{cid:N}/entries");
 
         Assert.Equal(0, body.GetProperty("total").GetInt32());
+        Assert.Equal(0, body.GetProperty("receivedCount").GetInt32()); // US-068-02 [Q2]
         Assert.Equal(0, body.GetProperty("items").GetArrayLength());
         Assert.Equal(JsonValueKind.Null, body.GetProperty("nextCursor").ValueKind);
     }
@@ -448,6 +457,9 @@ public class CollectionDashboardEndpointTests : IAsyncLifetime
         Assert.Equal(new[] { johnAccepted.ToString("n"), mariaAccepted.ToString("n") }, Ids(accepted));
         Assert.Equal(new[] { mariaAccepted.ToString("n") }, Ids(combined));
         Assert.Equal(3, combined.GetProperty("total").GetInt32());
+        // US-068-02 [Q2]: the waiting number is not filtered.
+        Assert.Equal(1, accepted.GetProperty("receivedCount").GetInt32());
+        Assert.Equal(1, combined.GetProperty("receivedCount").GetInt32());
     }
 
     [Fact]

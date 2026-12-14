@@ -189,8 +189,8 @@ describe('T-061-03-01 shared controls CSS contract', () => {
     })
 
     it('collection row buttons keep their compact padding', () => {
-      expect(body('.au-ghost-btn.cd-action')).toContain('padding: 12px 12px')
-      expect(body('.au-ghost-btn.cd-zip')).toContain('padding: 12px 12px')
+      expect(body('.cd-actions-row .cd-action')).toContain('padding: 0 14px')
+      expect(body('.cd-actions-row .cd-zip')).toContain('padding: 0 14px')
     })
 
     it('.pf-label stays a block element', () => {

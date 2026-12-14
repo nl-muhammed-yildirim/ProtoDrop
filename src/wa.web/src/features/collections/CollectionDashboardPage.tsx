@@ -1,18 +1,22 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactElement } from 'react'
 
 import i18n from '../../core/i18n/init'
 import { formatDate } from '../../core/i18n/format'
 import { AZURITE_LOOPBACK_ORIGIN, toBrowserBlobUrl } from '../../core/blob/azuriteSas'
 import { copyText } from '../../core/ui/copyText'
+import { isPlainLeftClick } from '../../core/ui/linkClick'
 import { formatBytes } from '../../core/upload/formatBytes'
 import ErrorScreen from '../errors/ErrorScreen'
+import { FILES_PATH } from '../files/filesRoute'
 import { SEARCH_DEBOUNCE_MS, SEARCH_MAX_LENGTH, normalizeQuery } from '../files/search'
 import { collectionStatusChip, entryActions, entryStatusChip, fetchCollectionEntries, setEntryStatus } from './collectionEntries'
-import type { CollectionEntryDto, CollectionHeaderDto, EntriesFilter, EntryAction, EntryStatusFilter, ReopenedState } from './collectionEntries'
+import type { CollectionEntryDto, CollectionHeaderDto, EntriesFilter, EntryAction, EntryStatus, EntryStatusFilter, FoundEntries, ReopenedState } from './collectionEntries'
+import CollectionTimeline from './CollectionTimeline'
 import { collectUrl } from './createCollection'
 import DoneConfirmDialog from './DoneConfirmDialog'
 import { pastDueUntil } from './dueDate'
+import { entryLabels, entryName, submittedText } from './entryLabels'
 import { pollEntryZip } from './entryZip'
 import ReopenCollection from './ReopenCollection'
 
@@ -54,11 +58,11 @@ function navigate(path: string): void {
  * One table of every entry, newest first (name or Anonymous, email, file count, size, status chip, submit time), a count line,
  * Prev/Next cursor paging (each page replaces the rows), an empty state with Copy link, and a Closed chip on a closed collection.
  * A 404 (not yours, unknown or gate off) shows the SPA not-found screen.
- * US-027-03 (FR-027-3): per-row ghost actions Accept / Decline / Mark done. Not optimistic: the row changes only on the server's 200;
+ * US-027-03 (FR-027-3): per-row actions Accept / Decline / Mark done. Not optimistic: the row changes only on the server's 200;
  * any failure shows an alert and refetches the page. Mark done asks for confirmation first (it cannot be undone).
  * US-029-01: a Done row dims its meta (not the chip or actions).
  * US-028-02: a late row shows a muted "late" text chip after its time.
- * US-027-02 (FR-027-2): a Zip ghost button on every row with files. One zip runs at a time (every Zip button is disabled meanwhile);
+ * US-027-02 (FR-027-2): a Zip button on every row with files. One zip runs at a time (every Zip button is disabled meanwhile);
  * the active one shows a spinner and "Preparing zip…" while f-zip builds it, then the browser navigates to the zip. Too large and
  * failure each show an alert. Unmounting aborts the poll.
  * US-027-04 (FR-027-4): a filter bar (search box debounced 300 ms + status select) above the table. A filter change refetches page 0
@@ -67,6 +71,9 @@ function navigate(path: string): void {
  * US-028-01: a collection status chip + amber past-due banner with the grace end date (never for a collection without a due date).
  * US-028-03: a closed collection shows `Closed {date}` and a Re-open control (optional new due date, confirm dialog without one); a re-open
  * shows the server's state at once and refetches the rows.
+ * US-068-02 (F-UXR-009): the buttons follow the status (Accept primary on a received row, the next answer secondary, a correction quiet),
+ * an opened / due / closes strip, a table above 900 px and cards below it, an error in the row it belongs to, and the Done dialog keeps
+ * its own copy of the row so Confirm still works when the table resyncs.
  */
 export default function CollectionDashboardPage({ collectionId }: { collectionId: string }): ReactElement {
   const [phase, setPhase] = useState<Phase>({ kind: 'loading' })
@@ -83,13 +90,14 @@ export default function CollectionDashboardPage({ collectionId }: { collectionId
   const [pageError, setPageError] = useState(false)
   const [copied, setCopied] = useState(false)
   const [pendingId, setPendingId] = useState<string | null>(null)
-  const [confirmId, setConfirmId] = useState<string | null>(null)
+  const [waiting, setWaiting] = useState<number | null>(null) // Received over the whole collection; null = an older API
+  const [confirmRow, setConfirmRow] = useState<CollectionEntryDto | null>(null)
+  const confirmRef = useRef<CollectionEntryDto | null>(null) // the same row, readable from a request that started in an earlier render
   const [confirmFailed, setConfirmFailed] = useState(false)
-  const [statusError, setStatusError] = useState(false)
+  const [rowError, setRowError] = useState<{ id: string; key: string } | null>(null)
   const [announce, setAnnounce] = useState('')
   const [focusAfter, setFocusAfter] = useState<string | null>(null)
   const [zipId, setZipId] = useState<string | null>(null)
-  const [zipError, setZipError] = useState<'tooLarge' | 'failed' | null>(null)
   const zipAbort = useRef<AbortController | null>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
   // cursorsRef[i] is the opaque cursor that loads page i; page 0 is always null.
@@ -99,6 +107,17 @@ export default function CollectionDashboardPage({ collectionId }: { collectionId
   const seqRef = useRef(0)
   const foundRef = useRef(false)
   const filter = useMemo<EntriesFilter>(() => ({ q: committedQ, status: statusFilter }), [committedQ, statusFilter])
+
+  /** Shows one fetched page; every successful fetch ends here. */
+  const showPage = useCallback((found: FoundEntries, index: number): void => {
+    cursorsRef.current[index + 1] = found.nextCursor
+    setRows(found.items)
+    setTotal(found.total)
+    setWaiting(found.receivedCount)
+    setPageIndex(index)
+    setHasNext(found.nextCursor !== null)
+    setPageError(false)
+  }, [])
 
   useEffect(() => {
     const timer = window.setTimeout(() => setCommittedQ(normalizeQuery(query)), SEARCH_DEBOUNCE_MS)
@@ -116,13 +135,8 @@ export default function CollectionDashboardPage({ collectionId }: { collectionId
       setLoading(false)
       if (outcome.kind === 'found') {
         foundRef.current = true
-        cursorsRef.current[1] = outcome.nextCursor
         setCollection(outcome.collection)
-        setTotal(outcome.total)
-        setRows(outcome.items)
-        setPageIndex(0)
-        setHasNext(outcome.nextCursor !== null)
-        setPageError(false)
+        showPage(outcome, 0)
         setPhase({ kind: 'found' })
       } else if (foundRef.current) {
         // Cursors were reset for the new filter: drop the old filter's rows and paging so nothing stale stays on screen.
@@ -134,7 +148,7 @@ export default function CollectionDashboardPage({ collectionId }: { collectionId
         setPhase(outcome)
       }
     })
-  }, [collectionId, attempt, filter])
+  }, [collectionId, attempt, filter, showPage])
 
   useEffect(() => () => { seqRef.current++ }, [])
 
@@ -156,34 +170,46 @@ export default function CollectionDashboardPage({ collectionId }: { collectionId
     const seq = ++seqRef.current
     const outcome = await fetchCollectionEntries(collectionId, cursorsRef.current[index], filter)
     if (seq !== seqRef.current) return
-    if (outcome.kind === 'found') {
-      cursorsRef.current[index + 1] = outcome.nextCursor
-      setRows(outcome.items)
-      setTotal(outcome.total)
-      setPageIndex(index)
-      setHasNext(outcome.nextCursor !== null)
-    } else {
-      setPageError(true)
-    }
+    if (outcome.kind === 'found') showPage(outcome, index)
+    else setPageError(true)
     setLoading(false)
+  }
+
+  /** Opens the Done dialog for a row, or closes it. The dialog keeps its own copy: the row may leave the page while it is open. */
+  function showConfirm(row: CollectionEntryDto | null): void {
+    confirmRef.current = row
+    setConfirmRow(row)
+    setConfirmFailed(false)
+  }
+
+  /** A status change is settled: say so, close the dialog and put focus back in the row (or on the heading). */
+  function finishChange(id: string, status: EntryStatus): void {
+    setAnnounce(i18n.t('collect.dashboard.statusChanged', { status: entryStatusChip(status).text }))
+    setFocusAfter(id)
+    showConfirm(null)
   }
 
   async function changeStatus(row: CollectionEntryDto, action: EntryAction): Promise<void> {
     setPendingId(row.id)
-    setStatusError(false)
+    setRowError(null)
     setConfirmFailed(false)
+    setAnnounce('') // the same sentence twice in a row must be announced twice
     const outcome = await setEntryStatus(collectionId, row.id, action)
     setPendingId(null)
     if (outcome.kind === 'ok') {
       setRows((rs) => rs.map((x) => (x.id === row.id ? { ...x, status: outcome.status } : x)))
-      setAnnounce(i18n.t('collect.dashboard.statusChanged', { status: entryStatusChip(outcome.status).text }))
-      setFocusAfter(row.id)
-      setConfirmId(null)
+      if (row.status === 'received' && outcome.status !== 'received') setWaiting((n) => (n === null ? null : Math.max(0, n - 1)))
+      finishChange(row.id, outcome.status)
       return
     }
-    if (confirmId !== null) setConfirmFailed(true)
-    else setStatusError(true)
-    void resyncPage()
+    if (action === 'done') setConfirmFailed(true)
+    else setRowError({ id: row.id, key: 'collect.dashboard.statusFailed' })
+    // Not awaited: the dialog must be usable again at once.
+    void resyncPage().then((items) => {
+      // The server may have saved Done although the answer got lost: then there is nothing left to confirm.
+      const saved = items?.some((x) => x.id === row.id && x.status === 'done') === true
+      if (action === 'done' && saved && confirmRef.current?.id === row.id) finishChange(row.id, 'done')
+    })
   }
 
   /** US-027-02: builds (or fetches the cached) zip of one person's files, then navigates the tab to it like a per-file download. */
@@ -191,7 +217,7 @@ export default function CollectionDashboardPage({ collectionId }: { collectionId
     zipAbort.current?.abort()
     const controller = new AbortController()
     zipAbort.current = controller
-    setZipError(null)
+    setRowError(null)
     setZipId(row.id)
     const outcome = await pollEntryZip(collectionId, row.id, {
       signal: controller.signal,
@@ -204,31 +230,29 @@ export default function CollectionDashboardPage({ collectionId }: { collectionId
         if (controller.signal.aborted) return
         window.location.href = href
       } else {
-        setZipError(outcome.kind === 'tooLarge' ? 'tooLarge' : 'failed')
+        setRowError({ id: row.id, key: outcome.kind === 'tooLarge' ? 'collect.dashboard.zipTooLarge' : 'collect.dashboard.zipFailed' })
       }
     } catch {
-      if (!controller.signal.aborted) setZipError('failed')
+      if (!controller.signal.aborted) setRowError({ id: row.id, key: 'collect.dashboard.zipFailed' })
     } finally {
       if (!controller.signal.aborted) setZipId(null)
     }
   }
 
-  /** Refetches the current page so the rows show the server's truth (two-tab case). */
-  async function resyncPage(): Promise<void> {
+  /** Refetches the current page so the rows show the server's truth (two-tab case); null when it failed or a newer fetch took over. */
+  async function resyncPage(): Promise<CollectionEntryDto[] | null> {
     setLoading(true)
     setPageError(false)
     const seq = ++seqRef.current
     const outcome = await fetchCollectionEntries(collectionId, cursorsRef.current[pageIndex], filter)
-    if (seq !== seqRef.current) return
-    if (outcome.kind === 'found') {
-      cursorsRef.current[pageIndex + 1] = outcome.nextCursor
-      setRows(outcome.items)
-      setTotal(outcome.total)
-      setHasNext(outcome.nextCursor !== null)
-    } else {
-      setPageError(true)
-    }
+    if (seq !== seqRef.current) return null
     setLoading(false)
+    if (outcome.kind !== 'found') {
+      setPageError(true)
+      return null
+    }
+    showPage(outcome, pageIndex)
+    return outcome.items
   }
 
   /** US-028-03: shows the server's state at once, then refetches the rows (the late flags follow the due date). */
@@ -239,15 +263,12 @@ export default function CollectionDashboardPage({ collectionId }: { collectionId
     void resyncPage()
   }
 
-  function closeConfirm(): void {
-    setConfirmId(null)
-    setConfirmFailed(false)
-  }
-
   async function copyLink(): Promise<void> {
     if (!collection) return
+    setAnnounce('')
     if (await copyText(collectUrl(collection.linkId))) {
       setCopied(true)
+      setAnnounce(i18n.t('collect.dashboard.copied'))
       window.clearTimeout(copiedTimer.current)
       copiedTimer.current = window.setTimeout(() => setCopied(false), COPIED_MS)
     }
@@ -264,37 +285,66 @@ export default function CollectionDashboardPage({ collectionId }: { collectionId
   }
   if (!collection) return <p role="status">{i18n.t('collect.dashboard.loading')}</p>
 
+
   const stateChip = collectionStatusChip(collection.status, collection.closedAt)
   const until = pastDueUntil(collection.status, collection.graceEndsAt)
+  const closed = collection.status === 'closed'
+  const labels = entryLabels(rows)
+  const copyLabel = i18n.t(copied ? 'collect.dashboard.copied' : 'collect.dashboard.copyLink')
+  let waitingText: string | null = null
+  if (waiting !== null && total > 0) waitingText = waiting === 0 ? i18n.t('collect.dashboard.noneWaiting') : i18n.t('collect.dashboard.waiting', { count: waiting })
+  const errorRowShown = rowError !== null && rows.some((r) => r.id === rowError.id)
 
   return (
     <section className="cd">
-      <div className="cd-head">
-        <h1 className="cd-heading" tabIndex={-1} ref={headingRef}>{collection.title}</h1>
-        <span className={`cd-chip cd-chip-${stateChip.tone} cd-state`}>{stateChip.text}</span>
+      <div className="cd-top">
+        <div className="cd-top-main">
+          <a className="cd-back" href={FILES_PATH} onClick={(e) => { if (isPlainLeftClick(e)) { e.preventDefault(); navigate(FILES_PATH) } }}>{i18n.t('collect.created.backToFiles')}</a>
+          <div className="cd-head">
+            <h1 className="cd-heading" tabIndex={-1} ref={headingRef}>{collection.title}</h1>
+            <span className={`cd-chip cd-chip-${stateChip.tone} cd-state`}>{stateChip.text}</span>
+          </div>
+          <p className="cd-count">{total === 1 ? i18n.t('collect.dashboard.countOne') : i18n.t('collect.dashboard.countMany', { count: total })}{waitingText !== null && ` · ${waitingText}`}</p>
+        </div>
+        <div className="cd-top-actions">
+          {total > 0 && (
+            <button type="button" className={closed ? 'btn-secondary cd-share' : 'btn-primary cd-share'} onClick={() => { void copyLink() }}>{copyLabel}</button>
+          )}
+          <a className="btn-secondary cd-view" href={collectUrl(collection.linkId)} target="_blank" rel="noopener noreferrer">{i18n.t('collect.dashboard.viewAsContributor')}</a>
+        </div>
       </div>
-      {collection.status === 'closed' && <ReopenCollection collectionId={collectionId} onReopened={handleReopened} />}
+      {collection.createdAt && collection.dueAt && collection.graceEndsAt && (
+        <CollectionTimeline
+          key={`${collection.status} ${collection.dueAt}`}
+          status={collection.status}
+          createdAt={collection.createdAt}
+          dueAt={collection.dueAt}
+          graceEndsAt={collection.graceEndsAt}
+          closedAt={collection.closedAt ?? null}
+        />
+      )}
+      {closed && <ReopenCollection collectionId={collectionId} onReopened={handleReopened} />}
       {until && <p className="due-banner">{i18n.t('collect.dashboard.pastDueBanner', { date: formatDate(until) })}</p>}
-      <p className="cd-count">{total === 1 ? i18n.t('collect.dashboard.countOne') : i18n.t('collect.dashboard.countMany', { count: total })}</p>
 
       {total === 0 ? (
-        <div className="cd-empty">
+        <div className="mf-empty cd-empty">
           <svg className="cd-empty-icon" aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
             <path d="M22 12h-6l-2 3h-4l-2-3H2" />
             <path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" />
           </svg>
-          <p className="cd-empty-text">{i18n.t('collect.dashboard.empty')}</p>
-          <button type="button" className="mf-new-btn cd-copy" onClick={() => { void copyLink() }}>
-            {copied ? i18n.t('collect.dashboard.copied') : i18n.t('collect.dashboard.copyLink')}
-          </button>
-          <p className="cd-loading" role="status">{announce}</p>
+          <div className="mf-empty-copy">
+            <h2 className="mf-empty-heading">{i18n.t('collect.dashboard.empty')}</h2>
+            <p className="mf-empty-text">{i18n.t(closed ? 'collect.dashboard.emptyClosed' : 'collect.dashboard.emptyHint')}</p>
+            <p className="cd-loading" role="status">{announce}</p>
+          </div>
+          <button type="button" className={closed ? 'btn-secondary cd-copy' : 'btn-primary cd-copy'} onClick={() => { void copyLink() }}>{copyLabel}</button>
         </div>
       ) : (
         <>
           <div className="cd-filter" role="search">
             <input
               type="search"
-              className="cd-filter-input"
+              className="input cd-filter-input"
               maxLength={SEARCH_MAX_LENGTH}
               value={query}
               aria-label={i18n.t('collect.dashboard.searchLabel')}
@@ -302,7 +352,7 @@ export default function CollectionDashboardPage({ collectionId }: { collectionId
               onChange={(e) => setQuery(e.target.value)}
             />
             <select
-              className="cd-filter-select"
+              className="input cd-filter-select"
               value={statusFilter}
               aria-label={i18n.t('collect.dashboard.statusFilterLabel')}
               onChange={(e) => setStatusFilter(e.target.value as EntryStatusFilter)}
@@ -315,74 +365,77 @@ export default function CollectionDashboardPage({ collectionId }: { collectionId
               {committedQ !== '' ? i18n.t('collect.dashboard.noMatch', { query: committedQ }) : i18n.t('collect.dashboard.noMatchStatus')}
             </p>
           ) : (
-          <div className="cd-table-wrap">
-            <table className="cd-table" aria-label={i18n.t('collect.dashboard.tableLabel')} aria-busy={loading}>
-              <thead>
-                <tr>
-                  <th scope="col">{i18n.t('collect.dashboard.colPerson')}</th>
-                  <th scope="col">{i18n.t('collect.dashboard.colEmail')}</th>
-                  <th scope="col">{i18n.t('collect.dashboard.colFiles')}</th>
-                  <th scope="col">{i18n.t('collect.dashboard.colSize')}</th>
-                  <th scope="col">{i18n.t('collect.dashboard.colStatus')}</th>
-                  <th scope="col">{i18n.t('collect.dashboard.colSubmitted')}</th>
-                  <th scope="col">{i18n.t('collect.dashboard.colActions')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => {
-                  const chip = entryStatusChip(row.status)
-                  const name = row.senderName ?? i18n.t('collect.dashboard.anonymous')
-                  return (
-                    <tr key={row.id} data-entry-id={row.id} aria-busy={pendingId === row.id} className={row.status === 'done' ? 'cd-row-done' : undefined}>
-                      <td>{name}</td>
-                      <td>{row.senderEmail ?? ''}</td>
-                      <td>{row.fileCount}</td>
-                      <td>{formatBytes(row.sizeBytes)}</td>
-                      <td className="cd-status"><span className={`cd-chip cd-chip-${chip.tone}`}>{chip.text}</span></td>
-                      <td>
-                        {formatDate(row.submittedAt, { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
-                        {row.late === true && <span className="cd-late">{i18n.t('collect.dashboard.late')}</span>}
-                      </td>
-                      <td className="cd-actions">
-                        {entryActions(row.status).map((action) => (
-                          <button
-                            key={action}
-                            type="button"
-                            className="au-ghost-btn cd-action"
-                            disabled={pendingId !== null}
-                            aria-label={i18n.t(ACTION_LABEL_FOR[action], { name })}
-                            onClick={(e) => { if (action === 'done') { e.currentTarget.focus(); setConfirmId(row.id); setConfirmFailed(false) } else { void changeStatus(row, action) } }}
-                          >
-                            {i18n.t(ACTION_LABEL[action])}
-                          </button>
-                        ))}
-                        {row.fileCount > 0 && (
-                          <button
-                            type="button"
-                            className="au-ghost-btn cd-zip"
-                            disabled={zipId !== null}
-                            aria-busy={zipId === row.id}
-                            aria-label={i18n.t('collect.dashboard.actionZipFor', { name })}
-                            onClick={() => { void startZip(row) }}
-                          >
-                            {zipId === row.id
-                              ? <><span className="cd-spinner" aria-hidden="true" />{i18n.t('collect.dashboard.zipPreparing')}</>
-                              : i18n.t('collect.dashboard.actionZip')}
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
+            <div className="cd-table-wrap">
+              {/* Explicit roles: on narrow screens the rows are display: grid, which drops the native table semantics in some browsers. */}
+              <table className="cd-table" role="table" aria-label={i18n.t('collect.dashboard.tableLabel')} aria-busy={loading}>
+                <thead role="rowgroup">
+                  <tr role="row">
+                    <th scope="col" role="columnheader">{i18n.t('collect.dashboard.colPerson')}</th>
+                    <th scope="col" role="columnheader">{i18n.t('collect.dashboard.colFiles')}</th>
+                    <th scope="col" role="columnheader">{i18n.t('collect.dashboard.colSubmitted')}</th>
+                    <th scope="col" role="columnheader">{i18n.t('collect.dashboard.colStatus')}</th>
+                    <th scope="col" role="columnheader">{i18n.t('collect.dashboard.colActions')}</th>
+                  </tr>
+                </thead>
+                <tbody role="rowgroup">
+                  {rows.map((row, i) => {
+                    const chip = entryStatusChip(row.status)
+                    return (
+                      <tr key={row.id} role="row" data-entry-id={row.id} aria-busy={pendingId === row.id} className={row.status === 'done' ? 'cd-row-done' : undefined}>
+                        <td role="cell" className="cd-person">
+                          <strong>{entryName(row)}</strong>
+                          {row.senderEmail && <>{' '}<span className="cd-email">{row.senderEmail}</span></>}
+                        </td>
+                        <td role="cell" className="cd-files">
+                          {row.fileCount === 1 ? i18n.t('files.row.oneFile') : i18n.t('files.row.filesMany', { count: row.fileCount })}{' '}
+                          <span className="cd-size">{formatBytes(row.sizeBytes)}</span>
+                        </td>
+                        <td role="cell" className="cd-submitted">
+                          {submittedText(row)}
+                          {row.late === true && <>{' '}<span className="cd-late">{i18n.t('collect.dashboard.late')}</span></>}
+                        </td>
+                        <td role="cell" className="cd-status"><span className={`cd-chip cd-chip-${chip.tone}`}>{chip.text}</span></td>
+                        <td role="cell" className="cd-actions">
+                          <div className="cd-actions-row">
+                            {entryActions(row.status).map((action, n) => (
+                              <button
+                                key={action}
+                                type="button"
+                                className={`${actionStyle(row.status, n)} cd-action`}
+                                disabled={pendingId !== null}
+                                aria-label={i18n.t(ACTION_LABEL_FOR[action], { name: labels[i] })}
+                                onClick={(e) => { if (action === 'done') { e.currentTarget.focus(); showConfirm(row) } else { void changeStatus(row, action) } }}
+                              >
+                                {i18n.t(ACTION_LABEL[action])}
+                              </button>
+                            ))}
+                            {row.fileCount > 0 && (
+                              <button
+                                type="button"
+                                className="au-ghost-btn cd-zip"
+                                disabled={zipId !== null}
+                                aria-busy={zipId === row.id}
+                                aria-label={i18n.t('collect.dashboard.actionZipFor', { name: labels[i] })}
+                                onClick={() => { void startZip(row) }}
+                              >
+                                {zipId === row.id
+                                  ? <><span className="cd-spinner" aria-hidden="true" />{i18n.t('collect.dashboard.zipPreparing')}</>
+                                  : i18n.t('collect.dashboard.actionZip')}
+                              </button>
+                            )}
+                          </div>
+                          {rowError?.id === row.id && <p className="cd-error" role="alert">{i18n.t(rowError.key)}</p>}
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
           )}
           <p className="cd-loading" role="status">{loading ? i18n.t('collect.dashboard.loading') : announce}</p>
           {pageError && <p className="cd-error" role="alert">{i18n.t('collect.dashboard.loadFailed')}</p>}
-          {statusError && <p className="cd-error" role="alert">{i18n.t('collect.dashboard.statusFailed')}</p>}
-          {zipError === 'tooLarge' && <p className="cd-error" role="alert">{i18n.t('collect.dashboard.zipTooLarge')}</p>}
-          {zipError === 'failed' && <p className="cd-error" role="alert">{i18n.t('collect.dashboard.zipFailed')}</p>}
+          {rowError !== null && !errorRowShown && <p className="cd-error" role="alert">{i18n.t(rowError.key)}</p>}
           <div className="cd-pager">
             <button type="button" className="cd-prev" disabled={pageIndex === 0 || loading} onClick={() => { void goToPage(pageIndex - 1) }}>
               {i18n.t('collect.dashboard.prev')}
@@ -393,16 +446,20 @@ export default function CollectionDashboardPage({ collectionId }: { collectionId
           </div>
         </>
       )}
-      {confirmId !== null && (
+      {confirmRow !== null && (
         <DoneConfirmDialog
+          hasEmail={Boolean(confirmRow.senderEmail)}
           failed={confirmFailed}
-          onClose={closeConfirm}
-          onConfirm={async () => {
-            const row = rows.find((x) => x.id === confirmId)
-            if (row) await changeStatus(row, 'done')
-          }}
+          onClose={() => showConfirm(null)}
+          onConfirm={() => changeStatus(confirmRow, 'done')}
         />
       )}
     </section>
   )
+}
+
+/** AC-068-2.1: on an unanswered row Accept is the main button; on the others the next answer is secondary and a correction quiet. */
+function actionStyle(status: string, index: number): string {
+  if (status === 'received') return index === 0 ? 'btn-primary' : 'btn-secondary'
+  return index === 0 ? 'btn-secondary' : 'btn-quiet'
 }

@@ -25,11 +25,18 @@ public sealed class CollectionEntryStore(IDbContextFactory<WaDbContext> factory)
         var header = await db.Set<Collection>()
             .AsNoTracking()
             .Where(c => c.Id == collectionId && c.OwnerAppUserId == ownerId)
-            .Select(c => new CollectionDashboardHeader(c.Id, c.Title, c.LinkId, c.Status, c.DueAtUtc, c.ClosedAtUtc))
+            .Select(c => new CollectionDashboardHeader(c.Id, c.Title, c.LinkId, c.Status, c.CreatedAtUtc, c.DueAtUtc, c.ClosedAtUtc))
             .FirstOrDefaultAsync(ct);
         if (header is null) return null;
 
-        var total = await db.Set<CollectionEntry>().AsNoTracking().CountAsync(e => e.CollectionId == collectionId, ct);
+        var counts = await db.Set<CollectionEntry>()
+            .AsNoTracking()
+            .Where(e => e.CollectionId == collectionId)
+            .GroupBy(e => e.CollectionId)
+            .Select(g => new { Total = g.Count(), Received = g.Count(e => e.Status == CollectionEntryStatus.Received) })
+            .FirstOrDefaultAsync(ct);
+        var total = counts?.Total ?? 0;
+        var received = counts?.Received ?? 0;
 
         var entries = db.Set<CollectionEntry>()
             .AsNoTracking()
@@ -62,7 +69,7 @@ public sealed class CollectionEntryStore(IDbContextFactory<WaDbContext> factory)
             var searchNext = ranked.Count > limit
                 ? SearchCursorCodec.Encode(term, ranked[limit - 1].Rank, ranked[limit - 1].Row.CreatedAtUtc, ranked[limit - 1].Row.Id)
                 : null;
-            return new ListEntriesResult(header, total, ranked.Take(limit).Select(x => x.Row).ToList(), searchNext);
+            return new ListEntriesResult(header, total, received, ranked.Take(limit).Select(x => x.Row).ToList(), searchNext);
         }
 
         var rows = await entries
@@ -74,7 +81,7 @@ public sealed class CollectionEntryStore(IDbContextFactory<WaDbContext> factory)
             .ToListAsync(ct);
 
         var nextCursor = rows.Count > limit ? CursorCodec.Encode(rows[limit - 1].CreatedAtUtc, rows[limit - 1].Id) : null;
-        return new ListEntriesResult(header, total, rows.Take(limit).ToList(), nextCursor);
+        return new ListEntriesResult(header, total, received, rows.Take(limit).ToList(), nextCursor);
     }
 
     /// <inheritdoc />

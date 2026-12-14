@@ -152,7 +152,7 @@ public class ListEntriesHandlerTests
     public void PageSize_Is25_TA_4_1_4() => Assert.Equal(25, ListEntriesQuery.PageSize);
 
     private static ListEntriesResult Page() =>
-        new(new CollectionDashboardHeader(CollectionId, "T", "abcd2345", 0, null, null), 0, [], null);
+        new(new CollectionDashboardHeader(CollectionId, "T", "abcd2345", 0, DateTime.UtcNow, null, null), 0, 0, [], null);
 
     private sealed class StubStore(ListEntriesResult? result) : ICollectionEntryStore
     {

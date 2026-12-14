@@ -2834,10 +2834,68 @@ html[data-theme='dark'] .tb-dropdown {
   color: var(--accent);
 }
 
-/* US-027-01 (F-COL-003): owner submissions dashboard; table recipe from .ad-table, chips from .mf-chip. Tokens only. */
+/* T-068-02-01 (US-068-02): submissions dashboard. A table above 900 px; below that every row is a card, so no button is ever off-screen. */
 .cd {
   width: 100%;
-  max-width: 960px;
+  max-width: 1136px;
+  margin-top: 0; /* top-aligned: the page must not jump while rows load */
+  padding: 40px clamp(16px, 4vw, 24px) 72px;
+}
+.cd-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 24px; }
+.cd-top-main { flex: 1 1 320px; min-width: 0; }
+.cd-top-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.cd-view { display: inline-flex; align-items: center; }
+.cd-back { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); }
+.cd-count { margin: 4px 0 0; font-size: 18px; color: var(--fg); }
+.cd-timeline { margin: 24px 0; }
+.cd-dates {
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px;
+  margin: 0; padding: 0; list-style: none; font-size: var(--fs-small); color: var(--fg);
+}
+.cd-filter { display: flex; flex-wrap: wrap; gap: 8px; max-width: 640px; margin: 24px 0 12px; }
+.cd-filter-input { flex: 1 1 240px; min-width: 0; }
+.cd-filter-select { max-width: 100%; }
+/* Holds the visually hidden column names of the card layout. It must not scroll, or the header row stops sticking to main. */
+.cd-table-wrap { position: relative; }
+.cd-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 15px; color: var(--fg); }
+.cd-table thead th {
+  position: sticky; top: 0; z-index: 1;
+  padding: 10px 12px; text-align: left; font-size: var(--fs-small); font-weight: 600;
+  color: var(--fg-muted); background: var(--bg); border-bottom: 1px solid var(--fg-muted);
+}
+.cd-table tbody td { padding: 14px 12px; vertical-align: middle; border-bottom: 1px solid var(--border); }
+.cd-table .cd-person { width: 32%; overflow-wrap: anywhere; }
+.cd-email { display: block; font-size: var(--fs-small); color: var(--fg-muted); }
+.cd-size { display: block; font-size: var(--fs-small); color: var(--fg-muted); white-space: nowrap; }
+.cd-files { font-variant-numeric: tabular-nums; }
+.cd-actions-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cd-actions-row button { scroll-margin-top: 64px; } /* a focused button is not hidden under the sticky header row */
+/* Two classes on purpose: they beat the shared button block at the end of this file. */
+.cd-actions-row .cd-action { padding: 0 14px; font-size: var(--fs-small); }
+.cd-actions-row .cd-zip { padding: 0 14px; font-size: var(--fs-small); }
+.cd-empty { justify-content: flex-start; margin-top: 24px; }
+.cd-empty-icon { flex: none; color: var(--fg-muted); }
+.cd-empty .cd-loading { margin: 0; }
+
+@media (max-width: 900px) {
+  .cd-table,
+  .cd-table tbody { display: block; }
+  /* The column names stay for screen readers. */
+  .cd-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .cd-table tbody tr {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 4px 12px;
+    padding: 16px 0; border-bottom: 1px solid var(--border);
+  }
+  .cd-table tbody tr:first-child { border-top: 1px solid var(--border); }
+  .cd-table tbody td { display: block; grid-column: 1 / -1; padding: 0; border: 0; }
+  .cd-table tbody .cd-person { grid-column: 1; grid-row: 1; width: auto; }
+  .cd-table tbody .cd-status { grid-column: 2; grid-row: 1; }
+  .cd-table tbody .cd-actions { margin-top: 8px; }
+  .cd-size { display: inline; margin-left: 8px; }
+}
+
+@media (max-width: 640px) {
+  .cd-actions-row .cd-action { flex: 1 1 auto; }
 }
 
 .cd-head {
@@ -2849,44 +2907,11 @@ html[data-theme='dark'] .tb-dropdown {
 
 .cd-heading {
   margin: 0;
-  font-size: var(--fs-h1);
-  color: var(--fg);
-}
-
-.cd-count {
-  margin: 8px 0 16px;
-  font-size: var(--fs-small);
-  color: var(--fg-muted);
-}
-
-.cd-filter {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 0 0 12px;
-  max-width: 640px;
-}
-
-.cd-filter-input {
-  flex: 1 1 240px;
+  font-size: var(--fs-display);
+  line-height: 1.1;
   min-width: 0;
-  min-height: 44px;
-  padding: 8px 12px;
-  font-size: var(--fs-body);
-  background: var(--bg-elevated);
+  overflow-wrap: anywhere;
   color: var(--fg);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-}
-
-.cd-filter-select {
-  min-height: 44px;
-  padding: 8px 12px;
-  font-size: var(--fs-body);
-  background: var(--bg-elevated);
-  color: var(--fg);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
 }
 
 .cd-no-match {
@@ -2895,63 +2920,10 @@ html[data-theme='dark'] .tb-dropdown {
   color: var(--fg-muted);
 }
 
-.cd-table-wrap {
-  /* The wrapper is the scroll container, so a bounded height lets the sticky thead stick while the table scrolls inside it; the page itself never scrolls sideways. */
-  max-height: 70vh;
-  overflow: auto;
-}
-
 .cd-loading {
   margin: 8px 0 0;
   font-size: var(--fs-small);
   color: var(--fg-muted);
-}
-
-.cd-table {
-  width: 100%;
-  border-collapse: collapse;
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-}
-
-.cd-table thead th {
-  position: sticky;
-  top: 0;
-  background: var(--bg-elevated);
-  text-align: left;
-  padding: 8px 12px;
-  font-size: var(--fs-small);
-  color: var(--fg-muted);
-  border-bottom: 1px solid var(--border);
-  white-space: nowrap;
-}
-
-.cd-table tbody td {
-  padding: 8px 12px;
-  font-size: var(--fs-small);
-  color: var(--fg);
-  border-bottom: 1px solid var(--border);
-}
-
-.cd-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  padding: 48px 24px;
-  text-align: center;
-  color: var(--fg-muted);
-}
-
-.cd-empty-text {
-  margin: 0;
-  font-size: var(--fs-body);
-  color: var(--fg-muted);
-}
-
-.cd-copy {
-  min-height: 44px;
 }
 
 .cd-error {
@@ -2991,15 +2963,6 @@ html[data-theme='dark'] .tb-dropdown {
 }
 
 /* US-027-03: row actions. Ghost buttons keep the au-ghost-btn 44px min-height; tokens only. */
-.cd-actions {
-  white-space: nowrap;
-}
-
-.cd-action,
-.au-ghost-btn.cd-action {
-  padding: 12px 12px;
-}
-
 /* US-029-01: a Done row dims its meta; the chip text "Done" stays the signal (F-TRF-016) and row actions (zip, T-027-02) stay undimmed. Dims the text colour, not opacity, so the row border stays uniform. */
 .cd-row-done > td:not(.cd-status):not(.cd-actions) {
   color: color-mix(in srgb, var(--fg) 75%, transparent);
@@ -3056,12 +3019,6 @@ html[data-theme='dark'] .cc-input[type='date'] {
 
 .cd-reopen .pf-error {
   flex: 1 1 100%;
-}
-
-/* US-027-02: the per-row Zip button. It is not .cd-action (the status-action focus rule keys on that class). */
-.cd-zip,
-.au-ghost-btn.cd-zip {
-  padding: 12px 12px;
 }
 
 /* Inline spinner for the preparing label - currentColor only, rotation gated on reduced-motion (recipient.css .rp-spinner precedent). */

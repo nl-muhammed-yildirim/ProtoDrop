@@ -81,11 +81,13 @@ internal static class CollectionEndpoints
                     title = r.Collection.Title,
                     linkId = r.Collection.LinkId,
                     status = StatusWire(r.Collection.Status),
+                    createdAt = EndpointFormatting.AsUtc(r.Collection.CreatedAtUtc), // US-068-02: "Opened" in the dashboard strip
                     dueAt = r.Collection.DueAtUtc is { } due ? EndpointFormatting.AsUtc(due) : (DateTime?)null,
                     graceEndsAt = r.Collection.DueAtUtc is { } g ? EndpointFormatting.AsUtc(CollectionLifecycle.GraceEndsAtUtc(g)) : (DateTime?)null, // US-028-01
                     closedAt = r.Collection.ClosedAtUtc is { } closed ? EndpointFormatting.AsUtc(closed) : (DateTime?)null // US-028-03: the dashboard chip "Closed {date}"
                 },
                 total = r.Total,
+                receivedCount = r.ReceivedCount, // US-068-02: waiting for an answer, not filtered
                 items = r.Items.Select(e => new
                 {
                     id = e.Id.ToString("n"),
