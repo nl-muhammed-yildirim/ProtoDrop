@@ -499,7 +499,7 @@ export default function CollectionDashboardPage({ collectionId }: { collectionId
         <DoneConfirmDialog
           hasEmail={Boolean(confirmRow.senderEmail)}
           failed={confirmFailed}
-          onClose={() => showConfirm(null)}
+          onClose={() => { setFocusAfter(confirmRow.id); showConfirm(null) }}
           onConfirm={() => changeStatus(confirmRow, 'done')}
         />
       )}

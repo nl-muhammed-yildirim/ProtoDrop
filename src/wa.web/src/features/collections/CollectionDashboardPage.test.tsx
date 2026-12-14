@@ -1620,6 +1620,53 @@ describe('CollectionDashboardPage redesign (US-068-02)', () => {
     } finally { cleanup() }
   })
 
+  describe('review r3: Escape on a failed Done dialog hands focus on', () => {
+    const escape = (host: HTMLElement): Promise<void> =>
+      act(async () => { dialogOf(host)!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
+    const failDone = async (host: HTMLElement): Promise<void> => {
+      await flush()
+      await act(async () => { btn(host, /Mark done: submission from Sender 1/).click() })
+      await act(async () => { dialogConfirm(host).click() })
+      await flush()
+      expect(dialogOf(host)).not.toBeNull()
+    }
+
+    it('the row left the page: focus goes to the heading', async () => {
+      stubApi([() => page([item(1, { status: 'accepted' }), item(2)]), () => page([item(2)])], fail)
+      const { host, cleanup } = render()
+      try {
+        await failDone(host)
+        await escape(host)
+        expect(dialogOf(host)).toBeNull()
+        expect(host.querySelector('tr[data-entry-id="e1"]')).toBeNull()
+        expect(document.activeElement).toBe(host.querySelector('h1.cd-heading'))
+      } finally { cleanup() }
+    })
+
+    it('the row is now Declined: focus goes to its Accept', async () => {
+      stubApi([() => page([item(1, { status: 'accepted' })]), () => page([item(1, { status: 'declined' })])], fail)
+      const { host, cleanup } = render()
+      try {
+        await failDone(host)
+        await escape(host)
+        expect(dialogOf(host)).toBeNull()
+        expect(document.activeElement).toBe(host.querySelector('tr[data-entry-id="e1"] .cd-action'))
+        expect((document.activeElement as HTMLElement).textContent).toBe('Accept')
+      } finally { cleanup() }
+    })
+
+    it('the row is unchanged: focus returns to Mark done', async () => {
+      stubApi([() => page([item(1, { status: 'accepted' })]), () => page([item(1, { status: 'accepted' })])], fail)
+      const { host, cleanup } = render()
+      try {
+        await failDone(host)
+        await escape(host)
+        expect(dialogOf(host)).toBeNull()
+        expect((document.activeElement as HTMLElement).textContent).toBe('Mark done')
+      } finally { cleanup() }
+    })
+  })
+
   it('an Accept or Decline that was saved although its reply got lost settles like a success', async () => {
     for (const [name, status] of [['Accept', 'accepted'], ['Decline', 'declined']] as const) {
       stubApi([() => page([item(1)]), () => page([item(1, { status })])], fail)
