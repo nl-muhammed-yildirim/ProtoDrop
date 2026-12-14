@@ -163,11 +163,21 @@ describe('DropZone landing variant (US-062-01)', () => {
     expect(document.getElementById(ids[1])?.querySelector('.day-strip')).not.toBeNull()
   })
 
-  it('without limits the compact markup stays (collection page)', () => {
-    act(() => root.render(<DropZone titleAs="h2" />))
-    expect(host.querySelector('.dz-icon')).not.toBeNull()
-    expect(host.querySelector('.dz-secondary')).not.toBeNull()
+  it('without limits the plain sheet shows the title, Choose files and the note (collection page, US-068-04)', () => {
+    act(() => root.render(<DropZone titleAs="h2" title="Drop here" note="Required" />))
+    expect(host.querySelector('h2.dz-title')?.textContent).toBe('Drop here')
+    const note = host.querySelector('.dz-note')
+    expect(note?.textContent).toBe('Required')
+    expect(host.querySelector('.dz-button')?.getAttribute('aria-describedby')).toBe(note?.id)
+    expect(host.querySelector('.dz')?.getAttribute('aria-describedby')).toBe(note?.id)
     expect(host.querySelector('.dz-landing')).toBeNull()
     expect(host.querySelector('.day-strip')).toBeNull()
+  })
+
+  it('without limits and without a note there is no note and nothing to describe', () => {
+    act(() => root.render(<DropZone titleAs="h2" />))
+    expect(host.querySelector('.dz-note')).toBeNull()
+    expect(host.querySelector('.dz-button')?.hasAttribute('aria-describedby')).toBe(false)
+    expect(host.querySelector('.dz')?.hasAttribute('aria-describedby')).toBe(false)
   })
 })

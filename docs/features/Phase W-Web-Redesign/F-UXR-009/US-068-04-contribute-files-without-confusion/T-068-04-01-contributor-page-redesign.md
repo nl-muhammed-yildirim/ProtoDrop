@@ -1,6 +1,6 @@
 # T-068-04-01 — Contributor page redesign
 
-**Feature:** F-UXR-009 — Collect Pages | **Story:** US-068-04 — Contribute files without confusion | **Status:** pending | **Estimate:** 5
+**Feature:** F-UXR-009 — Collect Pages | **Story:** US-068-04 — Contribute files without confusion | **Status:** done (2026-12-14) | **Estimate:** 5
 
 ---
 
@@ -18,11 +18,11 @@
 
 ## Blocked by
 
-- [ ] US-061-03
-- [ ] US-064-01
+- [x] US-061-03
+- [x] US-064-01
 
 ## Exit check
 
-- [ ] The instructions above are done and the acceptance criteria of US-068-04 they touch have tests
-- [ ] Where UI or copy changes: all 8 locale files (key parity), light and dark theme, 390 px and 1280 px without overflow, keyboard pass with visible focus
-- [ ] Test gate in docs/AGENT.md section 4 green
+- [x] The instructions above are done and the acceptance criteria of US-068-04 they touch have tests
+- [x] Where UI or copy changes: all 8 locale files (key parity), light and dark theme, 390 px and 1280 px without overflow, keyboard pass with visible focus
+- [x] Test gate in docs/AGENT.md section 4 green (no integration run: no server code changed)

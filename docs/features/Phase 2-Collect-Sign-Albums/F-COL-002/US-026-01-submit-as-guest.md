@@ -14,9 +14,9 @@
 
 ## Happy path
 
-1. Contributor page: "Files for {title}" + description + required fields.
+1. Contributor page: the request (who asks, title, description, due date), drop zone, then the fields (US-068-04; "Files for {title}" only when closed).
 2. Drop files (or choose, F-TRF-017-1) → staging list → upload (UploadEngine, TA-8.3) → `draft` → SAS → `finalize` → `CollectionEntry` (Status=Received).
-3. Confirmation: "Your files are in." + "{CollectorName} has been notified."
+3. Confirmation: "Your files are in." + "Your files were delivered to {CollectorName}." (without a name: "Your files were delivered."; owner decision 2026-12-14, see FR-026-5)
 
 ## Alternative flows
 
@@ -33,7 +33,7 @@ And the collector's dashboard shows my files
 
 Given I see the confirmation screen
 When I read it
-Then it says my files are in and the collector has been notified
+Then it says my files are in and were delivered to the collector
 ```
 
 ## Edge cases
@@ -47,7 +47,7 @@ Then it says my files are in and the collector has been notified
 
 ## UI notes
 
-- Contributor page = landing-page upload UX (drop zone 4.1, file rows 4.2, progress) + a fields card on top.
+- Contributor page = landing-page upload UX (drop zone 4.1, file rows 4.2, progress) + the name and email fields below it (US-068-04).
 - Confirmation screen: single card, "Your files are in." + next step + **Send something else** (same collection) / **Done** (→ `/`).
 
 ## Technical notes

@@ -278,11 +278,11 @@ describe('CreateCollectionPage preview (US-068-01)', () => {
       expect(text(host, '.cc-preview .cp-description')).toBe('one\ntwo')
       const rows = Array.from(host.querySelectorAll('.cc-preview-fields li')).map((li) => li.textContent ?? '')
       expect(rows).toHaveLength(3)
-      expect(rows[0]).toContain('Your name'); expect(rows[0]).toContain('Required')
-      expect(rows[1]).toContain('Your email'); expect(rows[1]).toContain('Optional')
-      expect(rows[2]).toContain('Files'); expect(rows[2]).toContain('Required')
+      expect(rows[0]).toContain('Files'); expect(rows[0]).toContain('Required')
+      expect(rows[1]).toContain('Your name'); expect(rows[1]).toContain('Required')
+      expect(rows[2]).toContain('Your email'); expect(rows[2]).toContain('Optional')
       act(() => { (host.querySelector('#cc-require-email') as HTMLInputElement).click() })
-      expect(host.querySelectorAll('.cc-preview-fields li')[1].textContent).toContain('Required')
+      expect(host.querySelectorAll('.cc-preview-fields li')[2].textContent).toContain('Required')
     } finally { cleanup() }
   })
 

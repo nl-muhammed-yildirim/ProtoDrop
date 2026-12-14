@@ -37,6 +37,20 @@ describe('CollectionRequest (US-068-01)', () => {
     } finally { again.cleanup() }
   })
 
+  it('lateUntil -> the late line with the long date; not passed or null -> no element (US-068-04)', () => {
+    const iso = '2026-12-08T23:59:59.999Z'
+    const { host, cleanup } = render({ ...base, lateUntil: iso })
+    try {
+      expect(host.querySelector('.cp-late')!.textContent).toBe(`Late files are accepted until ${formatDate(iso, { month: 'long' })}.`)
+    } finally { cleanup() }
+    const none = render(base)
+    const nul = render({ ...base, lateUntil: null })
+    try {
+      expect(none.host.querySelector('.cp-late')).toBeNull()
+      expect(nul.host.querySelector('.cp-late')).toBeNull()
+    } finally { none.cleanup(); nul.cleanup() }
+  })
+
   it('no name -> neutral line; no description or due date -> no element', () => {
     const { host, cleanup } = render({ ...base, collectorName: null, description: null, dueAt: null })
     try {

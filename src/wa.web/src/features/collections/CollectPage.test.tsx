@@ -53,13 +53,13 @@ afterEach(() => {
 })
 
 describe('CollectPage (US-025-02)', () => {
-  it('200 -> "Files for {title}" + description, no credentials sent (AC-025-2)', async () => {
+  it('200 -> the title as h1 + description, no credentials sent (AC-025-2)', async () => {
     const { inits } = stubFetch({ abcd2345: ok('Client onboarding', 'Send your ID.') })
     const { host, cleanup } = render('abcd2345')
     try {
       expect(host.querySelector('[role="status"]')).not.toBeNull()
       await flush()
-      expect(host.querySelector('h1')!.textContent).toBe('Files for Client onboarding')
+      expect(host.querySelector('h1')!.textContent).toBe('Client onboarding')
       expect(host.querySelector('.cp-description')!.textContent).toBe('Send your ID.')
       expect(inits[0]?.credentials).toBeUndefined()
       expect(document.activeElement).toBe(host.querySelector('section.cp'))
@@ -74,7 +74,7 @@ describe('CollectPage (US-025-02)', () => {
       expect((host.querySelector('#cp-name') as HTMLInputElement).required).toBe(true)
       expect((host.querySelector('#cp-email') as HTMLInputElement).required).toBe(false)
       expect(host.querySelector('label[for="cp-email"]')!.textContent).toContain('Optional')
-      expect(host.querySelector('#cp-files')!.textContent).toContain('Required')
+      expect(host.querySelector('.dz-note')!.textContent).toContain('Required')
     } finally { cleanup() }
   })
 
@@ -108,7 +108,7 @@ describe('CollectPage (US-025-02)', () => {
       await flush()
       expect((host.querySelector('#cp-name') as HTMLInputElement).required).toBe(false)
       expect(host.querySelector('label[for="cp-name"]')!.textContent).toContain('Optional')
-      expect(host.querySelector('#cp-files')!.textContent).toContain('Optional')
+      expect(host.querySelector('.dz-note')!.textContent).toContain('Optional')
     } finally { cleanup() }
   })
 
@@ -116,11 +116,11 @@ describe('CollectPage (US-025-02)', () => {
     const { urls } = stubFetch({ abcd2345: ok('Alpha', null), wxyz6789: ok('Beta', null) })
     const a = render('abcd2345')
     await flush()
-    expect(a.host.querySelector('h1')!.textContent).toBe('Files for Alpha')
+    expect(a.host.querySelector('h1')!.textContent).toBe('Alpha')
     a.cleanup()
     const b = render('wxyz6789')
     await flush()
-    expect(b.host.querySelector('h1')!.textContent).toBe('Files for Beta')
+    expect(b.host.querySelector('h1')!.textContent).toBe('Beta')
     b.cleanup()
     expect(urls[0]).toContain('/public/collections/abcd2345')
     expect(urls[1]).toContain('/public/collections/wxyz6789')
@@ -186,7 +186,7 @@ describe('CollectPage (US-025-02)', () => {
       await act(async () => { btn.click() })
       await flush()
       expect(urls).toHaveLength(2)
-      expect(host.querySelector('h1')!.textContent).toBe('Files for Recovered')
+      expect(host.querySelector('h1')!.textContent).toBe('Recovered')
     } finally { cleanup() }
   })
 })
@@ -225,7 +225,7 @@ describe('CollectPage resubmit (US-029-03)', () => {
       const pre = host.querySelector('.cp-pretitle')!
       const h1 = host.querySelector('h1')!
       expect(pre.textContent).toBe('Resubmit to Client onboarding')
-      expect(h1.textContent).toBe('Files for Client onboarding')
+      expect(h1.textContent).toBe('Client onboarding')
       expect(pre.compareDocumentPosition(h1) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
       expect((host.querySelector('#cp-name') as HTMLInputElement).value).toBe('')
     } finally { cleanup() }
@@ -274,7 +274,7 @@ describe('CollectPage submission (US-026-01)', () => {
     } finally { cleanup() }
   })
 
-  it('a successful submit shows "Your files are in." and "{collectorName} has been notified." (US-026-01 AC 2)', async () => {
+  it('a successful submit shows "Your files are in." and "Your files were delivered to {collectorName}." (US-026-01 AC 2)', async () => {
     stubFetch(submitHandlers())
     fakeUploadDone()
     const { host, cleanup } = render('abcd2345')
@@ -285,11 +285,11 @@ describe('CollectPage submission (US-026-01)', () => {
       await act(async () => { (host.querySelector('.cp-submit') as HTMLButtonElement).click() })
       await flush()
       expect(host.querySelector('h1')!.textContent).toBe('Your files are in.')
-      expect(host.textContent).toContain('Ana has been notified.')
+      expect(host.textContent).toContain('Your files were delivered to Ana.')
     } finally { cleanup() }
   })
 
-  it.each([null, undefined, '  '])('a finalize reply with collectorName %j shows the nameless sentence; Send something else closes it (US-068-03)', async (collectorName) => {
+  it.each([null, undefined, '  '])('a finalize reply with collectorName %j shows the nameless delivered sentence; Send something else closes it (US-068-03)', async (collectorName) => {
     stubFetch({
       ...submitHandlers(),
       finalize: () => new Response(JSON.stringify({ entryId: 'e', status: 'received', fileCount: 1, sizeBytes: 3, collectorName }), { status: 201 }),
@@ -304,12 +304,12 @@ describe('CollectPage submission (US-026-01)', () => {
       await flush()
       const h1 = host.querySelector('h1')!
       expect(h1.textContent).toBe('Your files are in.')
-      expect(host.querySelector('.cp-confirm-notified')!.textContent).toBe('The person who asked has been notified.')
+      expect(host.querySelector('.cp-confirm-text')!.textContent).toBe('Your files were delivered.')
       expect(document.activeElement).toBe(h1)
 
       const another = Array.from(host.querySelectorAll('button')).find((b) => b.textContent === 'Send something else')!
       await act(async () => { another.click() })
-      expect(host.querySelector('h1')!.textContent).toBe('Files for Client onboarding')
+      expect(host.querySelector('h1')!.textContent).toBe('Client onboarding')
     } finally { cleanup() }
   })
 
@@ -326,7 +326,7 @@ describe('CollectPage submission (US-026-01)', () => {
 
       const another = Array.from(host.querySelectorAll('button')).find((b) => b.textContent === 'Send something else')!
       await act(async () => { another.click() })
-      expect(host.querySelector('h1')!.textContent).toBe('Files for Client onboarding')
+      expect(host.querySelector('h1')!.textContent).toBe('Client onboarding')
       expect((host.querySelector('#cp-name') as HTMLInputElement).value).toBe('Bo')
       expect(host.querySelector('.sl-row')).toBeNull()
       expect(document.activeElement).toBe(host.querySelector('section.cp'))
@@ -364,7 +364,7 @@ describe('CollectPage submission (US-026-01)', () => {
       await act(async () => { (host.querySelector('.cp-submit') as HTMLButtonElement).click() })
       await flush()
       expect(host.querySelector('.cp-problem')!.textContent).toBe('This collection is closed.')
-      expect(host.querySelector('h1')!.textContent).toBe('Files for Client onboarding')
+      expect(host.querySelector('h1')!.textContent).toBe('Client onboarding')
     } finally { cleanup() }
   })
 
@@ -423,7 +423,7 @@ describe('CollectPage required fields (US-026-02)', () => {
       typeInto(host.querySelector('#cp-email') as HTMLInputElement, 'not-an-email')
       await clickSend(host)
       const error = host.querySelector('#cp-email-error')!
-      expect(error.textContent).toBe('Enter a valid email address.')
+      expect(error.textContent).toBe('Enter a full address, like name@example.com.')
       const input = host.querySelector('#cp-email') as HTMLInputElement
       expect(input.getAttribute('aria-invalid')).toBe('true')
       expect(input.getAttribute('aria-describedby')).toBe('cp-email-error')
@@ -475,7 +475,7 @@ describe('CollectPage required fields (US-026-02)', () => {
       const input = host.querySelector('#cp-email') as HTMLInputElement
       typeInto(input, 'bo@')
       act(() => { input.dispatchEvent(new FocusEvent('focusout', { bubbles: true })) })
-      expect(host.querySelector('#cp-email-error')!.textContent).toBe('Enter a valid email address.')
+      expect(host.querySelector('#cp-email-error')!.textContent).toBe('Enter a full address, like name@example.com.')
     } finally { cleanup() }
   })
 
@@ -605,9 +605,10 @@ describe('CollectPage repeat submissions (US-026-03)', () => {
       const buttons = Array.from(host.querySelectorAll('button'))
       const done = buttons.find((b) => b.textContent === 'Done')!
       const another = buttons.find((b) => b.textContent === 'Send something else')!
-      expect(done.classList.contains('cp-confirm-done')).toBe(true)
+      expect(done.classList.contains('btn-quiet')).toBe(true)
       expect(done.classList.contains('btn-primary')).toBe(false)
-      expect(another.classList.contains('cp-confirm-another')).toBe(true)
+      expect(another.classList.contains('btn-secondary')).toBe(true)
+      expect(another.classList.contains('btn-primary')).toBe(false)
     } finally { cleanup() }
   })
 })
@@ -639,7 +640,7 @@ describe('CollectPage folder walk gate (CHORE-folder-drop)', () => {
       await act(async () => { host.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })) })
       await flush()
       expect(urls).toHaveLength(1) // only the GET of the collection
-      expect(host.querySelector('h1')!.textContent).toBe('Files for Client onboarding')
+      expect(host.querySelector('h1')!.textContent).toBe('Client onboarding')
     } finally { cleanup() }
   })
 })
@@ -913,7 +914,7 @@ describe('CollectPage while sending (CHORE-collection-resend)', () => {
       await flush()
       await flush()
       expect(finalized).toEqual([[]])
-      expect(host.textContent).toContain('Your files are in.')
+      expect(host.textContent).toContain('Your submission is in.')
     } finally { cleanup() }
   })
 })
@@ -932,5 +933,232 @@ describe('CollectPage upload rows (T-064-01-01)', () => {
       act(() => { useUploadEngine.setState((s) => ({ files: s.files.map((f) => ({ ...f, status: 'uploading' as const })) })) })
       expect(host.querySelector('.sl-remove')).toBeNull()
     } finally { cleanup() }
+  })
+})
+
+// ---- US-068-04 (F-UXR-009): contributor page redesign ----
+
+describe('CollectPage redesign (US-068-04)', () => {
+  const DUE = '2031-01-31T22:59:59.999Z'
+  const GRACE = '2031-02-03T22:59:59.999Z'
+  const reply = (extra: Record<string, unknown>): Handler => () =>
+    new Response(JSON.stringify({ title: 'Client onboarding', description: 'Send the signed form.', limits: LIMITS, ...extra }), { status: 200 })
+  const follows = (a: Element, b: Element): boolean => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+  const frame = (): Promise<void> => new Promise((resolve) => { requestAnimationFrame(() => resolve()) })
+
+  it('AC-068-4.1: request, due date, late line, drop zone, name, email and Send come in that order', async () => {
+    stubFetch({ abcd2345: reply({ collectorName: 'Ana', status: 'open', dueAt: DUE, graceEndsAt: GRACE }) })
+    const { host, cleanup } = render('abcd2345')
+    try {
+      await flush()
+      const parts = ['.cp-asks', 'h1', '.cp-description', '.cp-due', '.cp-late', '.dz', '#cp-name', '#cp-email', '.cp-submit']
+        .map((selector) => host.querySelector(selector)!)
+      parts.forEach((part, i) => {
+        expect(part, String(i)).not.toBeNull()
+        if (i > 0) expect(follows(parts[i - 1], part), `${i}`).toBe(true)
+      })
+      expect(parts[0].textContent).toBe('Ana asks for files')
+      expect(parts[1].textContent).toBe('Client onboarding')
+      expect(parts[4].textContent).toBe(`Late files are accepted until ${formatDate(GRACE, { month: 'long' })}.`)
+    } finally { cleanup() }
+  })
+
+  it('AC-068-4.1: past due keeps its banner, shows the due date once and no second late line; the drop zone stays active', async () => {
+    stubFetch({ abcd2345: reply({ collectorName: 'Ana', status: 'pastDue', dueAt: DUE, graceEndsAt: GRACE }) })
+    const { host, cleanup } = render('abcd2345')
+    try {
+      await flush()
+      expect(host.querySelector('.cp-due')).not.toBeNull()
+      expect(host.querySelector('.due-banner')!.textContent).toContain(formatDate(GRACE))
+      expect(host.querySelector('.cp-late')).toBeNull()
+      expect((host.querySelector('input[type=file]') as HTMLInputElement).disabled).toBe(false)
+    } finally { cleanup() }
+  })
+
+  it.each([false, true].flatMap((n) => [false, true].flatMap((e) => [false, true].map((f) => [n, e, f] as const))))(
+    'required modes name=%s email=%s files=%s are shown on the zone, labels and inputs',
+    async (requireName, requireEmail, requireFiles) => {
+      stubFetch({ abcd2345: reply({ requireName, requireEmail, requireFiles }) })
+      const { host, cleanup } = render('abcd2345')
+      try {
+        await flush()
+        const word = (required: boolean): string => (required ? 'Required' : 'Optional')
+        expect(host.querySelector('.dz-note')!.textContent).toBe(word(requireFiles))
+        expect(host.querySelector('label[for="cp-name"]')!.textContent).toContain(word(requireName))
+        expect(host.querySelector('label[for="cp-email"]')!.textContent).toContain(word(requireEmail))
+        const name = host.querySelector('#cp-name') as HTMLInputElement
+        const email = host.querySelector('#cp-email') as HTMLInputElement
+        expect([name.required, name.getAttribute('aria-required')]).toEqual([requireName, String(requireName)])
+        expect([email.required, email.getAttribute('aria-required')]).toEqual([requireEmail, String(requireEmail)])
+        expect((host.querySelector('.cp-submit') as HTMLButtonElement).disabled).toBe(requireFiles)
+      } finally { cleanup() }
+    },
+  )
+
+  it('the Send label counts the staged files', async () => {
+    stubFetch({ abcd2345: reply({ requireFiles: false }) })
+    const { host, cleanup } = render('abcd2345')
+    try {
+      await flush()
+      const label = (): string => host.querySelector('.cp-submit')!.textContent ?? ''
+      expect(label()).toBe('Send')
+      act(() => { useUploadEngine.getState().addFiles([{ name: 'a.txt', size: 3 }]) })
+      expect(label()).toBe('Send 1 file')
+      act(() => { useUploadEngine.getState().addFiles([{ name: 'b.txt', size: 3 }]) })
+      expect(label()).toBe('Send 2 files')
+    } finally { cleanup() }
+  })
+
+  it.each([
+    ['with a file and a name', true, 'Ana', 'Your files are in.', 'Your files were delivered to Ana.'],
+    ['with a file and no name', true, null, 'Your files are in.', 'Your files were delivered.'],
+    ['without a file and with a name', false, 'Ana', 'Your submission is in.', 'Your submission was delivered to Ana.'],
+    ['without a file and no name', false, null, 'Your submission is in.', 'Your submission was delivered.'],
+  ])('AC-068-4.2: %s -> the confirmation says delivered, never notified', async (_label, withFile, collectorName, title, text) => {
+    stubFetch({
+      abcd2345: reply({ requireName: false, requireFiles: false }),
+      draft: () => new Response(JSON.stringify({ draftId: 'd'.repeat(32), expiresInSec: 7200, files: withFile ? [{ fileId: 'a'.repeat(32), uploadUrl: 'https://stub.blob.local/x' }] : [] }), { status: 201 }),
+      finalize: () => new Response(JSON.stringify({ entryId: 'e', status: 'received', fileCount: withFile ? 1 : 0, sizeBytes: 0, collectorName }), { status: 201 }),
+    })
+    fakeUploadDone()
+    const { host, cleanup } = render('abcd2345')
+    try {
+      await flush()
+      if (withFile) act(() => { useUploadEngine.getState().addFiles([{ name: 'a.txt', size: 3 }]) })
+      await clickSend(host)
+      const h1 = host.querySelector('h1')!
+      expect(h1.textContent).toBe(title)
+      expect(host.querySelector('.cp-confirm-text')!.textContent).toBe(text)
+      expect(document.activeElement).toBe(h1)
+      expect(host.textContent).not.toContain('notified')
+    } finally { cleanup() }
+  })
+
+  it('AC-068-4.3: a closed collection says so and takes no files, whatever else the reply carries', async () => {
+    stubFetch({ abcd2345: reply({ collectorName: 'Ana', status: 'closed', dueAt: DUE, graceEndsAt: GRACE }) })
+    const { host, cleanup } = render('abcd2345')
+    try {
+      await flush()
+      expect(host.querySelector('.due-banner-closed')!.textContent).toBe('This collection is closed.')
+      expect(host.querySelector('form')).toBeNull()
+      expect(host.querySelector('input[type=file]')).toBeNull()
+      for (const selector of ['.cp-asks', '.cp-due', '.cp-late']) expect(host.querySelector(selector), selector).toBeNull()
+    } finally { cleanup() }
+  })
+
+  it('EC-068-4.1: the email error shows on blur, not while typing, and goes with the next keystroke', async () => {
+    stubFetch({ abcd2345: reply({}) })
+    const { host, cleanup } = render('abcd2345')
+    try {
+      await flush()
+      const input = host.querySelector('#cp-email') as HTMLInputElement
+      typeInto(input, 'bo@')
+      expect(host.querySelector('#cp-email-error')).toBeNull()
+      act(() => { input.dispatchEvent(new FocusEvent('focusout', { bubbles: true })) })
+      expect(host.querySelector('#cp-email-error')!.textContent).toBe('Enter a full address, like name@example.com.')
+      expect(input.getAttribute('aria-invalid')).toBe('true')
+      expect(input.getAttribute('aria-describedby')).toBe('cp-email-error')
+      typeInto(input, 'bo@e')
+      expect(host.querySelector('#cp-email-error')).toBeNull()
+      expect(input.getAttribute('aria-invalid')).toBeNull()
+    } finally { cleanup() }
+  })
+
+  it('EC-068-4.1: a blank required email shows no error on blur; it waits for Send', async () => {
+    stubFetch({ abcd2345: reply({ requireEmail: true }) })
+    const { host, cleanup } = render('abcd2345')
+    try {
+      await flush()
+      const input = host.querySelector('#cp-email') as HTMLInputElement
+      act(() => { input.dispatchEvent(new FocusEvent('focusout', { bubbles: true })) })
+      expect(host.querySelector('#cp-email-error')).toBeNull()
+    } finally { cleanup() }
+  })
+
+  it('EC-068-4.2: no name and no due date still gives a full page and a submission', async () => {
+    stubFetch({ ...submitHandlers(), abcd2345: reply({ requireName: false }) })
+    fakeUploadDone()
+    const { host, cleanup } = render('abcd2345')
+    try {
+      await flush()
+      expect(host.querySelector('.cp-asks')!.textContent).toBe('You have been asked to send files')
+      for (const selector of ['.cp-due', '.cp-late', '.due-banner']) expect(host.querySelector(selector), selector).toBeNull()
+      act(() => { useUploadEngine.getState().addFiles([{ name: 'a.txt', size: 3 }]) })
+      await clickSend(host)
+      expect(host.querySelector('h1')!.textContent).toBe('Your files are in.')
+    } finally { cleanup() }
+  })
+
+  describe('focus', () => {
+    /** The finalize reply waits for `open`, then fails with a 500. */
+    function holdFinalize(): { open: () => void } {
+      let open = (): void => {}
+      const held = new Promise<void>((resolve) => { open = resolve })
+      vi.stubGlobal('fetch', async (input: RequestInfo | URL): Promise<Response> => {
+        const url = String(input)
+        if (url.endsWith('/finalize')) { await held; return new Response(JSON.stringify({ code: 'INTERNAL', status: 500 }), { status: 500 }) }
+        if (url.endsWith('/draft')) return new Response(JSON.stringify({ draftId: 'd'.repeat(32), expiresInSec: 7200, files: [{ fileId: 'a'.repeat(32), uploadUrl: 'https://stub.blob.local/x' }] }), { status: 201 })
+        return reply({ requireName: false })()
+      })
+      return { open }
+    }
+
+    it('a Send that did not finish gives focus back to Send when it fell to the page', async () => {
+      const { open } = holdFinalize()
+      fakeUploadDone()
+      const { host, cleanup } = render('abcd2345')
+      try {
+        await flush()
+        act(() => { useUploadEngine.getState().addFiles([{ name: 'a.txt', size: 3 }]) })
+        await clickSend(host)
+        expect((host.querySelector('.cp-submit') as HTMLButtonElement).disabled).toBe(true)
+        ;(document.activeElement as HTMLElement | null)?.blur() // a browser does this to a button that becomes disabled; jsdom does not
+        open()
+        await flush()
+        expect(host.querySelector('.cp-problem')).not.toBeNull()
+        expect(document.activeElement).toBe(host.querySelector('.cp-submit'))
+      } finally { cleanup() }
+    })
+
+    it('a Send that did not finish leaves focus alone when the contributor moved on', async () => {
+      const { open } = holdFinalize()
+      fakeUploadDone()
+      const { host, cleanup } = render('abcd2345')
+      try {
+        await flush()
+        act(() => { useUploadEngine.getState().addFiles([{ name: 'a.txt', size: 3 }]) })
+        await clickSend(host)
+        const name = host.querySelector('#cp-name') as HTMLInputElement
+        act(() => { name.focus() })
+        open()
+        await flush()
+        expect(document.activeElement).toBe(name)
+      } finally { cleanup() }
+    })
+
+    it('removing the only row while files are required focuses Choose files', async () => {
+      stubFetch({ abcd2345: reply({}) })
+      const { host, cleanup } = render('abcd2345')
+      try {
+        await flush()
+        act(() => { useUploadEngine.getState().addFiles([{ name: 'a.txt', size: 3 }]) })
+        act(() => { (host.querySelector('.sl-remove') as HTMLButtonElement).click() })
+        await act(async () => { await frame() })
+        expect(document.activeElement).toBe(host.querySelector('.dz-button'))
+      } finally { cleanup() }
+    })
+
+    it('removing the last of two rows focuses Send', async () => {
+      stubFetch({ abcd2345: reply({}) })
+      const { host, cleanup } = render('abcd2345')
+      try {
+        await flush()
+        act(() => { useUploadEngine.getState().addFiles([{ name: 'a.txt', size: 3 }, { name: 'b.txt', size: 3 }]) })
+        const removes = host.querySelectorAll('.sl-remove')
+        act(() => { (removes[removes.length - 1] as HTMLButtonElement).click() })
+        await act(async () => { await frame() })
+        expect(document.activeElement).toBe(host.querySelector('.cp-submit'))
+      } finally { cleanup() }
+    })
   })
 })

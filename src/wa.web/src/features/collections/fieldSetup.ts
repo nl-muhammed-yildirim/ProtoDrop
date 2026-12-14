@@ -19,12 +19,12 @@ export function readFieldSetup(dto: { requireName?: unknown; requireEmail?: unkn
   }
 }
 
-/** The contributor page's fields in render order; every field is shown, `required` decides the mark (US-026-02). */
+/** The contributor page's fields in render order, files first (AC-068-4.1); every field is shown, `required` decides the mark (US-026-02). */
 export function contributorFields(setup: FieldSetup): ContributorField[] {
   return [
+    { key: 'files', required: setup.requireFiles },
     { key: 'name', required: setup.requireName },
     { key: 'email', required: setup.requireEmail },
-    { key: 'files', required: setup.requireFiles },
   ]
 }
 

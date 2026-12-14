@@ -7,7 +7,7 @@ import type { StagedFile } from '../../core/upload/UploadEngine'
 /**
  * The staged-file rows (T-001-03 / T-001-07 / T-001-08 / T-016-04), extracted from StagingList so the landing page and the collection
  * page (US-026-01) render identical rows: type badge, truncated name, size, status text, an 8 px bar while uploading, row-local failure with Retry, and a
- * remove button that hands focus to the next row (or to the Send button when it was the last one). Remove and Retry read the
+ * remove button that hands focus to the next row (or, when it was the last one, to the Send button if enabled, else to Choose files). Remove and Retry read the
  * upload store directly, as StagingList did.
  */
 export function StagingRows({ files, overFileIds }: { files: readonly StagedFile[]; overFileIds: ReadonlySet<string> }) {
@@ -49,13 +49,13 @@ export function StagingRows({ files, overFileIds }: { files: readonly StagedFile
               className="sl-remove"
               aria-label={i18n.t('landing.staging.removeFile', { name: f.name })}
               // T-016-04 (D-2): removing the focused button drops focus to <body> — hand it to the next row's remove
-              // button, or Send when this was the last one. Markup-level fix; no positive tabindex anywhere.
+              // button, or Send, or Choose files, when this was the last one. Markup-level fix; no positive tabindex anywhere.
               onClick={(e) => {
-                const rows = Array.from(document.querySelectorAll('.sl-remove'))
-                const idx = rows.indexOf(e.currentTarget as HTMLButtonElement)
-                const nextTarget = rows[idx + 1] ?? document.querySelector('.sl-send')
+                const rows = Array.from(document.querySelectorAll<HTMLElement>('.sl-remove'))
+                const nextRow: HTMLElement | undefined = rows[rows.indexOf(e.currentTarget) + 1]
                 removeFile(f.id)
-                requestAnimationFrame(() => (nextTarget as HTMLElement | null)?.focus())
+                // Looked up after the render: a Send that just became disabled cannot take focus.
+                requestAnimationFrame(() => (nextRow ?? document.querySelector<HTMLElement>('.sl-send:not(:disabled)') ?? document.querySelector<HTMLElement>('.dz-button'))?.focus())
               }}
             >{i18n.t('landing.staging.removeButton')}</button>
           )}

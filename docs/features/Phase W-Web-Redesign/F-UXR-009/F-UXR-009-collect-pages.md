@@ -2,7 +2,7 @@
 
 **Priority:** P2 | **Phase:** W — Web redesign
 **Spec source:** `docs/design/WEB-REDESIGN-proposal.md` | **Architecture:** TA-8 (web client), TA-4.2 (API changes where a story names one)
-**Status:** pending
+**Status:** done (2026-12-14)
 
 ---
 
@@ -31,7 +31,7 @@ Collectors and contributors share one clear view of what is asked and when.
 - **AC-068-3.2:** Then no email address is exposed
 - **AC-068-3.3:** Given a deleted owner account, then the name is absent and the page still works
 - **AC-068-4.1:** Given the page, then the request, due date when known, drop zone and required fields are in that order
-- **AC-068-4.2:** When I send, then I see confirmation and whether the collector was notified
+- **AC-068-4.2:** When I send, then I see confirmation and whether the collector was notified (until the FR-029-7 email ships: the files were delivered, with no claim about a notification; owner decision 2026-12-14)
 - **AC-068-4.3:** Given a closed collection, then it says so and takes no files
 
 ## Edge cases

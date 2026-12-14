@@ -1,6 +1,6 @@
 # US-068-03 — Tell contributors who asks and by when
 
-**Feature:** F-UXR-009 — Collect Pages | **Status:** pending
+**Feature:** F-UXR-009 — Collect Pages | **Status:** done (2026-12-13)
 
 ---
 

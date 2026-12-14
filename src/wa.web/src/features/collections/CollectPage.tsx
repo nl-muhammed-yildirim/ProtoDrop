@@ -10,6 +10,7 @@ import ErrorScreen from '../errors/ErrorScreen'
 import DropZone from '../landing/DropZone'
 import StagingRows from '../landing/StagingRows'
 import { useFolderDrop } from '../landing/folderDrop'
+import CollectionRequest from './CollectionRequest'
 import { contributorFields, validateContributor } from './fieldSetup'
 import type { ContributorErrors } from './fieldSetup'
 import { fetchPublicCollection } from './publicCollection'
@@ -25,8 +26,9 @@ function navigate(path: string): void {
 }
 
 /**
- * US-025-02 (F-COL-001, AC-025-2/3): the guest page at /collect/{linkId} — signed in or not: "Files for {title}" plus the
- * description, then (US-025-03) the name / email / files fields, each marked Required or Optional from the collection's field setup.
+ * US-025-02 (F-COL-001, AC-025-2/3): the guest page at /collect/{linkId} — signed in or not. US-068-04: the request block first (who asks, the
+ * title as h1, description, due date, last day for late files), then the files, name and email fields, each marked Required or Optional from the
+ * collection's field setup. The closed view keeps "Files for {title}", since "asks for files" would be untrue there.
  * An unknown link and a switched-off gate both show the SPA not-found screen.
  * US-026-01 (F-COL-002): the files field is the landing drop zone plus the staged rows, checked against the OWNER's plan limits;
  * Send runs draft -> upload -> finalize (submission.ts) and the page swaps to the "Your files are in." confirmation.
@@ -44,9 +46,11 @@ export default function CollectPage({ linkId, resubmit = false }: { linkId: stri
   const [errors, setErrors] = useState<Partial<Record<'name' | 'email', string>>>({}) // resolved inline texts under the name / email fields
   const [sending, setSending] = useState(false)
   const [problem, setProblem] = useState<string | null>(null) // the inline line under the files after a refused or failed submission
-  const [confirmation, setConfirmation] = useState<{ collectorName: string | null } | null>(null) // set = the confirmation shows; the name in it may be null (D-34)
+  const [confirmation, setConfirmation] = useState<{ collectorName: string | null; withFiles: boolean } | null>(null) // set = the confirmation shows; the name in it may be null (D-34)
   const [showResubmit, setShowResubmit] = useState(resubmit) // the ?resubmit pre-title is for the first form view only
   const sectionRef = useRef<HTMLElement>(null)
+  const sendRef = useRef<HTMLButtonElement>(null)
+  const wasSending = useRef(false)
   const files = useUploadEngine((s) => s.files)
   const overall = useUploadEngine((s) => s.overall)
   const reading = useFolderDrop((s) => s.reading > 0) // a dropped folder is still being read: Send waits so its files are not left out
@@ -65,6 +69,11 @@ export default function CollectPage({ linkId, resubmit = false }: { linkId: stri
     })
     return () => { cancelled = true }
   }, [linkId, attempt])
+
+  useEffect(() => { // Send is disabled while it runs, which drops its focus to <body>; give it back when the form is still there
+    if (wasSending.current && !sending && document.activeElement === document.body) sendRef.current?.focus()
+    wasSending.current = sending
+  }, [sending])
 
   const found = phase.kind === 'found'
   useEffect(() => { // EC-016-3 precedent: focus lands on the page, never <body>.
@@ -94,7 +103,7 @@ export default function CollectPage({ linkId, resubmit = false }: { linkId: stri
     }
     return (
       <section className="cp">
-        <SubmissionConfirmation collectorName={confirmation.collectorName} onSendAnother={sendAnother} onDone={() => navigate('/')} />
+        <SubmissionConfirmation collectorName={confirmation.collectorName} withFiles={confirmation.withFiles} onSendAnother={sendAnother} onDone={() => navigate('/')} />
       </section>
     )
   }
@@ -135,7 +144,10 @@ export default function CollectPage({ linkId, resubmit = false }: { linkId: stri
     setProblem(null)
     try {
       const outcome = await submitToCollection(linkId, { name, email })
-      if (outcome.kind === 'submitted') setConfirmation({ collectorName: outcome.collectorName })
+      if (outcome.kind === 'submitted') {
+        // Every sent row is done; a row added meanwhile is queued. No done row = nothing to call "your files".
+        setConfirmation({ collectorName: outcome.collectorName, withFiles: useUploadEngine.getState().files.some((f) => f.status === 'done') })
+      }
       else if (outcome.kind === 'invalidField') { // the server refused a sender field the client let through; the draft is kept
         setErrors({ [outcome.field]: outcome.details ?? errorText(outcome.field, 'invalid') })
         document.getElementById(`cp-${outcome.field}`)?.focus()
@@ -149,67 +161,71 @@ export default function CollectPage({ linkId, resubmit = false }: { linkId: stri
     }
   }
 
+  const lateUntil = phase.dueAt !== null && phase.pastDueUntil === null ? phase.graceEndsAt : null // past due: the banner states this date
+
   return (
-    <section className="cp" ref={sectionRef} tabIndex={-1}>
-      <div className="cp-card">
+    <section className="cp cp-split" ref={sectionRef} tabIndex={-1}>
+      <div className="cp-intro">
         {showResubmit && <p className="cp-pretitle">{i18n.t('collect.guest.resubmitPretitle', { title: phase.title })}</p>}
-        <h1 className="cp-heading">{i18n.t('collect.guest.heading', { title: phase.title })}</h1>
-        {phase.description && <p className="cp-description">{phase.description}</p>}
+        <CollectionRequest collectorName={phase.collectorName} title={phase.title} description={phase.description}
+          dueAt={phase.dueAt} lateUntil={lateUntil} titleAs="h1" />
         {phase.pastDueUntil && <p className="due-banner">{i18n.t('collect.guest.pastDue', { date: formatDate(phase.pastDueUntil) })}</p>}
-        <form className="cp-form" noValidate onSubmit={(e) => void send(e)}>
-          <div className="cp-fields">
-            {contributorFields(phase.fieldSetup).map(({ key, required }) => {
-              const mode = <span className="cp-field-mode">{i18n.t(required ? 'collect.guest.required' : 'collect.guest.optional')}</span>
-              if (key === 'files') {
-                return (
-                  <div key={key} className="cp-field">
-                    <p className="pf-label" id="cp-files">{i18n.t('collect.guest.filesLabel')} {mode}</p>
-                    <DropZone titleAs="h2" />
-                    {files.length > 0 && (
-                      <>
-                        <StagingRows files={files} overFileIds={check.overFileIds} />
-                        <p className="sl-total">{files.length === 1
-                          ? i18n.t('landing.staging.totalSingle', { total: formatBytes(overall.totalBytes) })
-                          : i18n.t('landing.staging.totalMany', { count: files.length, total: formatBytes(overall.totalBytes) })}</p>
-                      </>
-                    )}
-                    {message && <p className="sl-limit-msg" role="alert">{message}</p>}
-                  </div>
-                )
-              }
-              const value = key === 'name' ? name : email
-              const error = errors[key]
-              const change = (v: string): void => {
-                if (key === 'name') setName(v)
-                else setEmail(v)
-                if (error) setErrors((prev) => ({ ...prev, [key]: undefined }))
-              }
-              const blur = (): void => { // a wrongly typed address shows before Send; a blank one waits for Send
-                if (key !== 'email' || email.trim() === '') return
-                const found = validateContributor(phase.fieldSetup, { name, email }).email
-                if (found === 'invalid') setErrors((prev) => ({ ...prev, email: errorText('email', found) }))
-              }
+        <p className="cp-note">{i18n.t('collect.guest.noAccount')}</p>
+      </div>
+      <form className="cp-form" noValidate onSubmit={(e) => void send(e)}>
+        <div className="cp-fields">
+          {contributorFields(phase.fieldSetup).map(({ key, required }) => {
+            const mode = i18n.t(required ? 'collect.guest.required' : 'collect.guest.optional')
+            if (key === 'files') {
               return (
                 <div key={key} className="cp-field">
-                  <label className="pf-label" htmlFor={`cp-${key}`}>{i18n.t(key === 'name' ? 'collect.guest.nameLabel' : 'collect.guest.emailLabel')} {mode}</label>
-                  <input id={`cp-${key}`} className="cc-input" type={key === 'name' ? 'text' : 'email'} autoComplete={key}
-                    required={required} aria-required={required} value={value}
-                    aria-invalid={error ? true : undefined} aria-describedby={error ? `cp-${key}-error` : undefined}
-                    onChange={(e) => change(e.target.value)} onBlur={blur} />
-                  {error && <p className="cp-field-error" id={`cp-${key}-error`} role="alert">{error}</p>}
+                  <DropZone titleAs="h2" title={i18n.t('collect.guest.dropTitle')} note={mode} />
+                  {files.length > 0 && (
+                    <>
+                      <StagingRows files={files} overFileIds={check.overFileIds} />
+                      <p className="sl-total">{files.length === 1
+                        ? i18n.t('landing.staging.totalSingle', { total: formatBytes(overall.totalBytes) })
+                        : i18n.t('landing.staging.totalMany', { count: files.length, total: formatBytes(overall.totalBytes) })}</p>
+                    </>
+                  )}
+                  {message && <p className="sl-limit-msg" role="alert">{message}</p>}
                 </div>
               )
-            })}
-          </div>
-          {problem && <p className="cp-problem" role="alert">{problem}</p>}
-          <div className="cp-actions">
-            {sending && files.length > 0 && (
-              <p className="sl-overall" role="status">{i18n.t('landing.staging.uploading', { done: formatBytes(overall.sentBytes), total: formatBytes(overall.totalBytes) })}</p>
-            )}
-            <button type="submit" className="btn-primary sl-send cp-submit" disabled={sending || message !== null || filesMissing || reading}>{i18n.t('collect.guest.send')}</button>
-          </div>
-        </form>
-      </div>
+            }
+            const value = key === 'name' ? name : email
+            const error = errors[key]
+            const change = (v: string): void => {
+              if (key === 'name') setName(v)
+              else setEmail(v)
+              if (error) setErrors((prev) => ({ ...prev, [key]: undefined }))
+            }
+            const blur = (): void => { // a wrongly typed address shows before Send; a blank one waits for Send
+              if (key !== 'email' || email.trim() === '') return
+              const found = validateContributor(phase.fieldSetup, { name, email }).email
+              if (found === 'invalid') setErrors((prev) => ({ ...prev, email: errorText('email', found) }))
+            }
+            return (
+              <div key={key} className="cp-field">
+                <label className="pf-label" htmlFor={`cp-${key}`}>{i18n.t(key === 'name' ? 'collect.guest.nameLabel' : 'collect.guest.emailLabel')} <span className="cp-field-mode">{mode}</span></label>
+                <input id={`cp-${key}`} className="cc-input" type={key === 'name' ? 'text' : 'email'} autoComplete={key}
+                  required={required} aria-required={required} value={value}
+                  aria-invalid={error ? true : undefined} aria-describedby={error ? `cp-${key}-error` : undefined}
+                  onChange={(e) => change(e.target.value)} onBlur={blur} />
+                {error && <p className="cp-field-error" id={`cp-${key}-error`} role="alert">{error}</p>}
+              </div>
+            )
+          })}
+        </div>
+        {problem && <p className="cp-problem" role="alert">{problem}</p>}
+        <div className="cp-actions">
+          {sending && files.length > 0 && (
+            <p className="sl-overall" role="status">{i18n.t('landing.staging.uploading', { done: formatBytes(overall.sentBytes), total: formatBytes(overall.totalBytes) })}</p>
+          )}
+          <button ref={sendRef} type="submit" className="btn-primary sl-send cp-submit" disabled={sending || message !== null || filesMissing || reading}>
+            {files.length > 0 ? i18n.t('collect.guest.sendFiles', { count: files.length }) : i18n.t('collect.guest.send')}
+          </button>
+        </div>
+      </form>
     </section>
   )
 }
