@@ -60,17 +60,17 @@ Senders see progress, describe the transfer, and leave with a link they trust.
 
 ## FR-064-5 - upload and details state machine
 
-Spec of T-064-05-01 (issue #793) for T-064-05-02 (issue #794). D-35 option A (2026-12-05) is the base: the upload and the details form run at the same time. **No code before the owner approves this section.** Rules marked "(choice n, owner approval pending)" depend on the five choices in 5.0; everything else is settled. Paths are relative to `src/wa.web/src/` unless they start with `src/`, `docs/`, `infra/` or `tests/`.
+Spec of T-064-05-01 (issue #793) for T-064-05-02 (issue #794). D-35 option A (2026-12-05) is the base: the upload and the details form run at the same time. **Approved by the owner on 2026-12-14, with option A for all five choices in 5.0.** "(choice n)" marks the rules that follow from them. Paths are relative to `src/wa.web/src/` unless they start with `src/`, `docs/`, `infra/` or `tests/`.
 
 ### 5.0 Choices
 
-| # | Question | This spec is written for | If the owner picks B |
-|---|---|---|---|
-| 1 | When does the upload start? | A: at once when files are chosen. Cost: the P1 alert `docs/alerts/upload-success-low.json` must change first (5.7) | B: after a "Start upload" button. Add one state "Chosen" before Starting; U-01 fires on that button. The rest stays |
-| 2 | Files added while the upload runs | A: they join the same upload; endpoint 1 gets an optional `draftId` (small server change) | B: no server change. Adding a file mints a new draft and every file starts again, after a confirm dialog. U-05 and U-13 change, 5.7 says "no server change" |
-| 3 | Details after an early Send | A: locked; "Change details or files" turns the early Send off | B: fields stay open and the values at the end of the upload are sent. S-12 needs the validation of S-01 again; S-07 becomes "Cancel sending" |
-| 4 | Chosen email time is past, or too close, when the upload ends | A: do not send; ask for a new time | B: send the emails at once. S-13 goes to Finalizing without `scheduledSendAt` |
-| 5 | Going to another page of ProtoDrop during the upload | A: upload, form and early Send go on; no question asked | B: ask "Leave this transfer?" on every in-app navigation. L-2 changes |
+| # | Question | Decided: option A (2026-12-14) |
+|---|---|---|
+| 1 | When does the upload start? | at once when files are chosen. Cost: the P1 alert `docs/alerts/upload-success-low.json` must change first (5.7) |
+| 2 | Files added while the upload runs | they join the same upload; endpoint 1 gets an optional `draftId` (small server change) |
+| 3 | Details after an early Send | locked; "Change details or files" turns the early Send off |
+| 4 | Chosen email time is past, or too close, when the upload ends | do not send; ask for a new time |
+| 5 | Going to another page of ProtoDrop during the upload | upload, form and early Send go on; no question asked |
 
 Two more owner decisions belong to issue #863, which comes first (5.7): must every committed send have its event (this changes TA-4.1.7, at most once), and may the lock for one key add a column or table.
 
@@ -119,7 +119,7 @@ Facts that shape the design:
 | `core/upload/UploadEngine.ts` | abort on remove, skip removed rows, add rows with their own URL to a running upload. `start`, `retry`, `requeueAll`, `reset` keep their contract for the contributor page |
 | `App.tsx` | leave warning, session-change event, reset after the sent screen |
 | `index.css`, 8 locale files, e2e specs | 5.4, 5.8 |
-| `src/wa.application/UseCases/Transfers/CreateDraft*.cs`, `src/wa.api/Endpoints/TransferWriteEndpoints.cs` | choice 2 only |
+| `src/wa.application/UseCases/Transfers/CreateDraft*.cs`, `src/wa.api/Endpoints/TransferWriteEndpoints.cs` | choice 2 |
 
 **Keep:** `finalize.ts`, the block upload, the throttle, `recipients.ts`, `schedule.ts`, the details rules of US-064-02, the sent screen of US-064-03.
 
@@ -161,11 +161,11 @@ Test name = id + last column, file `features/landing/uploadRun.test.ts`.
 
 | Id | From | Trigger | Guard | To | Effects | Test title |
 |---|---|---|---|---|---|---|
-| U-01 | Empty | files added on the landing | under the limit | Starting | POST draft; form appears (choice 1, owner approval pending). Files staged on `/collect/...` start nothing here | files chosen start the upload |
+| U-01 | Empty | files added on the landing | under the limit | Starting | POST draft; form appears (choice 1). Files staged on `/collect/...` start nothing here | files chosen start the upload |
 | U-02 | any | file added or limits loaded | limit message stands | OverLimit | no new file starts; the one in flight goes on | over the limit starts nothing |
 | U-03 | OverLimit | files removed or limits loaded | message gone | recomputed | rows without a URL: mint | back under the limit goes on |
 | U-04 | Starting | draft 201 | rows still staged | Uploading | URLs are given by row id; a row removed meanwhile is skipped | urls follow their rows |
-| U-05 | any but Empty, OverLimit | files added | under the limit | Starting, or Uploading goes on | mint for the new rows only, in the same draft (choice 2, owner approval pending). Never more than one draft request at a time: rows added meanwhile go into the next one | added files join, done files stay |
+| U-05 | any but Empty, OverLimit | files added | under the limit | Starting, or Uploading goes on | mint for the new rows only, in the same draft (choice 2). Never more than one draft request at a time: rows added meanwhile go into the next one | added files join, done files stay |
 | U-06 | Starting, Uploading | draft refused, lost or unreadable | - | recomputed | notice by cause (5.4); the rows stay, without a URL | refused draft keeps the rows |
 | U-07 | StartFailed, NeedsYou, Uploading | Try again, or files added or removed | under the limit, at least one row without a URL | Starting, or Uploading goes on | POST draft for the rows without a URL | try again starts the upload |
 | U-08 | Uploading | a row is done | more rows queued | Uploading | next row | next file starts |
@@ -173,7 +173,7 @@ Test name = id + last column, file `features/landing/uploadRun.test.ts`.
 | U-10 | Uploading | a row fails after 5 tries | more rows queued | Uploading | row shows the failure; next row | one failure does not stop the others |
 | U-11 | Uploading | last moving row settles | at least one failed | NeedsYou | - | failed rows wait for the sender |
 | U-12 | Uploading, NeedsYou | Retry on a row | its URL is still valid | Uploading | the row goes back to queued and takes its turn, so one file uploads at a time; it goes on after its last finished block | retry resumes in turn |
-| U-13 | Uploading, NeedsYou | Retry, or the turn of a row | its URL has expired | Starting, or Uploading goes on | one draft request gives new URLs, in the same draft, to all queued and failed rows with an expired URL. These rows start at 0 bytes; done rows stay; failed rows still wait for Retry (choice 2, owner approval pending) | expired urls are renewed in one call |
+| U-13 | Uploading, NeedsYou | Retry, or the turn of a row | its URL has expired | Starting, or Uploading goes on | one draft request gives new URLs, in the same draft, to all queued and failed rows with an expired URL. These rows start at 0 bytes; done rows stay; failed rows still wait for Retry (choice 2) | expired urls are renewed in one call |
 | U-14 | any but Empty | Remove | another row is left | recomputed | abort if it is in flight; a removed row is never uploaded or finalized | remove stops that file only |
 | U-15 | any but Empty | Remove | last row | Empty | abort; draft forgotten; details kept | removing the last file keeps the details |
 | U-16 | any | Upload again | S is Editing | Starting | draft and `transfer` forgotten, `requeueAll`, new draft | upload again starts clean |
@@ -192,7 +192,7 @@ Test name = id + last column, file `features/landing/sendFlow.test.ts`. "Press" 
 | S-01 | Editing | press | a detail is invalid, or the emails are scheduled and the time, the window or the permission is missing | Editing | show errors, focus the first invalid field (EC-064-2.2). Link only does not check recipients or time | invalid details send nothing |
 | S-02 | Editing | press | valid, U OverLimit, `transfer` none | Editing | focus the limit message | over the limit sends nothing |
 | S-03 | Editing | press | valid, U Ready, `transfer` none | Finalizing | store intent, lock; build and store the finalize body now (S-22 and S-31 use the stored one); session check, finalize | ready files finalize at once |
-| S-04 | Editing | press | valid, U Starting, Uploading or Reading, no row failed or refused | Waiting | store intent, lock (choice 3, owner approval pending) | early send waits |
+| S-04 | Editing | press | valid, U Starting, Uploading or Reading, no row failed or refused | Waiting | store intent, lock (choice 3) | early send waits |
 | S-05 | Editing | press | valid, a row failed or a refused row has no URL | Waiting | store intent, lock, retry every failed row and ask for the missing URLs | send retries everything that stopped |
 | S-06 | Editing | press | valid, `transfer` made | Sending | lock, send only | made transfer is not finalized again |
 | S-07 | Waiting | Change details or files | - | Editing | drop intent; upload goes on | undo keeps files and details |
@@ -201,7 +201,7 @@ Test name = id + last column, file `features/landing/sendFlow.test.ts`. "Press" 
 | S-10 | Waiting | a row fails, or a draft request is refused | - | Waiting | no finalize; alert (AC-064-5.3) | a failed file blocks sending |
 | S-11 | Waiting | Retry, Remove or Try again | a row is left | Waiting | if this makes U Ready, S-12 follows in the same step | fixed file resumes waiting |
 | S-12 | Waiting | U becomes Ready | emails not scheduled, or time still in the window | Finalizing | build and store the finalize body as in S-03, session check, finalize (AC-064-5.2) | ready files send once |
-| S-13 | Waiting | U becomes Ready | email time outside the window (`checkSchedule`) | Editing | no request; drop intent; time error; mode and time stay "schedule", never "send now" (choice 4, owner approval pending) | late schedule asks for a time |
+| S-13 | Waiting | U becomes Ready | email time outside the window (`checkSchedule`) | Editing | no request; drop intent; time error; mode and time stay "schedule", never "send now" (choice 4) | late schedule asks for a time |
 | S-14 | Waiting | the session changes: sign in, sign out, other user | - | Editing | drop intent, notice "account changed" | account change turns sending off |
 | S-15 | Waiting | U becomes OverLimit (plan limits loaded late) | - | Editing | drop intent, limit message | late limit turns sending off |
 | S-16 | Finalizing | session check answers 401 | page was signed in | Editing | no finalize; `transfer` stays as it was; `App` drops the local session; notice "signed out" | lost session stops before finalize |
@@ -240,7 +240,7 @@ Ignored on purpose:
 
 | Case | Rule |
 |---|---|
-| What exactly is sent after an early Send | the values on the screen at the press. They are locked, shown as a summary, and sent unchanged (choice 3, owner approval pending) |
+| What exactly is sent after an early Send | the values on the screen at the press. They are locked, shown as a summary, and sent unchanged (choice 3) |
 | Undo | one button, "Change details or files", until finalize starts (S-07) |
 | Add files after an early Send | the button is hidden; drop and paste still work and turn the early Send off (S-09), so nothing goes out that the sender did not look at. Only a folder dropped before the press still joins |
 | Remove files after an early Send | Remove shows only on failed rows; the rest needs "Change details or files" first. Removing the last failed file lets the transfer go, as AC-064-5.3 says, and the text says so before |
@@ -286,7 +286,7 @@ Rows as today, with Remove also on the row in flight. Then **Add more files** (s
 | StartFailed | Try again and send | Get a link without emailing |
 | `transfer` unknown | Try again | Get a link without emailing |
 
-First "When" option: "As soon as the upload finishes" while the files are not Ready, "Send now" when they are. Below the time field, while not Ready: "The upload must finish at least {{minMinutes}} minutes before this time. If it does not, we ask you for a new time." The number comes from `scheduleWindow` of the plan read (choice 4, owner approval pending).
+First "When" option: "As soon as the upload finishes" while the files are not Ready, "Send now" when they are. Below the time field, while not Ready: "The upload must finish at least {{minMinutes}} minutes before this time. If it does not, we ask you for a new time." The number comes from `scheduleWindow` of the plan read (choice 4).
 
 **Right column, locked** (one panel element for all rows, so focus can stay in it): heading, one text, the summary (To, Your name, Your email, Note, Password: Set / None, When; empty optional rows left out; for link only no To and no When), then the button.
 
@@ -367,7 +367,7 @@ The app has no router: `App.tsx` reads the path, and pages change it with `pushS
 | Id | Case | Rule |
 |---|---|---|
 | L-1 | close, reload, another site, or any link that loads a new document | `beforeunload` warning while the landing has a file and S is not Sent, and always in Finalizing, Sending and Unconfirmed. Not in Empty or Sent, and not for files of the contributor page. The browser writes the text; it shows it only after the user has clicked or typed in the page, and phones may skip it. The listener exists only while it is needed |
-| L-2 | another page of ProtoDrop (top bar, Back, Forward) | no question: the upload, the details and an early Send go on, and coming back shows the current state (choice 5, owner approval pending). If something fails meanwhile the sender sees it on return |
+| L-2 | another page of ProtoDrop (top bar, Back, Forward) | no question: the upload, the details and an early Send go on, and coming back shows the current state (choice 5). If something fails meanwhile the sender sees it on return |
 | L-3 | Back or Forward to a contributor page (`/collect/...`) | that page empties the shared upload store on mount (`CollectPage.tsx:59`), so here files would be lost. When L-1 would warn, `App`'s `popstate` handler puts the path of the page that is shown back (`/`, or for example `/files`), leaves that page in place, and asks with the existing `ConfirmDialog`. Editing, Waiting: "Leave this transfer? The upload stops and your files and details are lost." Finalizing, Sending, Unconfirmed: "Leave this transfer? It may still be sent, but you will not see the result here." **Stay** / **Leave** (S-31) |
 | L-4 | plan and sign-in links inside the flow (`ScheduleControl`, `ActiveTransfersLimit`) | today they load a new document and would stop the upload. A plain click now navigates in the app; other clicks stay native (`isPlainLeftClick`) |
 | L-5 | a folder is still being read when the page is left | its files are not added, as today. An early Send is turned off and the notice says so on return (S-32). L-1 covers the files already staged |
@@ -388,8 +388,8 @@ Double press: the reducer moves to Waiting, Finalizing or Sending in the same ti
 
 | Question | Answer |
 |---|---|
-| Server change | **one, only with choice 2 A** (owner approval pending): request field `draftId` (optional string) on `POST /api/v1/transfers/draft`. With it the API mints URLs for the listed files in that draft and answers as today with the same `draftId`. New file ids always, so nothing existing can be overwritten or read. No `upload_started` event for such a call. An unreadable value is 400 `VALIDATION`. Read it as text and parse it: the wire form has no dashes and the JSON reader does not accept that form for a GUID |
-| Limits with choice 2 A | per file and for the listed files at mint; the whole transfer in the browser and at send (`SendTransferHandler.cs:81`) |
+| Server change | **one** (choice 2, approved 2026-12-14): request field `draftId` (optional string) on `POST /api/v1/transfers/draft`. With it the API mints URLs for the listed files in that draft and answers as today with the same `draftId`. New file ids always, so nothing existing can be overwritten or read. No `upload_started` event for such a call. An unreadable value is 400 `VALIDATION`. Read it as text and parse it: the wire form has no dashes and the JSON reader does not accept that form for a GUID |
+| Limits with choice 2 | per file and for the listed files at mint; the whole transfer in the browser and at send (`SendTransferHandler.cs:81`) |
 | Schema, package, environment variable, limit value, Problem code, telemetry name | no |
 | New public response field | no |
 | Lifetime of upload URLs (2 h) | unchanged |
@@ -424,7 +424,7 @@ This flow makes it worse: finalize and send now run at the end of a long upload 
 | `core/upload/UploadEngine.test.ts` | abort on remove; a removed queued row is not uploaded; rows added to a running upload; one file at a time |
 | `App.test.tsx` | L-1 on and off per state; L-2 keeps rows and details; L-3 dialog with both texts, Stay and Leave, and Stay from `/files` keeps `/files`; S-29 after the sent screen |
 | `ScheduleControl.test.tsx`, `ActiveTransfersLimit.test.tsx` | L-4 plain and modified click; with the store prop no own plan read; without it as today |
-| choice 2 A: `tests/wa.application.unit/Transfers/CreateDraftHandlerTests.cs`, cases in `tests/wa.api.integration/FinalizeEndpointTests.cs` | same draft id, new file ids, limits, no event; finalize of files from two mint calls; bad `draftId` = 400 |
+| choice 2: `tests/wa.application.unit/Transfers/CreateDraftHandlerTests.cs`, cases in `tests/wa.api.integration/FinalizeEndpointTests.cs` | same draft id, new file ids, limits, no event; finalize of files from two mint calls; bad `draftId` = 400 |
 
 3. **Acceptance criteria**
 
@@ -451,7 +451,7 @@ This flow makes it worse: finalize and send now run at the end of a long upload 
 
 `ReSendScreen.test.tsx`, `CollectPage.test.tsx`, `submission.test.ts` and `e2e/remote/my-files.spec.ts` must pass unchanged.
 
-6. **Docs with #794:** UI-Reference 4.1, 4.2, 5.1, 5.2; TA-7.1 steps 1, 3 and 5; TA-8.3; TA-4.2 #1 (choice 2 A); `docs/alerts/` (choice 1 A); `docs/QA-SCRIPTS.md` (step "Send. button enabled").
+6. **Docs with #794:** UI-Reference 4.1, 4.2, 5.1, 5.2; TA-7.1 steps 1, 3 and 5; TA-8.3; TA-4.2 #1 (choice 2); `docs/alerts/` (choice 1); `docs/QA-SCRIPTS.md` (step "Send. button enabled").
 
 ### 5.9 Not in this story
 

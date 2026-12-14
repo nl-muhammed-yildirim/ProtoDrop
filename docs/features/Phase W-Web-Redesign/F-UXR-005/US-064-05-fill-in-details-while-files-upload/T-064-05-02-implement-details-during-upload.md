@@ -20,7 +20,8 @@
 - [x] D-35 (confirmed 2026-12-05): start uploading and fill in recipient details at the same time (flow change)
 - [ ] US-064-01
 - [ ] US-064-02
-- [ ] T-064-05-01
+- [x] T-064-05-01 (spec approved 2026-12-14)
+- [ ] Issue #863, widened from finalize to send (spec 5.7)
 
 ## Exit check
 
