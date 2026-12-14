@@ -60,7 +60,7 @@ Webfont budget (TA-8.4, T-061-02-01): `@fontsource-variable/schibsted-grotesk` 5
 
 ### 4.1 Drop zone (landing)
 - Full-viewport, centered. Dashed border `2px var(--border)` (idle) → solid `--accent` (drag over), bg tint `--accent-soft`.
-- Idle: large icon (inline SVG, 48 px), `--fs-display` line, "or choose files" secondary text, visible **Choose files** button (keyboard path, F-TRF-016-2).
+- Idle: `--fs-display` line and a visible **Choose files** button (keyboard path, F-TRF-016-2). On the contributor page (5.10) it is a left-aligned sheet with a Required / Optional note that also describes the button.
 - Drag over: border + bg change only (no scale animation).
 - ARIA: `role=button`, `aria-label` with localized "Upload files".
 
@@ -160,6 +160,15 @@ Shared classes live at the end of `src/wa.web/src/index.css`; existing component
 - Table above 900 px with a sticky header row (the page scrolls, no inner scroller); at 900 px and below every row is a card (person and status, files and time, then the buttons). Nothing scrolls sideways.
 - A status or zip error shows in its own row; the Done dialog keeps its own copy of the row, so Confirm works after the table refreshes.
 - Empty: icon, "No submissions yet.", a hint and **Copy link**, the only primary button; closed and empty: Copy link is `secondary` and the hint says to re-open.
+
+### 5.10 Contributor page (`/collect/{linkId}`, T-068-04-01)
+
+- Two columns from about 864 px: the request left, the form right; stacked below that. Order: who asks, title (h1), description, due date, last day for late files, "No account needed.", drop zone, file rows, name, email, Send.
+- The late line uses the server's `graceEndsAt` and shows only with a due date that has not passed; past due shows the banner instead. Every line works without a name or due date.
+- Send is full width and names the number of files ("Send 2 files"), or just "Send" without files. The email error shows on blur, not while typing.
+- Confirmation: "Your files are in." and "Your files were delivered to {name}."; without files "Your submission is in." and "Your submission was delivered to {name}."; both have a nameless form. It never says the collector was notified (owner decision 2026-12-14).
+- Closed: one card with "Files for {title}" and "This collection is closed."; no form.
+- Focus: the page section gets focus on load without a frame; a failed Send returns focus to Send; removing the last file moves it to Send if enabled, else to Choose files.
 
 ## 6. Icon set
 
