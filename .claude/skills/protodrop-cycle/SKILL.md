@@ -55,7 +55,7 @@ Prompt: commit SHA, plan path, row verbatim, AC/EC IDs, and a **numbered checkli
 - Then continue with the next task, or stop when the user asked for one task.
 
 ## Feature end (last subtask of a feature is ☑)
-Follow `references/feature-end-gate.md`: fresh run of the whole `docs/AGENT.md` §4 gate set including `tests/wa.api.integration` (start Docker first; launch the slow suite with `run_in_background` and do the other gates + a director diff review in parallel), triage, feature-end docs commit, then push + PR. Local manual QA: `references/local-run.md`.
+Follow `references/feature-end-gate.md`: fresh run of the whole `docs/AGENT.md` §4 gate set except the full `tests/wa.api.integration` suite, for which the last green nightly run on `develop` counts (owner rule 2026-12-14); a director diff review in parallel, triage, feature-end docs commit, then push + PR. Local manual QA: `references/local-run.md`.
 
 ## Stop and surface to the user
 Any `DECISION:` escalation; gate failures unrelated to the change (with stash-proof); conflicts with frozen constants in `docs/Open-Decisions-and-Constants.md` Part 2; branch-base mismatch; anything needing a push, PR or merge (ask first).
