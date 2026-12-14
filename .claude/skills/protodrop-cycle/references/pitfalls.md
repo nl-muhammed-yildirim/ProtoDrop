@@ -25,7 +25,7 @@ Harness-specific Hermes material (VRAM/single-model eviction, `delegate_task` pl
 
 ## Gates
 - Per task: `dotnet test tests/wa.domain.unit` + `tests/wa.application.unit`; wa.web touched → `npm run lint && npm run test:run && npm run build` (`npm run test` = watch mode, hangs). Theme/contrast scripts when CSS tokens change.
-- Owner rule 2026-12-14 (replaces 2026-10-27): full `tests/wa.api.integration` (Testcontainers, 630+ tests, 1 h+) runs once a day, at night, in GitHub Actions on `develop`; never per task or at feature end. Per task, only `--filter "FullyQualifiedName~<Class>"` (~1 min).
+- Owner rule 2026-12-14 (replaces 2026-10-27): full `tests/wa.api.integration` (Testcontainers, 630+ tests, 1 h+) runs once a day, at night, on `develop`, as a Windows scheduled task; never per task or at feature end. Per task, only `--filter "FullyQualifiedName~<Class>"` (~1 min).
 - Per-task gates only COMPILE the integration project, so broken old facts surface at feature end:
   - **Auth gate added to an existing route** → old guest tests get 401 UNAUTHENTICATED. Fix recipe (precedent `FinalizeAccountLimitsTests.cs`): seed admin user before host build, `Environment.SetEnvironmentVariable("Wa__AdminEmails", email)` before host build (role derives per request from config, EC-011-3); forge TA-9.1 cookie `Base64(userId|exp|sig)` with HMAC-SHA256 over the test secret, exp = now+300s.
   - **CS0535/CS0539** = a hand-rolled stub didn't get a new port member → copy shapes from a sibling worker-test stub. Compile error ≠ logic failure; rule it out first.

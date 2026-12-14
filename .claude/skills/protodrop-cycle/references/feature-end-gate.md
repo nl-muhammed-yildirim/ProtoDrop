@@ -6,7 +6,7 @@ Triggered when every task row of the feature is `done`. AGENT.md §4 defines the
 
 1. `dotnet test tests/wa.domain.unit --nologo -v q` (fast)
 2. `dotnet test tests/wa.application.unit --nologo -v q` (fast); then `dotnet test tests/wa.workers.unit --nologo -v q` (fast — f-zip/f-email; added 2026-11-17)
-3. `tests/wa.api.integration` — do **not** run the full suite here (owner rule 2026-12-14). Use the last nightly run on `develop`: `gh run list --workflow nightly-integration.yml --limit 1`. It must be green and contain the feature's last commit (the run summary names the tested commit); otherwise wait for the next night.
+3. `tests/wa.api.integration` — do **not** run the full suite here (owner rule 2026-12-14). Use the last nightly run on `develop` (`ProtoDrop-nightly/last-result.json`, next to the main checkout). It must be `passed`, with an empty `filter`, on a `commit` that contains the feature's last commit; otherwise wait for the next night.
 4. Frontend: `cd src/wa.web && npm run lint` / `npm run test:run` / `npm run build` (independent of the dotnet suites). From repo root also `node scripts/check-telemetry-pii.mjs` and `node scripts/check-telemetry-pii.mjs selftest` (T-012-05, both must exit 0).
 
 All four green → gate satisfied. Report per-suite counts in the close-out (e.g. "domain.unit 52/52, application.unit 338/338, api.integration N/N, wa.web 281/281"). The feature-end run is the FRESH-evidence moment: re-run everything even if Coder already ran it at HEAD, except the integration suite (step 3).
