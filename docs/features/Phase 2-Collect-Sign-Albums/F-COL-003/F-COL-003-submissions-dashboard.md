@@ -52,9 +52,10 @@ AC-027-4: The collector marks an entry Declined
 ## UI notes (UI-Reference §4.7, §5.4)
 
 - Admin-table pattern (4.7) but lighter: filter bar (search + status select), sticky header, rows with status chips, row actions as ghost buttons (**Zip**, **Decline**, **Done**, **Accepted** as applicable).
+- Since US-068-02 (owner decision 2026-12-14) the buttons follow the status: Accept and Decline on received, Mark done and a quiet Decline on accepted, Accept on declined, none on done; **Zip** stays on every row with files. The status rules of the server are unchanged. Layout: UI-Reference 5.9.
 - Confirm modal only for **Done** ("Mark as done? The contributor will be notified.") — Decline/Accept are reversible (no modal).
 - Empty state: icon + "No submissions yet." + **Copy link** shortcut (share the collection link, F-COL-001).
-- Counters above the list: "3 of 12 received" style only if the collector set an expected count (proposed, D-21 — off by default: show raw count "12 submissions").
+- Counters above the list: "3 of 12 received" style only if the collector set an expected count (proposed, D-21 — off by default: show raw count "12 submissions"). Since US-068-02 the count line also says how many submissions wait for an answer.
 
 ## Technical notes
 
