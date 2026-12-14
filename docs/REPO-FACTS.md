@@ -60,7 +60,7 @@ Typography/shape: `--fs-display 40px`, `--fs-h1 28px`, `--fs-body 16px`, `--fs-s
 | | `/api/v1/public/transfers/{linkId}/files/{fileId}/download-url` | GET |
 | | `/api/v1/public/transfers/{linkId}/download-all-url` | GET |
 | Collections | `/api/v1/collections` (Pro+, `feature.collect` gate) | POST |
-| | `/api/v1/collections/{id}/entries` (owner, `feature.collect` gate; cursor paging, limit ≤ 25; US-027-04 `q` name/email search + `status` filter) | GET |
+| | `/api/v1/collections/{id}/entries` (owner, `feature.collect` gate; cursor paging, limit ≤ 25; US-027-04 `q` name/email search + `status` filter; US-068-02 `collection.createdAt` and `receivedCount`) | GET |
 | | `/api/v1/collections/{id}/reopen` (owner, `feature.collect` gate; body `{ dueAt? }`; US-028-03) | POST |
 | | `/api/v1/collections/{id}/entries/{entryId}` (owner, `feature.collect` gate; body `{ status }`) | PATCH |
 | | `/api/v1/collections/{id}/entries/{entryId}/download-all-url` (owner, `feature.collect` gate; 200 `{ url }` / 202 `{ pollAfterSec }`) | GET |

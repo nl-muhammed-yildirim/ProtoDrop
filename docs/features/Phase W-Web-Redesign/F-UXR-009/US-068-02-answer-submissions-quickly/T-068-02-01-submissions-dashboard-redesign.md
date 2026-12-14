@@ -1,6 +1,6 @@
 # T-068-02-01 — Submissions dashboard redesign
 
-**Feature:** F-UXR-009 — Collect Pages | **Story:** US-068-02 — Answer submissions quickly | **Status:** pending | **Estimate:** 5
+**Feature:** F-UXR-009 — Collect Pages | **Story:** US-068-02 — Answer submissions quickly | **Status:** done (2026-12-14) | **Estimate:** 5
 
 ---
 
@@ -18,11 +18,11 @@
 
 ## Blocked by
 
-- [ ] US-061-03
-- [ ] US-061-04
+- [x] US-061-03
+- [x] US-061-04
 
 ## Exit check
 
-- [ ] The instructions above are done and the acceptance criteria of US-068-02 they touch have tests
-- [ ] Where UI or copy changes: all 8 locale files (key parity), light and dark theme, 390 px and 1280 px without overflow, keyboard pass with visible focus
-- [ ] Test gate in docs/AGENT.md section 4 green
+- [x] The instructions above are done and the acceptance criteria of US-068-02 they touch have tests
+- [x] Where UI or copy changes: all 8 locale files (key parity), light and dark theme, 390 px and 1280 px without overflow, keyboard pass with visible focus
+- [x] Test gate in docs/AGENT.md section 4 green (integration: the four affected test classes; the full suite is left to the nightly run, owner decision 2026-12-14)

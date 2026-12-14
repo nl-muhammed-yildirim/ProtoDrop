@@ -4,7 +4,9 @@ import i18n from '../../core/i18n/init'
 import { ConfirmDialog } from '../../core/ui/ConfirmDialog'
 
 /** US-027-03 (FR-029-1): confirms marking a submission Done — it cannot be undone and the contributor is told. */
-export default function DoneConfirmDialog({ failed, onClose, onConfirm }: {
+export default function DoneConfirmDialog({ hasEmail, failed, onClose, onConfirm }: {
+  /** The submission has an address, so a message can be sent (FR-029-6). */
+  hasEmail: boolean
   failed: boolean
   onClose: () => void
   onConfirm: () => Promise<void>
@@ -20,7 +22,7 @@ export default function DoneConfirmDialog({ failed, onClose, onConfirm }: {
       onClose={onClose}
       onConfirm={onConfirm}
     >
-      <p className="pf-modal-copy">{i18n.t('collect.dashboard.doneCopy')}</p>
+      <p className="pf-modal-copy">{i18n.t(hasEmail ? 'collect.dashboard.doneCopy' : 'collect.dashboard.doneCopyNoEmail')}</p>
     </ConfirmDialog>
   )
 }

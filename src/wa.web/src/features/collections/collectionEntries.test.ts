@@ -65,6 +65,16 @@ describe('fetchCollectionEntries (US-027-01)', () => {
     expect((init.headers as Record<string, string>).traceparent).toBeTruthy()
   })
 
+  it('US-068-02: receivedCount comes through; an older API without it gives null', async () => {
+    const body = (extra: object) => JSON.stringify({ collection: { id: ID, title: 'T', linkId: 'abcd2345', status: 'open', dueAt: null }, total: 3, items: [], nextCursor: null, ...extra })
+    vi.stubGlobal('fetch', async () => new Response(body({ receivedCount: 3 }), { status: 200 }))
+    const withCount = await fetchCollectionEntries(ID, null)
+    vi.stubGlobal('fetch', async () => new Response(body({}), { status: 200 }))
+    const without = await fetchCollectionEntries(ID, null)
+    expect(withCount.kind === 'found' && withCount.receivedCount).toBe(3)
+    expect(without.kind === 'found' && without.receivedCount).toBeNull()
+  })
+
   it('404 -> notFound', async () => {
     vi.stubGlobal('fetch', async () => new Response('{}', { status: 404 }))
     expect(await fetchCollectionEntries(ID, null)).toEqual({ kind: 'notFound' })
@@ -114,11 +124,11 @@ describe('collectionStatusChip (US-028-01, F-TRF-016)', () => {
   })
 })
 
-describe('entryActions (US-027-03)', () => {
+describe('entryActions (US-027-03, US-068-02 AC-068-2.1)', () => {
   it('offers the actions each status allows; done and unknown offer none', () => {
-    expect(entryActions('received')).toEqual(['accepted', 'declined', 'done'])
-    expect(entryActions('accepted')).toEqual(['declined', 'done'])
-    expect(entryActions('declined')).toEqual(['accepted', 'done']) // EC-027-3
+    expect(entryActions('received')).toEqual(['accepted', 'declined'])
+    expect(entryActions('accepted')).toEqual(['done', 'declined'])
+    expect(entryActions('declined')).toEqual(['accepted']) // EC-027-3
     expect(entryActions('done')).toEqual([])
     expect(entryActions('weird')).toEqual([])
   })

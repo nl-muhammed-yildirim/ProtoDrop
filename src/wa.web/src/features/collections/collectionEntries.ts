@@ -28,6 +28,8 @@ export interface CollectionHeaderDto {
   title: string
   linkId: string
   status: 'open' | 'pastDue' | 'closed'
+  /** US-068-02: when the collection was created, the strip's "Opened" date. Optional: an older API does not send it. */
+  createdAt?: string
   dueAt: string | null
   /** US-028-01: due + the D-29 grace, computed by the server; null without a due date. */
   graceEndsAt?: string | null
@@ -36,9 +38,11 @@ export interface CollectionHeaderDto {
 }
 
 export type EntriesOutcome =
-  | { kind: 'found'; collection: CollectionHeaderDto; total: number; items: CollectionEntryDto[]; nextCursor: string | null }
+  | { kind: 'found'; collection: CollectionHeaderDto; total: number; receivedCount: number | null; items: CollectionEntryDto[]; nextCursor: string | null }
   | { kind: 'notFound' }
   | { kind: 'error'; correlationId?: string }
+
+export type FoundEntries = Extract<EntriesOutcome, { kind: 'found' }>
 
 /** US-027-04: the dashboard filter; `status` '' means every status, `q` '' means no search. */
 export type EntryStatusFilter = EntryStatus | ''
@@ -65,8 +69,8 @@ export async function fetchCollectionEntries(id: string, cursor: string | null, 
   try {
     const res = await fetch(entriesUrl(id, cursor, filter), { credentials: 'include', headers: { traceparent: getTraceParent() } })
     if (res.ok) {
-      const dto = (await res.json()) as { collection: CollectionHeaderDto; total: number; items?: CollectionEntryDto[]; nextCursor?: string | null }
-      return { kind: 'found', collection: dto.collection, total: dto.total, items: dto.items ?? [], nextCursor: dto.nextCursor ?? null }
+      const dto = (await res.json()) as { collection: CollectionHeaderDto; total: number; receivedCount?: number; items?: CollectionEntryDto[]; nextCursor?: string | null }
+      return { kind: 'found', collection: dto.collection, total: dto.total, receivedCount: dto.receivedCount ?? null, items: dto.items ?? [], nextCursor: dto.nextCursor ?? null }
     }
     if (res.status === 404) return { kind: 'notFound' }
     const problem = parseProblem(await res.json().catch(() => null))
@@ -102,12 +106,15 @@ export function collectionStatusChip(status: string, closedAt?: string | null): 
 /** US-027-03 (F-COL-003): the three owner actions; `received` is never an owner action. */
 export type EntryAction = 'accepted' | 'declined' | 'done'
 
-/** Which row actions apply to a status: Done is terminal (no actions); an unknown status offers none. */
+/**
+ * US-068-02 (AC-068-2.1): the answers a row offers, the next one first. The server allows more (EntryStatusRules: every change until
+ * Done). An accepted row can still be declined and a declined one accepted (EC-027-3). Done and unknown statuses offer none.
+ */
 export function entryActions(status: string): EntryAction[] {
   switch (status) {
-    case 'received': return ['accepted', 'declined', 'done']
-    case 'accepted': return ['declined', 'done']
-    case 'declined': return ['accepted', 'done']
+    case 'received': return ['accepted', 'declined']
+    case 'accepted': return ['done', 'declined']
+    case 'declined': return ['accepted']
     default: return []
   }
 }

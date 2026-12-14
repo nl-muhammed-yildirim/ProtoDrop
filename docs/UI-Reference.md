@@ -153,6 +153,14 @@ Shared classes live at the end of `src/wa.web/src/index.css`; existing component
 - Field switches: 20 px `--accent` box drawn inside a 44 px input (`.cc-check`).
 - Created state: copy field with **Copy link** focused and the only primary; View submissions `secondary`, Back to My Files `quiet`.
 
+### 5.9 Submissions dashboard (`/collections/{id}`, T-068-02-01)
+- Header: Back to My Files, title with the status chip, count line ("4 submissions · 2 waiting for your answer"); right: **Copy link** (`primary` while there are rows and the collection is not closed, else `secondary`) and View as contributor (`secondary`, new tab).
+- Strip: `.day-strip` cells (last cell before the due date `is-last`, late-file days `is-grace`), dates as text underneath: Opened, Due, Closes (Closed {date} once closed). Only with a creation, due and grace date.
+- Row buttons: Received: Accept `primary`, Decline `secondary`. Accepted: Mark done `secondary`, Decline `quiet`. Declined: Accept `secondary`. Done: none. Zip stays a quiet download at the end of every row.
+- Table above 900 px with a sticky header row (the page scrolls, no inner scroller); at 900 px and below every row is a card (person and status, files and time, then the buttons). Nothing scrolls sideways.
+- A status or zip error shows in its own row; the Done dialog keeps its own copy of the row, so Confirm works after the table refreshes.
+- Empty: icon, "No submissions yet.", a hint and **Copy link**, the only primary button; closed and empty: Copy link is `secondary` and the hint says to re-open.
+
 ## 6. Icon set
 
 Inline SVG, 1.5 px stroke, 24 px grid: `upload`, `file-generic`, `file-image`, `file-video`, `file-audio`, `file-pdf`, `file-zip`, `file-code`, `download`, `copy`, `check`, `trash`, `clock`, `user`, `shield`, `link`, `alert`, `chevron-down`, `close`.

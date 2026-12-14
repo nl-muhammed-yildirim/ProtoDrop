@@ -39,7 +39,8 @@ Then the status is terminal and DoneAtUtc is set
 ## UI notes
 
 - Done rows: chip green, meta dimmed (opacity 0.75) — the text `Done` is the signal (F-TRF-016).
-- Confirm modal text verbatim from the plan (one sentence, no exclamation points).
+- Confirm modal text verbatim from the plan (one sentence, no exclamation points). Since US-068-02, a submission without an email address gets its own text, which says that no one will be notified.
+- Since US-068-02 (owner decision 2026-12-14) the page shows **Mark done** only on an accepted row; a received or declined row is accepted first. The server still allows `* → Done` from any status.
 
 ## Technical notes
 

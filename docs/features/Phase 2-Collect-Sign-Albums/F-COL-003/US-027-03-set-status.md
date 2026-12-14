@@ -43,6 +43,7 @@ Then the confirm modal appears and, on confirm, the status is terminal
 
 - Chip vocabulary (text + color, F-TRF-016): `Received` / `Accepted` / `Declined` / `Done`.
 - Confirm modal only for **Done** (the only irreversible action).
+- Since US-068-02 (owner decision 2026-12-14) the page offers fewer buttons than the server allows. Received: Accept, Decline. Accepted: Mark done, plus a quiet Decline. Declined: Accept. Done: none. Marking a received or declined submission done therefore takes two steps on the page. The server rules above are unchanged.
 
 ## Technical notes
 
