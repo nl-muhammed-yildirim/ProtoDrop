@@ -105,22 +105,12 @@ main > * {
 }
 
 /* §4.1 Idle content */
-.dz-icon {
-  color: var(--fg-muted);
-}
-
 .dz-title {
   margin: 0;
   font-size: var(--fs-display);
   line-height: 1.25;
   font-weight: 600;
   letter-spacing: -0.02em;
-}
-
-.dz-secondary {
-  margin: 0;
-  color: var(--fg-muted);
-  font-size: var(--fs-body);
 }
 
 /* T-016-05 (FR-016-4): single global focus ring — outline (not box-shadow) so it survives OS
@@ -1704,7 +1694,7 @@ main:has(.sl) .dz.dz-landing {
 .cp-fields {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 24px;
   width: 100%;
 }
 
@@ -1713,6 +1703,7 @@ main:has(.sl) .dz.dz-landing {
   flex-direction: column;
   gap: 4px;
   width: 100%;
+  min-width: 0;
 }
 
 .cp-field-mode {
@@ -1734,14 +1725,15 @@ main:has(.sl) .dz.dz-landing {
 .cp-form {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 24px;
   width: 100%;
+  min-width: 0;
 }
 
 .cp-actions {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: stretch;
   gap: 8px;
 }
 
@@ -1751,7 +1743,7 @@ main:has(.sl) .dz.dz-landing {
   font-size: var(--fs-small);
 }
 
-.cp-confirm-notified {
+.cp-confirm-text {
   margin: 0;
   font-size: var(--fs-body);
   color: var(--fg-muted);
@@ -1764,34 +1756,101 @@ main:has(.sl) .dz.dz-landing {
   gap: 8px;
 }
 
-.cp-confirm-another {
-  min-height: 44px;
-  padding: 12px 24px;
-  background: transparent;
-  color: var(--fg);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+/* T-068-04-01 (US-068-04): contributor page = request + form; two columns from about 864 px, stacked below (mockup CollectGuest). */
+.cp-split {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr));
+  align-items: start;
+  gap: 40px 56px;
+  max-width: 1136px;
+  margin-top: 0;
+  padding: clamp(32px, 5vw, 56px) clamp(16px, 4vw, 24px) 72px;
+}
+
+.cp-intro {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.cp-split .cp-request {
+  gap: 16px;
+}
+
+.cp-split .cp-heading {
+  font-size: clamp(var(--fs-display), 5vw, 60px);
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+}
+
+.cp-split .cp-description {
+  font-size: 20px;
+  line-height: 1.5;
+}
+
+.cp-split .cp-due {
   font-size: var(--fs-body);
-  cursor: pointer;
 }
 
-.cp-confirm-another:hover {
-  border-color: var(--fg-muted);
+.cp-late,
+.cp-note {
+  margin: 0;
+  font-size: var(--fs-body);
 }
 
-.cp-confirm-done {
-  min-height: 44px;
-  padding: 12px 24px;
-  background: transparent;
+.cp-note,
+.dz-note {
   color: var(--fg-muted);
-  border: 0;
-  border-radius: var(--radius-sm);
-  font-size: var(--fs-body);
-  cursor: pointer;
 }
 
-.cp-confirm-done:hover {
-  color: var(--fg);
+.dz-note {
+  margin: 0;
+  font-size: var(--fs-small);
+}
+
+/* The drop zone as a sheet inside the form: no first-screen height, left-aligned; also wins over the phone rules of .dz. */
+.cp .dz {
+  width: 100%;
+  max-width: none;
+  min-height: auto;
+  align-items: flex-start;
+  padding: 32px;
+  text-align: left;
+}
+
+.cp .dz:not(.dz-dragover) {
+  background: var(--bg-elevated);
+  border-color: var(--accent);
+}
+
+.cp .dz-title {
+  font-size: var(--fs-h1);
+  line-height: 1.2;
+}
+
+.cp .sl-list {
+  margin-top: 12px;
+}
+
+.cp .sl-limit-msg,
+.cp .sl-overall {
+  margin: 0;
+  text-align: left;
+}
+
+/* .cp-form in front: the shared button block at the end of this file sets its own height and font size. */
+.cp-form .cp-submit {
+  width: 100%;
+  min-height: 60px;
+  font-size: 18px;
+}
+
+/* On phones the closed card and the confirmation keep a 16 px gutter; the form view has its own (same idea as .cc). */
+@media (max-width: 640px) {
+  .cp:not(.cp-split) {
+    padding-inline: 16px;
+  }
 }
 
 /* T-065-02-01 (US-065-02): toolbar = filter pills + labelled search (pd.css .row.between / .pill). */

@@ -28,7 +28,7 @@ describe('fetchPublicCollection (US-025-02)', () => {
 
   it('200 -> found, description null kept', async () => {
     stub(new Response(JSON.stringify({ title: 'T', description: null }), { status: 200 }))
-    expect(await fetchPublicCollection('abcd2345')).toEqual({ kind: 'found', title: 'T', description: null, fieldSetup: DEFAULT_FIELD_SETUP, limits: getPlanLimits(), pastDueUntil: null, closed: false, collectorName: null, dueAt: null })
+    expect(await fetchPublicCollection('abcd2345')).toEqual({ kind: 'found', title: 'T', description: null, fieldSetup: DEFAULT_FIELD_SETUP, limits: getPlanLimits(), pastDueUntil: null, closed: false, collectorName: null, dueAt: null, graceEndsAt: null })
   })
 
   it('200 open with a collector name and a due date -> both are carried (US-068-03)', async () => {
@@ -52,6 +52,19 @@ describe('fetchPublicCollection (US-025-02)', () => {
     expect(outcome.kind === 'found' && outcome.dueAt).toBeNull()
   })
 
+  it('200 with a grace end -> graceEndsAt carries the ISO string (US-068-04)', async () => {
+    stub(new Response(JSON.stringify({ title: 'T', description: null, status: 'open', dueAt: '2026-12-05T22:59:59.999Z', graceEndsAt: '2026-12-08T23:59:59.999Z' }), { status: 200 }))
+    const outcome = await fetchPublicCollection('abcd2345')
+    expect(outcome.kind === 'found' && outcome.graceEndsAt).toBe('2026-12-08T23:59:59.999Z')
+  })
+
+  it.each([undefined, null, 7, 'soon'])('200 with graceEndsAt %j -> null, still found (US-068-04)', async (graceEndsAt) => {
+    stub(new Response(JSON.stringify({ title: 'T', description: null, graceEndsAt }), { status: 200 }))
+    const outcome = await fetchPublicCollection('abcd2345')
+    expect(outcome.kind).toBe('found')
+    expect(outcome.kind === 'found' && outcome.graceEndsAt).toBeNull()
+  })
+
   it('200 with limits -> the owner plan limits are read (US-026-01, FR-026-4)', async () => {
     stub(new Response(JSON.stringify({ title: 'T', description: null, limits: { maxTransferSize: 10737418240, maxSingleFile: 5368709120 } }), { status: 200 }))
     const outcome = await fetchPublicCollection('abcd2345')
@@ -67,7 +80,7 @@ describe('fetchPublicCollection (US-025-02)', () => {
   it('200 with the field setup -> mapped verbatim (US-025-03)', async () => {
     stub(new Response(JSON.stringify({ title: 'T', description: null, requireName: false, requireEmail: true, requireFiles: false }), { status: 200 }))
     expect(await fetchPublicCollection('abcd2345')).toEqual({
-      kind: 'found', title: 'T', description: null, fieldSetup: { requireName: false, requireEmail: true, requireFiles: false }, limits: getPlanLimits(), pastDueUntil: null, closed: false, collectorName: null, dueAt: null,
+      kind: 'found', title: 'T', description: null, fieldSetup: { requireName: false, requireEmail: true, requireFiles: false }, limits: getPlanLimits(), pastDueUntil: null, closed: false, collectorName: null, dueAt: null, graceEndsAt: null,
     })
   })
 

@@ -18,11 +18,11 @@ describe('fieldSetup (US-025-03)', () => {
   })
 
   it.each([false, true].flatMap((n) => [false, true].flatMap((e) => [false, true].map((f) => [n, e, f] as const))))(
-    'contributorFields(%s,%s,%s) lists name, email, files in order with each flag',
+    'contributorFields(%s,%s,%s) lists files, name, email in order with each flag',
     (requireName, requireEmail, requireFiles) => {
       const fields = contributorFields({ requireName, requireEmail, requireFiles })
-      expect(fields.map((x) => x.key)).toEqual(['name', 'email', 'files'])
-      expect(fields.map((x) => x.required)).toEqual([requireName, requireEmail, requireFiles])
+      expect(fields.map((x) => x.key)).toEqual(['files', 'name', 'email'])
+      expect(fields.map((x) => x.required)).toEqual([requireFiles, requireName, requireEmail])
     },
   )
 
