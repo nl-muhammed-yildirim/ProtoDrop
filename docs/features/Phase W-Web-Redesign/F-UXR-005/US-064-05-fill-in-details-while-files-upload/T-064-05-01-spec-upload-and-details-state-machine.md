@@ -1,6 +1,6 @@
 # T-064-05-01 — Spec: upload and details state machine
 
-**Feature:** F-UXR-005 — Send Flow | **Story:** US-064-05 — Fill in details while files upload | **Status:** pending | **Estimate:** 2
+**Feature:** F-UXR-005 — Send Flow | **Story:** US-064-05 — Fill in details while files upload | **Status:** done (2026-12-14) | **Estimate:** 2
 
 ---
 
