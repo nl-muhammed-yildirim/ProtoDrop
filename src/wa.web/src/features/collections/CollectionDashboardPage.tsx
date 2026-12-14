@@ -76,6 +76,8 @@ function navigate(path: string): void {
  * US-068-02 (F-UXR-009): the buttons follow the status (Accept primary on a received row, the next answer secondary, a correction quiet),
  * an opened / due / closes strip, a table above 900 px and cards below it, an error in the row it belongs to, and the Done dialog keeps
  * its own copy of the row so Confirm still works when the table resyncs.
+ * A resync follows the page and filter on screen (a failed page or filter fetch shows the error with no rows of another filter), counts an
+ * answer by hand only when no fetch ran since its click, and never takes focus from a dialog or a field the user is in.
  */
 export default function CollectionDashboardPage({ collectionId }: { collectionId: string }): ReactElement {
   const [phase, setPhase] = useState<Phase>({ kind: 'loading' })
@@ -111,7 +113,9 @@ export default function CollectionDashboardPage({ collectionId }: { collectionId
   const mountedRef = useRef(false)
   // The page and filter on screen right now, readable from a request that started in an earlier render (a resync must not use stale ones).
   const viewRef = useRef<{ index: number; filter: EntriesFilter }>({ index: 0, filter: NO_FILTER })
-  const focusOnlyIfLostRef = useRef(false) // the pending focusAfter applies only when focus fell to the page body
+  // The page and filter whose rows are on screen; viewRef runs ahead of it while a request is under way, and failPage moves it back.
+  const shownRef = useRef<{ index: number; filter: EntriesFilter }>({ index: 0, filter: NO_FILTER })
+  const settledSeqRef = useRef(0) // the newest fetch that finished and was not superseded: an answer is "fresh" only if no fetch started after its click
   const filter = useMemo<EntriesFilter>(() => ({ q: committedQ, status: statusFilter }), [committedQ, statusFilter])
 
   /** Shows one fetched page; every successful fetch ends here. */
@@ -121,9 +125,22 @@ export default function CollectionDashboardPage({ collectionId }: { collectionId
     setTotal(found.total)
     setWaiting(found.receivedCount)
     viewRef.current.index = index
+    shownRef.current = { ...viewRef.current }
     setPageIndex(index)
     setHasNext(found.nextCursor !== null)
     setPageError(false)
+  }, [])
+
+  /** A fetch of the view in `viewRef` failed: show the error, and never leave another filter's rows, or a page that is not on screen, as the view. */
+  const failPage = useCallback((): void => {
+    if (shownRef.current.filter !== viewRef.current.filter) {
+      shownRef.current = { index: 0, filter: viewRef.current.filter }
+      setRows([])
+      setPageIndex(0)
+      setHasNext(false)
+    }
+    viewRef.current.index = shownRef.current.index
+    setPageError(true)
   }, [])
 
   useEffect(() => {
@@ -140,6 +157,7 @@ export default function CollectionDashboardPage({ collectionId }: { collectionId
     const seq = ++seqRef.current
     void fetchCollectionEntries(collectionId, null, filter).then((outcome) => {
       if (seq !== seqRef.current) return
+      settledSeqRef.current = seq
       setLoading(false)
       if (outcome.kind === 'found') {
         foundRef.current = true
@@ -147,16 +165,12 @@ export default function CollectionDashboardPage({ collectionId }: { collectionId
         showPage(outcome, 0)
         setPhase({ kind: 'found' })
       } else if (foundRef.current) {
-        // Cursors were reset for the new filter: drop the old filter's rows and paging so nothing stale stays on screen.
-        setRows([])
-        setPageIndex(0)
-        setHasNext(false)
-        setPageError(true)
+        failPage() // the cursors were reset for the new filter
       } else {
         setPhase(outcome)
       }
     })
-  }, [collectionId, attempt, filter, showPage])
+  }, [collectionId, attempt, filter, showPage, failPage])
 
   useEffect(() => {
     mountedRef.current = true
@@ -166,13 +180,11 @@ export default function CollectionDashboardPage({ collectionId }: { collectionId
   useEffect(() => () => window.clearTimeout(copiedTimer.current), [])
   useEffect(() => () => zipAbort.current?.abort(), [])
 
-  // WCAG 2.4.3: the clicked button may be gone after a change; move focus to the row's first action, else the heading.
+  // WCAG 2.4.3: the clicked button may be gone after a change; when focus fell to the page body, move it to the row's first action, else the heading.
   useEffect(() => {
     if (focusAfter === null) return
-    const onlyIfLost = focusOnlyIfLostRef.current
-    focusOnlyIfLostRef.current = false
     const active = document.activeElement
-    if (onlyIfLost && active !== null && active !== document.body) { setFocusAfter(null); return } // the user has put focus somewhere: keep it
+    if (confirmRef.current !== null || (active !== null && active !== document.body)) { setFocusAfter(null); return } // the user has put focus somewhere (a dialog, a field): keep it
     const rowAction = document.querySelector<HTMLElement>(`tr[data-entry-id="${focusAfter}"] .cd-action`)
     ;(rowAction ?? headingRef.current)?.focus()
     setFocusAfter(null)
@@ -183,11 +195,13 @@ export default function CollectionDashboardPage({ collectionId }: { collectionId
     setLoading(true)
     setPageError(false)
     setRowError(null)
+    viewRef.current.index = index // a resync that supersedes this fetch must load this page
     const seq = ++seqRef.current
     const outcome = await fetchCollectionEntries(collectionId, cursorsRef.current[index], filter)
     if (seq !== seqRef.current) return
+    settledSeqRef.current = seq
     if (outcome.kind === 'found') showPage(outcome, index)
-    else setPageError(true)
+    else failPage()
     setLoading(false)
   }
 
@@ -201,7 +215,6 @@ export default function CollectionDashboardPage({ collectionId }: { collectionId
   /** A status change is settled: say so, close the dialog and put focus back in the row (or on the heading). */
   function finishChange(id: string, status: EntryStatus): void {
     setAnnounce(i18n.t('collect.dashboard.statusChanged', { status: entryStatusChip(status).text }))
-    focusOnlyIfLostRef.current = false
     setFocusAfter(id)
     if (confirmRef.current?.id === id) showConfirm(null) // another row's dialog stays open
   }
@@ -211,7 +224,7 @@ export default function CollectionDashboardPage({ collectionId }: { collectionId
     setRowError(null)
     setConfirmFailed(false)
     setAnnounce('') // the same sentence twice in a row must be announced twice
-    const seq = seqRef.current
+    const seq = settledSeqRef.current
     const outcome = await setEntryStatus(collectionId, row.id, action)
     if (!mountedRef.current) return
     setPendingId(null)
@@ -221,7 +234,7 @@ export default function CollectionDashboardPage({ collectionId }: { collectionId
       const fresh = seq === seqRef.current
       if (fresh && row.status === 'received' && outcome.status !== 'received') setWaiting((n) => (n === null ? null : Math.max(0, n - 1)))
       finishChange(row.id, outcome.status)
-      if (!fresh) void resyncPage()
+      if (!fresh) void resyncPage().then(() => { if (mountedRef.current) setFocusAfter(row.id) }) // the resync may remove the row that holds focus
       return
     }
     if (action === 'done') setConfirmFailed(true)
@@ -242,7 +255,6 @@ export default function CollectionDashboardPage({ collectionId }: { collectionId
       }
       // The button that was clicked may be gone (disabled meanwhile, or the row now shows Done): keep focus from falling to the body.
       if (action !== 'done' || confirmRef.current === null) {
-        focusOnlyIfLostRef.current = true
         setFocusAfter(row.id)
       }
     })
@@ -283,9 +295,10 @@ export default function CollectionDashboardPage({ collectionId }: { collectionId
     const { index, filter: current } = viewRef.current
     const outcome = await fetchCollectionEntries(collectionId, cursorsRef.current[index], current)
     if (seq !== seqRef.current) return null
+    settledSeqRef.current = seq
     setLoading(false)
     if (outcome.kind !== 'found') {
-      setPageError(true)
+      failPage()
       return null
     }
     showPage(outcome, index)

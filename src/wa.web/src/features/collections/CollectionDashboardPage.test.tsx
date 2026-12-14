@@ -1662,6 +1662,235 @@ describe('CollectionDashboardPage redesign (US-068-02)', () => {
     } finally { cleanup() }
   })
 
+  type Held = { method: string; url: string; release: (r: Response) => void }
+  /** `answer(method, url)` replies at once; null holds the request until the test releases it through `held`. */
+  function stubDesk(answer: (method: string, url: string) => Response | null): { held: Held[]; urls: string[] } {
+    const held: Held[] = []
+    const urls: string[] = []
+    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      const method = init?.method ?? 'GET'
+      const url = String(input)
+      if (method === 'GET') urls.push(url)
+      const reply = answer(method, url)
+      if (reply !== null) return Promise.resolve(reply)
+      return new Promise<Response>((resolve) => { held.push({ method, url, release: resolve }) })
+    })
+    return { held, urls }
+  }
+  const saved = (id: string, status: string): Response => new Response(JSON.stringify({ id, status }), { status: 200 })
+  /** The server's rows for a list URL: the entries in `state` (id -> status), narrowed by the status filter in the URL. */
+  function listOf(state: Record<string, string>, url: string): Response {
+    const only = /status=(\w+)/.exec(url)?.[1]
+    return page(Object.entries(state).filter(([, s]) => only === undefined || s === only).map(([id, status]) => item(Number(id.slice(1)), { status })))
+  }
+  const entryOf = (url: string): string => /\/entries\/(e\d+)/.exec(url)![1]
+  const page2 = (): Response => page([item(2)], { total: 2 })
+  const page1 = (): Response => page([item(1)], { total: 2, nextCursor: 'CUR1' })
+
+  it.each([['saved', 200], ['failed', 500]])('review r2 finding 1: a Next click is not thrown away by an answer whose reply arrives first (%s)', async (_name, code) => {
+    let nextSeen = false
+    const { held, urls } = stubDesk((method, url) => {
+      if (method === 'PATCH') return null
+      if (!url.includes('cursor=CUR1')) return page1()
+      if (nextSeen) return page2()
+      nextSeen = true
+      return null // the click on Next
+    })
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      await act(async () => { btn(host, /Accept: submission from Sender 1/).click() })
+      await act(async () => { host.querySelector<HTMLButtonElement>('.cd-next')!.click() })
+      const patch = held.find((h) => h.method === 'PATCH')!
+      await act(async () => { patch.release(code === 200 ? saved('e1', 'accepted') : fail()) })
+      await flush()
+      await act(async () => { held.find((h) => h.method === 'GET')!.release(page2()) })
+      await flush()
+      expect(urls[urls.length - 1]).toContain('cursor=CUR1')
+      expect(rowIds(host)).toEqual(['e2'])
+      expect(host.querySelector<HTMLButtonElement>('.cd-prev')!.disabled).toBe(false)
+    } finally { cleanup() }
+  })
+
+  it('review r2 finding 2: a lost Accept on one row, then the Done dialog of another: the late refetch leaves focus in the dialog', async () => {
+    const state: Record<string, string> = { e1: 'received', e2: 'accepted' }
+    let gets = 0
+    const { held } = stubDesk((method) => {
+      if (method === 'PATCH') { state.e1 = 'accepted'; return fail() } // saved, reply lost
+      return ++gets === 1 ? listOf(state, '') : null // the refetch is slow
+    })
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      await act(async () => { btn(host, /Accept: submission from Sender 1/).click() })
+      await flush()
+      await act(async () => { btn(host, /Mark done: submission from Sender 2/).click() })
+      expect(dialogOf(host)!.contains(document.activeElement)).toBe(true)
+      await act(async () => { held.find((h) => h.method === 'GET')!.release(listOf(state, '')) })
+      await flush()
+      expect(chip(host).textContent).toBe('Accepted')
+      expect(dialogOf(host)).not.toBeNull()
+      expect(dialogOf(host)!.contains(document.activeElement)).toBe(true)
+    } finally { cleanup() }
+  })
+
+  it('review r2 finding 2: an answer that settles while the user works in the search box leaves focus there (reply and lost reply)', async () => {
+    for (const lost of [false, true]) {
+      const state: Record<string, string> = { e1: 'received' }
+      const { held } = stubDesk((method, url) => (method === 'PATCH' ? null : listOf(state, url)))
+      const { host, cleanup } = render()
+      try {
+        await flush()
+        const accept = btn(host, /Accept: submission from Sender 1/)
+        accept.focus()
+        await act(async () => { accept.click() })
+        const search = host.querySelector<HTMLInputElement>('.cd-filter-input')!
+        search.focus()
+        state.e1 = 'accepted'
+        await act(async () => { held.find((h) => h.method === 'PATCH')!.release(lost ? fail() : saved('e1', 'accepted')) })
+        await flush()
+        expect(chip(host).textContent).toBe('Accepted')
+        expect(document.activeElement).toBe(search)
+      } finally { cleanup() }
+    }
+  })
+
+  it('review r2 finding 3: a second Accept while the refetch of a lost reply runs counts the answer once', async () => {
+    const state: Record<string, string> = { e1: 'received', e2: 'received', e3: 'received' }
+    let patches = 0
+    let gets = 0
+    const { held } = stubDesk((method, url) => {
+      if (method === 'PATCH') {
+        patches++
+        state.e1 = 'accepted'
+        return patches === 1 ? fail() : null
+      }
+      gets++
+      return gets === 2 ? null : listOf(state, url)
+    })
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      expect(host.querySelector('.cd-count')?.textContent).toContain('3 waiting')
+      await act(async () => { btn(host, /Accept: submission from Sender 1/).click() })
+      await flush()
+      await act(async () => { btn(host, /Accept: submission from Sender 1/).click() }) // the refetch has not landed yet
+      await act(async () => { held.find((h) => h.method === 'GET')!.release(listOf(state, '')) })
+      await flush()
+      await act(async () => { held.find((h) => h.method === 'PATCH')!.release(saved('e1', 'accepted')) })
+      await flush()
+      expect(host.querySelector('.cd-count')?.textContent).toContain('2 waiting')
+    } finally { cleanup() }
+  })
+
+  it('review r2 finding 3: a slow refetch of an earlier failure does not undo a later answer', async () => {
+    const state: Record<string, string> = { e1: 'received', e2: 'received', e3: 'received' }
+    let gets = 0
+    const { held } = stubDesk((method, url) => {
+      if (method === 'PATCH') {
+        if (entryOf(url) === 'e1') return fail()
+        state.e2 = 'accepted'
+        return saved('e2', 'accepted')
+      }
+      gets++
+      return gets === 2 ? null : listOf(state, url)
+    })
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      await act(async () => { btn(host, /Accept: submission from Sender 1/).click() })
+      await flush() // the refetch of that failure is slow
+      await act(async () => { btn(host, /Accept: submission from Sender 2/).click() })
+      await flush()
+      await act(async () => { held.find((h) => h.method === 'GET')!.release(page([item(1), item(2), item(3)])) }) // the old state, B still received
+      await flush()
+      expect(host.querySelector('tr[data-entry-id="e2"] .cd-chip')?.textContent).toBe('Accepted')
+      expect(host.querySelector('.cd-count')?.textContent).toContain('2 waiting')
+    } finally { cleanup() }
+  })
+
+  it('review r2 finding 3: the resync that removes the answered row (Received filter) leaves focus on the heading, not the body', async () => {
+    const state: Record<string, string> = { e1: 'received', e2: 'received' }
+    let gets = 0
+    const { held } = stubDesk((method, url) => (method === 'PATCH' || ++gets === 3 ? null : listOf(state, url))) // the third GET is the resync
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      await act(async () => { btn(host, /Accept: submission from Sender 1/).click() })
+      const stray = document.body.appendChild(document.createElement('button')) // a browser drops the focus of the disabled button
+      stray.focus()
+      stray.remove()
+      chooseStatus(host.querySelector<HTMLSelectElement>('.cd-filter-select')!, 'received') // a newer fetch: the answer is no longer fresh
+      await flush()
+      state.e1 = 'accepted'
+      await act(async () => { held.find((h) => h.method === 'PATCH')!.release(saved('e1', 'accepted')) })
+      await flush()
+      await act(async () => { held.find((h) => h.method === 'GET')!.release(listOf(state, '?status=received')) })
+      await flush()
+      expect(rowIds(host)).toEqual(['e2'])
+      expect(document.activeElement).toBe(host.querySelector('h1.cd-heading'))
+    } finally { cleanup() }
+  })
+
+  it('review r2 finding 4: a filter change whose fetch and resync both fail shows no rows of the old filter', async () => {
+    let doneGets = 0
+    const { held } = stubDesk((method, url) => {
+      if (method === 'PATCH') return null
+      if (!url.includes('status=done')) return page([item(1), item(2)], { total: 3, nextCursor: 'CUR1' })
+      return ++doneGets === 1 ? null : fail()
+    })
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      await act(async () => { btn(host, /Accept: submission from Sender 1/).click() })
+      chooseStatus(host.querySelector<HTMLSelectElement>('.cd-filter-select')!, 'done')
+      await flush()
+      await act(async () => { held.find((h) => h.method === 'PATCH')!.release(fail()) })
+      await flush()
+      await act(async () => { held.find((h) => h.method === 'GET')!.release(page([item(5, { status: 'done' })])) }) // superseded: ignored
+      await flush()
+      expect(host.querySelector<HTMLSelectElement>('.cd-filter-select')!.value).toBe('done')
+      expect(rowIds(host)).toEqual([])
+      expect(host.textContent).toContain("Couldn't load submissions. Try again.")
+      expect(host.querySelector<HTMLButtonElement>('.cd-prev')!.disabled).toBe(true)
+      expect(host.querySelector<HTMLButtonElement>('.cd-next')!.disabled).toBe(true)
+    } finally { cleanup() }
+  })
+
+  it('review r2 finding 4: a failed Next followed by a failed Accept refetches the page on screen', async () => {
+    const { urls } = stubDesk((method, url) => {
+      if (method === 'PATCH') return fail()
+      return url.includes('cursor=CUR1') ? fail() : page1()
+    })
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      await act(async () => { host.querySelector<HTMLButtonElement>('.cd-next')!.click() })
+      await flush()
+      expect(host.textContent).toContain("Couldn't load submissions. Try again.")
+      await act(async () => { btn(host, /Accept: submission from Sender 1/).click() })
+      await flush()
+      expect(urls[urls.length - 1]).not.toContain('cursor=')
+      expect(rowIds(host)).toEqual(['e1'])
+      expect(host.querySelector<HTMLButtonElement>('.cd-prev')!.disabled).toBe(true)
+    } finally { cleanup() }
+  })
+
+  it('review r2 finding 4: a filter change clears the error of a row', async () => {
+    stubDesk((method, url) => (method === 'PATCH' ? fail() : url.includes('status=accepted') ? page([item(2, { status: 'accepted' })]) : page([item(1), item(2, { status: 'accepted' })])))
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      await act(async () => { btn(host, /Accept: submission from Sender 1/).click() })
+      await flush()
+      expect(host.querySelector('tr[data-entry-id="e1"] [role="alert"]')).not.toBeNull()
+      chooseStatus(host.querySelector<HTMLSelectElement>('.cd-filter-select')!, 'accepted')
+      await flush()
+      expect(rowIds(host)).toEqual(['e2'])
+      expect(host.querySelector('[role="alert"]')).toBeNull()
+    } finally { cleanup() }
+  })
+
   it('the Done dialog promises no message without an address', async () => {
     stubFetch([() => page([item(1, { status: 'accepted', senderEmail: null })])])
     const a = render()
