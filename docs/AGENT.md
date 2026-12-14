@@ -43,13 +43,15 @@ See `Getting-Started-VS2026.md` for the full machine setup.
 
 ## 4. Test gate (Definition of Done, per task)
 
-Run **all** of these before marking a task done:
+Run **all** of these before marking a task done.
+
+**Integration tests (owner rule, 2026-12-14):** never run the full `tests/wa.api.integration` suite for a task, a review round or a feature end. It runs once a day at night, on `develop`, on the owner's machine (Windows scheduled task, `scripts/nightly-integration.ps1`; no AI involved). Per task, run only the integration classes that cover the change, once on the final code; skip them when the change does not touch the API, infrastructure or those tests. Before starting a task, read the last nightly result (`ProtoDrop-nightly/last-result.json`, next to the main checkout). If it is not `passed`, or older than a day, report that to the owner first.
 
 ```powershell
 dotnet test tests/wa.domain.unit
 dotnet test tests/wa.application.unit
 dotnet test tests/wa.workers.unit       # Azure Functions (f-zip, f-email) unit tests — added to the gate 2026-11-17 (Phase 0 gap sweep)
-dotnet test tests/wa.api.integration     # Testcontainers: Docker must be running. CI job integration runs only on PRs into main (2026-11-27); on develop PRs it is skipped, so run it locally.
+dotnet test tests/wa.api.integration --filter "FullyQualifiedName~<Class>"   # Only the classes that cover the change (Docker must be running). Full suite: nightly on develop, and in CI on PRs into main.
 dotnet format src/wa.slnx --verify-no-changes   # CHORE-code-style-2: must leave the tree unchanged (CI job lint-dotnet)
 cd src/wa.web
 npm run lint && npm run test:run && npm run build   # T-017-03: `npm run lint` = eslint + scripts/check-tap-targets.mjs (44 px / 16 px floor at ≤640 px on P0 surfaces); `npm run test` is watch mode

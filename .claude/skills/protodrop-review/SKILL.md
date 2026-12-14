@@ -28,7 +28,7 @@ The child starts blank. Prompt carries: repo root, issue # + PR # + URLs, story/
 3..n. one item per AC/EC: wiring + a test that encodes it;
 then golden rules (`docs/AGENT.md` §3), role gating / CSS tokens / reuse as relevant;
 then, when the diff changes a screen in `src/wa.web` (always for `Phase W-Web-Redesign` tasks): **design fidelity** — the reviewer's check 7 (screenshots of every named state at 1280x800 and 375x812, light and dark, next to the task's mockup in `docs/design/web-redesign/`; unjustified visible deviation = major);
-last: re-run the per-task gates from `docs/AGENT.md` §4 that the diff touches (skip `tests/wa.api.integration` unless the diff touches api/infrastructure — then run it, Docker must be up).
+last: re-run the per-task gates from `docs/AGENT.md` §4 that the diff touches (of `tests/wa.api.integration` only the classes that cover the diff, with `--filter`; never the full suite, which runs nightly).
 On a re-review (round ≥ 2) add the previous review file and: "verify every earlier finding is fixed; flag anything new".
 Ask for the usual PASS/FAIL + blocker/major/minor (`file:line`) + AC coverage table.
 

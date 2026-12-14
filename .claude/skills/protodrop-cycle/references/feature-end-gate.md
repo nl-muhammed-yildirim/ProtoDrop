@@ -6,14 +6,13 @@ Triggered when every task row of the feature is `done`. AGENT.md §4 defines the
 
 1. `dotnet test tests/wa.domain.unit --nologo -v q` (fast)
 2. `dotnet test tests/wa.application.unit --nologo -v q` (fast); then `dotnet test tests/wa.workers.unit --nologo -v q` (fast — f-zip/f-email; added 2026-11-17)
-3. `dotnet test tests/wa.api.integration --nologo -v q` — **long** (Testcontainers per class; Docker daemon must be up). Run as background terminal with notify and continue independent work meanwhile; wait via process_manage(action=wait, timeout≈540) — it may still need a second wait.
-4. Frontend: `cd src/wa.web && npm run lint` / `npm run test:run` / `npm run build` (independent of the dotnet suites — can overlap step 3). From repo root also `node scripts/check-telemetry-pii.mjs` and `node scripts/check-telemetry-pii.mjs selftest` (T-012-05, both must exit 0).
+3. `tests/wa.api.integration` — do **not** run the full suite here (owner rule 2026-12-14). Use the last nightly run on `develop` (`ProtoDrop-nightly/last-result.json`, next to the main checkout). It must be `passed`, with an empty `filter`, on a `commit` that contains the feature's last commit; otherwise wait for the next night.
+4. Frontend: `cd src/wa.web && npm run lint` / `npm run test:run` / `npm run build` (independent of the dotnet suites). From repo root also `node scripts/check-telemetry-pii.mjs` and `node scripts/check-telemetry-pii.mjs selftest` (T-012-05, both must exit 0).
 
-All four green → gate satisfied. Report per-suite counts in the close-out (e.g. "domain.unit 52/52, application.unit 338/338, api.integration N/N, wa.web 281/281"). The feature-end run is the FRESH-evidence moment: re-run everything even if Coder already ran it at HEAD.
+All four green → gate satisfied. Report per-suite counts in the close-out (e.g. "domain.unit 52/52, application.unit 338/338, api.integration N/N, wa.web 281/281"). The feature-end run is the FRESH-evidence moment: re-run everything even if Coder already ran it at HEAD, except the integration suite (step 3).
 
 ## Pre-flight
 
-- Check Docker daemon before starting api.integration (`docker version`): Testcontainers pulls per class and a dead daemon only surfaces minutes in. Daemon up but `docker ps` empty is normal — no pre-started containers needed; the suite spins its own.
 - Confirm working tree clean at HEAD first: a dirty tree means an uncommitted close-out or Coder leftover, which muddies "green at which commit?".
 
 ## Frontend flake triage rule
@@ -53,6 +52,5 @@ Commit message pattern: `docs: T-0xx-N done — reviewer PASS round 1; PROGRESS 
 
 ## Pitfalls
 
-- api.integration is the long pole: start it FIRST (background) and run the frontend gate while it runs, so total wall time ≈ max(integration, frontend) instead of their sum.
-- Don't claim "integration green" from Coder's earlier run — Testcontainers state + container images can change between runs; the feature-end gate exists to produce fresh evidence at the final commit.
+- Don't claim "integration green" from the Coder's class-filtered run; only a green nightly run that contains the final commit proves it.
 - If a suite fails at the gate, the fix routes through the normal pipeline (plan → coder → reviewer) like any other task — no direct orchestrator edits unless it's a one-line doc/test fix already proven by Coder's transcript.
