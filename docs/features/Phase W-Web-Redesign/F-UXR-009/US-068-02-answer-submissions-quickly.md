@@ -1,6 +1,6 @@
 # US-068-02 — Answer submissions quickly
 
-**Feature:** F-UXR-009 — Collect Pages | **Status:** pending
+**Feature:** F-UXR-009 — Collect Pages | **Status:** done (2026-12-14)
 
 ---
 
@@ -10,8 +10,8 @@
 
 ## Blocked by
 
-- [ ] US-061-03
-- [ ] US-061-04
+- [x] US-061-03
+- [x] US-061-04
 
 ## Acceptance criteria
 
@@ -45,8 +45,8 @@ Likely files (the Architect confirms them in the plan):
 
 ## Definition of done
 
-- [ ] Where UI or copy changes: all 8 locale files (key parity), light and dark theme, 390 px and 1280 px without overflow, keyboard pass with visible focus
-- [ ] Test gate in docs/AGENT.md section 4 green
+- [x] Where UI or copy changes: all 8 locale files (key parity), light and dark theme, 390 px and 1280 px without overflow, keyboard pass with visible focus
+- [x] Test gate in docs/AGENT.md section 4 green (integration: the four affected test classes; the full suite is left to the nightly run, owner decision 2026-12-14)
 
 ## Tasks
 
