@@ -290,6 +290,14 @@ function btn(host: HTMLElement, label: RegExp): HTMLButtonElement {
   return found as HTMLButtonElement
 }
 
+function chooseStatus(select: HTMLSelectElement, value: string): void {
+  const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!
+  act(() => {
+    setter.call(select, value)
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+}
+
 function chip(host: HTMLElement): HTMLElement { return host.querySelector('tbody tr .cd-chip') as HTMLElement }
 function actionTexts(host: HTMLElement): string[] { return Array.from(host.querySelectorAll('tbody tr .cd-action')).map((b) => b.textContent ?? '') }
 
@@ -699,14 +707,6 @@ describe('CollectionDashboardPage (US-027-04)', () => {
     })
   }
 
-  function chooseStatus(select: HTMLSelectElement, value: string): void {
-    const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!
-    act(() => {
-      setter.call(select, value)
-      select.dispatchEvent(new Event('change', { bubbles: true }))
-    })
-  }
-
   async function tick(ms: number): Promise<void> {
     await act(async () => { await vi.advanceTimersByTimeAsync(ms) })
   }
@@ -879,7 +879,6 @@ function stubReopen(gets: (() => Response)[], post: () => Response | Promise<Res
   return { posts, getCount: () => getCount }
 }
 
-
 function setDate(host: HTMLElement, value: string): void {
   const input = host.querySelector<HTMLInputElement>('#cd-reopen-due')!
   const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
@@ -888,7 +887,6 @@ function setDate(host: HTMLElement, value: string): void {
     input.dispatchEvent(new Event('input', { bubbles: true }))
   })
 }
-
 
 describe('CollectionDashboardPage re-open (US-028-03)', () => {
   const CLOSED_AT = '2026-12-10T08:00:00.000Z'
@@ -1485,6 +1483,182 @@ describe('CollectionDashboardPage redesign (US-068-02)', () => {
       await act(async () => { releaseHeld(page([item(1, { status: 'done' }), item(2, { status: 'accepted' })])) })
       await flush()
       expect(dialogOf(host)).not.toBeNull()
+    } finally { cleanup() }
+  })
+
+  /** GET answers come from `get(url, n)`; every PATCH waits for `releasePatch` (a test decides when and how the reply arrives). */
+  function stubHeldPatch(get: (url: string, n: number) => Response): { urls: string[]; releasePatch: (r: Response) => void } {
+    const urls: string[] = []
+    let releasePatch: (r: Response) => void = () => {}
+    const held = new Promise<Response>((resolve) => { releasePatch = resolve })
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      if (init?.method === 'PATCH') return held
+      urls.push(String(input))
+      return get(String(input), urls.length)
+    })
+    return { urls, releasePatch: (r) => releasePatch(r) }
+  }
+  const fail = (): Response => new Response('{}', { status: 500 })
+  const rowIds = (host: HTMLElement): string[] => Array.from(host.querySelectorAll('tbody tr')).map((r) => r.getAttribute('data-entry-id') ?? '')
+
+  it('a failed change refetches the filter chosen meanwhile, not the one of the click', async () => {
+    const { urls, releasePatch } = stubHeldPatch((url) => (url.includes('status=accepted') ? page([item(2, { status: 'accepted' })]) : page([item(1), item(2, { status: 'accepted' })])))
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      await act(async () => { btn(host, /Accept: submission from Sender 1/).click() })
+      chooseStatus(host.querySelector<HTMLSelectElement>('.cd-filter-select')!, 'accepted')
+      await flush()
+      await act(async () => { releasePatch(fail()) })
+      await flush()
+      expect(urls[urls.length - 1]).toContain('status=accepted')
+      expect(rowIds(host)).toEqual(['e2'])
+    } finally { cleanup() }
+  })
+
+  it('a failed change refetches the page the user moved to, not the one of the click', async () => {
+    const { urls, releasePatch } = stubHeldPatch((url) => (url.includes('cursor=CUR1') ? page([item(2)], { total: 2 }) : page([item(1)], { total: 2, nextCursor: 'CUR1' })))
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      await act(async () => { btn(host, /Accept: submission from Sender 1/).click() })
+      await act(async () => { host.querySelector<HTMLButtonElement>('.cd-next')!.click() })
+      await flush()
+      expect(rowIds(host)).toEqual(['e2'])
+      await act(async () => { releasePatch(fail()) })
+      await flush()
+      expect(urls[urls.length - 1]).toContain('cursor=CUR1')
+      expect(rowIds(host)).toEqual(['e2'])
+      expect(host.querySelector<HTMLButtonElement>('.cd-prev')!.disabled).toBe(false)
+    } finally { cleanup() }
+  })
+
+  it('a saved answer that a newer fetch already counted does not lower the waiting number twice', async () => {
+    const { releasePatch } = stubHeldPatch((url) => (url.includes('status=received') ? page([item(2), item(3)]) : page([item(1), item(2), item(3)])))
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      expect(host.querySelector('.cd-count')?.textContent).toContain('3 waiting')
+      await act(async () => { btn(host, /Accept: submission from Sender 1/).click() })
+      chooseStatus(host.querySelector<HTMLSelectElement>('.cd-filter-select')!, 'received')
+      await flush()
+      expect(host.querySelector('.cd-count')?.textContent).toContain('2 waiting')
+      await act(async () => { releasePatch(new Response(JSON.stringify({ id: 'e1', status: 'accepted' }), { status: 200 })) })
+      await flush()
+      expect(host.querySelector('.cd-count')?.textContent).toContain('2 waiting')
+    } finally { cleanup() }
+  })
+
+  it('an answer whose reply arrives after the page closed fetches nothing', async () => {
+    const { urls, releasePatch } = stubHeldPatch(() => page([item(1)]))
+    const { host, cleanup } = render()
+    await flush()
+    await act(async () => { btn(host, /Accept: submission from Sender 1/).click() })
+    cleanup()
+    const before = urls.length
+    await act(async () => { releasePatch(fail()) })
+    await flush()
+    expect(urls).toHaveLength(before)
+  })
+
+  it('a failed Accept puts focus back in its row when the clicked button lost it', async () => {
+    const { releasePatch } = stubHeldPatch(() => page([item(1)]))
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      const accept = btn(host, /Accept: submission from Sender 1/)
+      accept.focus()
+      await act(async () => { accept.click() })
+      // A browser drops the focus of a button that gets disabled; jsdom keeps it, so let it fall to the body by hand.
+      const stray = document.body.appendChild(document.createElement('button'))
+      stray.focus()
+      stray.remove()
+      expect(document.activeElement).toBe(document.body)
+      await act(async () => { releasePatch(fail()) })
+      await flush()
+      expect(document.activeElement).toBe(host.querySelector('tr[data-entry-id="e1"] .cd-action'))
+    } finally { cleanup() }
+  })
+
+  it('a failed Accept leaves focus where the user put it', async () => {
+    const { releasePatch } = stubHeldPatch(() => page([item(1)]))
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      const accept = btn(host, /Accept: submission from Sender 1/)
+      accept.focus()
+      await act(async () => { accept.click() })
+      const search = host.querySelector<HTMLInputElement>('.cd-filter-input')!
+      search.focus()
+      await act(async () => { releasePatch(fail()) })
+      await flush()
+      expect(document.activeElement).toBe(search)
+    } finally { cleanup() }
+  })
+
+  it('a failed Mark done, Cancel and a late refetch that shows Done: focus goes to the heading, not the body', async () => {
+    let releaseGet: (r: Response) => void = () => {}
+    const heldGet = new Promise<Response>((resolve) => { releaseGet = resolve })
+    let gets = 0
+    vi.stubGlobal('fetch', async (_input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      if (init?.method === 'PATCH') return fail()
+      gets++
+      return gets === 2 ? heldGet : page([item(1, { status: 'accepted' })])
+    })
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      await act(async () => { btn(host, /Mark done: submission from/).click() })
+      await act(async () => { dialogConfirm(host).click() })
+      await flush()
+      await act(async () => { dialogCancel(host).click() })
+      expect(dialogOf(host)).toBeNull()
+      await act(async () => { releaseGet(page([item(1, { status: 'done' })])) })
+      await flush()
+      expect(chip(host).textContent).toBe('Done')
+      expect(document.activeElement).toBe(host.querySelector('h1.cd-heading'))
+    } finally { cleanup() }
+  })
+
+  it('an Accept or Decline that was saved although its reply got lost settles like a success', async () => {
+    for (const [name, status] of [['Accept', 'accepted'], ['Decline', 'declined']] as const) {
+      stubApi([() => page([item(1)]), () => page([item(1, { status })])], fail)
+      const { host, cleanup } = render()
+      try {
+        await flush()
+        await act(async () => { btn(host, new RegExp(`${name}: submission from`)).click() })
+        await flush()
+        expect(host.querySelector('[role="alert"]')).toBeNull()
+        expect(chip(host).textContent).toBe(status === 'accepted' ? 'Accepted' : 'Declined')
+        expect(host.querySelector('.cd-loading')?.textContent).toBe(`Status changed to ${status === 'accepted' ? 'Accepted' : 'Declined'}.`)
+      } finally { cleanup() }
+    }
+  })
+
+  it('a failed Accept whose row now has another status keeps the error', async () => {
+    stubApi([() => page([item(1)]), () => page([item(1, { status: 'declined' })])], fail)
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      await act(async () => { btn(host, /Accept: submission from/).click() })
+      await flush()
+      expect(host.querySelector('tr[data-entry-id="e1"] [role="alert"]')?.textContent).toContain('change the status')
+      expect(chip(host).textContent).toBe('Declined')
+    } finally { cleanup() }
+  })
+
+  it("a row's error does not follow the user to another page", async () => {
+    stubApi([() => page([item(1)], { total: 2, nextCursor: 'CUR1' }), () => page([item(1)], { total: 2, nextCursor: 'CUR1' }), () => page([item(2)], { total: 2 })], fail)
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      await act(async () => { btn(host, /Accept: submission from/).click() })
+      await flush()
+      expect(host.querySelector('[role="alert"]')).not.toBeNull()
+      await act(async () => { host.querySelector<HTMLButtonElement>('.cd-next')!.click() })
+      await flush()
+      expect(rowIds(host)).toEqual(['e2'])
+      expect(host.querySelector('[role="alert"]')).toBeNull()
     } finally { cleanup() }
   })
 
