@@ -29,6 +29,8 @@ Given a closed collection
   Then it says so and takes no files
 ```
 
+> **AC-068-4.2 note (owner decision 2026-12-14):** no collector email exists yet (FR-029-7), so the confirmation makes no claim about a notification. It says "Your files were delivered to {CollectorName}.", or "Your files were delivered." without a name. The "notified" sentence may return when that email ships.
+
 ## Edge cases
 
 - **EC-068-4.1:** Email error appears on blur, not while typing.
