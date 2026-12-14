@@ -1637,6 +1637,11 @@ main:has(.sl) .dz.dz-landing {
   max-width: 560px;
 }
 
+/* The section is focused programmatically (tabIndex -1), not keyboard-reachable: no frame. Controls keep their ring. */
+.cp:focus-visible {
+  outline: none;
+}
+
 .cp-card {
   display: flex;
   flex-direction: column;

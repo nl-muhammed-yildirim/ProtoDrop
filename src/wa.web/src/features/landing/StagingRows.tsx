@@ -7,7 +7,7 @@ import type { StagedFile } from '../../core/upload/UploadEngine'
 /**
  * The staged-file rows (T-001-03 / T-001-07 / T-001-08 / T-016-04), extracted from StagingList so the landing page and the collection
  * page (US-026-01) render identical rows: type badge, truncated name, size, status text, an 8 px bar while uploading, row-local failure with Retry, and a
- * remove button that hands focus to the next row (or to the Send button when it was the last one). Remove and Retry read the
+ * remove button that hands focus to the next row (or, when it was the last one, to the Send button if enabled, else to Choose files). Remove and Retry read the
  * upload store directly, as StagingList did.
  */
 export function StagingRows({ files, overFileIds }: { files: readonly StagedFile[]; overFileIds: ReadonlySet<string> }) {
