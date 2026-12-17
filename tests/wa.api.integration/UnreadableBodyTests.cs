@@ -131,6 +131,7 @@ public class UnreadableBodyTests
 
         await AssertValidationAsync(response);
         Assert.Equal(0, factory.Idempotency.Saves);
+        Assert.Equal(1, factory.Idempotency.Releases); // the claim is released so a retry can run
     }
 
     [Theory]
@@ -231,8 +232,17 @@ public class UnreadableBodyTests
     private sealed class CountingIdempotencyStore : IIdempotencyStore
     {
         public int Saves { get; private set; }
+        public int Releases { get; private set; }
 
         public Task<IdempotencyEntry?> FindAsync(string key, CancellationToken ct) => Task.FromResult<IdempotencyEntry?>(null);
+
+        public Task<bool> TryClaimAsync(string key, IdempotencyEntry? seen, CancellationToken ct) => Task.FromResult(true);
+
+        public Task ReleaseAsync(string key, CancellationToken ct)
+        {
+            Releases++;
+            return Task.CompletedTask;
+        }
 
         public Task SaveAsync(string key, string resultJson, int statusCode, CancellationToken ct)
         {

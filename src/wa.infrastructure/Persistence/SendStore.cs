@@ -24,7 +24,7 @@ public sealed class SendStore(IDbContextFactory<WaDbContext> factory, IBlobStore
     }
 
     /// <inheritdoc />
-    public async Task SaveSendAsync(Transfer transfer, IReadOnlyList<EmailRecipient> recipients, CancellationToken ct)
+    public async Task SaveSendAsync(Transfer transfer, IReadOnlyList<EmailRecipient> recipients, DomainEvent outboxRow, IdempotencyKey? idempotencyKey, CancellationToken ct)
     {
         await using var db = await _factory.CreateDbContextAsync(ct);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
@@ -63,6 +63,28 @@ public sealed class SendStore(IDbContextFactory<WaDbContext> factory, IBlobStore
         db.Set<Transfer>().Update(transfer);
         foreach (var r in recipients)
             db.Set<EmailRecipient>().Add(r);
+
+        // TA-4.1.7: the transfer.created outbox row commits with the send, so the event can never be lost.
+        db.Set<DomainEvent>().Add(outboxRow);
+
+        // TA-4.1.5: the completed key row (wire body) commits with the send. The middleware's pending row (or an expired one)
+        // may already exist: update it instead of a blind INSERT (PK_Idem).
+        if (idempotencyKey is not null)
+        {
+            var existing = await db.Set<IdempotencyKey>().FirstOrDefaultAsync(k => k.Key == idempotencyKey.Key, ct);
+            if (existing is not null)
+            {
+                existing.ResultJson = idempotencyKey.ResultJson;
+                existing.TransferId = idempotencyKey.TransferId;
+                existing.StatusCode = idempotencyKey.StatusCode;
+                existing.ExpiresAtUtc = idempotencyKey.ExpiresAtUtc;
+            }
+            else
+            {
+                db.Set<IdempotencyKey>().Add(idempotencyKey);
+            }
+        }
+
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
     }

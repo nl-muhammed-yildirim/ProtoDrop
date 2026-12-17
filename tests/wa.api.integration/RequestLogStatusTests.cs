@@ -132,7 +132,7 @@ public class RequestLogStatusTests
     public async Task IdempotentReplay_IsServedFromTheStore_WithoutARequestLine() // AC-5
     {
         using var factory = new TestFactory(() => new InvalidOperationException("the handler must not run"));
-        factory.Idempotency.Entry = new IdempotencyEntry("key-1", """{"replayed":true}""", 200, DateTime.UtcNow.AddHours(1));
+        factory.Idempotency.Entry = new IdempotencyEntry("key-1", """{"replayed":true}""", 200, DateTime.UtcNow.AddHours(1), DateTime.UtcNow);
 
         using var response = await PostAsync(factory, SubmissionFinalizePath, ValidFiles, idempotencyKey: "key-1");
 
@@ -249,6 +249,10 @@ public class RequestLogStatusTests
         public Task<IdempotencyEntry?> FindAsync(string key, CancellationToken ct) => Task.FromResult(Entry);
 
         public Task SaveAsync(string key, string resultJson, int statusCode, CancellationToken ct) => Task.CompletedTask;
+
+        public Task<bool> TryClaimAsync(string key, IdempotencyEntry? seen, CancellationToken ct) => Task.FromResult(true);
+
+        public Task ReleaseAsync(string key, CancellationToken ct) => Task.CompletedTask;
     }
 
     private sealed class GatesOn : IFlagResolver

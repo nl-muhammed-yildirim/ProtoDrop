@@ -11,6 +11,7 @@ namespace wa.application.UseCases.Transfers;
 /// <param name="Password">Optional plain-text password to protect the transfer; hashed before it is stored.</param>
 /// <param name="OwnerAppUserId">T-008-08 (FR-008-7): session owner at send time — guest → null.</param>
 /// <param name="ScheduledSendAtUtc">Requested send time in UTC; null sends immediately.</param>
+/// <param name="IdempotencyKey">Client <c>Idempotency-Key</c> header; when set, the completed key row is written in the send transaction (TA-4.1.5).</param>
 public sealed record SendTransferCommand(
     Guid TransferId,
     string? SenderName,
@@ -19,4 +20,5 @@ public sealed record SendTransferCommand(
     IReadOnlyList<string> Emails,
     string? Password = null,
     Guid? OwnerAppUserId = null,
-    DateTime? ScheduledSendAtUtc = null) : IRequest<SendTransferResult?>;   // US-022-01 (FR-022-4): UTC due time; null = send now
+    DateTime? ScheduledSendAtUtc = null,
+    string? IdempotencyKey = null) : IRequest<SendTransferResult?>;   // US-022-01 (FR-022-4): UTC due time; null = send now

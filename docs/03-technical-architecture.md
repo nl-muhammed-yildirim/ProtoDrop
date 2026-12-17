@@ -515,11 +515,11 @@ A request the API cannot read (malformed JSON, wrong type, missing required body
 
 **TA-4.1.4 Pagination** — cursor: `?cursor={base64(created_at:id)}&limit=25`; response includes `nextCursor` (null when done).
 
-**TA-4.1.5 Idempotency** — `Idempotency-Key` header on `POST .../finalize` (transfer finalize #2 and, since US-026-01, collection submission finalize #29) and `POST .../send`. Stored in `IdempotencyKey` (24 h TTL); replay returns stored `ResultJson`. Key is SHA-256 hex.
+**TA-4.1.5 Idempotency** — `Idempotency-Key` header on `POST .../finalize` (transfer finalize #2 and, since US-026-01, collection submission finalize #29) and `POST .../send`. Stored in `IdempotencyKey` (24 h TTL); replay returns stored `ResultJson`. Key is SHA-256 hex. **Lock protocol (#863):** the middleware claims the key before the pipeline runs by inserting a pending row (`ResultJson` null; `PK_Idem` is the lock). A same-key request that finds a fresh pending row waits up to 5 s, then gets `500 INTERNAL` (clients treat a 5xx as unknown and retry); a pending row older than 10 min is taken over; a non-2xx outcome or an exception releases the claim (only a pending row is ever deleted). A 2xx is stored with `CancellationToken.None`, so a vanished client does not lose the replay. Finalize and send write their completed wire-form row (the exact 201 body, status 201) in their own transaction, so a crash after commit still replays.
 
 **TA-4.1.6 CORS** — allow only `https://www.{env-domain}` (config `Wa:Cors:AllowedOrigins`). Preflight cached 1 h.
 
-**TA-4.1.7 Timeouts & retries** — API: no retries on POST except idempotent ones; Service Bus publish timeout 10 s (on failure: write to local outbox table + `PUBLISH_FAILED` alert — *MVP simplification: log + `email.*` events are only critical path, accept at-most-once for `transfer.created` metrics*).
+**TA-4.1.7 Timeouts & retries** — API: no retries on POST except idempotent ones; Service Bus publish timeout 10 s (on failure: the outbox row stays unpublished + `PUBLISH_FAILED` alert). `transfer.created` is at least once (#863, owner decision 2026-12-17): its outbox row commits with the send, the post-commit publish reuses it, and the f-expire outbox sub-step (TA-6.3) re-sends rows that stayed unpublished for 2 min (horizon 24 h, batch 500); consumers dedupe by `eventId` (TA-5.2).
 
 ### TA-4.2 Endpoint catalog (MVP)
 
@@ -689,6 +689,7 @@ Single-row claim in `JobRun`: `INSERT (JobKey, RunAtUtc=trunc(now,15m), LockUnti
 
 ### TA-6.3 `f-expire` (spec)
 
+0. **Outbox relay (#863):** before the expiry claim, `IOutboxRelay.RelayAsync` re-sends unpublished `DomainEvents` rows (2 min to 24 h old, oldest first, batch 500, stop on the first broker failure).
 1. Claim job (`job=expire`, 15-min window).
 2. `SELECT Id, LinkId, OwnerAppUserId FROM Transfer WHERE Status=1 AND ExpiresAtUtc < @now` batch 500.
 3. Per batch (single transaction): `Status=2, ExpiredAtUtc=now`.

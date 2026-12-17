@@ -1,3 +1,4 @@
+using System.Text.Json;
 using wa.domain.Privacy;
 
 namespace wa.domain;
@@ -30,4 +31,23 @@ public class DomainEvent
 
     /// <summary>UTC instant the outbox row was written.</summary>
     public DateTime CreatedAtUtc { get; set; }
+
+    /// <summary>
+    /// Builds the outbox row for an envelope: the one place that serializes an envelope into a row (AC-054-2: the row and the wire payload share
+    /// this exact byte shape). The row starts unpublished (TA-4.1.7).
+    /// </summary>
+    /// <param name="envelope">The TA-5.2 envelope to persist.</param>
+    /// <param name="createdAtUtc">UTC instant the outbox row is written.</param>
+    /// <returns>An unpublished outbox row for the envelope.</returns>
+    public static DomainEvent FromEnvelope(EventEnvelope envelope, DateTime createdAtUtc) => new()
+    {
+        EventId = envelope.EventId,
+        EventType = EventTypeConverter.WireName(envelope.Type), // TA-5.3 wire name — direct lookup, no serialization round-trip
+        EnvelopeJson = JsonSerializer.Serialize(envelope),
+        CorrelationId = envelope.CorrelationId,
+        PartitionKey = envelope.PartitionKey,
+        OccurredAtUtc = envelope.OccurredAtUtc,
+        IsPublished = false,
+        CreatedAtUtc = createdAtUtc
+    };
 }

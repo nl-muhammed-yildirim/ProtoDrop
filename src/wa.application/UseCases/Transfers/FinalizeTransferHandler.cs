@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Text.Json;
 using MediatR;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
@@ -13,7 +12,8 @@ namespace wa.application.UseCases.Transfers;
 
 /// <summary>
 /// TA-4.2a — the only business logic behind POST /api/v1/transfers/draft/{draftId}/finalize:
-/// idempotent finalize (EC-002-1), server-side blob copy staging→transfers, create Transfer(Draft) + FileItems + BlobRefs in one transaction, emit upload_completed.
+/// server-side blob copy staging→transfers, create Transfer(Draft) + FileItems + BlobRefs in one transaction, emit upload_completed.
+/// EC-002-1 replay of a repeated key lives in the idempotency middleware (TA-4.1.5); the key row is written here in the finalize transaction in wire form.
 /// Returns null when zero files — the endpoint throws BusinessException(ProblemCodes.TransferNotFinalized).
 /// </summary>
 public sealed class FinalizeTransferHandler : IRequestHandler<FinalizeTransferCommand, FinalizeTransferResult?>
@@ -55,14 +55,6 @@ public sealed class FinalizeTransferHandler : IRequestHandler<FinalizeTransferCo
     /// <inheritdoc />
     public async Task<FinalizeTransferResult?> Handle(FinalizeTransferCommand request, CancellationToken cancellationToken)
     {
-        // 1. Idempotency check first (EC-002-1): if the key exists and is not expired, return the stored result.
-        var existing = await _store.FindByIdempotencyKeyAsync(request.IdempotencyKey, cancellationToken);
-        if (existing is not null && existing.ExpiresAtUtc > _timeProvider.GetUtcNow().UtcDateTime)
-        {
-            var cached = JsonSerializer.Deserialize<FinalizeTransferResult>(existing.ResultJson!);
-            return cached;
-        }
-
         // 2. Zero-files guard: endpoint maps null → BusinessException(ProblemCodes.TransferNotFinalized).
         if (request.Files.Count == 0)
             return null;
@@ -175,7 +167,7 @@ public sealed class FinalizeTransferHandler : IRequestHandler<FinalizeTransferCo
         var idempotencyKey = new IdempotencyKey
         {
             Key = request.IdempotencyKey,
-            ResultJson = JsonSerializer.Serialize(result),
+            ResultJson = TransferWireBodies.Finalize(result), // wire form: the middleware replays this exact body (TA-4.1.5)
             TransferId = transferId,
             CreatedAtUtc = now,
             ExpiresAtUtc = now.AddHours(24),

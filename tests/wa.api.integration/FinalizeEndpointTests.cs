@@ -163,6 +163,26 @@ public class FinalizeEndpointTests : IAsyncLifetime
         Assert.True(await blobClient.ExistsAsync());
     }
 
+    // ---- #863 (TA-4.1.5): the finalize transaction writes the wire body into the key row ----
+
+    [Fact]
+    public async Task Finalize_Endpoint_KeyRowHoldsWireBody()
+    {
+        var (draftId, fileId) = await SetupDraftAndStagedBlobAsync("wire.txt", "text/plain");
+        await UploadStagingAsync(draftId, fileId, new byte[64]);
+
+        using var response = await PostFinalizeAsync(draftId, BuildPayload(fileId, "wire.txt", 64, "text/plain"), "key-wire-body");
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync();
+        var row = await _db.Set<IdempotencyKey>().AsNoTracking().FirstAsync(k => k.Key == "key-wire-body");
+        Assert.Equal(body, row.ResultJson);
+        Assert.Equal(201, row.StatusCode);
+        using var doc = JsonDocument.Parse(row.ResultJson!);
+        Assert.True(doc.RootElement.TryGetProperty("id", out _));
+        Assert.True(doc.RootElement.TryGetProperty("linkId", out _));
+    }
+
     // ---- Exit check 4: TTL expiry — expired key is NOT replayed (T-002-02) ----
 
     [Fact]

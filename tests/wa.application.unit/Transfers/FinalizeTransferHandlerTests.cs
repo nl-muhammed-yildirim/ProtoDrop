@@ -88,31 +88,23 @@ public class FinalizeTransferHandlerTests
     }
 
     [Fact]
-    public async Task Handle_IdempotentReplay_ReturnsIdenticalResult_without_duplicate_blob_copy()
+    public async Task Handle_SavesWireBodyInKeyRow()
     {
         var draftId = Guid.NewGuid();
         var file1 = new FinalizeFile { FileId = Guid.NewGuid(), Name = "a.txt", SizeBytes = 100, ContentType = "text/plain", Retries = 0 };
-
         _blobStore.Blobs[BlobPaths.StagingFile(draftId, file1.FileId)] = new byte[100];
 
-        var cmd = new FinalizeTransferCommand(draftId, "key-idem", [file1]);
-        var result1 = await _handler.Handle(cmd, CancellationToken.None);
-        Assert.NotNull(result1);
+        var result = await _handler.Handle(new FinalizeTransferCommand(draftId, "key-wire", [file1]), CancellationToken.None);
 
-        // Second call with same idempotency key — the stub store now has the idempotency key stored.
-        var result2 = await _handler.Handle(cmd, CancellationToken.None);
-        Assert.NotNull(result2);
-        Assert.Equal(result1!.TransferId, result2!.TransferId);
-        Assert.Equal(result1.LinkId, result2.LinkId);
-        Assert.Equal(result1.PublicUrl, result2.PublicUrl);
-        Assert.Equal(result1.TotalBytes, result2.TotalBytes);
-
-        // Only one save (one Transfer row).
-        Assert.Single(_store.SavedTransfers);
-
-        // Blob was copied only once.
-        var uploadPath = BlobPaths.TransferFile(result1.TransferId, file1.FileId);
-        Assert.Single(_blobStore.Uploads, kv => kv.Key == uploadPath);
+        Assert.NotNull(result);
+        var row = Assert.Single(_store.SavedIdempotencyKeys);
+        Assert.Equal("key-wire", row.Key);
+        Assert.Equal(201, row.StatusCode);
+        using var doc = System.Text.Json.JsonDocument.Parse(row.ResultJson!);
+        Assert.Equal(result!.TransferId.ToString("n"), doc.RootElement.GetProperty("id").GetString());
+        Assert.Equal(result.LinkId, doc.RootElement.GetProperty("linkId").GetString());
+        Assert.Equal(result.PublicUrl, doc.RootElement.GetProperty("publicUrl").GetString());
+        Assert.Equal(file1.FileId.ToString("n"), doc.RootElement.GetProperty("files")[0].GetProperty("id").GetString());
     }
 
     [Fact]
@@ -369,26 +361,6 @@ public class FinalizeTransferHandlerTests
         Assert.DoesNotContain(_logger.Entries, e => e.RenderedText.StartsWith("storage_bytes_active"));
     }
 
-    [Fact]
-    public async Task StorageBytesActive_NotEmitted_OnIdempotentReplay()
-    {
-        // EC-002-1: replay returns the cached result before any mutation — so no emission on the second call.
-        var ownerId = Guid.NewGuid();
-        var draftId = Guid.NewGuid();
-        var file1 = new FinalizeFile { FileId = Guid.NewGuid(), Name = "a.txt", SizeBytes = 100, Retries = 0 };
-
-        _blobStore.Blobs[BlobPaths.StagingFile(draftId, file1.FileId)] = new byte[100];
-        _store.ActiveStorageBytes = 2_500_000_000;
-
-        var cmd = new FinalizeTransferCommand(draftId, "key-replay-meter", [file1], ownerId);
-        await _handler.Handle(cmd, CancellationToken.None); // first call — emits once
-        Assert.Single(_logger.Entries, e => e.RenderedText.StartsWith("storage_bytes_active"));
-
-        await _handler.Handle(cmd, CancellationToken.None); // replay — cached result, no mutation, no re-emission
-        Assert.Single(_logger.Entries, e => e.RenderedText.StartsWith("storage_bytes_active"));
-        Assert.Single(_store.SavedTransfers);
-    }
-
     // ---- Stubs ----
 
     private sealed class StubTransferStore : ITransferStore
@@ -411,9 +383,6 @@ public class FinalizeTransferHandlerTests
         // T-007-03: account-level checks — default 0/0 for existing tests.
         public long ActiveStorageBytes { get; set; } = 0;
         public int ActiveTransferCount { get; set; } = 0;
-
-        public Task<IdempotencyKey?> FindByIdempotencyKeyAsync(string key, CancellationToken ct) =>
-            Task.FromResult(SavedIdempotencyKeys.FirstOrDefault(k => k.Key == key));
 
         public Task<bool> TransferExistsByLinkIdAsync(string linkId, CancellationToken ct)
         {
@@ -465,9 +434,6 @@ public class FinalizeTransferHandlerTests
 
     private sealed class ThrowingTransferStore : ITransferStore
     {
-        public Task<IdempotencyKey?> FindByIdempotencyKeyAsync(string key, CancellationToken ct) =>
-            Task.FromResult<IdempotencyKey?>(null);
-
         public Task<bool> TransferExistsByLinkIdAsync(string linkId, CancellationToken ct) =>
             Task.FromResult(false);
 

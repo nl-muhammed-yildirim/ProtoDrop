@@ -80,12 +80,21 @@ public static class WorkerServices
         // Event publisher: SB in prod, in-memory fallback for local dev (TA-0.2 rule 7).
         var sbConnString = configuration[ServiceBusKey];
         if (!string.IsNullOrEmpty(sbConnString))
-            services.AddSingleton<IEventPublisher>(sp => new SbEventPublisher(
+        {
+            // #863 (TA-6.3 step 0): the same instance publishes and relays (it owns the connection and the send code).
+            services.AddSingleton(sp => new SbEventPublisher(
                 sp.GetRequiredService<IConfiguration>(),
                 sp.GetRequiredService<ILogger<SbEventPublisher>>(),
                 sp.GetRequiredService<IDbContextFactory<WaDbContext>>(), sp.GetRequiredService<TimeProvider>()));
+            services.AddSingleton<IEventPublisher>(sp => sp.GetRequiredService<SbEventPublisher>());
+            services.AddSingleton<IOutboxRelay>(sp => sp.GetRequiredService<SbEventPublisher>());
+        }
         else
-            services.AddSingleton<IEventPublisher>(new InMemoryEventPublisher());
+        {
+            var inMemory = new InMemoryEventPublisher();
+            services.AddSingleton<IEventPublisher>(inMemory);
+            services.AddSingleton<IOutboxRelay>(inMemory);
+        }
 
         // T-005-01: f-expire job
         services.AddSingleton<IExpiryStore>(sp => new ExpiryStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>(), sp.GetRequiredService<TimeProvider>()));

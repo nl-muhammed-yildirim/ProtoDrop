@@ -8,11 +8,6 @@ namespace wa.application.UseCases.Transfers;
 /// </summary>
 public interface ITransferStore
 {
-    /// <summary>Looks up the stored result of an earlier finalize request with the same idempotency key.</summary>
-    /// <param name="key">Client-supplied idempotency key.</param>
-    /// <param name="ct">Token that cancels the operation.</param>
-    /// <returns>The stored key row, or <see langword="null"/> when the key is new.</returns>
-    Task<IdempotencyKey?> FindByIdempotencyKeyAsync(string key, CancellationToken ct);
     /// <summary>Tells whether a transfer already uses a link id; used to detect a collision of a freshly minted id.</summary>
     /// <param name="linkId">Candidate 8-character link id.</param>
     /// <param name="ct">Token that cancels the operation.</param>
