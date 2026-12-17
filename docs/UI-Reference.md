@@ -63,12 +63,13 @@ Webfont budget (TA-8.4, T-061-02-01): `@fontsource-variable/schibsted-grotesk` 5
 - Idle: `--fs-display` line and a visible **Choose files** button (keyboard path, F-TRF-016-2). On the contributor page (5.10) it is a left-aligned sheet with a Required / Optional note that also describes the button.
 - Drag over: border + bg change only (no scale animation).
 - ARIA: `role=button`, `aria-label` with localized "Upload files".
+- Landing (T-064-05-02): one drop zone stays mounted on `/` in every state (it owns the window drop and paste), in four forms: full (no files), compact "Add more files" button (full column width) under the file list, hidden, and closed (after Send).
 
 ### 4.2 File row (staging list & recipient list)
 - 44 px min height, `--bg-subtle`, `--radius-sm` (recipient list; staging rows since T-064-01-01: no fill, a border between rows).
 - Left: file-type icon (inline SVG set; staging rows show an extension text badge, SVG icon as fallback). Middle: name (truncated, `title` attr), size + meta in `--fs-small` `--fg-muted`.
 - Right: per-file controls (progress bar while uploading; download button on recipient page; a text **Remove** button in staging).
-- Progress (staging, T-064-01-01): type badge (extension on `--accent-soft`), status text "X of Y" / "Uploaded, X" (`--success`); 8 px `--accent` bar only while uploading; failed rows: `--danger` message + **Retry** (name stays normal text); Remove hidden while a row uploads. Landing summary above the list: total line, percent and 14 px `role="progressbar"` bar.
+- Progress (staging, T-064-01-01): type badge (extension on `--accent-soft`), status text "X of Y" / "Uploaded, X" (`--success`); 8 px `--accent` bar only while uploading; failed rows: `--danger` message + **Retry** and **Remove** (name stays normal text); Remove hidden while a row uploads, except on the landing, where Remove stops the upload of that row (T-064-05-02). Landing summary above the list: total line, percent and 14 px `role="progressbar"` bar.
 
 ### 4.3 Toasts
 - Top-center, `--bg-elevated`, auto-dismiss 5 s (info) / persistent (error with action).
@@ -101,10 +102,11 @@ Shared classes live at the end of `src/wa.web/src/index.css`; existing component
 
 ### 5.1 Landing (`/`)
 - Top bar: logo (wordmark "ProtoDrop", left), right: `Files` (if signed in), `Sign in` / avatar.
-- Center: drop zone (4.1). Below (in-list state): file rows, total size line ("3 files · 2.1 GB"), footer row: **Send.** primary button.
+- Center: drop zone (4.1). Once files are chosen (T-064-05-02, spec FR-064-5 in F-UXR-005): they upload at once; two columns from 640 px (one column below): left the files (heading per state, total line, rows, Add more files, day strip), right the details form of 5.2 on a card (`.lf-sheet`, same look as `.ls-card`). The main button can be pressed while files upload: the form locks and a waiting panel with a summary takes its place ("Change details or files" unlocks it) until the files are done; then finalize and send run by themselves. The sent screen (5.2) is a centred card. Leaving: browser warning on close/reload while a transfer is open; another ProtoDrop page keeps everything; Back to a contributor page asks first.
 - The drop zone is the whole first screen: no hero, no decoration above it. Below the fold (D-36, 2026-12-05): lifecycle with the day strip, recipient preview, plan table, Collect section (gated), FAQ, footer with the guest language picker — per mockups `docs/design/web-redesign/Main.dc.html` and `LandingMobile.dc.html`.
 
 ### 5.2 Link screen (`/t/{linkId}/sent` flow, pre-send)
+- Since T-064-05-02 the landing shows the form before the link exists (5.1); the card with "Your link is ready" remains for re-send. "Get a link without emailing" never emails the typed recipients.
 - Card (max-width 560 px): "Your link is ready", copy field (4.4).
 - Form (T-064-02-01): group "Who is it for?"; every field has label + helper (`--fs-small`), validated fields add a linked error (aria-describedby, aria-invalid): recipients (textarea; comma/space/newline paste; helper states the plan cap from `getMaxEmails()`), "From" name (pre-filled if signed in), sender email, note (optional, counter "N of 500 characters"), password (optional, show/hide).
 - "When" fieldset: Send now / Schedule the email radios (44 px custom radios, ring `--fg-muted`); on Free the Schedule radio is visible but disabled with an "Included with Pro" link to `/account/plan`; hidden when `feature.scheduling` is off.

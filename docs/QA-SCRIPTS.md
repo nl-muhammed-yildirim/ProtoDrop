@@ -31,8 +31,8 @@ You (the human) are the QA for tasks whose exit checks say "manual pass in brows
 1. `http://localhost:5173` — landing page renders, drop zone visible.
 2. Drag in 3 files (one small, one ≥100 MB if you have one, one with spaces + a unicode name).
 3. Check: per-file rows appear with correct name/size; overall progress bar moves; no console errors.
-4. Upload completes → **Send.** button enabled. Click it.
-5. Check: link screen shows a `…/t/{8-char linkId}` URL with a copy field; copy button copies exactly that URL.
+4. The upload starts as soon as files are chosen (T-064-05-02); fill in the details meanwhile. Press **Get a link without emailing** while files still upload: the form locks and the waiting panel shows.
+5. Check: when the files are done, the sent screen shows a `…/t/{8-char linkId}` URL with Copy; Copy copies exactly that URL; no email is sent to recipients typed in the form.
 
 **PASS criteria:** AC-001-1…001-4 — drop/paste/click all select; pre-check blocks a file >5 GB *before* upload; progress is per-file **and** overall; retry recovers an injected failure (DevTools → Network → set "Offline" mid-upload once, watch block-level retry, go back online).
 **PASS (T-001-09, 2026-10-15):** AC-001-1…AC-001-4 green under Playwright (`e2e/staging.spec.ts`, local stack Vite :5173 → API :8080 + Azurite): sparse uploads to per-file done (AC-001-1), free-plan limit blocks Send with the exact message (AC-001-2), injected stage failure exhausts 5 attempts and Retry recovers — also covers S-1.2's injected-failure check (AC-001-3), empty-folder drop skips without staging rows (AC-001-4).

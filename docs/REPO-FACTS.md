@@ -48,7 +48,7 @@ Typography/shape: `--fs-display 40px`, `--fs-h1 28px`, `--fs-body 16px`, `--fs-s
 | Billing | `/api/v1/plans` | GET |
 |  | `/api/v1/billing/plan` (cookie; plan, usage, limits, features, nullable `collectorName` by the D-34 rule, US-068-01) | GET |
 | Infra (Development only) | `/api/v1/dev/chaos?kind=internal\|rate_limited` | GET |
-| Upload/send | `/api/v1/transfers/draft` | POST |
+| Upload/send | `/api/v1/transfers/draft` (optional `draftId` adds files to an existing draft, T-064-05-02) | POST |
 | | `/api/v1/transfers/draft/{draftId}/finalize` | POST |
 | | `/api/v1/transfers/{id}/send` | POST |
 | | `/api/v1/transfers/{id}/resend` | POST |
