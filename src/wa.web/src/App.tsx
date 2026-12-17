@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { API_BASE } from './core/config/apiBase'
 import TopBar from './core/TopBar'
@@ -7,12 +7,11 @@ import { clearSession, readSession, writeSession } from './core/auth/session'
 // T-015-02 (FR-015-4 / AC-015-3): live OS theme tracking — listener registered only while in system mode.
 import { useSystemTheme } from './core/theme/useSystemTheme'
 import { resolveTheme } from './core/theme/resolveTheme'
-import { useUploadEngine } from './core/upload/UploadEngine'
+import { ConfirmDialog } from './core/ui/ConfirmDialog'
 import PlanLimitsSync from './core/upload/PlanLimitsSync'
 import { getGuestLimits, getPlanLimits } from './core/upload/planLimits'
 import { getTraceParent } from './core/traceparent'
 import i18n from './core/i18n/init'
-import DropZone from './features/landing/DropZone'
 import StagingList from './features/landing/StagingList'
 import LifecycleSection from './features/landing/LifecycleSection'
 import RecipientPreviewSection from './features/landing/RecipientPreviewSection'
@@ -22,7 +21,7 @@ import FaqSection from './features/landing/FaqSection'
 import SiteFooter from './features/landing/SiteFooter'
 import { FeatureGate } from './core/features/FeatureGate'
 import { useFeatureGate } from './core/features/featureGates'
-import { useFinalize } from './features/landing/finalizeState'
+import { sendFlow, useLandingRows, useLeaveWarning, useSendFlow } from './features/landing/sendFlowStore'
 import AuthPage from './features/auth/AuthPage'
 import MagicLinkRedeemPage from './features/auth/MagicLinkRedeemPage'
 import { matchAccountPath, matchAccountRoot, matchMagicLinkRedeem } from './features/auth/authRoute'
@@ -69,14 +68,43 @@ export default function App() {
   // Bumped when the signed-in user's plan limits load, so StagingList (reads getPlanLimits() on render) re-renders.
   const [, setLimitsVersion] = useState(0)
 
+  // T-064-05-02 (spec 5.5): the leave warning. L-1: a browser warning while a transfer is being made; L-3: Back or Forward to a
+  // contributor page (it empties the shared upload store on mount) asks first; L-2: every other in-app page change asks nothing.
+  const warn = useLeaveWarning()
+  const flowState = useSendFlow((st) => st.flow.s)
+  const warnRef = useRef(warn)
+  warnRef.current = warn
+  const shownRef = useRef(typeof window === 'undefined' ? '/' : window.location.pathname + window.location.search)
+  const [leaveTarget, setLeaveTarget] = useState<string | null>(null)
+
   useEffect(() => {
     const onPop = () => {
+      const next = window.location.pathname
+      if (matchCollectPath(next) !== null && warnRef.current && matchCollectPath(shownRef.current.split('?')[0]) === null) {
+        // L-3: put the shown page back (the URL already changed), leave that page in place and ask.
+        const target = next + window.location.search
+        window.history.pushState('', '', shownRef.current)
+        setLeaveTarget(target)
+        return
+      }
+      shownRef.current = window.location.pathname + window.location.search
       setPathname(window.location.pathname)
       setSearch(window.location.search)
     }
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
   }, [])
+
+  // L-1: the listener exists only while it is needed.
+  useEffect(() => {
+    if (!warn) return
+    const onBeforeUnload = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = '' }
+    window.addEventListener('beforeunload', onBeforeUnload)
+    return () => window.removeEventListener('beforeunload', onBeforeUnload)
+  }, [warn])
+
+  // The signed-in user: a change while an early Send waits turns it off (S-14); the store also reads the plan once per session.
+  useEffect(() => { sendFlow.setSession(session?.userId ?? null) }, [session?.userId])
 
   // T-014-05 (AC-014-3): components read i18n.t during render — re-render the tree when the language switches.
   const [, setLanguage] = useState(() => i18n.language)
@@ -106,12 +134,11 @@ export default function App() {
     setPathname(window.location.pathname)
     setSearch(window.location.search)
   }, [redirectAccountRoot])
-  const hasFiles = useUploadEngine((s) => s.files.length > 0)
-  // T-001-10 handoff: once finalize mints the linkId, hide the DropZone so LinkScreen is the only surface (no upload area above it).
-  const finalized = useFinalize((s) => s.finalized)
+  // T-064-05-02: the landing owns its rows; the explanation bands show only while it has none and no sent screen is up.
+  const landingRowCount = useLandingRows().length
   // US-062-04 (AC-062-4.2): store read only (the section's FeatureGate kicks the fetch); the header link follows the section.
   const collectOn = useFeatureGate('feature.collect')
-  const landingBands = pathname === '/' && !hasFiles && finalized === null
+  const landingBands = pathname === '/' && landingRowCount === 0 && flowState !== 'Sent'
 
   // T-008-09 (D-5): post-delete toast — App state survives the ProfilePage unmount on redirect; DropZone renders it.
   const [deleteToast, setDeleteToast] = useState<string | null>(null)
@@ -166,6 +193,18 @@ export default function App() {
     clearSession()
     setSession(null)
   }
+
+  // S-16: the session check before finalize found the session gone — drop the local copy only.
+  const sessionLostTick = useSendFlow((st) => st.sessionLostTick)
+  useEffect(() => { if (sessionLostTick > 0) handleSessionExpired() }, [sessionLostTick]) // handleSessionExpired only touches setters
+
+  // S-29: leaving `/` after the sent screen was shown starts the next transfer empty.
+  const sentShown = useRef(false)
+  useEffect(() => {
+    if (flowState !== 'Sent') { sentShown.current = false; return }
+    if (pathname === '/') { sentShown.current = true; return }
+    if (sentShown.current) { sentShown.current = false; sendFlow.pathLeftAfterSent() }
+  }, [flowState, pathname])
 
   const handleDeleteAccount = () => {
     // T-008-09 (FR-008-8): DELETE already returned 2xx — account is gone server-side, cookie cleared by the API.
@@ -241,13 +280,12 @@ export default function App() {
             <RecipientPage linkId={linkId} />
           ) : pathname === '/' ? (
             <>
-              {/* T-001-10 handoff: once the link is minted, hide the drop zone — LinkScreen (inside StagingList) becomes the only surface. */}
               {/* Signed-in users pre-check uploads against their own plan; guests keep the Free defaults. Landing-only so other routes make no extra request. */}
-              <PlanLimitsSync signedIn={session !== null} onLoaded={() => setLimitsVersion((v) => v + 1)} />
-              {finalized === null && <DropZone toast={deleteToast} limits={getPlanLimits()} />}
-              {hasFiles && <StagingList guest={session === null} />}
+              <PlanLimitsSync signedIn={session !== null} onLoaded={() => { setLimitsVersion((v) => v + 1); sendFlow.limitsChanged() }} />
+              {/* T-064-05-02: the landing flow (drop zone, files, details, waiting panel, sent screen) is one component that is always shown on `/`: it owns the window drop and paste. */}
+              <StagingList guest={session === null} toast={deleteToast} limits={getPlanLimits()} />
               {/* US-062-02 (EC-062-2.1): explanatory bands only on the empty landing; they unmount once a file is staged. */}
-              {!hasFiles && finalized === null && (
+              {landingBands && (
                 <>
                   <LifecycleSection limits={getGuestLimits()} />
                   <RecipientPreviewSection limits={getGuestLimits()} />
@@ -268,6 +306,30 @@ export default function App() {
               actionLabelKey="goHome"
               onAction={goHome}
             />
+          )}
+          {leaveTarget !== null && (
+            // L-3: the question stands on the page that is shown; Stay changes nothing.
+            <ConfirmDialog
+              titleId="lf-leave-title"
+              title={i18n.t('landing.flow.leaveTitle')}
+              error={null}
+              cancelLabel={i18n.t('landing.flow.stay')}
+              confirmLabel={i18n.t('landing.flow.leave')}
+              confirmClassName="pf-modal-confirm"
+              onClose={() => setLeaveTarget(null)}
+              onConfirm={async () => {
+                const target = leaveTarget
+                setLeaveTarget(null)
+                sendFlow.leave() // S-31
+                // The guard reads the warning from the last render, so the page change is made here, not through popstate.
+                window.history.pushState('', '', target)
+                shownRef.current = target
+                setPathname(window.location.pathname)
+                setSearch(window.location.search)
+              }}
+            >
+              <p className="pf-modal-copy">{i18n.t(flowState === 'Finalizing' || flowState === 'Sending' || flowState === 'Unconfirmed' ? 'landing.flow.leaveSending' : 'landing.flow.leaveEditing')}</p>
+            </ConfirmDialog>
           )}
           {/* US-062-05 (AC-062-5.1/5.2): guest footer at the end of the scrolling content (not pinned); signed-in users set language in Profile. */}
           {session === null && <SiteFooter />}

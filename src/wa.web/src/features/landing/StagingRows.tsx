@@ -10,9 +10,21 @@ import type { StagedFile } from '../../core/upload/UploadEngine'
  * remove button that hands focus to the next row (or, when it was the last one, to the Send button if enabled, else to Choose files). Remove and Retry read the
  * upload store directly, as StagingList did.
  */
-export function StagingRows({ files, overFileIds }: { files: readonly StagedFile[]; overFileIds: ReadonlySet<string> }) {
-  const removeFile = useUploadEngine((s) => s.remove)
-  const retryFile = useUploadEngine((s) => s.retry)
+export function StagingRows({ files, overFileIds, onRemove, onRetry, removeWhileUploading = false, canRemove }: {
+  files: readonly StagedFile[]
+  overFileIds: ReadonlySet<string>
+  /** T-064-05-02: the landing's own Remove / Retry (they go through the send flow). Without them the rows use the engine, as the contributor page does. */
+  onRemove?: (id: string) => void
+  onRetry?: (id: string) => void
+  /** The landing stops a file in flight (the engine aborts it), so Remove is also offered on the row in flight. */
+  removeWhileUploading?: boolean
+  /** The landing hides Remove on rows that cannot go while an early Send waits. */
+  canRemove?: (row: StagedFile) => boolean
+}) {
+  const engineRemove = useUploadEngine((s) => s.remove)
+  const engineRetry = useUploadEngine((s) => s.retry)
+  const removeFile = onRemove ?? engineRemove
+  const retryFile = onRetry ?? engineRetry
 
   return (
     <ul className="sl-list">
@@ -40,10 +52,15 @@ export function StagingRows({ files, overFileIds }: { files: readonly StagedFile
             )}
           </div>
           {f.status === 'failed' && (
-            <button type="button" className="sl-retry" aria-label={i18n.t('landing.staging.retryAria', { name: f.name })} onClick={() => void retryFile(f.id)}>{i18n.t('landing.staging.retryButton')}</button>
+            <button type="button" className="sl-retry" aria-label={i18n.t('landing.staging.retryAria', { name: f.name })} onClick={(e) => {
+              const row = e.currentTarget.closest('li')
+              void retryFile(f.id)
+              // T-064-05-02 (focus table U-12): Retry goes away, so focus moves to this row's Remove, or in a waiting panel to its heading.
+              if (onRetry) requestAnimationFrame(() => (row?.querySelector<HTMLElement>('.sl-remove') ?? document.querySelector<HTMLElement>('.lf-panel-heading'))?.focus())
+            }}>{i18n.t('landing.staging.retryButton')}</button>
           )}
-          {/* EC-064-1.3: the engine cannot cancel the file in flight, so Remove is not offered while it uploads. */}
-          {f.status !== 'uploading' && (
+          {/* EC-064-1.3: the engine cannot cancel the file in flight, so Remove is not offered while it uploads — except where the caller aborts it (the landing). */}
+          {(removeWhileUploading || f.status !== 'uploading') && (canRemove?.(f) ?? true) && (
             <button
               type="button"
               className="sl-remove"
@@ -55,7 +72,7 @@ export function StagingRows({ files, overFileIds }: { files: readonly StagedFile
                 const nextRow: HTMLElement | undefined = rows[rows.indexOf(e.currentTarget) + 1]
                 removeFile(f.id)
                 // Looked up after the render: a Send that just became disabled cannot take focus.
-                requestAnimationFrame(() => (nextRow ?? document.querySelector<HTMLElement>('.sl-send:not(:disabled)') ?? document.querySelector<HTMLElement>('.dz-button'))?.focus())
+                requestAnimationFrame(() => (nextRow ?? document.querySelector<HTMLElement>('.sl-send:not(:disabled), .ls-send-btn:not(:disabled)') ?? document.querySelector<HTMLElement>('.lf-panel-heading') ?? document.querySelector<HTMLElement>('.dz-button'))?.focus())
               }}
             >{i18n.t('landing.staging.removeButton')}</button>
           )}

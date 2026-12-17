@@ -773,16 +773,46 @@ describe('LinkScreen', () => {
       host.remove()
     })
 
-    it('EC-064-2.2: exceeding the cap, Get a link without emailing focuses recipients and sends nothing', async () => {
+    it('EC-064-2.2: exceeding the cap, Send transfer focuses recipients and sends nothing', async () => {
+      const calls = stubSendFetch(201)
+      const host = renderClient(createElement(LinkScreen, { linkId: 'Ab3dEf5g', transferId: '1' }))
+      setRecipients(host, Array.from({ length: getMaxEmails() + 1 }, (_, i) => `user${i}@x.com`).join('\n'))
+
+      await act(async () => { (host.querySelector('.ls-send-btn') as HTMLButtonElement).click() })
+
+      expect(calls).toHaveLength(0)
+      expect(document.activeElement).toBe(host.querySelector('#recipients-textarea'))
+      expect(host.querySelector('#recipients-cap-error')).not.toBeNull()
+      host.remove()
+    })
+
+    it('T-064-05-02 link-only bug: Get a link without emailing never blocks on, nor posts, the typed recipients', async () => {
       const calls = stubSendFetch(201)
       const host = renderClient(createElement(LinkScreen, { linkId: 'Ab3dEf5g', transferId: '1' }))
       setRecipients(host, Array.from({ length: getMaxEmails() + 1 }, (_, i) => `user${i}@x.com`).join('\n'))
 
       await act(async () => { (host.querySelector('.ls-copyonly-btn') as HTMLButtonElement).click() })
 
-      expect(calls).toHaveLength(0)
-      expect(document.activeElement).toBe(host.querySelector('#recipients-textarea'))
-      expect(host.querySelector('#recipients-cap-error')).not.toBeNull()
+      expect(calls).toHaveLength(1)
+      const body = JSON.parse(calls[0]!.body) as { emails: string[]; scheduledSendAt?: string }
+      expect(body.emails).toEqual([])
+      expect(body.scheduledSendAt).toBeUndefined()
+      host.remove()
+    })
+
+    it('T-064-05-02 spec 5.6: a press that repeats the same body keeps its Idempotency key; a changed body gets a new one', async () => {
+      const calls = stubSendFetch(500)
+      const host = renderClient(createElement(LinkScreen, { linkId: 'Ab3dEf5g', transferId: '1' }))
+      setRecipients(host, 'a@x.com')
+      const press = async (): Promise<void> => { await act(async () => { (host.querySelector('.ls-send-btn') as HTMLButtonElement).click() }) }
+      await press()
+      await press()
+      expect(calls).toHaveLength(2)
+      expect(calls[1]!.headers['Idempotency-Key']).toBe(calls[0]!.headers['Idempotency-Key'])
+      expect(calls[1]!.body).toBe(calls[0]!.body)
+      setRecipients(host, 'a@x.com\nb@x.com')
+      await press()
+      expect(calls[2]!.headers['Idempotency-Key']).not.toBe(calls[0]!.headers['Idempotency-Key'])
       host.remove()
     })
   })

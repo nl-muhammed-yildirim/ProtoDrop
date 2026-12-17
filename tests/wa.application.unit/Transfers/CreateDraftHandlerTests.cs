@@ -140,6 +140,67 @@ public class CreateDraftHandlerTests
     }
 
 
+    // US-064-05 choice 2: optional draftId joins an existing draft.
+    [Fact]
+    public async Task Handle_WithDraftId_MintsNewFileIdsIntoThatDraft()
+    {
+        var f = CreateFixture(FreeLimits());
+        var draftId = Guid.NewGuid();
+
+        var result = await f.Handler.Handle(new CreateDraftCommand(
+            [new CreateDraftFile { Name = "a.txt", SizeBytes = 1 }, new CreateDraftFile { Name = "b.txt", SizeBytes = 2 }], draftId.ToString("n")), CancellationToken.None);
+
+        Assert.Equal(draftId, result.DraftId);
+        Assert.Equal(2, result.Files.Select(x => x.FileId).Distinct().Count());
+        Assert.All(f.Minter.Mints, m => Assert.Equal(draftId.ToString("n"), m.DraftId));
+        Assert.DoesNotContain(f.Minter.Mints, m => m.FileId == draftId.ToString("n"));
+    }
+
+    [Fact]
+    public async Task Handle_WithDraftId_EmitsNoUploadStarted()
+    {
+        var f = CreateFixture(FreeLimits());
+
+        await f.Handler.Handle(new CreateDraftCommand([new CreateDraftFile { Name = "a.txt", SizeBytes = 1 }], Guid.NewGuid().ToString("n")), CancellationToken.None);
+
+        Assert.DoesNotContain(f.Logger.Entries, e => e.RenderedText == TelemetryEvents.UploadStarted);
+    }
+
+    [Fact]
+    public async Task Handle_WithDraftId_ChecksLimitsOfListedFiles()
+    {
+        var f = CreateFixture(FreeLimits());
+
+        await Assert.ThrowsAsync<TransferSizeExceededException>(async () =>
+            await f.Handler.Handle(new CreateDraftCommand([new CreateDraftFile { Name = "big.bin", SizeBytes = FreeMax + 1 }], Guid.NewGuid().ToString("n")), CancellationToken.None));
+    }
+
+    [Theory]
+    [InlineData("not-a-guid")]
+    [InlineData("")]
+    [InlineData("00000000000000000000000000000000")]
+    public async Task Handle_WithUnreadableDraftId_ThrowsValidation(string draftId)
+    {
+        var f = CreateFixture(FreeLimits());
+
+        await Assert.ThrowsAsync<TransferValidationException>(async () =>
+            await f.Handler.Handle(new CreateDraftCommand([new CreateDraftFile { Name = "a.txt", SizeBytes = 1 }], draftId), CancellationToken.None));
+
+        Assert.Empty(f.Minter.Mints);
+    }
+
+    [Fact]
+    public async Task Handle_WithDraftIdInWireForm_Parses()
+    {
+        var f = CreateFixture(FreeLimits());
+        var draftId = Guid.NewGuid();
+
+        var result = await f.Handler.Handle(new CreateDraftCommand([new CreateDraftFile { Name = "a.txt", SizeBytes = 1 }], draftId.ToString("n")), CancellationToken.None);
+
+        Assert.Equal(draftId, result.DraftId);
+    }
+
+
     private sealed record Fixture(CreateDraftHandler Handler, StubMinter Minter, RecordingLogger Logger);
 
     private static Fixture CreateFixture(LimitsRecord limits, string planCode = "free")

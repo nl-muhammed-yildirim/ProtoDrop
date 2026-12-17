@@ -28,18 +28,25 @@ function rule(source: string, selector: string): string {
 const block = mediaBlock(css, 'T-017-01')
 
 describe('T-017-01 mobile upload surface CSS contract', () => {
-  it('.sl-footer is a viewport-pinned opaque bar with a safe-area inset (FR-017-5)', () => {
-    const r = rule(block, '.sl-footer')
-    expect(r).toContain('position: fixed')
-    expect(r).toContain('bottom: 0')
-    expect(r).toContain('env(safe-area-inset-bottom')
-    expect(r).toContain('background: var(--bg)')
+  it('the pinned send bar is gone: Send lives in the details form (T-064-05-02)', () => {
+    expect(css).not.toContain('.sl-footer')
+    expect(css).not.toContain('.sl-send-wrap')
   })
 
-  it('.sl reserves bottom space >= 96px so the bar never covers the last row', () => {
-    const padding = /padding:\s*([^;]+);/.exec(rule(block, '.sl'))?.[1] ?? ''
-    const nums = padding.match(/\d+(?=px)/g) ?? []
-    expect(Number(nums[nums.length - 1])).toBeGreaterThanOrEqual(96)
+  it('.lf is two columns from 1000px with a 40px gap, one column below (spec 5.4)', () => {
+    const at = css.indexOf('@media (min-width: 1000px) {\n  .lf:not(.lf-empty)')
+    expect(at).toBeGreaterThan(-1)
+    const rest = css.slice(at, css.indexOf('}\n}', at))
+    expect(rest).toContain('display: grid')
+    expect(rest).toContain('grid-template-columns: minmax(0, 1fr) minmax(0, 1fr)')
+    expect(rest).toContain('gap: 40px')
+    const base = /\n\.lf \{([^}]*)\}/.exec(css)?.[1] ?? ''
+    expect(base).toContain('flex-direction: column')
+  })
+
+  it('the landing buttons are full width on phones (spec 5.4)', () => {
+    const flow = mediaBlock(css, 'T-064-05-02')
+    expect(rule(flow, '.lf-sheet .ls-actions,\n  .lf-panel-actions')).toContain('flex-direction: column')
   })
 
   it('.dz drops the tall drag target on phones (FR-017-2)', () => {

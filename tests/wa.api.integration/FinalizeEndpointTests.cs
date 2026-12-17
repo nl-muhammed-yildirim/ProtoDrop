@@ -238,6 +238,37 @@ public class FinalizeEndpointTests : IAsyncLifetime
         Assert.Equal(0, await store.GetSizeAsync(BlobPaths.TransferFile(transferId, fileId)));
     }
 
+    // ---- US-064-05 choice 2: files minted by two draft calls finalize into one transfer ----
+
+    [Fact]
+    public async Task Finalize_Endpoint_Files_from_two_mint_calls_finalize_into_one_transfer()
+    {
+        var (draftId, fileA) = await SetupDraftAndStagedBlobAsync("a.bin", "application/octet-stream"); // mint A (1024 bytes staged)
+
+        using var mintB = await _client.PostAsJsonAsync("/api/v1/transfers/draft",
+            new { files = new[] { new { name = "b.bin", sizeBytes = 1024L, contentType = "application/octet-stream" } }, draftId = draftId.ToString("n") });
+        Assert.Equal(HttpStatusCode.Created, mintB.StatusCode);
+        using var mintBDoc = JsonDocument.Parse(await mintB.Content.ReadAsByteArrayAsync());
+        Assert.Equal(draftId, new Guid(mintBDoc.RootElement.GetProperty("draftId").GetString()!));
+        var fileB = new Guid(mintBDoc.RootElement.GetProperty("files")[0].GetProperty("fileId").GetString()!);
+        await UploadStagingAsync(draftId, fileB, BuildPayload());
+
+        var payload = JsonSerializer.Serialize(new
+        {
+            files = new[]
+            {
+                new { fileId = fileA, name = "a.bin", sizeBytes = 1024L, contentType = "application/octet-stream", retries = 0 },
+                new { fileId = fileB, name = "b.bin", sizeBytes = 1024L, contentType = "application/octet-stream", retries = 0 },
+            },
+        });
+        using var response = await PostFinalizeAsync(draftId, payload, "key-two-mints");
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        using var doc = JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync());
+        Assert.Equal(2, doc.RootElement.GetProperty("files").GetArrayLength());
+        Assert.Equal(2048, doc.RootElement.GetProperty("totalBytes").GetInt64());
+    }
+
     // ---- Helpers ----
 
     /// <summary>Create a draft via the existing endpoint and stage a blob at the canonical staging path. Returns (draftId, fileId).</summary>

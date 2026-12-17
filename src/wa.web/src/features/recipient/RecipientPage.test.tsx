@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import App from '../../App'
 import { useUploadEngine } from '../../core/upload/UploadEngine'
+import { resetSendFlowForTests, sendFlow } from '../landing/sendFlowStore'
 import { useRecipientStore } from './RecipientStore'
 import { matchLinkPath } from './recipientRoute'
 import { growthTelemetryLog } from './growthTelemetry'
@@ -1161,6 +1162,7 @@ describe('RecipientPage (T-003-07 — growth loop)', () => {
     for (const root of roots.splice(0)) act(() => { root.unmount() }) // cleanup runs reset() inside act.
     useRecipientStore.getState().reset()
     useUploadEngine.getState().reset() // seeded staging rows must not leak across tests.
+    resetSendFlowForTests()
     window.sessionStorage.clear()
     window.history.replaceState(null, '', '/')
     vi.unstubAllGlobals()
@@ -1272,7 +1274,7 @@ describe('RecipientPage (T-003-07 — growth loop)', () => {
 
   it('panel CTA click → clicked post-download, upload surface renders in same tree, staging survives, no token (EC token/staging)', async () => {
     // Seed the UploadEngine so the landing surface has staged rows to preserve.
-    useUploadEngine.getState().addFiles([{ name: 'a.txt', size: 10 }, { name: 'b.png', size: 5 }])
+    act(() => { sendFlow.addFiles([{ name: 'a.txt', size: 10 }, { name: 'b.png', size: 5 }]) })
     const loc = stubLocation()
     try {
       stubDownloadFetch()
@@ -1285,10 +1287,10 @@ describe('RecipientPage (T-003-07 — growth loop)', () => {
       const cta = host.querySelector('.rp-growth button') as HTMLButtonElement
       await act(async () => {
         cta.click()
-        for (let i = 0; i < 400 && host.querySelector('.dz-title') === null; i++) { await Promise.resolve() }
+        for (let i = 0; i < 400 && host.querySelector('.lf') === null; i++) { await Promise.resolve() }
       })
 
-      expect(host.querySelector('.dz-title')).not.toBeNull() // upload surface — the drop zone is ready.
+      expect(host.querySelector('.lf')).not.toBeNull() // upload surface — the landing flow is ready.
       expect(host.querySelectorAll('.sl-row')).toHaveLength(2) // staged rows survive — no reload, no reset.
       expect(host.querySelector('.rp-growth')).toBeNull() // recipient page is gone.
       const clicked = growthTelemetryLog.filter((e) => e.event === 'growth_cta_clicked' && e.source === 'post-download')
@@ -1303,7 +1305,7 @@ describe('RecipientPage (T-003-07 — growth loop)', () => {
   })
 
   it('terminal CTA click → clicked terminal-state + upload surface renders (AC terminal → upload surface)', async () => {
-    useUploadEngine.getState().addFiles([{ name: 'a.txt', size: 10 }, { name: 'b.png', size: 5 }])
+    act(() => { sendFlow.addFiles([{ name: 'a.txt', size: 10 }, { name: 'b.png', size: 5 }]) })
     const loc = stubLocation()
     try {
       stubFetchProblem(410, 'TRANSFER_EXPIRED', 'This transfer has expired. Contact the sender for a new link.')
@@ -1314,10 +1316,10 @@ describe('RecipientPage (T-003-07 — growth loop)', () => {
 
       await act(async () => {
         cta.click()
-        for (let i = 0; i < 400 && host.querySelector('.dz-title') === null; i++) { await Promise.resolve() }
+        for (let i = 0; i < 400 && host.querySelector('.lf') === null; i++) { await Promise.resolve() }
       })
 
-      expect(host.querySelector('.dz-title')).not.toBeNull() // upload surface renders.
+      expect(host.querySelector('.lf')).not.toBeNull() // upload surface renders.
       expect(host.querySelectorAll('.sl-row')).toHaveLength(2) // staged rows survive.
       const clicked = growthTelemetryLog.filter((e) => e.event === 'growth_cta_clicked' && e.source === 'terminal-state')
       expect(clicked).toHaveLength(1)

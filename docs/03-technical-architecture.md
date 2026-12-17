@@ -525,7 +525,7 @@ A request the API cannot read (malformed JSON, wrong type, missing required body
 
 | # | Method + Route | Auth | Purpose | Emits |
 |---|---|---|---|---|
-| 1 | `POST /api/v1/transfers/draft` | none (cookie ok) | create draft, get per-file SAS | `upload_started` |
+| 1 | `POST /api/v1/transfers/draft` | none (cookie ok) | create draft, get per-file SAS. Optional `draftId` (T-064-05-02): mint URLs for the listed files in that existing draft, new file ids, same response shape, no `upload_started`; unreadable or empty id = 400 `VALIDATION`; limits apply to the listed files (the whole transfer is checked at send) | `upload_started` (new draft only) |
 | 2 | `POST /api/v1/transfers/draft/{draftId}/finalize` | same | commit staged blobs → Transfer | `transfer.created` (if sent) / metrics |
 | 3 | `POST /api/v1/transfers/{id}/send` | cookie (or draft-owner token) | set emails/password/note/schedule | `transfer.created` |
 | 4 | `GET /api/v1/public/transfers/{linkId}` | none | recipient metadata; + `orgName`, `orgLogoUrl` (F-PRF-001); + `expiresAt` (ISO UTC, full view only; D-32 / FR-063-1) | `transfer_page_viewed` |
@@ -744,11 +744,11 @@ No function — **Blob lifecycle rule** on `staging/*` (24 h) is primary (TA-3.5
 
 ### TA-7.1 Upload → finalize → send
 
-1. Browser: user selects files → `POST /transfers/draft` (metadata only) → gets per-file SAS URLs.
+1. Browser: user selects files → `POST /transfers/draft` (metadata only) → gets per-file SAS URLs. On the landing (T-064-05-02) this happens as soon as files are chosen; files added later join the same draft through `draftId`, one draft request at a time.
 2. Browser: `BlockBlobClient` per file; 8 MiB blocks; `maxParallel=4` per file, files serialized; progress = uploaded bytes.
-3. All files 100 % → `POST .../finalize` with `Idempotency-Key`. After a failed row or finalize, the next Send of the same files continues the same draft (done rows are not re-uploaded, failed rows are retried first); a new draft re-uploads every row. A collection Send (US-026-01) follows the same model with its own rules: see D4-D8 of `docs/plans/CHORE-collection-resend-plan.md` (unknown outcome = the finalize reply was lost or a gateway answered: only an unchanged Send, files and fields, continues that draft).
+3. All files 100 % and Send pressed (before or after) → `POST .../finalize` with `Idempotency-Key: finalize-{draftId}`. Landing (T-064-05-02, spec FR-064-5): a lost answer, unreadable 2xx, or 5xx/408 without a Problem body is "unknown" and is repeated with the same key and body; no answer drops the draft by itself, only the sender's Upload again (new draft, every row again). Done rows are never re-uploaded. A collection Send (US-026-01) follows the same model with its own rules: see D4-D8 of `docs/plans/CHORE-collection-resend-plan.md` (unknown outcome = the finalize reply was lost or a gateway answered: only an unchanged Send, files and fields, continues that draft).
 4. API (transaction): create `Transfer(Status=0)` + `FileItem`s + `BlobRef(RefCount=1)`; **server-side blob copy** `staging/… → transfers/{id}/files/{fileId}` per file (metadata-only ops); `TotalBytes`, `FileCount` set.
-5. UI shows link screen → `POST /transfers/{id}/send` → status `1`, `ExpiresAtUtc = now + RETENTION_DAYS`, `EmailRecipient` rows, emit `transfer.created`, redirect to `/t/{linkId}/sent`.
+5. Landing: send runs right after finalize (re-send: from the link screen) → `POST /transfers/{id}/send` with a key kept for the same body and transfer; every 5xx, 408 or lost answer is "unknown" and Try again repeats the same key and body; link only always posts `emails: []` → status `1`, `ExpiresAtUtc = now + RETENTION_DAYS`, `EmailRecipient` rows, emit `transfer.created`, redirect to `/t/{linkId}/sent`.
 
 ### TA-7.2 Recipient download
 
@@ -811,7 +811,7 @@ src/wa.web/src/
 ### TA-8.3 UploadEngine contract
 
 - State: `{ files: [{id, name, size, status: queued|uploading|done|failed, progress}], overall: {sentBytes, totalBytes} }`.
-- API: `start(draft)`, `retry(fileId)`, `remove(fileId)`, `reset()`.
+- API: `start(draft)`, `retry(fileId)`, `remove(fileId)`, `reset()`; since T-064-05-02 also `attachUrls`, `urlState`, `requeue` and `pump(canStart)` (the landing runner: starts no new file while the list is over the limit); remove and reset abort the row in flight.
 - Block size 8 MiB, parallelism 4 per file, one file at a time (simplest correct behavior).
 - On `failed`: stop after 5 block retries (F-TRF-001-6).
 

@@ -19,7 +19,7 @@ function trackVersionErrors(page: Page): string[] {
 }
 
 test.describe('T-001-09 staging e2e', { mode: 'serial' }, () => {
-  // AC-001-1: three real files totaling exactly 2 GiB (spaces + unicode in names) upload to done via Send.
+  // AC-001-1: three real files totaling exactly 2 GiB (spaces + unicode in names) upload to done as soon as they are chosen (T-064-05-02).
   test('AC-001-1 — staged files of exactly 2 GiB upload through the browser to done', async ({ page }) => {
     const fixtures = makeSparseFiles([
       { name: 'big one α.bin', sizeBytes: 1073_741_824 }, // 1 GiB
@@ -32,13 +32,13 @@ test.describe('T-001-09 staging e2e', { mode: 'serial' }, () => {
       await page.goto('/')
       await page.setInputFiles('input[type="file"]', fixtures.paths)
       await expect(page.locator('.sl-row')).toHaveCount(3)
-      // First live check of the downgrade: rows must reach done — an unsupported x-ms-version fails every PUT (400).
-      await page.click('.sl-send')
+      // First live check of the downgrade: rows must reach done — an unsupported x-ms-version fails every PUT (400). No press: the upload starts on the file choice.
       await expect(page.locator('.sl-row.sl-done')).toHaveCount(3, { timeout: 60_000 })
       for (let i = 0; i < 3; i++) {
         await expect(page.locator('.sl-row').nth(i)).toContainText('Uploaded')
       }
-      await expect(page.locator('.sl-send')).toBeEnabled()
+      await expect(page.locator('#lf-files-heading')).toHaveText('Your files are uploaded')
+      await expect(page.locator('.lf-sheet .ls-send-btn')).toHaveText('Send transfer')
       const bad = versionErrors.filter((t) => /API version|x-ms-version/i.test(t))
       expect(bad, `console errors about an unsupported API version: ${bad.join('\n')}`).toEqual([])
     } finally {
@@ -47,7 +47,7 @@ test.describe('T-001-09 staging e2e', { mode: 'serial' }, () => {
   })
 
   // AC-001-2: over-limit selection is blocked before any upload — message names the exact limit, no Azurite traffic.
-  test('AC-001-2 — total above the free-plan limit blocks Send with the exact message', async ({ page }) => {
+  test('AC-001-2 — total above the free-plan limit starts nothing and shows the exact message', async ({ page }) => {
     const azuriteTraffic: string[] = []
     page.on('request', (req) => {
       const u = req.url()
@@ -64,11 +64,12 @@ test.describe('T-001-09 staging e2e', { mode: 'serial' }, () => {
       await page.goto('/')
       await page.setInputFiles('input[type="file"]', fixtures.paths)
       await expect(page.locator('.sl-row')).toHaveCount(3)
-      await expect(page.locator('.sl-limit-msg[role=alert]')).toBeVisible()
-      await expect(page.locator('.sl-limit-msg[role=alert]'))
+      await expect(page.locator('#lf-limit-msg[role=alert]')).toBeVisible()
+      await expect(page.locator('#lf-limit-msg[role=alert]'))
         .toContainText(/Transfer size \d+\.\d+ GB exceeds the 5\.00 GB limit\./)
-      await expect(page.locator('.sl-send')).toBeDisabled()
-      expect(azuriteTraffic, `Azurite traffic before Send: ${azuriteTraffic.join('\n')}`).toEqual([])
+      await expect(page.locator('#lf-files-heading')).toHaveText('These files are too large to send')
+      await expect(page.locator('.sl-send')).toHaveCount(0)
+      expect(azuriteTraffic, `Azurite traffic for an over-limit selection: ${azuriteTraffic.join('\n')}`).toEqual([])
     } finally {
       fixtures.cleanup()
     }
@@ -95,14 +96,18 @@ test.describe('T-001-09 staging e2e', { mode: 'serial' }, () => {
         await route.continue()
       })
 
+      // The upload starts on the file choice, so the failure is armed from the draft answer, before the first block goes out (T-064-05-02).
+      await page.route('**/api/v1/transfers/draft', async (route) => {
+        const response = await route.fetch()
+        const minted = (await response.json()) as { files: Array<{ uploadUrl: string }> }
+        failSuffix = new URL(minted.files[0].uploadUrl).pathname // failing file is first in row order.
+        aborting = true
+        await route.fulfill({ response })
+      })
       const draftPromise = captureDraft(page) // one draft POST for both files; Retry must not add a second.
       await page.setInputFiles('input[type="file"]', fixtures.paths)
       await expect(page.locator('.sl-row')).toHaveCount(2)
-      await page.click('.sl-send')
-
-      const draft = await draftPromise
-      failSuffix = new URL(draft.files[0].uploadUrl).pathname // failing file is first in row order.
-      aborting = true
+      await draftPromise
       await expect(page.locator('.sl-row-failed')).toBeVisible({ timeout: 30_000 }) // the full backoff schedule (7.5 s) runs here
       expect(attempts.n, 'stage attempts for the failing file').toBe(5)
       await expect(page.locator('.sl-row-failed .sl-failed-msg')).toHaveText('Upload stopped. The other files are not affected.')

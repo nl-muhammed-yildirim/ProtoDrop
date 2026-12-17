@@ -49,7 +49,7 @@ export function requireRemote(): void {
 }
 
 /**
- * UI copy from the app's own bundles (D10) — specs never hard-code labels. Flat keys, e.g. `t('en')['landing.staging.send']`.
+ * UI copy from the app's own bundles (D10) — specs never hard-code labels. Flat keys, e.g. `t('en')['landing.flow.readyHeading']`.
  * Read at call time via import.meta.url (ESM package), same pattern as e2e/global-setup.ts.
  */
 export function locale(lng: 'en' | 'de'): Record<string, string> {

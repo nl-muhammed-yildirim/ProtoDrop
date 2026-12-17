@@ -163,8 +163,53 @@ public class DraftEndpointTests : IAsyncLifetime
         Assert.Empty(names);
     }
 
-    private Task<HttpResponseMessage> PostDraftAsync(FileRow[] files) =>
-        _client.PostAsJsonAsync("/api/v1/transfers/draft", new { files = files.Select(f => new { name = f.Name, sizeBytes = f.Size, contentType = (string?)null }).ToArray() });
+    // ---- US-064-05 choice 2: optional draftId joins an existing draft ----
+
+    [Fact]
+    public async Task Draft_Endpoint_With_draftId_mints_new_file_ids_in_the_same_draft()
+    {
+        using var first = await PostDraftAsync([new FileRow("a.txt", 10L)]);
+        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
+        using var firstDoc = JsonDocument.Parse(await first.Content.ReadAsByteArrayAsync());
+        var draftId = firstDoc.RootElement.GetProperty("draftId").GetString()!;
+        var firstFileId = firstDoc.RootElement.GetProperty("files")[0].GetProperty("fileId").GetString()!;
+
+        using var second = await PostDraftAsync([new FileRow("b.txt", 20L)], draftId);
+        Assert.Equal(HttpStatusCode.Created, second.StatusCode);
+        using var secondDoc = JsonDocument.Parse(await second.Content.ReadAsByteArrayAsync());
+
+        Assert.Equal(draftId, secondDoc.RootElement.GetProperty("draftId").GetString());
+        var secondFile = secondDoc.RootElement.GetProperty("files")[0];
+        var secondFileId = secondFile.GetProperty("fileId").GetString()!;
+        Assert.NotEqual(firstFileId, secondFileId);
+        Assert.Contains($"/{draftId}/f/{secondFileId}", new Uri(secondFile.GetProperty("uploadUrl").GetString()!).AbsolutePath);
+    }
+
+    [Fact]
+    public async Task Draft_Endpoint_Unreadable_draftId_returns_400_Validation()
+    {
+        using var response = await PostDraftAsync([new FileRow("a.txt", 10L)], "not-a-guid");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        using var doc = JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync());
+        Assert.Equal("VALIDATION", doc.RootElement.GetProperty("code").GetString());
+
+        var names = new List<string>();
+        await foreach (var item in _svc.GetBlobContainerClient(BlobPaths.StagingContainer).GetBlobsAsync())
+            names.Add(item.Name);
+        Assert.Empty(names);
+    }
+
+    private Task<HttpResponseMessage> PostDraftAsync(FileRow[] files, string? draftId = null)
+    {
+        var body = new Dictionary<string, object?>
+        {
+            ["files"] = files.Select(f => new { name = f.Name, sizeBytes = f.Size, contentType = (string?)null }).ToArray(),
+        };
+        if (draftId is not null)
+            body["draftId"] = draftId; // omitted when null: the property is optional on the wire.
+        return _client.PostAsJsonAsync("/api/v1/transfers/draft", body);
+    }
 
     private sealed record FileRow(string Name, long Size);
 

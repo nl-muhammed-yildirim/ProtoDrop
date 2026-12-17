@@ -53,13 +53,12 @@ function expectOriginalName(download: Download, name: string, browserName: strin
   expect(rscd).toContain(`filename*=UTF-8''${encodeURIComponent(name)}`)
 }
 
-/** Upload the photos from the landing page and wait for the ready link screen. */
+/** Upload the photos from the landing page and wait until the files are uploaded and the details form shows (T-064-05-02: no Send. step). */
 async function uploadPhotosToReady(page: Page, paths: string[]): Promise<void> {
   await page.goto('/')
   await page.setInputFiles('input[type="file"]', paths)
   await expect(page.locator('.sl-row')).toHaveCount(paths.length)
-  await page.locator('.sl-send').tap()
-  await expect(page.locator('.ls-heading')).toHaveText(/Your link is ready/, { timeout: 60_000 })
+  await expect(page.locator('#lf-files-heading')).toHaveText('Your files are uploaded', { timeout: 60_000 })
 }
 
 // ---- AC-017-1: guest loop at the device viewport ----
@@ -79,14 +78,10 @@ test.describe('AC-017-1 guest loop (device viewport)', () => {
       await page.setInputFiles('input[type="file"]', photos.paths)
       await expect(page.locator('.sl-row')).toHaveCount(2)
 
-      const send = page.locator('.sl-footer .sl-send')
-      await expect(send).toBeInViewport() // sticky footer (T-017-01) — reachable without scrolling.
-      await send.tap()
-
+      // The upload starts on the file choice — no press (T-064-05-02).
       await expect(page.locator('.sl-total-track')).toBeVisible()
-      // The list unmounts into the link screen as soon as the last row is done, so "done" is asserted by that transition.
-      await expect(page.locator('.ls-heading')).toHaveText(/Your link is ready/, { timeout: 60_000 })
-      // The link is offered after send: "Copy link only" activates the transfer, then the sent screen shows the URL.
+      await expect(page.locator('#lf-files-heading')).toHaveText('Your files are uploaded', { timeout: 60_000 })
+      // The link is offered after send: "Get a link without emailing" activates the transfer, then the sent screen shows the URL.
       await page.locator('.ls-copyonly-btn').tap()
       await expect(page.locator('.ls-heading')).toHaveText(/Your link is ready to share/, { timeout: 30_000 })
       const url = (await page.locator('.ls-url').textContent())?.trim() ?? ''
@@ -314,7 +309,7 @@ test.describe('AC-017-3 + EC-017-3 at 360 px', () => {
     await expectPhoneLayout(page, 'recipient preparing')
   })
 
-  test('landing: empty and staged (sticky footer clears the list)', async ({ page }) => {
+  test('landing: empty and staged (details form under the list)', async ({ page }) => {
     const photos = makePhotos()
     try {
       await page.goto('/')
@@ -325,7 +320,6 @@ test.describe('AC-017-3 + EC-017-3 at 360 px', () => {
       await page.setInputFiles('input[type="file"]', photos.paths)
       await expect(page.locator('.sl-row')).toHaveCount(2)
       await expectPhoneLayout(page, 'landing staged')
-      await expectStickyClear(page, '.sl-row:last-child', '.sl-footer')
     } finally {
       photos.cleanup()
     }

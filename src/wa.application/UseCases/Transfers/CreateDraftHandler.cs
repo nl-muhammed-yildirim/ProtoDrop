@@ -8,7 +8,7 @@ using wa.domain.Telemetry;
 namespace wa.application.UseCases.Transfers;
 
 /// <summary>
-/// TA-4.2a — the only business logic behind POST /api/v1/transfers/draft: resolve the request's plan limits via PlanContext (never literals), check the whole selection against MAX_TRANSFER_SIZE and per-file MAX_SINGLE_FILE, mint one staging SAS per file, emit upload_started once. Returns null when oversized — the endpoint throws BusinessException(ProblemCodes.TransferSizeExceeded) from there; no new tables/migrations (T-001-05).
+/// TA-4.2a — the only business logic behind POST /api/v1/transfers/draft: resolve the request's plan limits via PlanContext (never literals), check the whole selection against MAX_TRANSFER_SIZE and per-file MAX_SINGLE_FILE, mint one staging SAS per file, emit upload_started once. With an optional DraftId the files are minted into that existing draft (new file ids only, no upload_started — US-064-05). Returns null when oversized — the endpoint throws BusinessException(ProblemCodes.TransferSizeExceeded) from there; no new tables/migrations (T-001-05).
 /// </summary>
 /// <param name="planContext">Accessor for the request's plan limits.</param>
 /// <param name="minter">Mints the staging upload URL of each file.</param>
@@ -28,6 +28,15 @@ public sealed partial class CreateDraftHandler(
     /// <inheritdoc />
     public async Task<CreateDraftResult> Handle(CreateDraftCommand request, CancellationToken cancellationToken)
     {
+        Guid? joinedDraft = null;
+        if (request.DraftId is not null)
+        {
+            // Read as text: the wire form has no dashes and System.Text.Json does not read that form for a Guid. Parsed before the size check so a bad id is 400, not 422.
+            if (!Guid.TryParse(request.DraftId, out var parsed) || parsed == Guid.Empty)
+                throw new TransferValidationException("draftId is not a valid draft id.");
+            joinedDraft = parsed;
+        }
+
         var free = (await _planContext.GetAsync(cancellationToken)).Limits; // FR-020-1: the session's plan (guests resolve to Free via the accessor); DB failure / unknown plan propagate (AC-053-4, EC-053-3).
 
         long totalBytes = 0;
@@ -57,7 +66,7 @@ public sealed partial class CreateDraftHandler(
                 free.MaxSingleFile);
         }
 
-        var draftId = Guid.NewGuid();
+        var draftId = joinedDraft ?? Guid.NewGuid();
         var files = new List<DraftFile>(request.Files.Count);
         foreach (var file in request.Files)
         {
@@ -67,7 +76,8 @@ public sealed partial class CreateDraftHandler(
         }
 
         // TA-10.2 closed name — the only event this use case emits (T-056's pipeline pins its template).
-        _telemetry.LogEvent(TelemetryEvents.UploadStarted);
+        if (joinedDraft is null)
+            _telemetry.LogEvent(TelemetryEvents.UploadStarted);
 
         return new CreateDraftResult(draftId, 7200, files); // 7200 = TA-3.6's 2 h draft-upload TTL in seconds (constant, not a plan limit).
     }

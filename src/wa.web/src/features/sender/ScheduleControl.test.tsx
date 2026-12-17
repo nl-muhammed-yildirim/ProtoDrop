@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetFeatureGates, useFeatureGateStore } from '../../core/features/featureGates'
 import ScheduleControl from './ScheduleControl'
 import type { SendMode } from './ScheduleControl'
-import type { ScheduleError } from './schedule'
+import type { ScheduleError, SchedulingInfo } from './schedule'
 
 vi.mock('../../core/features/featureGates', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../core/features/featureGates')>()
@@ -148,5 +148,69 @@ describe('ScheduleControl', () => {
     expect(describedBy).toContain('schedule-at-error')
     expect(describedBy).toContain('schedule-at-helper')
     expect(host.querySelector('#schedule-at')?.getAttribute('aria-invalid')).toBe('true')
+  })
+})
+
+describe('T-064-05-02 ScheduleControl', () => {
+  beforeEach(() => { resetFeatureGates(); useFeatureGateStore.setState({ 'feature.scheduling': true }) })
+  afterEach(() => { vi.unstubAllGlobals(); resetFeatureGates(); document.body.innerHTML = '' })
+
+  function StoreHarness({ plan, initial = 'now' }: { plan: SchedulingInfo; initial?: SendMode }) {
+    const [mode, setMode] = useState<SendMode>(initial)
+    const [value, setValue] = useState('')
+    return createElement(ScheduleControl, { mode, onModeChange: setMode, value, onValueChange: setValue, error: null, onWindowChange: () => {}, plan, nowLabel: 'As soon as the upload finishes', hint: 'Finish early.' })
+  }
+  function renderStore(plan: SchedulingInfo, initial: SendMode = 'now'): HTMLDivElement {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    act(() => { createRoot(host).render(createElement(StoreHarness, { plan, initial })) })
+    return host
+  }
+
+  it('L-4: a plain click on the plan link navigates in the app', async () => {
+    stubPlan(false)
+    const host = renderClient()
+    await flush(); await flush()
+    const link = host.querySelector('a.pf-plan-link') as HTMLAnchorElement
+    const before = window.history.length
+    const ev = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 })
+    act(() => { link.dispatchEvent(ev) })
+    expect(ev.defaultPrevented).toBe(true)
+    expect(window.location.pathname).toBe('/account/plan')
+    expect(window.history.length).toBe(before + 1)
+    window.history.pushState('', '', '/')
+  })
+
+  it('L-4: a modified click stays native', async () => {
+    stubPlan(false)
+    const host = renderClient()
+    await flush(); await flush()
+    const link = host.querySelector('a.pf-plan-link') as HTMLAnchorElement
+    const ev = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, ctrlKey: true })
+    act(() => { link.dispatchEvent(ev) })
+    expect(ev.defaultPrevented).toBe(false)
+    expect(window.location.pathname).toBe('/')
+  })
+
+  it('with the plan prop there is no own plan read and no switch back to "now"', async () => {
+    const fetchMock = stubPlan(true)
+    const host = renderStore({ allowed: false, window: null, failed: false }, 'schedule')
+    await flush(); await flush()
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(radio(host, 'Schedule the email').checked).toBe(true) // no auto-switch
+    expect(host.querySelector('input[type="datetime-local"]')).not.toBeNull() // time field stays visible
+    expect(radio(host, 'As soon as the upload finishes')).not.toBeNull()
+  })
+
+  it('with the plan prop and a failed read, "Schedule" stays chosen and shows the hint', async () => {
+    const host = renderStore({ allowed: null, window: null, failed: true }, 'schedule')
+    await flush()
+    expect(radio(host, 'Schedule the email').checked).toBe(true)
+    expect(host.textContent).toContain('Finish early.')
+  })
+
+  it('with the plan prop and permission not yet known, nothing is shown while "now" is chosen', () => {
+    const host = renderStore({ allowed: null, window: null, failed: false })
+    expect(host.innerHTML).toBe('')
   })
 })

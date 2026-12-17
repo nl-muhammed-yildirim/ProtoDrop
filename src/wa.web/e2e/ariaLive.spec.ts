@@ -50,14 +50,18 @@ test.describe('T-016-02 aria-live e2e', { mode: 'serial' }, () => {
         await route.continue()
       })
 
+      // The upload starts on the file choice: arm the failure from the draft answer, before the first block goes out (T-064-05-02).
+      await page.route('**/api/v1/transfers/draft', async (route) => {
+        const response = await route.fetch()
+        const minted = (await response.json()) as { files: Array<{ uploadUrl: string }> }
+        failSuffix = new URL(minted.files[0].uploadUrl).pathname // failing file is first in row order.
+        aborting = true
+        await route.fulfill({ response })
+      })
       const draftPromise = captureDraft(page) // one draft POST for both files.
       await page.setInputFiles('input[type="file"]', fixtures.paths)
       await expect(page.locator('.sl-row')).toHaveCount(2)
-      await page.click('.sl-send')
-
-      const draft = await draftPromise
-      failSuffix = new URL(draft.files[0].uploadUrl).pathname // failing file is first in row order.
-      aborting = true
+      await draftPromise
 
       // Poll until the recorder has BOTH: a status-region progress announcement (throttle point) AND the failed-file line.
       await page.waitForFunction(() => {
@@ -94,15 +98,16 @@ test.describe('T-016-02 aria-live e2e', { mode: 'serial' }, () => {
     try {
       installAriaRecorder(page)
       await page.goto('/')
-      await page.setInputFiles('input[type="file"]', fixtures.paths)
-      // The over-limit message is an assertive alert (pinned by AC-001-2's selector — role from toastRole('error')).
-      await expect(page.locator('.sl-limit-msg[role=alert]')).toBeVisible()
-
       // Success/info toasts are polite status regions: trigger the skip-toast with a trusted empty-folder drop (AC-001-4 shape).
+      // First, while the landing is still empty and the full drop zone shows (with files the zone is the compact "Add more files" row).
       await page.locator('.dz').scrollIntoViewIfNeeded()
       const point = await centre(page, '.dz')
       await drag(page, point.x, point.y, [emptyFolder.path('empty')], ['dragEnter', 'dragOver', 'drop'])
       await expect(page.locator('.dz-toast[role=status]')).toHaveText('Some files were skipped')
+
+      await page.setInputFiles('input[type="file"]', fixtures.paths)
+      // The over-limit message is an assertive alert (pinned by AC-001-2's selector — role from toastRole('error')).
+      await expect(page.locator('#lf-limit-msg[role=alert]')).toBeVisible()
     } finally {
       fixtures.cleanup()
       emptyFolder.cleanup()
