@@ -178,6 +178,42 @@ public class SendEndpointTests : IAsyncLifetime
         Assert.Equal("a@x.com", payload.GetProperty("emails")[0].GetString());
     }
 
+    // ---- #863 (TA-4.1.5 / TA-4.1.7): the key row holds the wire body, the outbox row commits with the send ----
+
+    [Fact]
+    public async Task Send_Endpoint_KeyRowHoldsWireBody_AndOutboxRowCommitted()
+    {
+        var transferId = await SetupDraftTransferAsync();
+        var key = $"key-send-wire-{Guid.NewGuid():N}";
+
+        using var response = await PostSendAsync(transferId, new { emails = new[] { "a@x.com" } }, key);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync();
+        var keyRow = await _db.Set<IdempotencyKey>().AsNoTracking().FirstAsync(k => k.Key == key);
+        Assert.Equal(body, keyRow.ResultJson);
+        Assert.Equal(201, keyRow.StatusCode);
+
+        var linkId = (await _db.Set<Transfer>().AsNoTracking().FirstAsync(t => t.Id == transferId)).LinkId;
+        var outbox = await _db.Set<DomainEvent>().AsNoTracking().SingleAsync(e => e.EventType == "transfer.created" && e.PartitionKey == linkId);
+        Assert.False(outbox.IsPublished); // the SB endpoint is a dummy here, so only the outbox row proves the event survives
+    }
+
+    [Fact]
+    public async Task Send_Endpoint_SameKeyAfterCommit_Replays201()
+    {
+        var transferId = await SetupDraftTransferAsync();
+        var key = $"key-send-replay-{Guid.NewGuid():N}";
+
+        using var first = await PostSendAsync(transferId, new { emails = new[] { "a@x.com" } }, key);
+        using var second = await PostSendAsync(transferId, new { emails = new[] { "a@x.com" } }, key);
+
+        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, second.StatusCode);
+        Assert.Equal(await first.Content.ReadAsStringAsync(), await second.Content.ReadAsStringAsync());
+        Assert.Equal(1, (await _db.Set<Transfer>().AsNoTracking().FirstAsync(t => t.Id == transferId)).Status);
+    }
+
     // ---- 404 for unknown transfer ----
 
     [Fact]

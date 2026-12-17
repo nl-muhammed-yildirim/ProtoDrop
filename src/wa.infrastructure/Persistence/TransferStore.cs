@@ -15,13 +15,6 @@ public sealed class TransferStore(IDbContextFactory<WaDbContext> factory) : ITra
     private readonly IDbContextFactory<WaDbContext> _factory = factory;
 
     /// <inheritdoc />
-    public async Task<IdempotencyKey?> FindByIdempotencyKeyAsync(string key, CancellationToken ct)
-    {
-        await using var db = await _factory.CreateDbContextAsync(ct);
-        return await db.Set<IdempotencyKey>().FirstOrDefaultAsync(k => k.Key == key, ct);
-    }
-
-    /// <inheritdoc />
     public async Task<bool> TransferExistsByLinkIdAsync(string linkId, CancellationToken ct)
     {
         await using var db = await _factory.CreateDbContextAsync(ct);
@@ -223,7 +216,7 @@ public sealed class TransferStore(IDbContextFactory<WaDbContext> factory) : ITra
         foreach (var fi in fileItems)
             db.Set<FileItem>().Add(fi);
 
-        // An expired key row may already exist (pre-seeded by T-002-04): update it instead of a blind INSERT (PK_Idem).
+        // The middleware's pending row (or an expired one) may already exist: update it instead of a blind INSERT (PK_Idem).
         var existing = await db.Set<IdempotencyKey>().FirstOrDefaultAsync(k => k.Key == idempotencyKey.Key, ct);
         if (existing is not null)
         {

@@ -1051,6 +1051,112 @@ public class SendTransferHandlerTests
         Assert.Null(PayloadField(envelope, "scheduledSendAt"));
     }
 
+    // ---- #863 (b): a cut between SaveSendAsync and PublishAsync must not lose transfer.created ----
+
+    [Fact]
+    public async Task Handle_RequestCancelledRightAfterSave_StillLeavesTransferCreatedEvent()
+    {
+        var transferId = Guid.NewGuid();
+        using var cts = new CancellationTokenSource();
+        var store = new CancelAfterSaveStore(cts) { Transfer = NewDraftTransfer(transferId) };
+        var publisher = new TokenHonouringPublisher();
+        var handler = new SendTransferHandler(store, _meterStore, _limits, publisher, _telemetry,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<SendTransferHandler>.Instance, _users, TimeProvider.System);
+
+        try { await handler.Handle(new SendTransferCommand(transferId, null, null, null, ["a@x.com"]), cts.Token); }
+        catch (OperationCanceledException) { /* the client is gone - the committed send must still be evented */ }
+
+        Assert.Equal(1, store.Transfer!.Status); // the send committed
+        Assert.Contains(publisher.Published, e => e.Type == EventType.TransferCreated);
+        var row = Assert.Single(store.OutboxRows); // the outbox row was part of the save
+        Assert.Equal("transfer.created", row.EventType);
+        Assert.False(row.IsPublished);
+    }
+
+    [Fact]
+    public async Task Handle_PublisherThrowsAfterSave_StillLeavesTransferCreatedEvent()
+    {
+        var transferId = Guid.NewGuid();
+        var store = new StubSendStore { Transfer = NewDraftTransfer(transferId) };
+        var publisher = new TokenHonouringPublisher { ThrowOnFirstCall = true };
+        var handler = new SendTransferHandler(store, _meterStore, _limits, publisher, _telemetry,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<SendTransferHandler>.Instance, _users, TimeProvider.System);
+
+        var result = await handler.Handle(new SendTransferCommand(transferId, null, null, null, ["a@x.com"]), CancellationToken.None);
+
+        Assert.NotNull(result); // a failed publish never fails the committed send
+        Assert.Equal(1, store.Transfer!.Status);
+        var row = Assert.Single(store.OutboxRows);
+        Assert.Equal("transfer.created", row.EventType);
+        using var doc = System.Text.Json.JsonDocument.Parse(row.EnvelopeJson);
+        Assert.Equal("transfer.created", doc.RootElement.GetProperty("eventType").GetString());
+        Assert.Equal(row.EventId, doc.RootElement.GetProperty("eventId").GetGuid());
+    }
+
+    [Fact]
+    public async Task Handle_WithIdempotencyKey_SavesWireBodyKeyRowInSave()
+    {
+        var transferId = Guid.NewGuid();
+        var store = new StubSendStore { Transfer = NewDraftTransfer(transferId) };
+        var handler = new SendTransferHandler(store, _meterStore, _limits, new TokenHonouringPublisher(), _telemetry,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<SendTransferHandler>.Instance, _users, TimeProvider.System);
+
+        await handler.Handle(new SendTransferCommand(transferId, null, null, null, ["a@x.com"], IdempotencyKey: "key-send-1"), CancellationToken.None);
+
+        var row = Assert.Single(store.IdempotencyKeys);
+        Assert.Equal("key-send-1", row.Key);
+        Assert.Equal(201, row.StatusCode);
+        using var doc = System.Text.Json.JsonDocument.Parse(row.ResultJson!);
+        Assert.Equal(transferId.ToString("n"), doc.RootElement.GetProperty("id").GetString());
+        Assert.True(doc.RootElement.TryGetProperty("linkId", out _));
+        Assert.Equal("Active", doc.RootElement.GetProperty("status").GetString());
+    }
+
+    [Fact]
+    public async Task Handle_WithoutIdempotencyKey_SavesNoKeyRow()
+    {
+        var transferId = Guid.NewGuid();
+        var store = new StubSendStore { Transfer = NewDraftTransfer(transferId) };
+        var handler = new SendTransferHandler(store, _meterStore, _limits, new TokenHonouringPublisher(), _telemetry,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<SendTransferHandler>.Instance, _users, TimeProvider.System);
+
+        await handler.Handle(new SendTransferCommand(transferId, null, null, null, ["a@x.com"]), CancellationToken.None);
+
+        Assert.Empty(store.IdempotencyKeys);
+        Assert.Single(store.OutboxRows);
+    }
+
+    private sealed class CancelAfterSaveStore(CancellationTokenSource cts) : ISendStore
+    {
+        public Transfer? Transfer { get; set; }
+        public Task<Transfer?> FindByIdAsync(Guid id, CancellationToken ct) =>
+            Task.FromResult(Transfer is not null && Transfer.Id == id ? Transfer : null);
+        public List<DomainEvent> OutboxRows { get; } = [];
+        public Task SaveSendAsync(Transfer transfer, IReadOnlyList<EmailRecipient> recipients, DomainEvent outboxRow, IdempotencyKey? idempotencyKey, CancellationToken ct)
+        {
+            OutboxRows.Add(outboxRow);
+            cts.Cancel(); // commit happened, then the client disconnects
+            return Task.CompletedTask;
+        }
+        public Task<IReadOnlyList<string>> GetRecipientAddressesAsync(Guid transferId, CancellationToken ct) => Task.FromResult<IReadOnlyList<string>>([]);
+        public Task<IReadOnlyList<FileItemRow>> ListFileItemsByTransferAsync(Guid transferId, CancellationToken ct) => Task.FromResult<IReadOnlyList<FileItemRow>>([]);
+        public Task SaveResendAsync(Transfer draft, IReadOnlyList<FileItem> fileItems, IReadOnlyList<EmailRecipient> recipients, IReadOnlyList<BlobRef> sharedBlobRefs, CancellationToken ct) => Task.CompletedTask;
+    }
+
+    private sealed class TokenHonouringPublisher : IEventPublisher
+    {
+        public List<EventEnvelope> Published { get; } = [];
+        public bool ThrowOnFirstCall { get; set; }
+
+        public Task<DomainEventRecord> PublishAsync(EventEnvelope envelope, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (ThrowOnFirstCall) { ThrowOnFirstCall = false; throw new InvalidOperationException("outbox write failed"); }
+            Published.Add(envelope);
+            return Task.FromResult(new DomainEventRecord { EventId = envelope.EventId, IsPublished = true });
+        }
+    }
+
     // ---- Stubs ----
 
     private sealed class StubSendStore : ISendStore
@@ -1066,8 +1172,13 @@ public class SendTransferHandlerTests
         public Task<Transfer?> FindByIdAsync(Guid id, CancellationToken ct) =>
             Task.FromResult(Transfer is not null && Transfer.Id == id ? Transfer : null);
 
-        public Task SaveSendAsync(Transfer transfer, IReadOnlyList<EmailRecipient> recipients, CancellationToken ct)
+        public List<DomainEvent> OutboxRows { get; } = [];
+        public List<IdempotencyKey> IdempotencyKeys { get; } = [];
+
+        public Task SaveSendAsync(Transfer transfer, IReadOnlyList<EmailRecipient> recipients, DomainEvent outboxRow, IdempotencyKey? idempotencyKey, CancellationToken ct)
         {
+            OutboxRows.Add(outboxRow);
+            if (idempotencyKey is not null) IdempotencyKeys.Add(idempotencyKey);
             SaveSendCalls++;
             Recipients.AddRange(recipients);
             return Task.CompletedTask;
@@ -1124,9 +1235,6 @@ public class SendTransferHandlerTests
         public List<Guid> Calls { get; } = []; // owner ids in call order — tests pin exactly one call with the right owner
         /// <summary>What the FR-007-4 SUM expression returns — set per scenario; the handler must emit exactly this.</summary>
         public long ActiveStorageBytes { get; set; } = 0;
-
-        public Task<IdempotencyKey?> FindByIdempotencyKeyAsync(string key, CancellationToken ct) =>
-            Task.FromResult<IdempotencyKey?>(null);
 
         public Task<bool> TransferExistsByLinkIdAsync(string linkId, CancellationToken ct) =>
             Task.FromResult(false);

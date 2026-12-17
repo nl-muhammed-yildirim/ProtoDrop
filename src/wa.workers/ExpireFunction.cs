@@ -2,6 +2,7 @@ using Microsoft.Azure.Functions.Worker;
 using Microsoft.Azure.Functions.Worker.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using wa.application.Ports;
 using wa.application.UseCases.Billing;
 using wa.application.UseCases.Collections;
 using wa.application.UseCases.Transfers;
@@ -16,12 +17,14 @@ namespace wa.workers;
 /// US-022-04: also runs the schedule sub-step (Scheduled → Active + transfer.created re-emit) after expiry.
 /// US-028-01: also runs the collection-due sub-step (Open → PastDue + collection.status_changed) after the billing steps;
 /// US-028-03: the same step closes PastDue collections at the grace end (PastDue → Closed).
+/// #863 (TA-6.3 step 0): first re-sends transfer.created (and other) outbox rows that never reached the broker.
 /// </summary>
 /// <param name="handler">Handler that marks overdue transfers expired.</param>
 /// <param name="scheduled">Handler that activates scheduled transfers that are due.</param>
 /// <param name="billingEmails">Handler that queues the payment-failed reminder emails.</param>
 /// <param name="billingGrace">Handler that downgrades users whose billing grace ended.</param>
 /// <param name="collectionDue">Handler that flips due Open collections to PastDue and PastDue collections past their grace to Closed.</param>
+/// <param name="outbox">Relay that re-sends unpublished outbox rows (TA-4.1.7 at least once).</param>
 /// <param name="logger">Logger for the job run (carries the generated correlation ids).</param>
 /// <param name="config">Configuration source for the <c>Wa:Jobs:SignKey</c> that guards the HTTP trigger.</param>
 /// <param name="timeProvider">Clock source; <see cref="TimeProvider.System"/> in production.</param>
@@ -31,6 +34,7 @@ public partial class ExpireFunction(
     SendBillingEmailsHandler billingEmails,
     EndBillingGraceHandler billingGrace,
     MarkCollectionsPastDueHandler collectionDue,
+    IOutboxRelay outbox,
     ILogger<ExpireFunction> logger,
     IConfiguration config,
     TimeProvider timeProvider)
@@ -40,11 +44,12 @@ public partial class ExpireFunction(
     private readonly SendBillingEmailsHandler _billingEmails = billingEmails;
     private readonly EndBillingGraceHandler _billingGrace = billingGrace;
     private readonly MarkCollectionsPastDueHandler _collectionDue = collectionDue;
+    private readonly IOutboxRelay _outbox = outbox;
     private readonly ILogger<ExpireFunction> _logger = logger;
     private readonly IConfiguration _config = config;
     private readonly TimeProvider _timeProvider = timeProvider;
 
-    /// <summary>Timer entry point (every 15 minutes): expires overdue transfers, then runs the scheduled-send, billing-email, billing-grace and collection-due sub-steps in that order inside one try block; an exception in any step is logged and rethrown, so the remaining steps are skipped until the next run.</summary>
+    /// <summary>Timer entry point (every 15 minutes): first re-sends unpublished outbox rows (#863), then expires overdue transfers and runs the scheduled-send, billing-email, billing-grace and collection-due sub-steps in that order inside one try block; an exception in any step is logged and rethrown, so the remaining steps are skipped until the next run.</summary>
     /// <param name="context">Function invocation context.</param>
     /// <param name="trigger">Timer trigger metadata (schedule status); not used.</param>
     [Function("Expire")]
@@ -59,6 +64,10 @@ public partial class ExpireFunction(
         var now = _timeProvider.GetUtcNow().UtcDateTime;
         try
         {
+            // #863 (TA-6.3 step 0): re-send outbox rows that never reached the broker. First, so a failing later step never starves it.
+            var relayed = await _outbox.RelayAsync(now, context.CancellationToken);
+            LogOutboxRelayed(_logger, relayed);
+
             var count = await _handler.RunAsync(now, context.CancellationToken);
             LogExpired(_logger, count);
 
@@ -107,6 +116,9 @@ public partial class ExpireFunction(
         var due = await _collectionDue.RunAsync(now, context.CancellationToken);
         return JobAuth.CreateSuccess(req, new { expired = count, activated, pastDue = due.PastDue, closed = due.Closed });
     }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "f-expire outbox: {Count} events re-published")]
+    private static partial void LogOutboxRelayed(ILogger logger, int count);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "f-expire completed: {Count} transfers expired")]
     private static partial void LogExpired(ILogger logger, int count);

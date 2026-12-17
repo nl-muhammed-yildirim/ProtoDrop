@@ -230,7 +230,7 @@ public class ResendTransferHandlerTests
         public Task<Transfer?> FindByIdAsync(Guid id, CancellationToken ct) =>
             Task.FromResult(Transfer is not null && Transfer.Id == id ? Transfer : null);
 
-        public Task SaveSendAsync(Transfer transfer, IReadOnlyList<EmailRecipient> recipients, CancellationToken ct)
+        public Task SaveSendAsync(Transfer transfer, IReadOnlyList<EmailRecipient> recipients, DomainEvent outboxRow, IdempotencyKey? idempotencyKey, CancellationToken ct)
         {
             Recipients.AddRange(recipients);
             return Task.CompletedTask;
@@ -253,9 +253,6 @@ public class ResendTransferHandlerTests
 
     private sealed class StubTransferStore : ITransferStore
     {
-        public Task<IdempotencyKey?> FindByIdempotencyKeyAsync(string key, CancellationToken ct) =>
-            Task.FromResult<IdempotencyKey?>(null);
-
         // LinkId mint collision check — never a collision in these tests (once-and-retry passes on the first mint).
         public Task<bool> TransferExistsByLinkIdAsync(string linkId, CancellationToken ct) => Task.FromResult(false);
 

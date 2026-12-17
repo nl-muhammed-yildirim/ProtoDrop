@@ -1,3 +1,4 @@
+using System.Text;
 using MediatR;
 using wa.application.UseCases.Transfers;
 using wa.domain.Errors; // T-056-02: /health catch writes through ProblemWriter (closed code list)
@@ -50,7 +51,7 @@ internal static class TransferWriteEndpoints
                 var result = await sender.Send(new FinalizeTransferCommand(draftId, idempotencyKey, files, ownerAppUserId), ct);
                 if (result is null)
                     throw new BusinessException(ProblemCodes.TransferNotFinalized, "Draft has no completed files.");
-                return Results.Json(new { id = result.TransferId.ToString("n"), linkId = result.LinkId, publicUrl = result.PublicUrl, status = "Draft", expiresAt = result.ExpiresAtUtc, totalBytes = result.TotalBytes, files = result.Files.Select(f => new { id = f.FileId.ToString("n"), name = f.Name, sizeBytes = f.SizeBytes, contentType = f.ContentType }) }, statusCode: 201);
+                return Results.Content(TransferWireBodies.Finalize(result), "application/json", Encoding.UTF8, 201); // same string the handler stored in the key row: the replay is byte-identical (TA-4.1.5)
             }
             catch (StorageQuotaExceededException ex) when (ex is not null)
             {
@@ -92,7 +93,7 @@ internal static class TransferWriteEndpoints
                     scheduledSendAt = parsedSchedule;
                 }
 
-                return new SendTransferCommand(id, senderName, senderEmail, note, emails, password, ownerAppUserId, scheduledSendAt?.UtcDateTime);
+                return new SendTransferCommand(id, senderName, senderEmail, note, emails, password, ownerAppUserId, scheduledSendAt?.UtcDateTime, request.Headers["Idempotency-Key"].FirstOrDefault());
             });
 
             try
@@ -100,7 +101,7 @@ internal static class TransferWriteEndpoints
                 var result = await sender.Send(command, ct);
                 if (result is null)
                     throw new BusinessException(ProblemCodes.NotFound, "Transfer not found.");
-                return Results.Json(new { id = result.TransferId.ToString("n"), linkId = result.LinkId, status = result.Status == wa.domain.TransferStatus.Scheduled ? "Scheduled" : "Active", expiresAt = result.ExpiresAtUtc, totalBytes = result.TotalBytes, fileCount = result.FileCount, recipients = result.Recipients, scheduledSendAt = result.ScheduledSendAtUtc }, statusCode: 201);
+                return Results.Content(TransferWireBodies.Send(result), "application/json", Encoding.UTF8, 201);
             }
             catch (wa.application.UseCases.Transfers.ScheduleForbiddenException ex)
             {

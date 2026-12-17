@@ -156,7 +156,6 @@ public class GetPlanUsageHandlerTests
         public Task<long> GetActiveStorageBytesAsync(Guid ownerId, CancellationToken ct) { BytesOwner = ownerId; return Task.FromResult(Bytes); }
         public Task<int> GetActiveTransferCountAsync(Guid ownerId, CancellationToken ct) { CountOwner = ownerId; return Task.FromResult(Count); }
 
-        public Task<IdempotencyKey?> FindByIdempotencyKeyAsync(string key, CancellationToken ct) => throw new NotSupportedException();
         public Task<bool> TransferExistsByLinkIdAsync(string linkId, CancellationToken ct) => throw new NotSupportedException();
         public Task SaveFinalizeAsync(Transfer transfer, IReadOnlyList<BlobRef> blobRefs, IReadOnlyList<FileItem> fileItems, IdempotencyKey idempotencyKey, CancellationToken ct) => throw new NotSupportedException();
         public Task<(List<MyTransferRow> Items, string? NextCursor)> ListByOwnerAsync(Guid ownerId, DateTime? afterUtc, Guid? afterIdExcluded, int limit, IReadOnlyCollection<byte>? statuses, CancellationToken ct) => throw new NotSupportedException();

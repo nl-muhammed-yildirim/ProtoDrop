@@ -14,7 +14,7 @@ namespace wa.infrastructure.Events;
 /// </summary>
 /// <param name="ttl">How long a stored envelope is kept before it is purged.</param>
 /// <param name="clock">Time source (injected so tests can age entries without waiting).</param>
-public sealed class InMemoryEventPublisher(TimeSpan ttl, Func<DateTimeOffset> clock) : IEventPublisher
+public sealed class InMemoryEventPublisher(TimeSpan ttl, Func<DateTimeOffset> clock) : IEventPublisher, IOutboxRelay
 {
     private const string TopicName = "core";
 
@@ -36,6 +36,12 @@ public sealed class InMemoryEventPublisher(TimeSpan ttl, Func<DateTimeOffset> cl
         PurgeExpired(now);
         return Task.FromResult(new DomainEventRecord { EventId = envelope.EventId, IsPublished = true });
     }
+
+    /// <summary>Nothing to relay: this double has no broker and no outbox table (the local fallback; send outbox rows simply stay unpublished there, harmlessly).</summary>
+    /// <param name="nowUtc">Ignored.</param>
+    /// <param name="cancellationToken">Ignored.</param>
+    /// <returns>Always zero.</returns>
+    public Task<int> RelayAsync(DateTime nowUtc, CancellationToken cancellationToken) => Task.FromResult(0);
 
     /// <summary>Returns the stored envelopes of a topic in publish order, so tests can do publish and consume round trips without a broker (AC-054-4).</summary>
     /// <param name="topic">Topic name; only <c>core</c> is used.</param>

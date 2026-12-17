@@ -164,7 +164,7 @@ public class ResendFilesGoneTests
         public Task<Transfer?> FindByIdAsync(Guid id, CancellationToken ct) =>
             Task.FromResult(Transfer is not null && Transfer.Id == id ? Transfer : null);
 
-        public Task SaveSendAsync(Transfer transfer, IReadOnlyList<EmailRecipient> recipients, CancellationToken ct)
+        public Task SaveSendAsync(Transfer transfer, IReadOnlyList<EmailRecipient> recipients, DomainEvent outboxRow, IdempotencyKey? idempotencyKey, CancellationToken ct)
         {
             Recipients.AddRange(recipients);
             return Task.CompletedTask;
@@ -226,7 +226,6 @@ public class ResendFilesGoneTests
 
     private sealed class StubTransferStore : ITransferStore
     {
-        public Task<IdempotencyKey?> FindByIdempotencyKeyAsync(string key, CancellationToken ct) => Task.FromResult<IdempotencyKey?>(null);
         public Task<bool> TransferExistsByLinkIdAsync(string linkId, CancellationToken ct) => Task.FromResult(false);
         public Task SaveFinalizeAsync(Transfer transfer, IReadOnlyList<BlobRef> blobRefs, IReadOnlyList<FileItem> fileItems, IdempotencyKey idempotencyKey, CancellationToken ct) => Task.CompletedTask;
         public Task<long> GetActiveStorageBytesAsync(Guid ownerId, CancellationToken ct) => Task.FromResult(0L);

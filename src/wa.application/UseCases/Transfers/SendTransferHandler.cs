@@ -18,7 +18,7 @@ namespace wa.application.UseCases.Transfers;
 /// Returns null when the transfer is not found — the endpoint throws BusinessException(ProblemCodes.NotFound).
 /// US-020-02: limits from IPlanContextAccessor; account active-transfers re-check.
 /// </summary>
-public sealed class SendTransferHandler : IRequestHandler<SendTransferCommand, SendTransferResult?>
+public sealed partial class SendTransferHandler : IRequestHandler<SendTransferCommand, SendTransferResult?>
 {
     private readonly ISendStore _store;
     private readonly ITransferStore _transferStore;
@@ -33,9 +33,9 @@ public sealed class SendTransferHandler : IRequestHandler<SendTransferCommand, S
     /// <param name="store">Send-side store that loads the draft and persists the sent transfer.</param>
     /// <param name="transferStore">Store used to count the owner's active transfers and storage.</param>
     /// <param name="planContext">Accessor for the request's plan limits and features.</param>
-    /// <param name="eventPublisher">Publishes the <c>transfer.created</c> event.</param>
+    /// <param name="eventPublisher">Publishes the <c>transfer.created</c> event after the send commits.</param>
     /// <param name="telemetry">Reporter for the storage telemetry metric.</param>
-    /// <param name="logger">Logger injected for the handler (currently unused).</param>
+    /// <param name="logger">Logger that records a transfer.created publish deferred to the outbox relay.</param>
     /// <param name="users">Store used to resolve the signed-in sender's display name.</param>
     /// <param name="timeProvider">Clock source; <see cref="TimeProvider.System"/> in production.</param>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="users"/> or <paramref name="timeProvider"/> is null.</exception>
@@ -68,7 +68,7 @@ public sealed class SendTransferHandler : IRequestHandler<SendTransferCommand, S
         if (transfer is null || (transfer.OwnerAppUserId is { } draftOwner && draftOwner != request.OwnerAppUserId))
             return null;
 
-        // 2. Only a Draft can be sent. Double-send with a different idempotency key is an edge case → 500 INTERNAL via GlobalErrorMiddleware.
+        // 2. Only a Draft can be sent. A same-key retry is replayed by the idempotency middleware (TA-4.1.5); a double send with a different key is an edge case → 500 INTERNAL via GlobalErrorMiddleware.
         if (transfer.Status != 0)
             throw new InvalidOperationException($"Transfer {transfer.Id} already sent (status={transfer.Status}).");
 
@@ -181,18 +181,7 @@ public sealed class SendTransferHandler : IRequestHandler<SendTransferCommand, S
             Payload = payload
         };
 
-        // 8. Persist: Transfer update + EmailRecipient rows in one transaction.
-        await _store.SaveSendAsync(transfer, recipients, cancellationToken);
-
-        // 9. Emit transfer.created via the outbox (separate operation — TA-4.1.7 at-most-once accepted at M0).
-        await _eventPublisher.PublishAsync(envelope, cancellationToken);
-
-        // T-007-05 / AC-007-2 (meter): storage_bytes_active — re-run the FR-007-4 SUM expression after commit;
-        // Status 0→1 puts this row into the expression at send time, so the recomputed value IS FR-007-4's read.
-        if (transfer.OwnerAppUserId is not null)
-            _telemetry.StorageBytesActive(await _transferStore.GetActiveStorageBytesAsync(transfer.OwnerAppUserId.Value, cancellationToken));
-
-        return new SendTransferResult(
+        var result = new SendTransferResult(
             transfer.Id,
             transfer.LinkId,
             transfer.Status,
@@ -201,7 +190,44 @@ public sealed class SendTransferHandler : IRequestHandler<SendTransferCommand, S
             transfer.FileCount,
             addresses,
             transfer.ScheduledSendAtUtc);
+
+        // 8. Persist in ONE transaction: Transfer update + EmailRecipient rows + the transfer.created outbox row (TA-4.1.7) +
+        //    the completed idempotency key row in wire form (TA-4.1.5), so a retry after a lost client replays instead of failing.
+        var outboxRow = DomainEvent.FromEnvelope(envelope, now);
+        var keyRow = string.IsNullOrEmpty(request.IdempotencyKey)
+            ? null
+            : new IdempotencyKey
+            {
+                Key = request.IdempotencyKey,
+                ResultJson = TransferWireBodies.Send(result),
+                TransferId = transfer.Id,
+                CreatedAtUtc = now,
+                ExpiresAtUtc = now.AddHours(24),
+                StatusCode = 201
+            };
+        await _store.SaveSendAsync(transfer, recipients, outboxRow, keyRow, cancellationToken);
+
+        // 9. Emit transfer.created after commit (TA-4.1.7 at least once): the row is already safe, so a failed or cancelled publish
+        //    is logged and left to the f-expire outbox relay — it must never fail the committed send.
+        try
+        {
+            await _eventPublisher.PublishAsync(envelope, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            LogPublishDeferred(_logger, ex, envelope.EventId);
+        }
+
+        // T-007-05 / AC-007-2 (meter): storage_bytes_active — re-run the FR-007-4 SUM expression after commit;
+        // Status 0→1 puts this row into the expression at send time, so the recomputed value IS FR-007-4's read.
+        if (transfer.OwnerAppUserId is not null)
+            _telemetry.StorageBytesActive(await _transferStore.GetActiveStorageBytesAsync(transfer.OwnerAppUserId.Value, cancellationToken));
+
+        return result;
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "transfer.created publish deferred to the outbox relay eventId={EventId}")]
+    private static partial void LogPublishDeferred(ILogger logger, Exception exception, Guid eventId);
 
     /// <summary>Derives the correlation Guid from the W3C trace-id (32 hex = 16 bytes). Falls back to a fresh Guid outside a request.</summary>
     private static Guid GetCorrelationGuid()

@@ -55,6 +55,28 @@ public class WorkerServicesTests
     }
 
     [Fact]
+    public void ServiceBusKeyPresent_OutboxRelayIsTheSbPublisher() // #863: one instance publishes and relays
+    {
+        var s = BaseSettings();
+        s["Wa:ServiceBus:ConnectionString"] = SbConnection;
+        using var sp = Build(InMemory(s));
+
+        var relay = sp.GetRequiredService<IOutboxRelay>();
+        Assert.IsType<SbEventPublisher>(relay);
+        Assert.Same(relay, sp.GetRequiredService<IEventPublisher>());
+    }
+
+    [Fact]
+    public void ServiceBusKeyAbsent_OutboxRelayIsInMemory()
+    {
+        using var sp = Build(InMemory(BaseSettings()));
+
+        var relay = sp.GetRequiredService<IOutboxRelay>();
+        Assert.IsType<InMemoryEventPublisher>(relay);
+        Assert.Same(relay, sp.GetRequiredService<IEventPublisher>());
+    }
+
+    [Fact]
     public void DbStores_ResolveOverFactory_NoSharedContext() // CHORE-dbcontext-lifetime: no singleton WaDbContext in the workers host
     {
         using var sp = Build(InMemory(BaseSettings()));

@@ -13,11 +13,16 @@ public interface ISendStore
     /// <param name="ct">Token that cancels the operation.</param>
     /// <returns>The transfer, or <see langword="null"/> when it does not exist.</returns>
     Task<Transfer?> FindByIdAsync(Guid id, CancellationToken ct);
-    /// <summary>Persists the sent transfer (status, expiry, password, schedule) together with its recipient rows.</summary>
+    /// <summary>
+    /// Persists the sent transfer (status, expiry, password, schedule) together with its recipient rows in ONE transaction,
+    /// together with the transfer.created outbox row and, when given, the completed idempotency key row (TA-4.1.5, TA-4.1.7).
+    /// </summary>
     /// <param name="transfer">The transfer in its final send state.</param>
     /// <param name="recipients">New recipient rows to insert.</param>
+    /// <param name="outboxRow">The unpublished transfer.created outbox row, committed with the send so the event is never lost.</param>
+    /// <param name="idempotencyKey">The completed key row (wire body, status 201) committed with the send; null when the request carried no key.</param>
     /// <param name="ct">Token that cancels the operation.</param>
-    Task SaveSendAsync(Transfer transfer, IReadOnlyList<EmailRecipient> recipients, CancellationToken ct);
+    Task SaveSendAsync(Transfer transfer, IReadOnlyList<EmailRecipient> recipients, DomainEvent outboxRow, IdempotencyKey? idempotencyKey, CancellationToken ct);
 
     /// <summary>T-010-01: read all recipient email addresses stored for a transfer.</summary>
     /// <param name="transferId">Id of the transfer whose recipient addresses are read.</param>
