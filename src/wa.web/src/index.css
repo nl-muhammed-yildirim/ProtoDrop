@@ -353,30 +353,8 @@ main:has(.sl) .dz {
     font-size: var(--fs-h1);
   }
 
-  /* Reserved bottom space so the pinned bar never covers the last row / total / limit message. */
   .sl {
-    padding: 0 16px 136px;
-  }
-
-  .sl-footer {
-    position: fixed;
-    left: 8px;
-    right: 8px;
-    bottom: 0;
-    padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px));
-    background: var(--bg);
-    border-top: 1px solid var(--border);
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-
-  .sl-footer .sl-overall {
-    margin: 0;
-  }
-
-  .sl-send-wrap {
-    display: block;
+    padding: 0 16px;
   }
 
   .sl-send {
@@ -3154,6 +3132,223 @@ html[data-theme='dark'] .cc-input[type='date'] {
 /* US-028-03: gray closed variant of the banner on the contributor page. */
 .due-banner-closed {
   border-left-color: var(--fg-muted);
+}
+
+/* T-064-05-02 (spec 5.4): the landing flow. Left column = the files, right column = the details form or the waiting panel.
+   Two columns from 1000 px (gap 40 px), one column below. Existing tokens only. */
+.lf {
+  width: 100%;
+  max-width: 1136px;
+  margin: 0 auto;
+  padding: 0 16px 48px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+.lf.lf-empty {
+  padding: 0;
+  max-width: none;
+  display: block;
+}
+
+.lf-files {
+  min-width: 0;
+}
+
+.lf-files.sl {
+  margin-top: 0;
+  padding: 0;
+}
+
+.lf-details {
+  min-width: 0;
+}
+
+@media (min-width: 1000px) {
+  .lf:not(.lf-empty):not(.lf-sent) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 40px;
+    align-items: start;
+  }
+}
+
+.lf.lf-sent {
+  display: block;
+}
+
+.lf-heading {
+  margin: 0 0 8px;
+  font-size: var(--fs-h1);
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.lf-heading:focus-visible,
+.lf-panel-heading:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+.lf-hint {
+  margin: 8px 0 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+
+.lf-cause,
+.lf-fixed,
+.lf-notice-wrap {
+  margin-top: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.lf-cause-text,
+.lf-notice {
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--fs-small);
+}
+
+.lf-fixed .lf-hint {
+  margin: 0;
+}
+
+.lf-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.lf-sheet .ls-actions {
+  margin-top: 8px;
+}
+
+.lf-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-elevated);
+}
+
+.lf-panel-heading {
+  margin: 0;
+  font-size: var(--fs-h2, var(--fs-h1));
+  font-weight: 700;
+}
+
+.lf-panel-text {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.lf-summary {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lf-summary-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.lf-summary-row dt {
+  flex: 0 0 8rem;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+
+.lf-summary-row dd {
+  margin: 0;
+  flex: 1 1 12rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.lf-panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.lf-quiet-button {
+  min-height: 44px;
+  padding: 10px 20px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.lf-quiet-button:hover {
+  background: var(--accent-soft);
+}
+
+/* DropZone beside the list: the compact "Add more files" row and the day strip of today's expiry. */
+.lf-add {
+  margin-top: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.lf-add-button {
+  min-height: 44px;
+}
+
+.lf-add-strip {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+
+.lf-add-quiet {
+  margin-top: 0;
+}
+
+@media (max-width: 640px) {
+  .lf {
+    padding: 0 16px 32px;
+    gap: 24px;
+  }
+
+  .lf-sheet .ls-actions,
+  .lf-panel-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .lf-panel-actions > button,
+  .lf-panel-actions > a,
+  .lf-add-button,
+  .lf-cause-retry {
+    width: 100%;
+    text-align: center;
+    box-sizing: border-box;
+  }
+
+  .lf-panel {
+    padding: 16px;
+  }
 }
 
 /* T-061-03-01 shared controls (US-061-03, FR-061-3): mockup pd.css .b/.f/.in/.chip mapped to tokens.css.

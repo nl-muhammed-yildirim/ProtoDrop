@@ -50,7 +50,7 @@ test('AC-016-3 — drop zone has a 2px solid --accent ring in light AND dark the
 })
 
 // ---- Test 2: staging ring (rows + Send). ----
-test('AC-016-3 — staged rows and Send have the global ring after seeding one file', async ({ page }) => {
+test('AC-016-3 — staged rows and the early Send have the global ring after seeding one file', async ({ page }) => {
   const fixtures = makeSparseFiles([{ name: 'fring-staged.txt', sizeBytes: 512 }])
 
   try {
@@ -60,7 +60,7 @@ test('AC-016-3 — staged rows and Send have the global ring after seeding one f
     await expect(page.locator('.sl-row')).toHaveCount(1)
 
     await expectRing(page, '.sl-remove') // the row's remove button (the per-component .sl-* block is deleted).
-    await expectRing(page, '.sl-send')
+    await expectRing(page, '.lf-sheet .ls-send-btn') // T-064-05-02: the sticky Send. bar is gone; Send lives in the details form
   } finally {
     fixtures.cleanup()
   }
@@ -75,13 +75,8 @@ test('AC-016-3 — ready-state link screen fields (recipients, send, copy link o
     await page.setInputFiles('input[type="file"]', fixtures.paths)
     await expect(page.locator('.sl-row')).toHaveCount(1)
 
-    // Send via keyboard (Enter on the focused button) — keeps this session mouse-free so :focus-visible holds.
-    const send = page.locator('.sl-send')
-    await expect(send).toBeEnabled()
-    await send.press('Enter')
-
-    // Upload completion + ready state (same wait as keyboard.spec.ts's D-7 handoff).
-    await expect(page.locator('.ls-heading')).toContainText(/Your link is ready/, { timeout: 60_000 })
+    // T-064-05-02: the details form is on the page while the file uploads — no Send. press and no "Your link is ready" step.
+    await expect(page.locator('#lf-files-heading')).toHaveText('Your files are uploaded', { timeout: 60_000 })
 
     // The three controls the walkthrough set names for this surface — none had a per-component rule before.
     await expectRing(page, '.ls-recipients-textarea')

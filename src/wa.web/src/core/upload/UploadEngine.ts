@@ -13,6 +13,9 @@ import { trackClientEvent } from '../telemetry/clientTelemetry'
  * from the last completed block (FR-001-5). T-001-08 adds per-block retry: each block gets up to 5 total
  * attempts with backoff RETRY_BACKOFF_MS before the row turns failed; per-file attempt counts are
  * tracked in `fileAttempts` for T-001-10's finalize payload (FR-001-6).
+ * T-064-05-02 (US-064-05): a file in flight can be aborted (`remove`, `reset`); URLs can be attached later to rows
+ * that were staged first (`attachUrls`, `urlState`); `pump()` is one runner that picks the next queued row with a
+ * valid URL, one file at a time; `requeue(id)` puts a failed row back in the line.
  */
 
 export type FileStatus = 'queued' | 'uploading' | 'done' | 'failed'
@@ -52,11 +55,24 @@ interface UploadEngineActions {
   /** Puts every staged row back to queued with its saved progress, resume offsets, attempts and URL cleared, so the next start() uploads all of them (US-026-01: a new draft needs every blob). */
   requeueAll(): void
   reset(): void
+  /** Gives rows that are still staged their upload URL (one per row id). A row that already had a URL starts again at 0 bytes (its blob is under a new URL). */
+  attachUrls(urls: Record<string, string>, expiresAtMs: number): void
+  /** none: no URL for the row; valid: URL not expired; expired: past its lifetime. */
+  urlState(id: string): 'none' | 'valid' | 'expired'
+  /** A failed row goes back to queued and keeps its finished blocks, so it resumes in turn. */
+  requeue(fileId: string): void
+  /** The single runner: uploads queued rows that have a valid URL, one at a time, re-reading the list every turn. Rows added while it runs join it. */
+  pump(): Promise<void>
 }
 
 export const stagedHandles = new Map<string, File>() // drop zone registers real Files by staged id; start() reads them
 // Minted upload URLs survive staging removals so retry can re-enter the same block path (FR-001-5).
 const uploadUrls = new Map<string, string>()
+/** T-064-05-02: when each minted URL stops working (epoch ms). */
+const urlExpiry = new Map<string, number>()
+/** T-064-05-02: one controller per file in flight, so remove/reset can stop it. */
+const aborts = new Map<string, AbortController>()
+let pumping: Promise<void> | null = null
 // Within-session resume (FR-001-5): successful blocks survive failure — the engine skips offsets already sent.
 const completedOffsets = new Map<string, Set<number>>()
 /** FR-001-6 telemetry plumbing (T-001-08 → T-001-10 finalize payload): per-file retry counts + last error code; stage failures only — commit retries are re-entry via `retry(fileId)`. */
@@ -117,6 +133,15 @@ function progressFor(id: string, size: number): number {
   return sentBytes / size
 }
 
+function releaseAbort(id: string, controller: AbortController): void {
+  if (aborts.get(id) === controller) aborts.delete(id)
+}
+
+function abortFile(id: string): void {
+  aborts.get(id)?.abort()
+  aborts.delete(id)
+}
+
 async function uploadFile(
   id: string,
   file: File | undefined,
@@ -128,10 +153,14 @@ async function uploadFile(
   const offsets = blockOffsets(size).filter((off) => !done.has(off))
   if (file == null || !url) { setStatus(id, 'failed'); return false } // nothing to send with
 
+  const controller = new AbortController()
+  aborts.set(id, controller)
+  const signal = controller.signal
   const client = new BlockBlobClient(url, undefined, { retryOptions: { maxTries: 1 } })
   let nextIndex = 0 // shared cursor — atomic between awaits in single-threaded JS (TA-8.3 pool)
   const worker = async (): Promise<boolean> => {
     for (;;) {
+      if (signal.aborted) return false
       const i = nextIndex++
       if (i >= offsets.length) break
       const off = offsets[i]
@@ -140,12 +169,13 @@ async function uploadFile(
       let staged = false
       for (let attempt = 0; attempt < MAX_ATTEMPTS && !staged; attempt += 1) {
         try {
-          if (size === 0) await client.upload('', 0) // EC-001-3: one empty Put Blob; finalize copies this blob
-          else await client.stageBlock(blockId(size, off), file.slice(off, off + len), len)
+          if (size === 0) await client.upload('', 0, { abortSignal: signal }) // EC-001-3: one empty Put Blob; finalize copies this blob
+          else await client.stageBlock(blockId(size, off), file.slice(off, off + len), len, { abortSignal: signal })
           done.add(off)
           setProgress(id, progressFor(id, size)) // bytes uploaded so far (TA-8.3 — bytes-based)
           staged = true
         } catch (error: unknown) {
+          if (signal.aborted) return false // removed or reset: stop at once, no sleep, no retry, no failure record
           const entry = fileAttempts.get(id) ?? { retries: 0, lastErrorCode: null } // record is re-armed by retry() before each run
           if (attempt < MAX_ATTEMPTS - 1) {
             entry.retries += 1 // a retry is coming — T-001-10's upload_failed count reads this
@@ -164,8 +194,10 @@ async function uploadFile(
 
   try {
     const ok = await Promise.all(Array.from({ length: MAX_PARALLEL_BLOCKS }, () => worker()))
+    if (signal.aborted) { releaseAbort(id, controller); return false } // aborted by remove/reset: the row is gone, nothing to mark
     if (!ok.every(Boolean)) throw new Error('block stage failed') // wait for ALL workers before returning — no stragglers into retry (FR-001-5)
   } catch {
+    releaseAbort(id, controller)
     // T-012-02 (TA-10.2): final-failure path — all retries exhausted, uploadFile returns false.
     // The no-file early return and the commit-failed branch must NOT emit; only this outer catch does.
     const isBlobUnavailable = blobUnavailableFlags.get(id) === true
@@ -177,13 +209,16 @@ async function uploadFile(
 
   try {
     // An empty file is complete after its single PUT: there are no blocks to commit.
-    if (size > 0) await client.commitBlockList(blockOffsets(size).map((off) => blockId(size, off)))
+    if (size > 0) await client.commitBlockList(blockOffsets(size).map((off) => blockId(size, off)), { abortSignal: signal })
   } catch {
+    releaseAbort(id, controller)
+    if (signal.aborted) return false
     setStatus(id, 'failed') // staged blocks stay resumable; progress frozen (FR-001-5)
     setBlobUnavailable(id, false) // T-013-04: a commit failure is not a blob-503 degradation — the row keeps the generic copy.
     return false
   }
 
+  releaseAbort(id, controller)
   setProgress(id, 1)
   setStatus(id, 'done')
   setBlobUnavailable(id, false) // T-013-04 (EC-013-2): a successful upload clears the degraded state.
@@ -208,6 +243,8 @@ export const useUploadEngine = create<UploadEngineState & UploadEngineActions>((
     for (const stagedFile of queued) uploadUrls.set(stagedFile.id, draft.files[allFiles.findIndex((f) => f.id === stagedFile.id)]?.uploadUrl ?? '')
     return (async () => {
       for (const stagedFile of queued) { // files strictly one at a time — TA-8.3 serialization
+        // T-064-05-02: a row removed (or no longer queued) since the list was taken is skipped.
+        if (!useUploadEngine.getState().files.some((f) => f.id === stagedFile.id && f.status === 'queued')) continue
         setStatus(stagedFile.id, 'uploading')
         await uploadFile(stagedFile.id, stagedHandles.get(stagedFile.id), stagedFile.size, uploadUrls.get(stagedFile.id))
       }
@@ -224,10 +261,48 @@ export const useUploadEngine = create<UploadEngineState & UploadEngineActions>((
       await uploadFile(fileId, stagedHandles.get(fileId), file.size, uploadUrls.get(fileId))
     })()
   },
-  remove: (fileId) => { completedOffsets.delete(fileId); fileAttempts.delete(fileId); blobUnavailableFlags.delete(fileId); set((state) => { const files = state.files.filter((f) => f.id !== fileId); return { files, overall: totals(files) } }) },
+  remove: (fileId) => { abortFile(fileId); uploadUrls.delete(fileId); urlExpiry.delete(fileId); completedOffsets.delete(fileId); fileAttempts.delete(fileId); blobUnavailableFlags.delete(fileId); set((state) => { const files = state.files.filter((f) => f.id !== fileId); return { files, overall: totals(files) } }) },
   requeueAll: () => {
-    for (const f of useUploadEngine.getState().files) { completedOffsets.delete(f.id); fileAttempts.delete(f.id); blobUnavailableFlags.delete(f.id); uploadUrls.delete(f.id) }
+    for (const f of useUploadEngine.getState().files) { abortFile(f.id); completedOffsets.delete(f.id); fileAttempts.delete(f.id); blobUnavailableFlags.delete(f.id); uploadUrls.delete(f.id); urlExpiry.delete(f.id) }
     set((state) => { const files = state.files.map((f) => ({ ...f, status: 'queued' as FileStatus, progress: 0, isBlobUnavailable: false })); return { files, overall: totals(files) } })
   },
-  reset: () => { stagedHandles.clear(); uploadUrls.clear(); completedOffsets.clear(); fileAttempts.clear(); blobUnavailableFlags.clear(); set({ files: [], overall: { sentBytes: 0, totalBytes: 0 } }) },
+  reset: () => { for (const c of aborts.values()) c.abort(); aborts.clear(); urlExpiry.clear(); stagedHandles.clear(); uploadUrls.clear(); completedOffsets.clear(); fileAttempts.clear(); blobUnavailableFlags.clear(); set({ files: [], overall: { sentBytes: 0, totalBytes: 0 } }) },
+  attachUrls: (urls, expiresAtMs) => {
+    const staged = new Set(useUploadEngine.getState().files.map((f) => f.id))
+    for (const [id, url] of Object.entries(urls)) {
+      if (!staged.has(id)) continue // a row removed meanwhile is skipped
+      if (uploadUrls.has(id)) { // a new URL means a new blob: start this row again at 0 bytes
+        completedOffsets.delete(id); fileAttempts.delete(id); blobUnavailableFlags.delete(id)
+        setProgress(id, 0)
+        setBlobUnavailable(id, false)
+      }
+      uploadUrls.set(id, url)
+      urlExpiry.set(id, expiresAtMs)
+    }
+  },
+  urlState: (id) => {
+    if (!uploadUrls.has(id)) return 'none'
+    return Date.now() >= (urlExpiry.get(id) ?? Infinity) ? 'expired' : 'valid'
+  },
+  requeue: (fileId) => {
+    const file = useUploadEngine.getState().files.find((f) => f.id === fileId)
+    if (file?.status !== 'failed') return
+    recordAttempts(fileId, 0, null)
+    blobUnavailableFlags.set(fileId, false)
+    setStatus(fileId, 'queued') // progress NOT reset — resume skips finished blocks
+    setBlobUnavailable(fileId, false)
+  },
+  pump: () => {
+    if (pumping) return pumping
+    const run: Promise<void> = (async () => {
+      for (;;) { // re-reads the list every turn: rows added or removed meanwhile are seen
+        const next = useUploadEngine.getState().files.find((f) => f.status === 'queued' && useUploadEngine.getState().urlState(f.id) === 'valid')
+        if (!next) return
+        setStatus(next.id, 'uploading')
+        await uploadFile(next.id, stagedHandles.get(next.id), next.size, uploadUrls.get(next.id))
+      }
+    })().finally(() => { if (pumping === run) pumping = null })
+    pumping = run
+    return run
+  },
 }))

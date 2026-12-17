@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import DropZone from './DropZone'
 import { stagedHandles, useUploadEngine } from '../../core/upload/UploadEngine'
+import { useFolderDrop } from './folderDrop'
 
 ;(globalThis as unknown as Record<string, boolean>).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -293,5 +294,25 @@ describe('DropZone window drag and drop', () => {
     hold.release()
     await settle()
     expect(rowNames()).toEqual(['quick.txt', 'slow.txt'])
+  })
+
+  it('T-064-05-02: a folder walk announces its id, and onFolderCut runs before `reading` drops when the page unmounts mid-walk (S-32)', async () => {
+    const order: string[] = []
+    const onFolderReadStart = vi.fn((id: number) => { order.push(`start:${id > 0}`) })
+    const onFolderCut = vi.fn(() => { order.push(`cut:reading=${useFolderDrop.getState().reading}`) })
+    act(() => { root.unmount() })
+    host.remove()
+    host = document.createElement('div')
+    document.body.appendChild(host)
+    root = createRoot(host)
+    act(() => { root.render(createElement(DropZone, { onFolderReadStart, onFolderCut })) })
+    const hold = { release: () => {} }
+    fire(zone(), 'drop', { files: [pseudoFolder('d')], items: [folderItem(dirEntry('d', [fileEntry('a.txt')], { hold }))] })
+    expect(onFolderReadStart).toHaveBeenCalledTimes(1)
+    act(() => { root.unmount() })
+    expect(order).toEqual(['start:true', 'cut:reading=1'])
+    expect(useFolderDrop.getState().reading).toBe(0)
+    host.remove()
+    mount() // the afterEach unmounts a live root
   })
 })

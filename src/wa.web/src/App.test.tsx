@@ -13,6 +13,8 @@ import { installMatchMediaStub } from './test/matchMediaStub'
 // T-015-02: mirrors index.html's pre-paint script (jsdom never runs it) to seed each test's initial data-theme.
 import { resolveTheme } from './core/theme/resolveTheme'
 import { useUploadEngine } from './core/upload/UploadEngine'
+import { initialFlow } from './features/landing/sendFlow'
+import { resetSendFlowForTests, sendFlow, useSendFlow } from './features/landing/sendFlowStore'
 import { resetFeatureGates } from './core/features/featureGates'
 
 // The jsdom environment here has no localStorage. Provide a minimal in-memory shim so the
@@ -213,11 +215,11 @@ describe('App landing sections (US-062-02)', () => {
     const { host, cleanup } = renderClientApp()
     expect(host.querySelector('.lp-lifecycle')).not.toBeNull()
     expect(host.querySelector('.lp-preview')).not.toBeNull()
-    act(() => { useUploadEngine.getState().addFiles([{ name: 'a.txt', size: 1, file: new File(['a'], 'a.txt') }]) })
+    act(() => { sendFlow.addFiles([{ name: 'a.txt', size: 1, file: new File(['a'], 'a.txt') }]) })
     expect(host.querySelector('.lp-lifecycle')).toBeNull()
     expect(host.querySelector('.lp-preview')).toBeNull()
     expect(host.querySelector('.sl')).not.toBeNull()
-    act(() => { useUploadEngine.getState().reset() })
+    act(() => { useUploadEngine.getState().reset(); resetSendFlowForTests() })
     cleanup()
     vi.unstubAllGlobals()
   })
@@ -228,9 +230,9 @@ describe('App landing sections (US-062-02)', () => {
     const { host, cleanup } = renderClientApp()
     expect(host.querySelector('#lp-faq')).not.toBeNull()
     expect([...host.querySelectorAll('.lp-band')].at(-1)?.id).toBe('lp-faq')
-    act(() => { useUploadEngine.getState().addFiles([{ name: 'a.txt', size: 1, file: new File(['a'], 'a.txt') }]) })
+    act(() => { sendFlow.addFiles([{ name: 'a.txt', size: 1, file: new File(['a'], 'a.txt') }]) })
     expect(host.querySelector('#lp-faq')).toBeNull()
-    act(() => { useUploadEngine.getState().reset() })
+    act(() => { useUploadEngine.getState().reset(); resetSendFlowForTests() })
     cleanup()
     vi.unstubAllGlobals()
   })
@@ -251,9 +253,9 @@ describe('App site footer (US-062-05)', () => {
     expect(footer).not.toBeNull()
     expect(host.querySelector('main + footer.sf')).toBeNull()
     expect(footer!.querySelector('select')).not.toBeNull()
-    act(() => { useUploadEngine.getState().addFiles([{ name: 'a.txt', size: 1, file: new File(['a'], 'a.txt') }]) })
+    act(() => { sendFlow.addFiles([{ name: 'a.txt', size: 1, file: new File(['a'], 'a.txt') }]) })
     expect(host.querySelector('footer.sf')).not.toBeNull()
-    act(() => { useUploadEngine.getState().reset() })
+    act(() => { useUploadEngine.getState().reset(); resetSendFlowForTests() })
     cleanup()
   })
 
@@ -352,7 +354,7 @@ describe('App gated Collect section (US-062-04)', () => {
     const { host, cleanup } = renderClientApp()
     await flush()
     expect(host.querySelector('.tb-collect')).not.toBeNull()
-    act(() => { useUploadEngine.getState().addFiles([{ name: 'a.txt', size: 1, file: new File(['a'], 'a.txt') }]) })
+    act(() => { sendFlow.addFiles([{ name: 'a.txt', size: 1, file: new File(['a'], 'a.txt') }]) })
     expect(host.querySelector('#lp-collect')).toBeNull()
     expect(host.querySelector('.tb-collect')).toBeNull()
     cleanup()
@@ -466,6 +468,81 @@ describe('App landing plans (US-062-03)', () => {
     expect(window.location.pathname).toBe('/account/plan')
     expect(host.querySelector('.bp-card')).not.toBeNull()
     expect(host.querySelector('h1.pf-heading')?.textContent).toBe('Your plan')
+    cleanup()
+  })
+})
+
+describe('App leave warning (T-064-05-02, spec 5.5)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    useUploadEngine.getState().reset()
+    resetSendFlowForTests()
+    window.history.pushState('', '', '/')
+  })
+  const stage = (): void => { act(() => { sendFlow.addFiles([{ name: 'a.txt', size: 1, file: new File(['a'], 'a.txt') }]) }) }
+  const beforeUnload = (): boolean => {
+    const ev = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(ev)
+    return ev.defaultPrevented
+  }
+
+  it('L-1: the browser warning stands only while a file is on the landing', () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
+    window.history.pushState('', '', '/')
+    const { cleanup } = renderClientApp()
+    expect(beforeUnload()).toBe(false)
+    stage()
+    expect(beforeUnload()).toBe(true)
+    act(() => { useUploadEngine.getState().reset() })
+    expect(beforeUnload()).toBe(false)
+    cleanup()
+  })
+
+  it('L-2: an in-app page change asks nothing and keeps the rows', () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
+    window.history.pushState('', '', '/')
+    const { host, cleanup } = renderClientApp()
+    stage()
+    act(() => { window.history.pushState('', '', '/pricing'); window.dispatchEvent(new PopStateEvent('popstate')) })
+    expect(host.querySelector('.pf-modal')).toBeNull()
+    expect(window.location.pathname).toBe('/pricing')
+    act(() => { window.history.pushState('', '', '/'); window.dispatchEvent(new PopStateEvent('popstate')) })
+    expect(host.querySelectorAll('li.sl-row')).toHaveLength(1)
+    cleanup()
+  })
+
+  it('L-3: Back to a contributor page asks first; Stay keeps the page, Leave drops the transfer and goes there', () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
+    window.history.pushState('', '', '/')
+    const { host, cleanup } = renderClientApp()
+    stage()
+    act(() => { window.history.pushState('', '', '/collect/abcdefgh'); window.dispatchEvent(new PopStateEvent('popstate')) })
+    expect(host.querySelector('.pf-modal')).not.toBeNull()
+    expect(window.location.pathname).toBe('/') // the shown page was put back
+    expect(host.querySelectorAll('li.sl-row')).toHaveLength(1)
+    act(() => { (host.querySelector('.pf-modal-cancel') as HTMLButtonElement).click() })
+    expect(host.querySelector('.pf-modal')).toBeNull()
+    expect(host.querySelectorAll('li.sl-row')).toHaveLength(1)
+    act(() => { window.history.pushState('', '', '/collect/abcdefgh'); window.dispatchEvent(new PopStateEvent('popstate')) })
+    act(() => { (host.querySelector('.pf-modal-confirm') as HTMLButtonElement).click() })
+    expect(window.location.pathname).toBe('/collect/abcdefgh')
+    expect(useSendFlow.getState().flow.s).toBe('Editing')
+    expect(useUploadEngine.getState().files).toHaveLength(0)
+    cleanup()
+  })
+
+  it('S-29: leaving / after the sent screen starts the next transfer empty', () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
+    window.history.pushState('', '', '/')
+    const { host, cleanup } = renderClientApp()
+    stage()
+    act(() => {
+      useSendFlow.setState({ flow: { ...initialFlow, s: 'Sent', intent: 'linkOnly', transfer: { kind: 'made', id: 't1', linkId: 'lnk1' }, sent: { recipientCount: 0, scheduledSendAt: null, sentAtMs: Date.now(), expiresAt: '2030-01-01T00:00:00Z' } } })
+    })
+    expect(host.querySelector('.ls-url')).not.toBeNull()
+    act(() => { window.history.pushState('', '', '/pricing'); window.dispatchEvent(new PopStateEvent('popstate')) })
+    expect(useSendFlow.getState().flow.s).toBe('Editing')
+    expect(useUploadEngine.getState().files).toHaveLength(0)
     cleanup()
   })
 })

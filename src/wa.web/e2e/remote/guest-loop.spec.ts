@@ -27,11 +27,11 @@ test.describe('guest loop @staging', () => {
       await page.setInputFiles('input[type="file"]', file)
       await expect(page.locator('.sl-row')).toHaveCount(1)
       await noteUiDraft() // the UI upload does draft + finalize through Front Door.
-      await page.locator('.sl-send').click()
-      await expect(page.locator('.ls-heading')).toHaveText(en['link.ready.linkReady'], { timeout: 120_000 })
+      // T-064-05-02: the upload starts on the file choice and the details form is already there — no Send. step.
+      await expect(page.locator('#lf-files-heading')).toHaveText(en['landing.flow.readyHeading'], { timeout: 120_000 })
 
-      // Link-only activation: no recipients, so Send transfer activates the link without any email.
-      await page.locator('.ls-send-btn').click()
+      // Link-only activation: "Get a link without emailing" makes the link without any email.
+      await page.locator('.ls-copyonly-btn').click()
       await expect(page.locator('.ls-heading')).toHaveText(en['link.ready.linkOnlyHeading'], { timeout: 60_000 })
       const shown = (await page.locator('.ls-url').textContent())?.trim() ?? ''
       const linkPath = /\/t\/[0-9a-hjkmnpqrstvwxyz]{8}$/.exec(shown)?.[0]

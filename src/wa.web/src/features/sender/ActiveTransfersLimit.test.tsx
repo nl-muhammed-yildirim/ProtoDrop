@@ -33,3 +33,24 @@ describe('ActiveTransfersLimit (FR-020-6, AC-020-2)', () => {
     host.remove()
   })
 })
+
+describe('T-064-05-02 L-4 Upgrade link', () => {
+  it('a plain click navigates in the app', () => {
+    const host = renderClient(createElement(ActiveTransfersLimit, {}))
+    const ev = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 })
+    act(() => { host.querySelector('a.atl-upgrade')!.dispatchEvent(ev) })
+    expect(ev.defaultPrevented).toBe(true)
+    expect(window.location.pathname).toBe('/account/plan')
+    window.history.pushState('', '', '/')
+    host.remove()
+  })
+
+  it('a modified click stays native', () => {
+    const host = renderClient(createElement(ActiveTransfersLimit, {}))
+    const ev = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, metaKey: true })
+    act(() => { host.querySelector('a.atl-upgrade')!.dispatchEvent(ev) })
+    expect(ev.defaultPrevented).toBe(false)
+    expect(window.location.pathname).toBe('/')
+    host.remove()
+  })
+})

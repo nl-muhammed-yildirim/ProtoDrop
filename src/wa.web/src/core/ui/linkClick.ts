@@ -13,3 +13,9 @@ export function isPlainLeftClick(e: {
 }): boolean {
   return e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && !e.defaultPrevented
 }
+
+/** T-064-05-02 (L-4): in-app navigation — the same pushState + popstate shape as `App.navigate` (the app has no router). */
+export function navigateInApp(path: string): void {
+  window.history.pushState('', '', path)
+  window.dispatchEvent(new PopStateEvent('popstate'))
+}

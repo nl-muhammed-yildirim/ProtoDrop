@@ -181,3 +181,70 @@ describe('DropZone landing variant (US-062-01)', () => {
     expect(host.querySelector('.dz')?.hasAttribute('aria-describedby')).toBe(false)
   })
 })
+
+describe('DropZone variants (T-064-05-02, spec 5.4)', () => {
+  let host: HTMLDivElement
+  let root: Root
+
+  beforeEach(() => {
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+    host = document.createElement('div')
+    document.body.appendChild(host)
+    root = createRoot(host)
+  })
+
+  afterEach(() => {
+    act(() => root.unmount())
+    host.remove()
+    resetPlanLimits()
+  })
+
+  const choose = (files: File[]): void => {
+    const input = host.querySelector('input[type="file"]') as HTMLInputElement
+    Object.defineProperty(input, 'files', { value: files, configurable: true })
+    act(() => { input.dispatchEvent(new Event('change', { bubbles: true })) })
+  }
+
+  it('compact: a secondary "Add more files" button and the day strip with its lead; no title', () => {
+    act(() => root.render(<DropZone limits={getPlanLimits()} variant="compact" />))
+    expect(host.querySelector('.dz')).toBeNull()
+    expect(host.querySelector('button.btn-secondary.lf-add-button')?.textContent).toBe('Add more files')
+    expect(host.querySelector('.lf-add-strip .dz-lead')?.textContent).toBe('If you send today:')
+    expect(host.querySelector('.lf-add-strip .day-strip')).not.toBeNull()
+  })
+
+  it('compact without the strip (showStrip false) keeps only the button', () => {
+    act(() => root.render(<DropZone limits={getPlanLimits()} variant="compact" showStrip={false} />))
+    expect(host.querySelector('.lf-add-strip')).toBeNull()
+    expect(host.querySelector('.lf-add-button')).not.toBeNull()
+  })
+
+  it('hidden and closed keep only the file input, so the window drop and paste still work', () => {
+    act(() => root.render(<DropZone limits={getPlanLimits()} variant="hidden" />))
+    expect(host.querySelector('.lf-add-button')).toBeNull()
+    expect(host.querySelector('.dz')).toBeNull()
+    expect(host.querySelector('input[type="file"]')).not.toBeNull()
+  })
+
+  it('onAdd gets the chosen files; the input is reset so the same file can be chosen again', () => {
+    const onAdd = vi.fn(() => true)
+    act(() => root.render(<DropZone limits={getPlanLimits()} variant="compact" onAdd={onAdd} />))
+    const f = file('a.bin', 3)
+    choose([f])
+    expect(onAdd).toHaveBeenCalledWith([{ name: 'a.bin', size: 3, file: f }], undefined)
+  })
+
+  it('an onAdd that refuses shows "Files cannot be added now." instead of adding', () => {
+    act(() => root.render(<DropZone limits={getPlanLimits()} variant="compact" onAdd={() => false} />))
+    choose([file('a.bin', 3)])
+    expect(host.querySelector('.dz-toast')?.textContent).toBe('Files cannot be added now.')
+  })
+
+  it('closed: a chosen or dropped file is refused with the same toast and onAdd is not called', () => {
+    const onAdd = vi.fn(() => true)
+    act(() => root.render(<DropZone limits={getPlanLimits()} variant="closed" onAdd={onAdd} />))
+    choose([file('a.bin', 3)])
+    expect(onAdd).not.toHaveBeenCalled()
+    expect(host.querySelector('.dz-toast')?.textContent).toBe('Files cannot be added now.')
+  })
+})

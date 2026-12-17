@@ -1,6 +1,7 @@
 import i18n from '../../core/i18n/init'
 import { toastRole } from '../../core/ui/toastRole'
 import { parseActiveTransfersLimit } from '../../core/api/errorMap'
+import { isPlainLeftClick, navigateInApp } from '../../core/ui/linkClick'
 import { PLAN_PATH } from '../billing/planRoute'
 
 /**
@@ -15,7 +16,13 @@ export function ActiveTransfersLimit({ details }: { details?: string }) {
   return (
     <div className="atl">
       <p role={toastRole('error')} className="atl-msg">{message}</p>
-      <a className="atl-upgrade" href={PLAN_PATH}>{i18n.t('billing.plan.upgrade')}</a>
+      <a
+        className="atl-upgrade"
+        href={PLAN_PATH}
+        onClick={(e) => { if (!isPlainLeftClick(e)) return; e.preventDefault(); navigateInApp(PLAN_PATH) }} // L-4: a plain click stays in the app, so the upload goes on
+      >
+        {i18n.t('billing.plan.upgrade')}
+      </a>
     </div>
   )
 }

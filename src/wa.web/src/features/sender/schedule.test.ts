@@ -23,11 +23,12 @@ describe('loadSchedulingPlan', () => {
   const stub = (status: number, body: unknown): void => {
     vi.stubGlobal('fetch', async () => new Response(JSON.stringify(body), { status }))
   }
-  const closed = { allowed: false, window: null }
+  const closed = { allowed: false, window: null, failed: false }
+  const failed = { allowed: false, window: null, failed: true }
 
   it('is allowed with the window only when features.scheduling is true and scheduleWindow is present', async () => {
     stub(200, { features: { scheduling: true }, scheduleWindow: { minMinutes: 5, maxDays: 14 } })
-    expect(await loadSchedulingPlan()).toEqual({ allowed: true, window: { minMinutes: 5, maxDays: 14 } })
+    expect(await loadSchedulingPlan()).toEqual({ allowed: true, window: { minMinutes: 5, maxDays: 14 }, failed: false })
   })
 
   it('is closed when the plan says false or the field is missing', async () => {
@@ -39,11 +40,11 @@ describe('loadSchedulingPlan', () => {
 
   it('is closed when the window is missing or garbage (fail closed)', async () => {
     stub(200, { features: { scheduling: true } })
-    expect(await loadSchedulingPlan()).toEqual(closed)
+    expect(await loadSchedulingPlan()).toEqual(failed)
     stub(200, { features: { scheduling: true }, scheduleWindow: { minMinutes: 'x', maxDays: 14 } })
-    expect(await loadSchedulingPlan()).toEqual(closed)
+    expect(await loadSchedulingPlan()).toEqual(failed)
     stub(200, { features: { scheduling: true }, scheduleWindow: { minMinutes: 5, maxDays: 0 } })
-    expect(await loadSchedulingPlan()).toEqual(closed)
+    expect(await loadSchedulingPlan()).toEqual(failed)
   })
 
   it('is closed on 401 (guest)', async () => {
@@ -51,8 +52,17 @@ describe('loadSchedulingPlan', () => {
     expect(await loadSchedulingPlan()).toEqual(closed)
   })
 
-  it('is closed on a network error', async () => {
+  it('is a failed read (not a no) on a network error, a 5xx and an unreadable body', async () => {
     vi.stubGlobal('fetch', async () => { throw new Error('down') })
+    expect(await loadSchedulingPlan()).toEqual(failed)
+    stub(503, {})
+    expect(await loadSchedulingPlan()).toEqual(failed)
+    vi.stubGlobal('fetch', async () => new Response('not json', { status: 200 }))
+    expect(await loadSchedulingPlan()).toEqual(failed)
+  })
+
+  it('a 403 is a no, not a failed read', async () => {
+    stub(403, { code: 'FORBIDDEN' })
     expect(await loadSchedulingPlan()).toEqual(closed)
   })
 })

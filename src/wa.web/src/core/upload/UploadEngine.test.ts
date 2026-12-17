@@ -486,6 +486,115 @@ describe('requeueAll (US-026-01)', () => {
   })
 })
 
+describe('T-064-05-02 engine', () => {
+  /** A fetch that never answers a stage request until its signal aborts; other requests succeed. Records stage urls and aborts. */
+  function hangingFetch(log: { staged: string[]; aborted: string[] }): void {
+    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      const req = new Request(input as string, init ?? undefined)
+      if (!stageUrl(req.url)) return Promise.resolve(new Response(null, { status: 201 }))
+      log.staged.push(req.url)
+      return new Promise<Response>((_resolve, reject) => {
+        const signal = (init?.signal ?? req.signal) as AbortSignal
+        const onAbort = (): void => { log.aborted.push(req.url); reject(new DOMException('aborted', 'AbortError')) }
+        if (signal.aborted) onAbort()
+        else signal.addEventListener('abort', onAbort)
+      })
+    })
+  }
+
+  it('remove aborts the file in flight and logs no upload_failed', async () => {
+    const log = { staged: [] as string[], aborted: [] as string[] }
+    hangingFetch(log)
+    clientTelemetryLog.length = 0
+    const [id] = state().addFiles([{ name: 'a.bin', size: 16, file: new File(['x'.repeat(16)], 'a.bin') }])
+    state().attachUrls({ [id]: 'https://host/c/a?sv=2024&sp=cwr' }, Date.now() + 60_000)
+
+    const run = state().pump()
+    await vi.waitFor(() => expect(log.staged).toHaveLength(1))
+    state().remove(id)
+    await run
+
+    expect(log.aborted).toHaveLength(1)
+    expect(state().files).toHaveLength(0)
+    expect(clientTelemetryLog.filter((e) => e.event === 'upload_failed')).toHaveLength(0)
+  })
+
+  it('a removed queued row is not uploaded by start', async () => {
+    stubFetch()
+    const [a, b] = state().addFiles([
+      { name: 'a.bin', size: 16, file: new File(['x'.repeat(16)], 'a.bin') },
+      { name: 'b.bin', size: 16, file: new File(['x'.repeat(16)], 'b.bin') },
+    ])
+    const run = state().start(makeDraft(['https://host/c/a?sv=2024&sp=cwr', 'https://host/c/b?sv=2024&sp=cwr']))
+    state().remove(b) // removed while A is in flight
+    await run
+
+    expect(state().files.map((f) => f.id)).toEqual([a])
+    expect(entries.filter((e) => e.url.includes('/b?'))).toHaveLength(0)
+  })
+
+  it('rows attached to a running pump join it', async () => {
+    stubFetch()
+    const [a] = state().addFiles([{ name: 'a.bin', size: 16, file: new File(['x'.repeat(16)], 'a.bin') }])
+    state().attachUrls({ [a]: 'https://host/c/a?sv=2024&sp=cwr' }, Date.now() + 60_000)
+    const run = state().pump()
+    const [b] = state().addFiles([{ name: 'b.bin', size: 16, file: new File(['x'.repeat(16)], 'b.bin') }])
+    state().attachUrls({ [b]: 'https://host/c/b?sv=2024&sp=cwr' }, Date.now() + 60_000)
+    expect(state().pump()).toBe(run) // one runner
+    await run
+
+    expect(state().files.map((f) => f.status)).toEqual(['done', 'done'])
+  })
+
+  it('uploads one file at a time', async () => {
+    let maxUploading = 0
+    stubFetch(() => {
+      maxUploading = Math.max(maxUploading, state().files.filter((f) => f.status === 'uploading').length)
+      return new Response(null, { status: 201 })
+    })
+    const ids = state().addFiles([
+      { name: 'a.bin', size: 16, file: new File(['x'.repeat(16)], 'a.bin') },
+      { name: 'b.bin', size: 16, file: new File(['x'.repeat(16)], 'b.bin') },
+      { name: 'c.bin', size: 16, file: new File(['x'.repeat(16)], 'c.bin') },
+    ])
+    state().attachUrls(Object.fromEntries(ids.map((id, i) => [id, `https://host/c/f${i}?sv=2024&sp=cwr`])), Date.now() + 60_000)
+
+    await state().pump()
+
+    expect(maxUploading).toBe(1)
+    expect(state().files.every((f) => f.status === 'done')).toBe(true)
+  })
+
+  it('requeue resumes after the last finished block', async () => {
+    const size = BLOCK_SIZE_BYTES * 2
+    let kill = true
+    stubFetch((req) => (kill && stageUrl(req.url) && stagedOffsetOf(req.url) !== 0 ? new Response('gone', { status: 404 }) : new Response(null, { status: 201 })))
+    const [id] = state().addFiles([{ name: 'big.bin', size, file: new File(['x'.repeat(size)], 'big.bin') }])
+    state().attachUrls({ [id]: 'https://host/c/big?sv=2024&sp=cwr' }, Date.now() + 60_000)
+    await state().pump()
+    expect(state().files[0].status).toBe('failed')
+    const runLength = entries.length
+
+    kill = false
+    state().requeue(id)
+    expect(state().files[0].status).toBe('queued')
+    await state().pump()
+
+    expect(state().files[0].status).toBe('done')
+    const replay = entries.slice(runLength).filter((e) => e.method === 'PUT' && stageUrl(e.url))
+    expect(replay.map((e) => stagedOffsetOf(e.url))).toEqual([BLOCK_SIZE_BYTES])
+  })
+
+  it('urlState tells none, valid and expired', () => {
+    const [id] = state().addFiles([{ name: 'a.bin', size: 1 }])
+    expect(state().urlState(id)).toBe('none')
+    state().attachUrls({ [id]: 'https://host/c/a' }, Date.now() + 60_000)
+    expect(state().urlState(id)).toBe('valid')
+    state().attachUrls({ [id]: 'https://host/c/a2' }, Date.now() - 1)
+    expect(state().urlState(id)).toBe('expired')
+  })
+})
+
 describe('formatBytes (TA-8.5, 1024-based)', () => {
   it('formats bytes in the right unit', () => {
     expect(formatBytes(0)).toBe('0 B')
