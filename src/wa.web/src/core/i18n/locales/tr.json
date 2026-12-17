@@ -564,7 +564,6 @@
   "landing.flow.causeNetwork": "Bağlantını kontrol et ve tekrar dene.",
   "landing.flow.causeTooLarge": "Bu dosyalar planının {{limit}} sınırını aşıyor. Devam etmek için dosya kaldır.",
   "landing.flow.causeRate": "Çok fazla deneme. Bir dakika bekle, sonra tekrar dene.",
-  "landing.flow.causeCode": "Kod: {{cause}}",
   "landing.flow.addMore": "Daha fazla dosya ekle",
   "landing.flow.todayLead": "Bugün gönderirsen:",
   "landing.flow.filesFixed": "Bu dosyalar artık sabit. Değiştirmek için yeniden yükle.",

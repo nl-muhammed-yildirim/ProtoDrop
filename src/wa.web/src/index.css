@@ -3153,6 +3153,11 @@ html[data-theme='dark'] .cc-input[type='date'] {
   display: block;
 }
 
+/* Space under the top bar (mockup: about 40 px); it also keeps the focus ring of the h1 inside the page. The empty landing keeps its own spacing. */
+.lf:not(.lf-empty) {
+  padding-top: 40px;
+}
+
 .lf-files {
   min-width: 0;
 }
@@ -3177,6 +3182,11 @@ html[data-theme='dark'] .cc-input[type='date'] {
 
 .lf.lf-sent {
   display: block;
+}
+
+/* The sent card and the account invite under it sit in the middle of the page; their width (the .ls max-width) stays. */
+.lf.lf-sent .ls {
+  margin: 0 auto;
 }
 
 .lf-heading {
@@ -3219,10 +3229,16 @@ html[data-theme='dark'] .cc-input[type='date'] {
   margin: 0;
 }
 
+/* Spec 5.4 "sheet with the form": the card look of .ls-card (surface, border, radius, 32 px). The waiting panel takes its place with the same box, so nothing jumps. */
 .lf-sheet {
   display: flex;
   flex-direction: column;
   gap: 16px;
+  padding: 32px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-elevated);
+  box-sizing: border-box;
 }
 
 .lf-sheet .ls-actions {
@@ -3233,10 +3249,11 @@ html[data-theme='dark'] .cc-input[type='date'] {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  padding: 24px;
+  padding: 32px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg-elevated);
+  box-sizing: border-box;
 }
 
 .lf-panel-heading {
@@ -3310,6 +3327,8 @@ html[data-theme='dark'] .cc-input[type='date'] {
 
 .lf-add-button {
   min-height: 44px;
+  width: 100%; /* the column's full width, as in the mockup */
+  box-sizing: border-box;
 }
 
 .lf-add-strip {
@@ -3319,6 +3338,15 @@ html[data-theme='dark'] .cc-input[type='date'] {
   gap: 8px;
   color: var(--fg-muted);
   font-size: var(--fs-small);
+}
+
+.lf-add-strip .dz-lead {
+  margin: 0;
+  font-size: var(--fs-small); /* the label is not larger than the date text under it */
+}
+
+.lf-files .sl-limit-msg {
+  text-align: left; /* a message in a left-aligned column */
 }
 
 .lf-add-quiet {
@@ -3346,9 +3374,6 @@ html[data-theme='dark'] .cc-input[type='date'] {
     box-sizing: border-box;
   }
 
-  .lf-panel {
-    padding: 16px;
-  }
 }
 
 /* T-061-03-01 shared controls (US-061-03, FR-061-3): mockup pd.css .b/.f/.in/.chip mapped to tokens.css.

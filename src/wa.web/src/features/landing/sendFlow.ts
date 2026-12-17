@@ -38,8 +38,8 @@ export interface FlowState {
   send: { key: string; body: string; transferId: string } | null
   /** S-24..S-26 are guarded by "no unknown send before". */
   unknownSend: boolean
-  /** S-27: what Unconfirmed shows. `wait` = a 429 or another 4xx came after an unknown send. */
-  unconfirmed: { cause?: string; wait: boolean } | null
+  /** S-27: what Unconfirmed shows. `wait` = a 429 or another 4xx came after an unknown send; `details` = the Problem text of the last answer. */
+  unconfirmed: { details?: string; wait: boolean } | null
   /** S-23: link only was pressed while U was Ready, so the browser still allows the copy. */
   copyOnSent: boolean
   /** S-31 in Finalizing / Sending: reset after the answer. */
@@ -157,8 +157,8 @@ function finalizeNoticeFor(o: FinalizeOutcome): { kind: Notice; detail?: string 
     case 'activeLimit': return { kind: 'activeLimit', detail: o.details }
     case 'storageLimit': return { kind: 'storageLimit' }
     case 'rate': return { kind: 'rateLimit' }
-    case 'refused': return { kind: 'filesNotAccepted', detail: o.cause }
-    case 'serverError': case 'unknown': return { kind: 'linkNotMade', detail: o.cause }
+    case 'refused': return { kind: 'filesNotAccepted', detail: o.details }
+    case 'serverError': case 'unknown': return { kind: 'linkNotMade', detail: o.details }
     case 'made': return { kind: 'linkNotMade' }
   }
 }
@@ -300,12 +300,12 @@ function sendAnswer(state: FlowState, o: SendOutcome): Step {
   if (o.kind === 'sent') { // S-23
     return { state: { ...state, s: 'Sent', sent: o.info, unconfirmed: null, notice: null }, effects: [focus('copy')] }
   }
-  const unconfirmed = (cause?: string, wait = false): Step => ({
-    state: { ...state, s: 'Unconfirmed', unknownSend: true, unconfirmed: { cause, wait } },
+  const unconfirmed = (details?: string, wait = false): Step => ({
+    state: { ...state, s: 'Unconfirmed', unknownSend: true, unconfirmed: { details, wait } },
     effects: [focus('tryAgain')],
   })
-  if (o.kind === 'unknown') return unconfirmed(o.cause) // S-27
-  if (state.unknownSend) return unconfirmed(undefined, true) // S-27: after an unknown send every answer but a readable 2xx
+  if (o.kind === 'unknown') return unconfirmed(o.details) // S-27
+  if (state.unknownSend) return unconfirmed(o.details, true) // S-27: the answer's text is added if it has one: after an unknown send every answer but a readable 2xx
   const back = (notice: { kind: Notice; detail?: string }, target: FocusTarget = 'mainButton', fieldError: FlowState['fieldError'] = null): Step => ({
     state: { ...state, s: 'Editing', intent: null, notice, fieldError, errorSeq: fieldError ? state.errorSeq + 1 : state.errorSeq },
     effects: [focus(target, target === 'mainButton')],

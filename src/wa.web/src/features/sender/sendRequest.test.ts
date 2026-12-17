@@ -81,8 +81,12 @@ describe('T-064-05-02 postSend', () => {
     expect(await postSend('t', 'k', '{}')).toEqual({ kind: 'unknown' })
     stub(200, 'garbage', true)
     expect(await postSend('t', 'k', '{}')).toEqual({ kind: 'unknown' })
-    stub(500, { code: 'INTERNAL', status: 500 })
-    expect(await postSend('t', 'k', '{}')).toEqual({ kind: 'unknown', cause: 'INTERNAL' })
+    stub(500, { code: 'INTERNAL', status: 500, details: 'Something went wrong.' })
+    expect(await postSend('t', 'k', '{}')).toEqual({ kind: 'unknown', details: 'Something went wrong.' })
+    stub(500, { code: 'INTERNAL', status: 500 }) // the code is never shown: without a text there is nothing to add
+    expect(await postSend('t', 'k', '{}')).toEqual({ kind: 'unknown', details: undefined })
+    stub(409, { code: 'TRANSFER_NOT_DRAFT', status: 409, details: 'Already sent.' }) // m2: a 4xx carries its text too
+    expect(await postSend('t', 'k', '{}')).toMatchObject({ kind: 'filesNotAccepted', details: 'Already sent.' })
   })
 })
 

@@ -564,7 +564,6 @@
   "landing.flow.causeNetwork": "Controleer je verbinding en probeer opnieuw.",
   "landing.flow.causeTooLarge": "Deze bestanden zijn groter dan de limiet van {{limit}} van je abonnement. Verwijder bestanden om door te gaan.",
   "landing.flow.causeRate": "Te veel pogingen. Wacht een minuut en probeer het dan opnieuw.",
-  "landing.flow.causeCode": "Code: {{cause}}",
   "landing.flow.addMore": "Meer bestanden toevoegen",
   "landing.flow.todayLead": "Als je vandaag verstuurt:",
   "landing.flow.filesFixed": "Deze bestanden liggen nu vast. Upload opnieuw om ze te wijzigen.",

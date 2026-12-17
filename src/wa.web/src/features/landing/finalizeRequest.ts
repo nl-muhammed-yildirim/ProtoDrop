@@ -24,9 +24,9 @@ export type FinalizeOutcome =
   | { kind: 'activeLimit'; details?: string }
   | { kind: 'storageLimit' }
   | { kind: 'rate' }
-  | { kind: 'refused'; cause?: string }
-  | { kind: 'serverError'; cause?: string }
-  | { kind: 'unknown'; cause?: string }
+  | { kind: 'refused'; details?: string }
+  | { kind: 'serverError'; details?: string }
+  | { kind: 'unknown'; details?: string }
 
 const DRAFT_ENDPOINT = `${API_BASE}/transfers/draft`
 
@@ -59,7 +59,7 @@ export async function postFinalize(draftId: string, body: string): Promise<Final
   if (res.status === 429) return { kind: 'rate' }
   const server = res.status >= 500 || res.status === 408
   if (problem === null) return server ? { kind: 'unknown' } : { kind: 'rate' } // a gateway spoke for the API (5xx/408), or a block without a body
-  if (res.status >= 500) return { kind: 'serverError', cause: problem.code }
-  if (res.status === 408) return { kind: 'unknown', cause: problem.code }
-  return { kind: 'refused', cause: problem.code }
+  if (res.status >= 500) return { kind: 'serverError', details: problem.details }
+  if (res.status === 408) return { kind: 'unknown', details: problem.details }
+  return { kind: 'refused', details: problem.details }
 }

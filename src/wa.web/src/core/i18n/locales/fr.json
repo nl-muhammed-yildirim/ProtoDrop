@@ -564,7 +564,6 @@
   "landing.flow.causeNetwork": "Vérifie ta connexion et réessaie.",
   "landing.flow.causeTooLarge": "Ces fichiers dépassent la limite de {{limit}} de ton offre. Retire des fichiers pour continuer.",
   "landing.flow.causeRate": "Trop de tentatives. Attends une minute, puis réessaie.",
-  "landing.flow.causeCode": "Code : {{cause}}",
   "landing.flow.addMore": "Ajouter des fichiers",
   "landing.flow.todayLead": "Si tu envoies aujourd’hui :",
   "landing.flow.filesFixed": "Ces fichiers sont figés. Pour les changer, envoie-les à nouveau.",

@@ -249,6 +249,31 @@ describe('T-064-05-02 send flow store', () => {
       expect(count('billing/plan')).toBe(2)
     })
 
+    it('spec 5.3: the form opening reads again after a failed read, and not after a success', async () => {
+      planResponder = () => json(503, {})
+      await sendFlow.ensureScheduling()
+      expect(useSendFlow.getState().scheduling.failed).toBe(true)
+      planResponder = plan(true)
+      await sendFlow.ensureScheduling() // the form opens again
+      expect(count('billing/plan')).toBe(2)
+      expect(useSendFlow.getState().scheduling).toEqual({ allowed: true, window: { minMinutes: 5, maxDays: 14 }, failed: false })
+      await sendFlow.ensureScheduling() // a success is kept
+      expect(count('billing/plan')).toBe(2)
+    })
+
+    it('m1: the schedule error ends when the time or the mode changes, and not for other fields', async () => {
+      planResponder = plan(true)
+      await sendFlow.ensureScheduling()
+      useSendFlow.getState().setDetails({ sendMode: 'schedule', scheduleLocal: '2020-01-01T10:00', recipientsRaw: 'a@x.com' })
+      await readyWithOneFile()
+      sendFlow.press('email')
+      expect(flow().fieldError).toEqual({ field: 'schedule-at', schedule: 'tooSoon' })
+      useSendFlow.getState().setDetails({ note: 'hello' })
+      expect(flow().fieldError).not.toBeNull() // another field does not end it
+      useSendFlow.getState().setDetails({ scheduleLocal: new Date(Date.now() + 86_400_000).toISOString().slice(0, 16) }) // tomorrow: inside the window
+      expect(flow().fieldError).toBeNull()
+    })
+
     it('a read "not allowed" stops the press; link only still works', async () => {
       planResponder = plan(false)
       await sendFlow.ensureScheduling()

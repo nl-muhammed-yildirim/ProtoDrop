@@ -486,6 +486,9 @@ describe('App leave warning (T-064-05-02, spec 5.5)', () => {
     return ev.defaultPrevented
   }
 
+  const MADE = { kind: 'made', id: 't1', linkId: 'lnk1' } as const
+  const flowIn = (patch: Partial<typeof initialFlow>): void => { act(() => { useSendFlow.setState({ flow: { ...initialFlow, ...patch } }) }) }
+
   it('L-1: the browser warning stands only while a file is on the landing', () => {
     vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
     window.history.pushState('', '', '/')
@@ -498,16 +501,54 @@ describe('App leave warning (T-064-05-02, spec 5.5)', () => {
     cleanup()
   })
 
-  it('L-2: an in-app page change asks nothing and keeps the rows', () => {
+  it('L-1 per state: Editing with files, Waiting, Finalizing, Sending and Unconfirmed warn; Empty and Sent do not', () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
+    window.history.pushState('', '', '/')
+    const { cleanup } = renderClientApp()
+    expect(beforeUnload()).toBe(false) // Empty
+    stage()
+    expect(beforeUnload()).toBe(true) // Editing with files
+    flowIn({ s: 'Waiting', intent: 'linkOnly' })
+    expect(beforeUnload()).toBe(true)
+    flowIn({ s: 'Finalizing', intent: 'linkOnly' })
+    expect(beforeUnload()).toBe(true)
+    flowIn({ s: 'Sending', intent: 'linkOnly', transfer: MADE })
+    expect(beforeUnload()).toBe(true)
+    flowIn({ s: 'Unconfirmed', intent: 'linkOnly', transfer: MADE, unknownSend: true, unconfirmed: { wait: false } })
+    expect(beforeUnload()).toBe(true)
+    flowIn({ s: 'Sent', intent: 'linkOnly', transfer: MADE, sent: { recipientCount: 0, scheduledSendAt: null, sentAtMs: Date.now(), expiresAt: '2030-01-01T00:00:00Z' } })
+    expect(beforeUnload()).toBe(false) // Sent, although a row is still staged
+    cleanup()
+  })
+
+  it('L-1: Finalizing, Sending and Unconfirmed warn also when no row is left, and the listener is removed when not needed', () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
+    window.history.pushState('', '', '/')
+    const { cleanup } = renderClientApp()
+    for (const s of ['Finalizing', 'Sending', 'Unconfirmed'] as const) {
+      flowIn({ s, transfer: MADE })
+      expect(beforeUnload()).toBe(true)
+    }
+    flowIn({})
+    expect(beforeUnload()).toBe(false)
+    cleanup()
+  })
+
+  it('L-2: an in-app page change asks nothing and keeps the rows and the typed details', () => {
     vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
     window.history.pushState('', '', '/')
     const { host, cleanup } = renderClientApp()
     stage()
+    act(() => { useSendFlow.getState().setDetails({ fromName: 'Ann', note: 'Hello', recipientsRaw: 'a@example.com' }) })
     act(() => { window.history.pushState('', '', '/pricing'); window.dispatchEvent(new PopStateEvent('popstate')) })
     expect(host.querySelector('.pf-modal')).toBeNull()
     expect(window.location.pathname).toBe('/pricing')
     act(() => { window.history.pushState('', '', '/'); window.dispatchEvent(new PopStateEvent('popstate')) })
     expect(host.querySelectorAll('li.sl-row')).toHaveLength(1)
+    expect(useSendFlow.getState().details).toMatchObject({ fromName: 'Ann', note: 'Hello', recipientsRaw: 'a@example.com' })
+    expect((host.querySelector('#from-name') as HTMLInputElement).value).toBe('Ann')
+    expect((host.querySelector('#note-textarea') as HTMLTextAreaElement).value).toBe('Hello')
+    expect((host.querySelector('#recipients-textarea') as HTMLTextAreaElement).value).toBe('a@example.com')
     cleanup()
   })
 
@@ -518,16 +559,55 @@ describe('App leave warning (T-064-05-02, spec 5.5)', () => {
     stage()
     act(() => { window.history.pushState('', '', '/collect/abcdefgh'); window.dispatchEvent(new PopStateEvent('popstate')) })
     expect(host.querySelector('.pf-modal')).not.toBeNull()
+    expect(host.querySelector('.pf-modal h2, .pf-modal [id="lf-leave-title"]')?.textContent).toBe('Leave this transfer?')
+    expect(host.querySelector('.pf-modal-copy')?.textContent).toBe('The upload stops and your files and details are lost.')
+    expect(host.querySelector('.pf-modal-cancel')?.textContent).toBe('Stay')
+    expect(host.querySelector('.pf-modal-confirm')?.textContent).toBe('Leave')
     expect(window.location.pathname).toBe('/') // the shown page was put back
     expect(host.querySelectorAll('li.sl-row')).toHaveLength(1)
     act(() => { (host.querySelector('.pf-modal-cancel') as HTMLButtonElement).click() })
     expect(host.querySelector('.pf-modal')).toBeNull()
+    expect(window.location.pathname).toBe('/')
     expect(host.querySelectorAll('li.sl-row')).toHaveLength(1)
     act(() => { window.history.pushState('', '', '/collect/abcdefgh'); window.dispatchEvent(new PopStateEvent('popstate')) })
     act(() => { (host.querySelector('.pf-modal-confirm') as HTMLButtonElement).click() })
     expect(window.location.pathname).toBe('/collect/abcdefgh')
     expect(useSendFlow.getState().flow.s).toBe('Editing')
     expect(useUploadEngine.getState().files).toHaveLength(0)
+    cleanup()
+  })
+
+  it('L-3: while a transfer is being made the dialog says it may still be sent', () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
+    window.history.pushState('', '', '/')
+    const { host, cleanup } = renderClientApp()
+    stage()
+    for (const s of ['Finalizing', 'Sending', 'Unconfirmed'] as const) {
+      flowIn({ s, intent: 'linkOnly', transfer: MADE })
+      act(() => { window.history.pushState('', '', '/collect/abcdefgh'); window.dispatchEvent(new PopStateEvent('popstate')) })
+      expect(host.querySelector('.pf-modal-copy')?.textContent).toBe('It may still be sent, but you will not see the result here.')
+      expect(host.querySelector('.pf-modal-cancel')?.textContent).toBe('Stay')
+      expect(host.querySelector('.pf-modal-confirm')?.textContent).toBe('Leave')
+      act(() => { (host.querySelector('.pf-modal-cancel') as HTMLButtonElement).click() })
+      expect(host.querySelector('.pf-modal')).toBeNull()
+    }
+    cleanup()
+  })
+
+  it('L-3: Stay, coming from /files, keeps /files', () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
+    window.history.pushState('', '', '/')
+    const { host, cleanup } = renderClientApp()
+    stage()
+    act(() => { window.history.pushState('', '', '/files'); window.dispatchEvent(new PopStateEvent('popstate')) })
+    expect(window.location.pathname).toBe('/files')
+    act(() => { window.history.pushState('', '', '/collect/abcdefgh'); window.dispatchEvent(new PopStateEvent('popstate')) })
+    expect(host.querySelector('.pf-modal')).not.toBeNull()
+    expect(window.location.pathname).toBe('/files') // the shown page, not the landing, was put back
+    act(() => { (host.querySelector('.pf-modal-cancel') as HTMLButtonElement).click() })
+    expect(host.querySelector('.pf-modal')).toBeNull()
+    expect(window.location.pathname).toBe('/files')
+    expect(useUploadEngine.getState().files).toHaveLength(1)
     cleanup()
   })
 

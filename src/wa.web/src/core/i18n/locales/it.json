@@ -564,7 +564,6 @@
   "landing.flow.causeNetwork": "Controlla la connessione e riprova.",
   "landing.flow.causeTooLarge": "Questi file superano il limite di {{limit}} del tuo piano. Rimuovi dei file per continuare.",
   "landing.flow.causeRate": "Troppi tentativi. Aspetta un minuto, poi riprova.",
-  "landing.flow.causeCode": "Codice: {{cause}}",
   "landing.flow.addMore": "Aggiungi altri file",
   "landing.flow.todayLead": "Se invii oggi:",
   "landing.flow.filesFixed": "Questi file sono ormai fissi. Per cambiarli, carica di nuovo.",

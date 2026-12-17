@@ -40,7 +40,7 @@ export interface StagingListProps {
 const UPLOAD_AGAIN_NOTICES: ReadonlySet<Notice> = new Set<Notice>(['filesNotAccepted', 'linkNotMade', 'notAvailable', 'tooLarge'])
 
 function noticeText(kind: Notice, detail: string | undefined): string {
-  const withCause = (text: string): string => (detail !== undefined ? `${text} ${i18n.t('landing.flow.causeCode', { cause: detail })}` : text)
+  const withCause = (text: string): string => (detail !== undefined ? `${text} ${detail}` : text) // the Problem text, when the answer had one
   switch (kind) {
     case 'filesAdded': return i18n.t('landing.flow.noticeFilesAdded')
     case 'accountChanged': return i18n.t('landing.flow.noticeAccountChanged')
@@ -57,6 +57,14 @@ function noticeText(kind: Notice, detail: string | undefined): string {
     case 'tooLarge': return i18n.t('landing.flow.noticeTooLarge', { limit: formatBytesShort(getPlanLimits().maxTransferSize) })
     case 'activeLimit': case 'scheduleWindow': return '' // shown by their own components
   }
+}
+
+/**
+ * U-06, U-07 (focus table): Try again stays where it is; when the press makes it disappear (the request starts, so the cause goes), focus
+ * moves to `fallback` instead of falling to the body. Looked up after the render.
+ */
+function handOverWhenGone(button: HTMLElement, fallback: string): void {
+  requestAnimationFrame(() => { if (!button.isConnected) document.querySelector<HTMLElement>(fallback)?.focus() })
 }
 
 function mainButtonLabel(u: FilesState, unknown: boolean): string {
@@ -140,10 +148,18 @@ export function StagingList({ guest, toast, limits }: StagingListProps) {
     prevU.current = u
   }, [u]) // announce is stable
 
-  // Scheduling permission and window: read once per session while the form is there; never blocks the upload.
+  // S-12 / S-17: "Finishing your transfer", said once and politely when the transfer starts to be made (not again for Sending or a repeat).
+  const prevS = useRef(s)
   useEffect(() => {
-    if (gateOn && hasRows) void sendFlow.ensureScheduling()
-  }, [gateOn, hasRows, signedInUserId])
+    const making = s === 'Finalizing' || s === 'Sending'
+    if (making && (prevS.current === 'Editing' || prevS.current === 'Waiting')) announce(i18n.t('landing.flow.finishingHeading'))
+    prevS.current = s
+  }, [s]) // announce is stable
+
+  // Scheduling permission and window: read once per session when the form opens, again after a failed read (spec 5.3); never blocks the upload.
+  useEffect(() => {
+    if (gateOn && hasRows && !locked) void sendFlow.ensureScheduling()
+  }, [gateOn, hasRows, locked, signedInUserId])
 
   // Focus (spec 5.4): U-01 the new heading; back on `/` the heading of the current state; the rest as the flow asks.
   const hadRows = useRef(false)
@@ -228,7 +244,7 @@ export function StagingList({ guest, toast, limits }: StagingListProps) {
             {u === 'StartFailed' && (
               <div className="lf-cause">
                 <p role="alert" className="lf-cause-text">{draftCauseText(cause)}</p>
-                {filesChangeable(flow) && <button type="button" className="btn-secondary lf-cause-retry" onClick={() => sendFlow.tryAgainFiles()}>{i18n.t('landing.staging.tryAgain')}</button>}
+                {filesChangeable(flow) && <button type="button" className="btn-secondary lf-cause-retry" onClick={(e) => { handOverWhenGone(e.currentTarget, '#lf-files-heading'); sendFlow.tryAgainFiles() }}>{i18n.t('landing.staging.tryAgain')}</button>}
               </div>
             )}
           </div>
@@ -250,7 +266,7 @@ export function StagingList({ guest, toast, limits }: StagingListProps) {
         {showCauseUnderList && (
           <div className="lf-cause">
             <p role="alert" className="lf-cause-text">{draftCauseText(cause)}</p>
-            {filesChangeable(flow) && <button type="button" className="btn-secondary lf-cause-retry" onClick={() => sendFlow.tryAgainFiles()}>{i18n.t('landing.staging.tryAgain')}</button>}
+            {filesChangeable(flow) && <button type="button" className="btn-secondary lf-cause-retry" onClick={(e) => { handOverWhenGone(e.currentTarget, '#lf-files-heading'); sendFlow.tryAgainFiles() }}>{i18n.t('landing.staging.tryAgain')}</button>}
           </div>
         )}
         {hasRows && transferFixed && s !== 'Sent' && (
@@ -280,7 +296,7 @@ export function StagingList({ guest, toast, limits }: StagingListProps) {
               cause={cause}
               headingRef={null}
               onChangeDetails={() => sendFlow.changeDetails()}
-              onTryAgainFiles={() => sendFlow.tryAgainFiles()}
+              onTryAgainFiles={(button) => { handOverWhenGone(button, '.lf-panel-heading'); sendFlow.tryAgainFiles() }}
               onTryAgain={() => sendFlow.tryAgain()}
               onStartNew={() => sendFlow.startNewConfirmed()}
             />

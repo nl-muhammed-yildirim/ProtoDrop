@@ -53,7 +53,12 @@ export const useSendFlow = create<SendFlowStore>((set, get) => ({
   lastFiles: 'Empty',
   setDetails: (patch) => {
     if (detailsLocked(get().flow)) return // locked while Waiting, Finalizing, Sending, Unconfirmed
-    set((s) => ({ details: { ...s.details, ...patch } }))
+    set((s) => {
+      // The schedule error (too soon, outside the window) belongs to the time that was typed: a new time or mode ends it.
+      const changesTime = patch.scheduleLocal !== undefined || patch.sendMode !== undefined
+      const stale = changesTime && s.flow.fieldError?.field === 'schedule-at'
+      return { details: { ...s.details, ...patch }, ...(stale ? { flow: { ...s.flow, fieldError: null } } : {}) }
+    })
   },
 }))
 
@@ -167,7 +172,7 @@ export const sendFlow = {
       type: 'press', intent,
       ctx: { now: Date.now(), u, details, maxEmails: getMaxEmails(), scheduling, walks: [...runningWalks], finalizeDraft: u === 'Ready' ? finalizeDraft() : null },
     })
-    if (scheduling.failed) void sendFlow.ensureScheduling(true) // a press after a failed read reads again
+    if (scheduling.failed) void sendFlow.ensureScheduling() // a press after a failed read reads again
   },
 
   /**
@@ -240,12 +245,12 @@ export const sendFlow = {
   },
 
   /**
-   * Scheduling permission and window: read once per session; again after a session change, or (`force`) after a failed read.
-   * A failed read changes neither mode nor time. Never blocks the upload.
+   * Scheduling permission and window: read once per session; again after a session change, and after a failed read whenever the form
+   * opens or a button is pressed (spec 5.3). A failed read changes neither mode nor time. Never blocks the upload.
    */
-  async ensureScheduling(force = false): Promise<void> {
+  async ensureScheduling(): Promise<void> {
     if (schedulingRead === 'running') return
-    if (schedulingRead === 'done' && !(force && store().scheduling.failed)) return
+    if (schedulingRead === 'done' && !store().scheduling.failed) return
     schedulingRead = 'running'
     const epoch = schedulingEpoch
     const plan = await loadSchedulingPlan()

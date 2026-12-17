@@ -92,6 +92,29 @@ describe('T-064-05-02', () => {
     expect(landingRows()[0].id).toBe(small)
   })
 
+  it('U-02 files added over the limit while the runner works: the file in flight finishes, no queued row starts; U-03 resumes', async () => {
+    setPlanLimits({ maxTransferSize: 100, maxSingleFile: 100, retentionDays: 7 })
+    let release!: () => void
+    const gate = new Promise<void>((r) => { release = r })
+    blobResponder = async (req) => {
+      if (req.url.includes('/u1?')) await gate
+      return new Response(null, { status: 201 })
+    }
+    addLandingFiles([file(1), file(2), file(3)])
+    await vi.waitFor(() => expect(statuses()).toEqual(['uploading', 'queued', 'queued']))
+    expect(draftCalls).toHaveLength(1) // all three have their URLs
+    const [big] = addLandingFiles([{ name: 'big.bin', size: 200, file: new File(['x'], 'big.bin') }])
+    expect(currentFilesState()).toBe('OverLimit')
+    release()
+    await vi.waitFor(() => expect(statuses()[0]).toBe('done')) // the one in flight goes on
+    await new Promise((r) => setTimeout(r, 30))
+    expect(statuses()).toEqual(['done', 'queued', 'queued', 'queued'])
+    expect(blobsOf(2) + blobsOf(3)).toBe(0) // nothing new started
+    removeRow(big) // U-03
+    await vi.waitFor(() => expect(statuses()).toEqual(['done', 'done', 'done']))
+    expect(blobsOf(2)).toBeGreaterThan(0)
+  })
+
   it('U-04 urls follow their rows', async () => {
     let release!: () => void
     const gate = new Promise<void>((r) => { release = r })
@@ -237,6 +260,18 @@ describe('T-064-05-02', () => {
     await vi.waitFor(() => expect(statuses()).toEqual(['done']))
     expect(aborted.length).toBeGreaterThan(0)
     expect(landingRows()).toHaveLength(1)
+  })
+
+  it('U-14 removing the refused row clears its cause: A uploaded, B refused, B removed is Ready with no alert', async () => {
+    addLandingFiles([file(1)])
+    await vi.waitFor(() => expect(statuses()).toEqual(['done']))
+    draftResponder = () => new Response(JSON.stringify({ code: 'RATE_LIMITED', status: 429 }), { status: 429 })
+    const [b] = addLandingFiles([file(2)])
+    await vi.waitFor(() => expect(useUploadRun.getState().cause).toBe('rate'))
+    expect(currentFilesState()).toBe('StartFailed')
+    removeRow(b)
+    expect(useUploadRun.getState().cause).toBeNull()
+    expect(currentFilesState()).toBe('Ready')
   })
 
   it('U-15 removing the last file keeps the details', async () => {

@@ -564,7 +564,6 @@
   "landing.flow.causeNetwork": "Verifica a tua ligação e tenta de novo.",
   "landing.flow.causeTooLarge": "Estes ficheiros excedem o limite de {{limit}} do teu plano. Remove ficheiros para continuar.",
   "landing.flow.causeRate": "Demasiadas tentativas. Espera um minuto e tenta de novo.",
-  "landing.flow.causeCode": "Código: {{cause}}",
   "landing.flow.addMore": "Adicionar mais ficheiros",
   "landing.flow.todayLead": "Se enviares hoje:",
   "landing.flow.filesFixed": "Estes ficheiros estão agora fixos. Para os alterar, envia de novo.",

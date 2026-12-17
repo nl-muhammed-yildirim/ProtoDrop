@@ -104,7 +104,8 @@ export function addLandingFiles(entries: Array<{ name: string; size: number; fil
 
 /** One runner pass; when it settles, rows whose URL ran out while they waited get new ones (U-13). */
 function runPump(): void {
-  void engine().pump().then(() => ensureMint({ renewOnly: true }))
+  // U-02: while the list is over the limit no new file starts; the one in flight finishes. Removing files (U-03) calls the runner again.
+  void engine().pump(() => !isOverLimit(landingRows())).then(() => ensureMint({ renewOnly: true }))
 }
 
 /**
@@ -206,7 +207,15 @@ export function tryAgain(): void {
 export function removeRow(id: string): void {
   engine().remove(id) // aborts the file if it is in flight
   forgetRow(id)
+  clearCauseIfSettled()
   void ensureMint() // U-03 / U-07: removing can lift the limit or leave rows without a URL
+}
+
+/** U-06 / U-14: the cause of a refused draft request belongs to rows without a usable URL; when none is left, it goes. */
+function clearCauseIfSettled(): void {
+  if (run().cause === null || run().drafting) return
+  const lacking = landingRows().some((r) => r.status === 'queued' && engine().urlState(r.id) !== 'valid')
+  if (!lacking) useUploadRun.setState({ cause: null })
 }
 
 function forgetRow(id: string): void {

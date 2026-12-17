@@ -28,17 +28,21 @@ export const EMPTY_DETAILS: Details = { recipientsRaw: '', fromName: '', senderE
 /** The facts the sent screen shows; sentAtMs anchors the day strip. */
 export interface SentInfo { expiresAt: string; recipientCount: number; scheduledSendAt: string | null; sentAtMs: number }
 
+/**
+ * What a send call came to (S-23..S-27). Every refusal carries `details`, the Problem text of the answer when it had one:
+ * after an unknown send the flow stays Unconfirmed whatever came back, and adds that text (S-27).
+ */
 export type SendOutcome =
   | { kind: 'sent'; info: SentInfo }
   | { kind: 'activeLimit'; details?: string }
-  | { kind: 'scheduleWindow' }
-  | { kind: 'forbidden' }
-  | { kind: 'detailsRefused' }
-  | { kind: 'notAvailable' }
-  | { kind: 'tooLarge' }
-  | { kind: 'filesNotAccepted' }
-  | { kind: 'rate' }
-  | { kind: 'unknown'; cause?: string }
+  | { kind: 'scheduleWindow'; details?: string }
+  | { kind: 'forbidden'; details?: string }
+  | { kind: 'detailsRefused'; details?: string }
+  | { kind: 'notAvailable'; details?: string }
+  | { kind: 'tooLarge'; details?: string }
+  | { kind: 'filesNotAccepted'; details?: string }
+  | { kind: 'rate'; details?: string }
+  | { kind: 'unknown'; details?: string }
 
 const blankOr = (value: string): string | undefined => (value.trim() === '' ? undefined : value) // blank sender fields are omitted
 
@@ -88,15 +92,16 @@ export async function postSend(transferId: string, key: string, body: string): P
   }
 
   const problem = parseProblem(json)
-  if (res.status >= 500 || res.status === 408) return { kind: 'unknown', cause: problem?.code } // a send commits before its later steps can fail
-  if (res.status === 429 || problem === null) return { kind: 'rate' } // 429, or a 4xx without a Problem body
-  if (problem.code === ACTIVE_TRANSFERS_EXCEEDED) return { kind: 'activeLimit', details: problem.details }
-  if (problem.code === SCHEDULE_OUT_OF_WINDOW) return { kind: 'scheduleWindow' }
-  if (res.status === 403) return { kind: 'forbidden' }
-  if (res.status === 400) return { kind: 'detailsRefused' }
-  if (res.status === 404) return { kind: 'notAvailable' }
-  if (res.status === 422 && problem.code === 'TRANSFER_SIZE_EXCEEDED') return { kind: 'tooLarge' }
-  return { kind: 'filesNotAccepted' } // any other 4xx problem, incl. 410 FILES_GONE
+  if (res.status >= 500 || res.status === 408) return { kind: 'unknown', details: problem?.details } // a send commits before its later steps can fail
+  if (res.status === 429 || problem === null) return { kind: 'rate', details: problem?.details } // 429, or a 4xx without a Problem body
+  const details = problem.details
+  if (problem.code === ACTIVE_TRANSFERS_EXCEEDED) return { kind: 'activeLimit', details }
+  if (problem.code === SCHEDULE_OUT_OF_WINDOW) return { kind: 'scheduleWindow', details }
+  if (res.status === 403) return { kind: 'forbidden', details }
+  if (res.status === 400) return { kind: 'detailsRefused', details }
+  if (res.status === 404) return { kind: 'notAvailable', details }
+  if (res.status === 422 && problem.code === 'TRANSFER_SIZE_EXCEEDED') return { kind: 'tooLarge', details }
+  return { kind: 'filesNotAccepted', details } // any other 4xx problem, incl. 410 FILES_GONE
 }
 
 /** Re-send keeps today's texts: the two it had, and "Sending failed. Please try again." for everything else. */

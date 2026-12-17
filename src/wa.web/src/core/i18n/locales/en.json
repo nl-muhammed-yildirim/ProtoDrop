@@ -564,7 +564,6 @@
   "landing.flow.causeNetwork": "Check your connection and try again.",
   "landing.flow.causeTooLarge": "These files are over the {{limit}} limit of your plan. Remove files to go on.",
   "landing.flow.causeRate": "Too many tries. Wait a minute, then try again.",
-  "landing.flow.causeCode": "Code: {{cause}}",
   "landing.flow.addMore": "Add more files",
   "landing.flow.todayLead": "If you send today:",
   "landing.flow.filesFixed": "These files are fixed now. To change them, upload again.",

@@ -61,8 +61,11 @@ interface UploadEngineActions {
   urlState(id: string): 'none' | 'valid' | 'expired'
   /** A failed row goes back to queued and keeps its finished blocks, so it resumes in turn. */
   requeue(fileId: string): void
-  /** The single runner: uploads queued rows that have a valid URL, one at a time, re-reading the list every turn. Rows added while it runs join it. */
-  pump(): Promise<void>
+  /**
+   * The single runner: uploads queued rows that have a valid URL, one at a time, re-reading the list every turn. Rows added while it runs join it.
+   * `canStart` is asked before every new file: false = no new file starts (the one in flight goes on); the landing uses it for U-02.
+   */
+  pump(canStart?: () => boolean): Promise<void>
 }
 
 export const stagedHandles = new Map<string, File>() // drop zone registers real Files by staged id; start() reads them
@@ -292,10 +295,11 @@ export const useUploadEngine = create<UploadEngineState & UploadEngineActions>((
     setStatus(fileId, 'queued') // progress NOT reset — resume skips finished blocks
     setBlobUnavailable(fileId, false)
   },
-  pump: () => {
+  pump: (canStart) => {
     if (pumping) return pumping
     const run: Promise<void> = (async () => {
       for (;;) { // re-reads the list every turn: rows added or removed meanwhile are seen
+        if (canStart && !canStart()) return
         const next = useUploadEngine.getState().files.find((f) => f.status === 'queued' && useUploadEngine.getState().urlState(f.id) === 'valid')
         if (!next) return
         setStatus(next.id, 'uploading')

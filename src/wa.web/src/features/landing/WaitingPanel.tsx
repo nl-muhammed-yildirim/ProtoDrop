@@ -26,7 +26,7 @@ interface WaitingPanelProps {
   cause: DraftCause | null
   headingRef: React.Ref<HTMLHeadingElement>
   onChangeDetails: () => void
-  onTryAgainFiles: () => void
+  onTryAgainFiles: (button: HTMLElement) => void
   onTryAgain: () => void
   onStartNew: () => void
 }
@@ -56,7 +56,7 @@ export function WaitingPanel({ flow, details, u, failedCount, cause, headingRef,
     heading = i18n.t('landing.flow.unconfirmedHeading')
     text = i18n.t('landing.flow.unconfirmedText')
     if (flow.unconfirmed?.wait === true) text = `${text} ${i18n.t('landing.flow.unconfirmedWait')}`
-    if (flow.unconfirmed?.cause !== undefined) text = `${text} ${i18n.t('landing.flow.causeCode', { cause: flow.unconfirmed.cause })}`
+    if (flow.unconfirmed?.details !== undefined) text = `${text} ${flow.unconfirmed.details}`
     alert = true
   } else {
     heading = i18n.t('landing.flow.finishingHeading')
@@ -76,8 +76,8 @@ export function WaitingPanel({ flow, details, u, failedCount, cause, headingRef,
   return (
     <section className="lf-panel" aria-labelledby="lf-panel-heading">
       <h2 id="lf-panel-heading" className="lf-panel-heading" ref={headingRef} tabIndex={-1}>{heading}</h2>
-      {/* The alert says what needs the sender; the plain text of Finishing is polite (spec 5.4, focus table). */}
-      <p className="lf-panel-text" role={alert ? 'alert' : flow.s === 'Finalizing' || flow.s === 'Sending' ? 'status' : undefined}>{text}</p>
+      {/* The alert says what needs the sender. "Finishing your transfer" is announced once by the list's polite region (spec 5.4, focus table), not here. */}
+      <p className="lf-panel-text" role={alert ? 'alert' : undefined}>{text}</p>
       <dl className="lf-summary">
         {rows.map(([label, value]) => (
           <div key={label} className="lf-summary-row">
@@ -88,7 +88,7 @@ export function WaitingPanel({ flow, details, u, failedCount, cause, headingRef,
       </dl>
       <div className="lf-panel-actions">
         {flow.s === 'Waiting' && u === 'StartFailed' && (
-          <button type="button" className="ls-send-btn lf-panel-main" onClick={onTryAgainFiles}>{i18n.t('landing.staging.tryAgain')}</button>
+          <button type="button" className="ls-send-btn lf-panel-main" onClick={(e) => onTryAgainFiles(e.currentTarget)}>{i18n.t('landing.staging.tryAgain')}</button>
         )}
         {flow.s === 'Waiting' && (
           <button type="button" className="btn-secondary lf-panel-change" onClick={onChangeDetails}>{i18n.t('landing.flow.changeDetails')}</button>

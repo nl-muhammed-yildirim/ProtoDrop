@@ -182,13 +182,13 @@ describe('T-064-05-02', () => {
   })
 
   it('S-19 refused files offer upload again', () => {
-    const r = reduce(finalizing(), { type: 'finalizeAnswer', outcome: { kind: 'refused', cause: 'X' } })
+    const r = reduce(finalizing(), { type: 'finalizeAnswer', outcome: { kind: 'refused', details: 'X' } })
     expect(r.state).toMatchObject({ s: 'Editing', transfer: { kind: 'none' }, notice: { kind: 'filesNotAccepted' } })
   })
 
   it('S-20 server error keeps the draft', () => {
-    const r = reduce(finalizing(), { type: 'finalizeAnswer', outcome: { kind: 'serverError', cause: 'INTERNAL' } })
-    expect(r.state).toMatchObject({ s: 'Editing', transfer: { kind: 'none' }, finalize: DRAFT, notice: { kind: 'linkNotMade', detail: 'INTERNAL' } })
+    const r = reduce(finalizing(), { type: 'finalizeAnswer', outcome: { kind: 'serverError', details: 'Try later.' } })
+    expect(r.state).toMatchObject({ s: 'Editing', transfer: { kind: 'none' }, finalize: DRAFT, notice: { kind: 'linkNotMade', detail: 'Try later.' } })
   })
 
   it('S-21 unknown finalize stays unknown', () => {
@@ -197,7 +197,7 @@ describe('T-064-05-02', () => {
     expect(filesChangeable(r.state)).toBe(false)
     // with transfer unknown every answer but a usable 2xx stays unknown
     const unknown = finalizing({ transfer: { kind: 'unknown' } })
-    for (const outcome of [{ kind: 'serverError', cause: 'INTERNAL' }, { kind: 'rate' }, { kind: 'activeLimit' }, { kind: 'refused' }] as const) {
+    for (const outcome of [{ kind: 'serverError', details: 'x' }, { kind: 'rate' }, { kind: 'activeLimit' }, { kind: 'refused' }] as const) {
       expect(reduce(unknown, { type: 'finalizeAnswer', outcome }).state.transfer).toEqual({ kind: 'unknown' })
     }
     expect(reduce(unknown, { type: 'sessionChecked', ok: false }).state.transfer).toEqual({ kind: 'unknown' })
@@ -240,8 +240,8 @@ describe('T-064-05-02', () => {
   })
 
   it('S-27 unknown send stays locked', () => {
-    const r = reduce(sending(), { type: 'sendAnswer', outcome: { kind: 'unknown', cause: 'INTERNAL' } })
-    expect(r.state).toMatchObject({ s: 'Unconfirmed', unknownSend: true, unconfirmed: { cause: 'INTERNAL', wait: false } })
+    const r = reduce(sending(), { type: 'sendAnswer', outcome: { kind: 'unknown', details: 'Try later.' } })
+    expect(r.state).toMatchObject({ s: 'Unconfirmed', unknownSend: true, unconfirmed: { details: 'Try later.', wait: false } })
     expect(detailsLocked(r.state)).toBe(true)
     expect(r.effects).toEqual([{ type: 'focus', target: 'tryAgain', soft: false }])
     // after an unknown send every answer but a readable 2xx stays Unconfirmed
@@ -251,6 +251,14 @@ describe('T-064-05-02', () => {
       expect(out.state).toMatchObject({ s: 'Unconfirmed', unconfirmed: { wait: true } })
     }
     expect(reduce(again, { type: 'sendAnswer', outcome: { kind: 'sent', info: SENT } }).state.s).toBe('Sent')
+  })
+
+  it('S-27 the text of a 4xx after an unknown send is added to the Unconfirmed text', () => {
+    const again = reduce(reduce(sending(), { type: 'sendAnswer', outcome: { kind: 'unknown' } }).state, { type: 'tryAgain' }).state
+    const out = reduce(again, { type: 'sendAnswer', outcome: { kind: 'filesNotAccepted', details: 'Already sent.' } })
+    expect(out.state).toMatchObject({ s: 'Unconfirmed', unconfirmed: { details: 'Already sent.', wait: true } })
+    const none = reduce(again, { type: 'sendAnswer', outcome: { kind: 'rate' } })
+    expect(none.state.unconfirmed).toEqual({ details: undefined, wait: true })
   })
 
   it('S-28 unknown send repeats the same request', () => {

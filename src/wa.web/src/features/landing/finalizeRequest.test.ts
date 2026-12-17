@@ -43,14 +43,16 @@ describe('T-064-05-02 postFinalize', () => {
     expect(await postFinalize('d', '{}')).toEqual({ kind: 'rate' })
   })
 
-  it('S-19 any other 4xx problem is refused with its cause', async () => {
+  it('S-19 any other 4xx problem is refused, with the Problem text when it has one (no code)', async () => {
+    stub(422, { code: 'TRANSFER_NOT_FINALIZED', status: 422, details: 'The upload is incomplete.' })
+    expect(await postFinalize('d', '{}')).toEqual({ kind: 'refused', details: 'The upload is incomplete.' })
     stub(422, { code: 'TRANSFER_NOT_FINALIZED', status: 422 })
-    expect(await postFinalize('d', '{}')).toEqual({ kind: 'refused', cause: 'TRANSFER_NOT_FINALIZED' })
+    expect(await postFinalize('d', '{}')).toEqual({ kind: 'refused', details: undefined })
   })
 
   it('S-20 a 5xx with a Problem body is a server error', async () => {
-    stub(500, { code: 'INTERNAL', status: 500 })
-    expect(await postFinalize('d', '{}')).toEqual({ kind: 'serverError', cause: 'INTERNAL' })
+    stub(500, { code: 'INTERNAL', status: 500, details: 'Something went wrong.' })
+    expect(await postFinalize('d', '{}')).toEqual({ kind: 'serverError', details: 'Something went wrong.' })
   })
 
   it('S-21 lost request, unreadable 2xx and a 5xx/408 without a Problem body are unknown', async () => {

@@ -17,9 +17,9 @@ export function toUtcIso(local: string): string | null {
 
 export interface ScheduleWindow { minMinutes: number; maxDays: number }
 export type ScheduleError = 'required' | 'tooSoon' | 'tooLate' | 'outOfWindow'
-/** `failed` tells a read that did not work (network, 5xx, unreadable body) from a plan that says no (T-064-05-02, spec 5.3). */
 /** The scheduling permission and window as the send-flow store holds them. allowed null = not known yet, or the read failed (`failed`). */
 export interface SchedulingInfo { allowed: boolean | null; window: ScheduleWindow | null; failed: boolean }
+/** One plan read. `failed` tells a read that did not work (network, 5xx, unreadable body) from a plan that says no (T-064-05-02, spec 5.3). */
 export interface SchedulingPlan { allowed: boolean; window: ScheduleWindow | null; failed: boolean }
 
 const MS_PER_MINUTE = 60_000

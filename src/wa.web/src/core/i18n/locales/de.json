@@ -564,7 +564,6 @@
   "landing.flow.causeNetwork": "Prüfe deine Verbindung und versuche es erneut.",
   "landing.flow.causeTooLarge": "Diese Dateien überschreiten das Limit von {{limit}} deines Tarifs. Entferne Dateien, um fortzufahren.",
   "landing.flow.causeRate": "Zu viele Versuche. Warte eine Minute und versuche es dann erneut.",
-  "landing.flow.causeCode": "Code: {{cause}}",
   "landing.flow.addMore": "Weitere Dateien hinzufügen",
   "landing.flow.todayLead": "Wenn du heute sendest:",
   "landing.flow.filesFixed": "Diese Dateien stehen jetzt fest. Um sie zu ändern, lade erneut hoch.",
