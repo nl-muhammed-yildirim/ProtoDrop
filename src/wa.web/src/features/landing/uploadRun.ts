@@ -102,10 +102,14 @@ export function addLandingFiles(entries: Array<{ name: string; size: number; fil
   return ids
 }
 
-/** One runner pass; when it settles, rows whose URL ran out while they waited get new ones (U-13). */
-function runPump(): void {
+/**
+ * One runner pass; when it settles, rows whose URL ran out while they waited get new ones (U-13). `renew: false` after a refused
+ * draft: the runner still takes the rows that hold a URL, but the refusal must not start a new draft request by itself (U-06).
+ */
+function runPump(renew = true): void {
   // U-02: while the list is over the limit no new file starts; the one in flight finishes. Removing files (U-03) calls the runner again.
-  void engine().pump(() => !isOverLimit(landingRows())).then(() => ensureMint({ renewOnly: true }))
+  const pass = engine().pump(() => !isOverLimit(landingRows()))
+  if (renew) void pass.then(() => ensureMint({ renewOnly: true }))
 }
 
 /**
@@ -160,6 +164,7 @@ export async function ensureMint(opts: { renewOnly?: boolean } = {}): Promise<vo
 
   if (minted === null) {
     useUploadRun.setState({ drafting: false, cause: cause ?? 'network' }) // U-06: the rows stay, without a URL
+    runPump(false) // rows that already hold a URL still upload; no new draft request until the sender asks (Try again, Send, Remove)
     return
   }
 

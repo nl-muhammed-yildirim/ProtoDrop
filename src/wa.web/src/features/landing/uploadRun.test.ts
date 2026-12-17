@@ -4,7 +4,7 @@ import { setSleepFnForTests, useUploadEngine } from '../../core/upload/UploadEng
 import { resetPlanLimits, setPlanLimits } from '../../core/upload/planLimits'
 import { useFolderDrop } from './folderDrop'
 import {
-  addLandingFiles, currentFilesState, filesState, landingRows, removeRow, resetRun, resetRunForTests, retryRow, tryAgain, uploadAgain, useUploadRun,
+  addLandingFiles, currentFilesState, filesState, landingRows, removeRow, resetRun, resetRunForTests, retryAllStopped, retryRow, tryAgain, uploadAgain, useUploadRun,
 } from './uploadRun'
 
 // The Azure blob SDK's browser build reads `self` (pitfalls: no `self` global under vitest).
@@ -327,6 +327,47 @@ describe('T-064-05-02', () => {
     expect(currentFilesState()).toBe('StartFailed')
     expect(landingRows()).toHaveLength(2) // B is still shown
     expect(draftCalls).toHaveLength(2) // no automatic retry
+  })
+
+  const refuse = (): Response => new Response(JSON.stringify({ code: 'RATE_LIMITED', status: 429 }), { status: 429 })
+
+  it('U-03 back under the limit with the draft for the new row refused: rows that hold a URL still upload', async () => {
+    setPlanLimits({ maxTransferSize: 100, maxSingleFile: 100, retentionDays: 7 })
+    let release!: () => void
+    const gate = new Promise<void>((r) => { release = r })
+    blobResponder = async (req) => {
+      if (req.url.includes('/u1?')) await gate
+      return new Response(null, { status: 201 })
+    }
+    addLandingFiles([file(1), file(2), file(3)])
+    await vi.waitFor(() => expect(statuses()).toEqual(['uploading', 'queued', 'queued']))
+    const [big] = addLandingFiles([{ name: 'big.bin', size: 200, file: new File(['x'], 'big.bin') }, file(4)])
+    release()
+    await vi.waitFor(() => expect(statuses()[0]).toBe('done'))
+    await new Promise((r) => setTimeout(r, 30))
+    draftResponder = refuse
+    removeRow(big)
+    await vi.waitFor(() => expect(statuses()).toEqual(['done', 'done', 'done', 'queued']))
+    expect(useUploadRun.getState().cause).toBe('rate')
+    expect(currentFilesState()).toBe('StartFailed')
+    await new Promise((r) => setTimeout(r, 50))
+    expect(draftCalls).toHaveLength(2) // the refusal started no new request by itself
+  })
+
+  it('S-05 Send retries the stopped rows; the draft is refused again: the failed row with a URL uploads, the other waits for Try again', async () => {
+    blobResponder = () => new Response(null, { status: 400 })
+    addLandingFiles([file(1)])
+    await vi.waitFor(() => expect(statuses()).toEqual(['failed']))
+    draftResponder = refuse
+    addLandingFiles([file(2)])
+    await vi.waitFor(() => expect(useUploadRun.getState().cause).toBe('rate'))
+    blobResponder = () => new Response(null, { status: 201 })
+    retryAllStopped()
+    await vi.waitFor(() => expect(statuses()).toEqual(['done', 'queued']))
+    expect(useUploadRun.getState().cause).toBe('rate')
+    expect(currentFilesState()).toBe('StartFailed')
+    await new Promise((r) => setTimeout(r, 50))
+    expect(draftCalls).toHaveLength(3) // first draft, refused draft, refused draft after Send: no loop
   })
 
   it('U-19 folder read holds ready back', async () => {

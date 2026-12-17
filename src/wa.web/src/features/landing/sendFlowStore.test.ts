@@ -4,6 +4,7 @@ import { setSleepFnForTests, stagedHandles, useUploadEngine } from '../../core/u
 import { resetPlanLimits } from '../../core/upload/planLimits'
 import { useFolderDrop } from './folderDrop'
 import { resetSendFlowForTests, sendFlow, useSendFlow } from './sendFlowStore'
+import * as uploadRun from './uploadRun'
 import { landingRows, useUploadRun } from './uploadRun'
 
 // The Azure blob SDK's browser build reads `self` (pitfalls: no `self` global under vitest).
@@ -99,6 +100,29 @@ describe('T-064-05-02 send flow store', () => {
     release()
     await vi.waitFor(() => expect(flow().s).toBe('Sent'))
     expect(count('/finalize')).toBe(1)
+  })
+
+  it('Waiting: the press retries the stopped row, the draft for the other row is refused again: the first uploads, the second ends in StartFailed', async () => {
+    const baseFetch = globalThis.fetch
+    let refuse = false
+    let blobStatus = 400
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      const url = String(input instanceof Request ? input.url : input)
+      if (url.includes('blob.test')) return new Response(null, { status: blobStatus })
+      if (refuse && url.endsWith('/transfers/draft')) return json(429, { code: 'RATE_LIMITED', status: 429 })
+      return baseFetch(input, init)
+    })
+    sendFlow.addFiles([entry(1)])
+    await vi.waitFor(() => expect(landingRows().map((r) => r.status)).toEqual(['failed']))
+    refuse = true
+    sendFlow.addFiles([entry(2)])
+    await vi.waitFor(() => expect(useUploadRun.getState().cause).toBe('rate'))
+    blobStatus = 201
+    sendFlow.press('linkOnly') // S-05: the stopped row goes back in line first
+    await vi.waitFor(() => expect(landingRows().map((r) => r.status)).toEqual(['done', 'queued']))
+    expect(flow().s).toBe('Waiting')
+    expect(uploadRun.currentFilesState()).toBe('StartFailed')
+    expect(useUploadRun.getState().cause).toBe('rate')
   })
 
   it('link only never emails the typed recipients', async () => {
@@ -271,6 +295,17 @@ describe('T-064-05-02 send flow store', () => {
       useSendFlow.getState().setDetails({ note: 'hello' })
       expect(flow().fieldError).not.toBeNull() // another field does not end it
       useSendFlow.getState().setDetails({ scheduleLocal: new Date(Date.now() + 86_400_000).toISOString().slice(0, 16) }) // tomorrow: inside the window
+      expect(flow().fieldError).toBeNull()
+    })
+
+    it('m1: a change of the send mode ends the schedule error too', async () => {
+      planResponder = plan(true)
+      await sendFlow.ensureScheduling()
+      useSendFlow.getState().setDetails({ sendMode: 'schedule', scheduleLocal: '2020-01-01T10:00', recipientsRaw: 'a@x.com' })
+      await readyWithOneFile()
+      sendFlow.press('email')
+      expect(flow().fieldError).toEqual({ field: 'schedule-at', schedule: 'tooSoon' })
+      useSendFlow.getState().setDetails({ sendMode: 'now' })
       expect(flow().fieldError).toBeNull()
     })
 

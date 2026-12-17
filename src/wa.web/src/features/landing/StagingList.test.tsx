@@ -224,6 +224,18 @@ describe('landing flow: early Send and the waiting panel', () => {
     expect(q('.lf-add-button')).toBeNull() // the drop zone only keeps its hidden input (window drop and paste) while waiting
   })
 
+  it('StartFailed while Waiting: the alert with the cause and Try again stay under the heading of the files', async () => {
+    refuseFetch()
+    mount()
+    add({ name: 'a.jpg', size: 3 })
+    await flush()
+    click(q('.lf-sheet .ls-copyonly-btn'))
+    expect(useSendFlow.getState().flow.s).toBe('Waiting')
+    await flush() // the press asked again; refused again
+    expect(q('.lf-cause-text')?.getAttribute('role')).toBe('alert')
+    expect(text('.lf-cause-text')).toBe('Check your connection and try again.')
+  })
+
   it('email with a recipient: the panel says how many people and When', () => {
     hangFetch()
     mount()
@@ -518,6 +530,23 @@ describe('landing flow: focus table (spec 5.4)', () => {
     expect(q('.lf-panel-text')?.getAttribute('role')).toBeNull()
   })
 
+  it('S-12, S-17: "Finishing your transfer" is said once for Finalizing and then Sending', async () => {
+    stubApi({ send: () => new Promise<Response>(() => {}) as unknown as Response }) // finalize answers, the send never does: the flow stays in Sending
+    mount()
+    add({ name: 'a.jpg', size: 3 })
+    click(q('.lf-sheet .ls-copyonly-btn')) // Waiting
+    const live = host.querySelector('div[role="status"][aria-live="polite"]')!
+    let writes = 0
+    const watch = new MutationObserver((list) => { writes += list.filter((r) => r.addedNodes[0]?.textContent === 'Finishing your transfer').length })
+    watch.observe(live, { childList: true })
+    makeReady()
+    await vi.waitFor(() => expect(useSendFlow.getState().flow.s).toBe('Sending'))
+    await settle()
+    watch.disconnect()
+    expect(live.textContent).toBe('Finishing your transfer')
+    expect(writes).toBe(1)
+  })
+
   it('S-12: focus elsewhere stays where it is', async () => {
     stubApi({ finalize: () => new Response('{}', { status: 502 }) })
     mount()
@@ -718,6 +747,26 @@ describe('landing flow: notices in Editing (spec 5.4 table)', () => {
 
 describe('landing flow: scheduling read when the form opens (spec 5.3)', () => {
   afterEach(() => { resetFeatureGates() })
+
+  it('the form opening again after "Change details or files" repeats a failed read', async () => {
+    const plans: string[] = []
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL): Promise<Response> => {
+      const url = String(input)
+      if (url.endsWith('/billing/plan')) { plans.push(url); return new Response('{}', { status: 503 }) }
+      return new Promise<Response>(() => {})
+    })
+    act(() => { useFeatureGateStore.setState({ 'feature.scheduling': true }) })
+    mount()
+    add({ name: 'a.jpg', size: 3 })
+    await vi.waitFor(() => expect(useSendFlow.getState().scheduling.failed).toBe(true))
+    expect(plans).toHaveLength(1)
+    click(q('.lf-sheet .ls-copyonly-btn')) // Waiting: the form closes, details are locked; the press itself reads again after a failed read
+    expect(useSendFlow.getState().flow.s).toBe('Waiting')
+    await vi.waitFor(() => expect(plans).toHaveLength(2))
+    await settle() // that read failed too
+    click(q('.lf-panel-change')) // S-07: the form opens again
+    await vi.waitFor(() => expect(plans).toHaveLength(3))
+  })
 
   it('a failed read is repeated when the form opens again, a success is not', async () => {
     const plans: string[] = []
