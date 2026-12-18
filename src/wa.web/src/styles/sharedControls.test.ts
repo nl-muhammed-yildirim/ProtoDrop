@@ -14,7 +14,8 @@ const before = css.slice(0, commentAt)
 const shared = css.slice(commentAt)
 
 const MAP = {
-  primary: ['.ls-send-btn', '.ls-copy-btn', '.au-continue-btn', '.pf-save-btn', '.mf-new-btn', '.rs-error-retry'],
+  primary: ['.ls-send-btn', '.ls-copy-btn', '.pf-save-btn', '.mf-new-btn', '.rs-error-retry'],
+  secondary: ['.au-continue-btn'],
   quiet: ['.ls-copyonly-btn', '.au-ghost-btn', '.pf-modal-cancel'],
   danger: ['.pf-delete-btn', '.pf-modal-confirm'],
   label: ['.ls-recipients-label', '.ls-sender-label', '.au-label', '.pf-label'],
@@ -36,7 +37,7 @@ const SHARED = [
   '.btn', '.btn-primary', '.btn-secondary', '.btn-quiet', '.btn-danger', '.field', '.field-label', '.field-help',
   '.field-error', '.input', '.chip', '.chip-ok', '.chip-warn', '.chip-bad', '.chip-info', '.chip-off',
 ]
-const BUTTONS = [...MAP.primary, ...MAP.quiet, ...MAP.danger]
+const BUTTONS = [...MAP.primary, ...MAP.secondary, ...MAP.quiet, ...MAP.danger]
 
 interface Rule { sels: string[]; body: string }
 
@@ -68,7 +69,7 @@ describe('T-061-03-01 shared controls CSS contract', () => {
     it('every variant has rest, hover and disabled states for the shared and mapped classes', () => {
       const variants: [string[], string[]][] = [
         [['.btn', '.btn-primary', ...MAP.primary], ['background', 'color']],
-        [['.btn-secondary'], ['background', 'color']],
+        [['.btn-secondary', ...MAP.secondary], ['background', 'color']],
         [['.btn-quiet', ...MAP.quiet], ['background', 'color']],
         [['.btn-danger', ...MAP.danger], ['background', 'color']],
       ]
