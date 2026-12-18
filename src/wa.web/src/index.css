@@ -1149,21 +1149,31 @@ main:has(.sl) .dz.dz-landing {
   padding: 12px 24px;
   background: transparent;
   color: var(--fg-muted);
-  border: none;
+  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
+  font: inherit;
   font-size: var(--fs-body);
   cursor: pointer;
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .au-tab {
-    transition: background-color 120ms ease-out;
+    transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out;
   }
 }
 
 .au-tab--active {
   background: var(--accent-soft);
-  color: var(--fg);
+  color: var(--accent);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+
+/* T-067-01-01: "Forgot password?" renders as a plain underlined accent link (mockup SignIn); scoped, shared quiet group untouched. Two classes beat the shared block that follows. */
+.au-ghost-btn.au-forgot-btn {
+  font: inherit;
+  font-weight: 400;
+  text-decoration: underline;
 }
 
 .au-heading {
@@ -1237,7 +1247,7 @@ main:has(.sl) .dz.dz-landing {
 
 .au-benefits-heading {
   margin: 0;
-  font-size: clamp(var(--fs-display), 5vw, 60px);
+  font-size: clamp(var(--fs-display), 5vw, 60px); /* size from SignIn.dc.html mockup; no type token */
   line-height: 1.1;
   letter-spacing: -0.035em;
 }
@@ -1259,7 +1269,7 @@ main:has(.sl) .dz.dz-landing {
 
 .au-benefits-title {
   margin: 0;
-  font-size: 18px;
+  font-size: 18px; /* size from SignIn.dc.html mockup; no type token */
   line-height: 1.35;
 }
 
