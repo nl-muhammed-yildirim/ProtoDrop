@@ -17,6 +17,13 @@ function installAriaRecorder(page: Page): void {
     if (!w.__ariaLog) w.__ariaLog = []
     const observer = new MutationObserver((mutations) => {
       for (const m of mutations) {
+        // A region mounted with its text already in it (e.g. SentScreen's `{copied && <p role="status">}`) arrives as an added
+        // node under a parent outside any region — record each region inside the added subtree.
+        for (const n of Array.from(m.addedNodes)) {
+          if (!(n instanceof Element)) continue
+          const added = n.matches('[role="status"], [role="alert"]') ? [n] : Array.from(n.querySelectorAll('[role="status"], [role="alert"]'))
+          for (const r of added) w.__ariaLog!.push({ role: r.getAttribute('role')!, text: r.textContent ?? '' })
+        }
         // characterData/childList changes land on the text node or its parent — climb to the live region.
         const el = m.target instanceof Element ? m.target : (m.target.parentElement ?? null)
         if (!el || !el.closest('[role="status"], [role="alert"]')) continue
@@ -24,7 +31,8 @@ function installAriaRecorder(page: Page): void {
         w.__ariaLog!.push({ role: region.getAttribute('role')!, text: region.textContent ?? '' })
       }
     })
-    observer.observe(document.documentElement, { subtree: true, characterData: true, childList: true })
+    // Init scripts run before the document has an <html> element (documentElement is null) — observe the Document node itself.
+    observer.observe(document, { subtree: true, characterData: true, childList: true })
   })
 }
 

@@ -110,6 +110,9 @@ test('AC-016-3 — gated transfer password input/toggle/submit have the global r
 
   await expectRing(page, '.rp-password-input') // per-component .rp-* blocks deleted — global rule must cover them.
   await expectRing(page, '.rp-password-toggle')
+  // Submit is disabled while the field is empty (a disabled button cannot take focus) — type a value first. fill() focuses by script, no mouse gesture.
+  await page.locator('#rp-password-input').fill('x')
+  await expect(page.locator('.rp-password-submit')).toBeEnabled()
   await expectRing(page, '.rp-password-submit')
 })
 
@@ -117,9 +120,9 @@ test('AC-016-3 — gated transfer password input/toggle/submit have the global r
 test('AC-016-3 — clicking the drop zone button does not paint a ring', async ({ page }) => {
   await page.goto('/')
 
-  // The click opens the native file chooser via the hidden input's .click() — cancel it so no staging happens.
-  const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.locator('.dz-button').click()])
-  await fc.cancel()
+  // The click opens the file chooser via the hidden input's .click(). Waiting for the filechooser event intercepts it, so no native
+  // dialog opens; setting no files means nothing is staged. (FileChooser has no cancel() in Playwright.)
+  await Promise.all([page.waitForEvent('filechooser'), page.locator('.dz-button').click()])
 
   const outlineStyle = await page.evaluate(() => getComputedStyle(document.querySelector('.dz-button')!).outlineStyle)
   expect(outlineStyle, 'a mouse gesture must not trigger :focus-visible — no ring after click').toBe('none')
