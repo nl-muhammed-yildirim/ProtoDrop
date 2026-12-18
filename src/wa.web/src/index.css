@@ -1196,6 +1196,93 @@ main:has(.sl) .dz.dz-landing {
   text-align: left;
 }
 
+/* T-067-01-01 (US-067-01): sign-in page = form + benefits; one column below 900 px (form first), benefits left from 900 px (mockup SignIn). */
+.au-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: 40px;
+  width: 100%;
+  max-width: 1136px;
+  padding: clamp(32px, 5vw, 72px) clamp(16px, 4vw, 24px);
+}
+
+.au-split > .au-card {
+  width: 100%;
+  max-width: 560px;
+  justify-self: center;
+}
+
+.au-divider {
+  width: 100%;
+  margin: 4px 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+
+.au-pw-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+}
+
+.au-benefits {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  min-width: 0;
+}
+
+.au-benefits-heading {
+  margin: 0;
+  font-size: clamp(var(--fs-display), 5vw, 60px);
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+}
+
+.au-benefits-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--border);
+}
+
+.au-benefits-list > li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.au-benefits-title {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.35;
+}
+
+.au-benefits-body {
+  margin: 0;
+  color: var(--fg-muted);
+}
+
+@media (min-width: 900px) {
+  .au-split {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 480px);
+    gap: 72px;
+  }
+
+  .au-split > .au-card {
+    max-width: none;
+  }
+
+  .au-benefits {
+    order: -1;
+  }
+}
+
 /* T-008-07 (UI-Reference §5.5): profile screen — mirrors .au-card */
 .pf {
   width: 100%;
@@ -3409,7 +3496,6 @@ html[data-theme='dark'] .cc-input[type='date'] {
 .btn-primary,
 .ls-send-btn,
 .ls-copy-btn,
-.au-continue-btn,
 .pf-save-btn,
 .mf-new-btn,
 .rs-error-retry {
@@ -3421,20 +3507,21 @@ html[data-theme='dark'] .cc-input[type='date'] {
 .btn-primary:hover:not(:disabled),
 .ls-send-btn:hover:not(:disabled),
 .ls-copy-btn:hover:not(:disabled),
-.au-continue-btn:hover:not(:disabled),
 .pf-save-btn:hover:not(:disabled),
 .mf-new-btn:hover:not(:disabled),
 .rs-error-retry:hover:not(:disabled) {
   background: var(--accent-hover);
 }
 
-.btn-secondary {
+.btn-secondary,
+.au-continue-btn {
   background: var(--bg-elevated);
   color: var(--fg);
   border-color: var(--fg-muted);
 }
 
-.btn-secondary:hover:not(:disabled) {
+.btn-secondary:hover:not(:disabled),
+.au-continue-btn:hover:not(:disabled) {
   background: var(--bg-subtle);
 }
 
