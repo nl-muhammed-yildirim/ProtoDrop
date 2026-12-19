@@ -4,16 +4,15 @@
       "mcp__codegraph__*"
     ]
   },
-  "hooks": {
-    "UserPromptSubmit": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "codegraph.cmd prompt-hook"
-          }
-        ]
-      }
-    ]
+  "env": {
+    "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "200000"
+  },
+  "enabledPlugins": {
+    "superpowers@anthropic-plugin-directory": false,
+    "superpowers@superpowers-marketplace": false,
+    "desktop-commander@anthropic-plugin-directory": false,
+    "chrome-devtools-mcp@claude-plugins-official": false,
+    "github@anthropic-plugin-directory": false,
+    "skill-creator@anthropic-plugin-directory": false
   }
 }

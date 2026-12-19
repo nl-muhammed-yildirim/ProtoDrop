@@ -47,6 +47,8 @@ Run **all** of these before marking a task done.
 
 **Integration tests (owner rule, 2026-12-14):** never run the full `tests/wa.api.integration` suite for a task, a review round or a feature end. It runs once a day at night, on `develop`, on the owner's machine (Windows scheduled task, `scripts/nightly-integration.ps1`; no AI involved). Per task, run only the integration classes that cover the change, once on the final code; skip them when the change does not touch the API, infrastructure or those tests. Before starting a task, read the last nightly result (`ProtoDrop-nightly/last-result.json`, next to the main checkout). If it is not `passed`, or older than a day, report that to the owner first.
 
+**Short form:** `python scripts/gate.py` runs the steps below that the diff needs and prints one line per step (`--integration <Class> ...` adds integration classes, `--all` runs everything, `--list` only shows the steps). The k6 check is CI only.
+
 ```powershell
 dotnet test tests/wa.domain.unit
 dotnet test tests/wa.application.unit
