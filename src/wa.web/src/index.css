@@ -1140,15 +1140,16 @@ main:has(.sl) .dz.dz-landing {
 
 .au-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
 .au-tab {
-  flex: 1;
+  flex: 1 1 auto;
   min-height: 44px; /* F-TRF-017-4 touch targets */
-  padding: 12px 24px;
-  background: transparent;
-  color: var(--fg-muted);
+  padding: 0 16px;
+  background: var(--bg-elevated);
+  color: var(--fg);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   font: inherit;
@@ -1174,6 +1175,7 @@ main:has(.sl) .dz.dz-landing {
   font: inherit;
   font-weight: 400;
   text-decoration: underline;
+  padding: 0 0 0 8px; /* flush right with the card edge; min-height 44px floor stays */
 }
 
 .au-heading {
