@@ -71,7 +71,7 @@ Then:
 
 ## Phase 4 — implement (spawn `coder`, Sonnet 5.5, wait for it)
 
-One `Agent` call, `subagent_type: "coder"`, with full context (it starts blank): repo root, issue # + URL, task id, branch `feature/<ID>` (checked out — "commit on this branch; don't switch branches"), the plan path ("the contract; FILES FOR CODER is the commit boundary"), AC/EC ids, the spec paths, and: "run the per-task gate from `docs/AGENT.md` §4, make one `feat: <ID> <one line>` commit, end with your JSON block". Then check: `git log --oneline origin/develop..HEAD` = plan commit + one `feat:` commit; `python scripts/verify_plan.py --done <plan>` clean. Coder died or gate red → one retry with the output; still failing → stop and tell the user.
+One `Agent` call, `subagent_type: "coder"`, with full context (it starts blank): repo root, issue # + URL, task id, branch `feature/<ID>` (checked out — "commit on this branch; don't switch branches"), the plan path ("the contract; FILES FOR CODER is the commit boundary"), AC/EC ids, the spec paths, and: "run `python scripts/gate.py` once before the commit, make one `feat: <ID> <one line>` commit, end with your JSON block". Then check: `git log --oneline origin/develop..HEAD` = plan commit + one `feat:` commit; `python scripts/verify_plan.py --done <plan>` clean. Coder died or gate red → one retry with the output; still failing → stop and tell the user.
 
 ## Phase 5 — PR and In review (Haiku)
 

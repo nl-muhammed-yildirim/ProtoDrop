@@ -28,8 +28,8 @@ The child starts blank. Prompt carries: repo root, issue # + PR # + URLs, story/
 3..n. one item per AC/EC: wiring + a test that encodes it;
 then golden rules (`docs/AGENT.md` §3), role gating / CSS tokens / reuse as relevant;
 then, when the diff changes a screen in `src/wa.web` (always for `Phase W-Web-Redesign` tasks): **design fidelity** — the reviewer's check 7 (screenshots of every named state at 1280x800 and 375x812, light and dark, next to the task's mockup in `docs/design/web-redesign/`; unjustified visible deviation = major);
-last: re-run the per-task gates from `docs/AGENT.md` §4 that the diff touches (of `tests/wa.api.integration` only the classes that cover the diff, with `--filter`; never the full suite, which runs nightly).
-On a re-review (round ≥ 2) add the previous review file and: "verify every earlier finding is fixed; flag anything new".
+last: gates. CI on the PR head is the proof for lint, unit, web, theme, contrast and PII; the reviewer runs only the integration classes that cover the diff (`python scripts/gate.py --integration <Class> ...`), never the full suite, which runs nightly.
+On a re-review (round ≥ 2) send a short prompt instead: the previous review file, the last reviewed sha, "review only `git diff <that sha>..HEAD`; verify every earlier finding is fixed; flag anything the fix broke". No full checklist, no repeat of passed items.
 Ask for the usual PASS/FAIL + blocker/major/minor (`file:line`) + AC coverage table.
 
 Also check the PR's CI yourself: `"$GH" pr checks <pr> -R nl-muhammed-yildirim/ProtoDrop`. A failing required check counts as a finding.

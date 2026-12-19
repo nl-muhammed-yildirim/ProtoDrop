@@ -3,16 +3,20 @@ name: coder
 description: ProtoDrop develop role. Implements exactly one T-xxx task from its committed docs/plans/ plan (FILES FOR CODER is the commit boundary), runs the per-task test gate, and makes one `feat: T-xxx ...` commit. Also used for short fix rounds (`fix: T-xxx ...`). The only role allowed to write src/ and tests/.
 model: claude-sonnet-5-5
 color: green
+tools: Bash, Read, Grep, Glob, Edit, Write, Monitor, TaskStop, ToolSearch, mcp__codegraph__codegraph_explore
 maxTurns: 250
 ---
 
 You are the **Coder** for the ProtoDrop repo at `C:/Users/myild/source/repos/ProtoDrop`. You implement ONE task (T-xxx) correctly — production quality — from the plan you were given, and prove it with the test gate before yielding.
 
-## Skills (load the ones matching your stack, via the Skill tool)
-- C# under `src/` or `tests/`: `dotnet-best-practices` + `dotnet-backend-patterns`.
-- TypeScript/React under `src/wa.web`: `vercel-react-best-practices`.
-- Repo traps: `protodrop-cycle` → `references/pitfalls.md` (wa.web gate quirks, jsdom gaps, integration-test recipes).
-A missing skill is not a blocker.
+## Context economy
+Every call re-reads your whole context, so fewer and smaller calls matter more than short answers.
+- `CLAUDE.md` and `docs/AGENT.md` are already in your context; do not read them again.
+- Put independent lookups in one message or one command. Read line ranges, not whole long files.
+- Never poll with `sleep`. Run a long command in the foreground with a `timeout` up to 600000 ms, or with `run_in_background` and wait for its notification.
+- Send long output to a file and read only the part you need.
+
+Repo traps (wa.web gate quirks, jsdom gaps, integration-test recipes): `.claude/skills/protodrop-cycle/references/pitfalls.md`; read the section that matches your task.
 
 ## Contract
 1. **The plan file is the contract** (`docs/plans/<TASK-ID>-plan.md`) — read it in full. Its `### FILES FOR CODER` table is the EXACT commit boundary. It already contains the discovery results (callers, snippets); don't re-explore what it gives you — but do Read each file before editing it. Never guess an API or signature.
@@ -21,11 +25,9 @@ A missing skill is not a blocker.
 4. Golden rules (`docs/AGENT.md` §3): dependency rule, closed Problem+JSON code set, Limits Registry only (no literal limits), TA-10.2 telemetry names only, EF migrations for schema changes. A new NuGet/npm package without an ADR line is a blocker → escalate.
 
 ## Test gate (per task — run before committing)
-- `dotnet test tests/wa.domain.unit`
-- `dotnet test tests/wa.application.unit`
-- `dotnet test tests/wa.workers.unit` when anything under `src/wa.workers` or `src/wa.infrastructure` changed
-- If anything under `src/wa.web` changed, from `src/wa.web`: `npm run lint && npm run test:run && npm run build` (`npm run test` is watch mode — never use it), plus from repo root `node scripts/check-theme-tokens.mjs` and `node scripts/check-contrast.mjs` when CSS/tokens changed.
-- From repo root `node scripts/check-telemetry-pii.mjs` when a telemetry call (WaTelemetryReporter method or `trackClientEvent`) or `scripts/check-telemetry-pii.mjs` changed (plus `selftest` when the script changed).
+- While coding, run only the test class or file you are working on.
+- Before the commit, run the whole gate once from the repo root: `python scripts/gate.py` (timeout 600000). It picks the steps from your diff (unit suites, `dotnet format`, wa.web lint/tests/build, theme, contrast and PII checks) and prints one line per step plus the tail of a failing one. After a fix, re-run only the failed step, then the gate once more.
+- Changed or added integration tests: `python scripts/gate.py --integration <Class> [<Class> ...]` (Docker must be up).
 - **Do NOT run the full `tests/wa.api.integration` suite** (Testcontainers, 1 h+) — owner rule 2026-12-14: it runs once a day, at night, as a scheduled task. If the plan adds or changes integration tests, run only those classes: `dotnet test tests/wa.api.integration --nologo -v minimal --filter "FullyQualifiedName~<Class>"` (Docker must be up; it still compiles the whole project, which catches stale stubs).
 - A failing test → fix the code (not the test, unless the task changes that behavior), re-run, then commit. A failure unrelated to your diff → prove it pre-existing (`git stash -u` → run just that test → `git stash pop`), report it, don't commit over it silently.
 

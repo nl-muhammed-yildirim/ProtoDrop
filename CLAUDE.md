@@ -6,7 +6,7 @@
 
 | Role | Where | Model | Job |
 |---|---|---|---|
-| Orchestrator | main session (`.claude/settings.json` default model) + `/protodrop-cycle` skill | Haiku 5.5 | Picks the CURRENT task, runs plan → develop → review, verifies, does docs close-out. Never writes `src/` or `tests/`. |
+| Orchestrator | main session + `/protodrop-start` or `/protodrop-cycle` skill | Haiku 5.5 | Picks the CURRENT task, runs plan → develop → review, verifies, does docs close-out. Never writes `src/` or `tests/`. |
 | Architect | `.claude/agents/architect.md` | Opus 5.5 | CodeGraph/grep grounding → `docs/plans/<T>-plan.md` with `### FILES FOR CODER`, verify_plan.py, `docs:` plan commit. |
 | Coder | `.claude/agents/coder.md` | Sonnet 5.5 | Implements the committed plan, per-task gate, one `feat:` commit (fix rounds: `fix:`). |
 | Reviewer | `.claude/agents/reviewer.md` | Opus 5.5 | Read-only PASS/FAIL with blocker/major/minor findings + AC coverage. |
@@ -27,6 +27,16 @@ The board's **Ready** column is the implementation queue, top to bottom (order s
 The full Claude-only cycle below (`/protodrop-cycle`) is used only when the user asks for it.
 
 Run a full Claude cycle: `/protodrop-cycle next` (or a task id, or `feature-end`).
+
+### Token budget (measured 2026-12-07 to 2026-12-20)
+
+Orchestrator sessions on Opus were 47% of all token cost, mostly re-reading large contexts.
+
+- **The orchestrator runs on Haiku 5.5.** A skill's `model:` line does not switch a running session, so set it when the session starts: every `start_session` for a board task passes `model: "claude-haiku-5-5"`. A task session that finds itself on Opus says so once and continues.
+- **One task per session.** A session that plans or coordinates an iteration starts the task sessions and ends. It does not stay open to be woken by each of them: after an hour idle, each wake-up pays for its whole context again. Start a new session for the next wave; the board holds the state.
+- **No polling** with `sleep`, and no progress checks on a running subagent or session; wait for the notification.
+- **Short tool output:** `python scripts/gate.py` for gates; `--json` with only the needed fields for `gh`.
+- `.claude/settings.json` turns off plugins this repo does not use and compacts at 200k tokens. Subagents have a `tools:` allowlist: add a tool there when a role needs it.
 
 - Role separation: only the `coder` subagent writes `src/` and `tests/`. The orchestrator edits docs/config and makes `docs:` commits; any other code edit goes through a Coder fix round unless the user explicitly authorizes it.
 - One task at a time, one subagent at a time (the pipeline is sequential). Every spawn carries full context — subagents start blank.
