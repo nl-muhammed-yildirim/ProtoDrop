@@ -107,7 +107,7 @@ describe('OrgNameSection (F-PRF-001 FR-021-1)', () => {
     unmount()
   })
 
-  it('is disabled on the Free plan with the Pro plan required copy', async () => {
+  it('is disabled on the Free plan with the Pro hint; lock lives on the page', async () => {
     responses = [json(200, { orgName: null })]
     const { host, unmount } = mount(false)
     await flush()
@@ -115,7 +115,8 @@ describe('OrgNameSection (F-PRF-001 FR-021-1)', () => {
     const input = host.querySelector('#pf-org-name') as HTMLInputElement
     expect(input.disabled).toBe(true)
     expect((host.querySelector('.pf-save-btn') as HTMLButtonElement).disabled).toBe(true)
-    expect(host.textContent).toContain('Pro plan required')
+    expect(input.getAttribute('title')).toBe('Pro plan required')
+    expect(host.querySelector('a.pf-plan-link')).toBeNull()
     expect(calls).toHaveLength(1)
     unmount()
   })

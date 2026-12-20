@@ -411,7 +411,7 @@ describe('ProfilePage (T-008-07)', () => {
       const { host, cleanup } = renderProfilePage(BASE_PROFILE)
       await act(async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve() })
       expect(host.querySelector('.pf-export')).not.toBeNull()
-      expect(host.textContent).toContain('My data')
+      expect(host.textContent).toContain('Your data')
       cleanup()
     })
 
