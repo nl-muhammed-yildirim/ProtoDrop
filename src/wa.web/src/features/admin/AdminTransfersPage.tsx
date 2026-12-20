@@ -185,7 +185,7 @@ export function AdminTransfersPage({ role }: AdminTransfersPageProps) {
           <label className="field-label" htmlFor="ad-tf-q">{i18n.t('admin.transfers.qLabel')}</label>
           <input id="ad-tf-q" type="text" className="input" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
-        <div className="field">
+        <div className="field ad-search-status">
           <label className="field-label" htmlFor="ad-tf-status">{i18n.t('admin.transfers.statusLabel')}</label>
           <select id="ad-tf-status" className="input" value={status} onChange={(e) => setStatus(e.target.value)}>
             {STATUS_OPTIONS.map((s) => (

@@ -870,7 +870,7 @@ main:has(.sl) .dz.dz-landing {
 }
 
 .ls-invite-text {
-  flex: 1 1 260px;
+  flex: 1 1 240px;
   min-width: 0;
 }
 
@@ -2771,6 +2771,11 @@ main:has(.sl) .dz.dz-landing {
 
 .ad-search .ad-search-q {
   flex: 1 1 260px;
+}
+
+/* Status keeps a narrow basis (mockup: ~110 px) so it pairs with From at 375 px and Link or email widens at 1280 px. */
+.ad-search .ad-search-status {
+  flex: 0 1 116px;
 }
 
 /* Size pair keeps a fixed narrow width (mockup: 150 px); wraps as a pair at 375 px. */
