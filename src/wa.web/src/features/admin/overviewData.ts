@@ -78,3 +78,31 @@ export function formatLastDelivery(iso: string | null): string {
   const time = formatTime(iso)
   return `${date}, ${time}`
 }
+
+/** T-069-01-01 (EC-069-1.1): a count from the wire, or 0 when missing / NaN / negative — never throws. */
+export function safeCount(n: unknown): number {
+  return typeof n === 'number' && Number.isFinite(n) && n > 0 ? n : 0
+}
+
+export type AttentionKind = 'dlq' | 'failed' | 'pending'
+
+export interface AttentionItem {
+  kind: AttentionKind
+  count: number
+  tone: 'bad' | 'warn'
+}
+
+/**
+ * T-069-01-01 (AC-069-1.1/1.2, EC-069-1.1): Needs-attention rows from today's overview fields only —
+ * DLQ and 7-day failures (bad), then waiting email (warn). Empty array = everything recent delivered.
+ */
+export function attentionItems(data: Pick<OverviewDto, 'dlqCount' | 'emailsFailed7d' | 'emailPendingCount'>): AttentionItem[] {
+  const items: AttentionItem[] = []
+  const dlq = safeCount(data.dlqCount)
+  const failed = safeCount(data.emailsFailed7d)
+  const pending = safeCount(data.emailPendingCount)
+  if (dlq > 0) items.push({ kind: 'dlq', count: dlq, tone: 'bad' })
+  if (failed > 0) items.push({ kind: 'failed', count: failed, tone: 'bad' })
+  if (pending > 0) items.push({ kind: 'pending', count: pending, tone: 'warn' })
+  return items
+}

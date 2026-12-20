@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 
 import { API_BASE } from '../../core/config/apiBase'
+import i18n from '../../core/i18n/init'
 import AdminErasuresPage from './AdminErasuresPage'
 import AdminFlagsPage from './AdminFlagsPage'
 import AdminOverviewPage from './AdminOverviewPage'
@@ -67,16 +68,16 @@ export function AdminShell({ screen, onSessionExpired }: AdminShellProps) {
   }
 
   if (roleState.kind === 'loading') {
-    return <div className="ad-loading">Loading admin…</div>
+    return <div className="ad-loading">{i18n.t('admin.shell.loading')}</div>
   }
 
   if (roleState.kind === 'not-signed-in') {
     return (
-      <section className="ad-prompt" aria-label="Sign in required">
-        <h1 className="ad-prompt-h1">Sign in to continue</h1>
-        <p className="ad-prompt-text">Your session has expired. Please sign in again to access the admin console.</p>
+      <section className="ad-prompt" aria-labelledby="ad-prompt-signin">
+        <h1 id="ad-prompt-signin" className="ad-prompt-h1">{i18n.t('admin.shell.signInTitle')}</h1>
+        <p className="ad-prompt-text">{i18n.t('admin.shell.signInBody')}</p>
         <button type="button" className="au-ghost-btn" onClick={() => { onSessionExpired?.(); navigate('/account') }}>
-          Go to sign in
+          {i18n.t('admin.shell.signInAction')}
         </button>
       </section>
     )
@@ -84,27 +85,30 @@ export function AdminShell({ screen, onSessionExpired }: AdminShellProps) {
 
   if (roleState.kind === 'forbidden') {
     return (
-      <section className="ad-prompt" aria-label="Not an admin">
-        <h1 className="ad-prompt-h1">Not an admin</h1>
-        <p className="ad-prompt-text">This area is restricted to admin accounts.</p>
+      <section className="ad-prompt" aria-labelledby="ad-prompt-forbidden">
+        <h1 id="ad-prompt-forbidden" className="ad-prompt-h1">{i18n.t('admin.shell.forbiddenTitle')}</h1>
+        <p className="ad-prompt-text">{i18n.t('admin.shell.forbiddenBody')}</p>
       </section>
     )
   }
 
-  const activeItem = ADMIN_NAV_ITEMS.find((i) => i.path === window.location.pathname) ?? null
-
   return (
     <div className="ad-layout">
-      <nav className="ad-nav" aria-label="Admin navigation">
+      <nav className="ad-nav" aria-label={i18n.t('admin.nav.label')}>
         {ADMIN_NAV_ITEMS.map((item) => (
-          <button
+          <a
             key={item.path}
-            type="button"
-            className={`ad-nav-item${activeItem?.path === item.path ? ' ad-nav-active' : ''}`}
-            onClick={() => navigate(item.path)}
+            href={item.path}
+            className="ad-nav-item"
+            aria-current={item.screen === screen ? 'page' : undefined}
+            onClick={(e) => {
+              if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return // new tab / window stays native
+              e.preventDefault()
+              navigate(item.path)
+            }}
           >
-            {item.label}
-          </button>
+            {i18n.t(item.labelKey)}
+          </a>
         ))}
       </nav>
       <div className="ad-content">
@@ -121,27 +125,12 @@ export function AdminShell({ screen, onSessionExpired }: AdminShellProps) {
           <AdminFlagsPage role={roleState.role} />
         ) : screen === 'suppressions' ? (
           <AdminSuppressionsPage role={roleState.role} />
-        ) : screen === 'erasures' ? (
-          <AdminErasuresPage />
         ) : (
-          <div className="ad-placeholder">
-            <h1 className="mf-h1">{ADMIN_NAV_ITEMS.find((i) => i.label === screenLabel(screen))?.label ?? screen} — coming soon</h1>
-          </div>
+          <AdminErasuresPage />
         )}
       </div>
     </div>
   )
-}
-
-function screenLabel(screen: AdminScreen): string {
-  switch (screen) {
-    case 'transfers': return 'Transfers'
-    case 'users': return 'Users'
-    case 'flags': return 'Flags'
-    case 'suppressions': return 'Suppressions'
-    case 'erasures': return 'Erasures'
-    default: return 'Overview'
-  }
 }
 
 export default AdminShell

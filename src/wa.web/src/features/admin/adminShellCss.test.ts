@@ -1,0 +1,43 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+
+import { describe, expect, it } from 'vitest'
+
+// T-069-01-01 (AC-069-1.3) CSS contract: jsdom applies no layout, so read the stylesheet directly (precedent filesRowsCss.test.ts).
+const css = readFileSync(fileURLToPath(new URL('../../index.css', import.meta.url)), 'utf8')
+
+/** Declarations of the rule whose selector list contains `selector` (exact, comma-list aware). */
+function decls(source: string, selector: string): string {
+  const re = /([^{}]+)\{([^{}]*)\}/g
+  for (const m of source.matchAll(re)) {
+    const sels = m[1].replace(/\/\*[\s\S]*?\*\//g, '').split(',').map((s) => s.trim())
+    if (sels.includes(selector)) return m[2]
+  }
+  throw new Error(`rule not found: ${selector}`)
+}
+
+describe('admin shell stacking CSS (T-069-01-01)', () => {
+  it('AdminLayout_Wraps_SoNavStacksAboveContentWhenNarrow', () => {
+    expect(decls(css, '.ad-layout')).toContain('flex-wrap: wrap')
+  })
+
+  it('AdminNav_IsFlexBasis200_NotFixedWidth', () => {
+    const d = decls(css, '.ad-nav')
+    expect(d).toContain('flex: 1 1 200px')
+    expect(d).not.toContain('width: 200px')
+  })
+
+  it('AdminContent_GrowsFirst_AndMayShrink', () => {
+    const d = decls(css, '.ad-content')
+    expect(d).toContain('flex: 999 1 560px')
+    expect(d).toContain('min-width: 0')
+  })
+
+  it('AdminScroll_ScrollsTableHorizontally', () => {
+    expect(decls(css, '.ad-scroll')).toContain('overflow-x: auto')
+  })
+
+  it('AdminNavItem_MarksCurrentViaAriaCurrent', () => {
+    expect(decls(css, ".ad-nav-item[aria-current='page']")).toContain('font-weight: 600')
+  })
+})
