@@ -2787,7 +2787,8 @@ main:has(.sl) .dz.dz-landing {
   width: 100%;
 }
 
-.ad-transfers > .mf-h1 {
+.ad-transfers > .mf-h1,
+.ad-users > .mf-h1 {
   margin-bottom: 32px;
 }
 
@@ -2795,8 +2796,14 @@ main:has(.sl) .dz.dz-landing {
   margin: 0 0 8px;
 }
 
-.ad-transfers .ad-hint {
+.ad-transfers .ad-hint,
+.ad-users .ad-hint {
   margin: 0 0 16px;
+}
+
+/* T-069-03-01 (US-069-03): a long email in the force-delete copy wraps inside the dialog at 390 px. */
+.ad-users .pf-modal-copy {
+  overflow-wrap: anywhere;
 }
 
 /* ===== T-011-13 (FR-011-2 / FR-011-5): Admin Flags screen — hint lines + JSON preview ===== */
