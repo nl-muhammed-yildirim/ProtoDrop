@@ -2489,12 +2489,14 @@ main:has(.sl) .dz.dz-landing {
 
 .ad-layout {
   display: flex;
+  flex-wrap: wrap;
+  align-self: stretch; /* <main> is a centred flex column: without this the layout shrinks to its content (table min-width) and overflows */
+  width: 100%;
   min-height: 100%;
 }
 
 .ad-nav {
-  flex: none;
-  width: 200px;
+  flex: 1 1 200px;
   padding: 24px 16px;
   border-right: 1px solid var(--border);
   display: flex;
@@ -2503,6 +2505,9 @@ main:has(.sl) .dz.dz-landing {
 }
 
 .ad-nav-item {
+  display: flex;
+  align-items: center;
+  text-decoration: none;
   min-height: 44px; /* F-TRF-017-4 touch targets */
   padding: 8px 16px;
   background: transparent;
@@ -2519,13 +2524,14 @@ main:has(.sl) .dz.dz-landing {
   background: var(--bg-subtle);
 }
 
-.ad-nav-active {
+.ad-nav-item[aria-current='page'] {
   background: var(--accent-soft);
   color: var(--accent);
+  font-weight: 600;
 }
 
 .ad-content {
-  flex: 1;
+  flex: 999 1 560px;
   min-width: 0;
   padding: 32px 24px;
 }
@@ -2546,15 +2552,9 @@ main:has(.sl) .dz.dz-landing {
 
 .ad-cards {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
   gap: 16px;
   margin-bottom: 16px;
-}
-
-@media (max-width: 720px) {
-  .ad-cards {
-    grid-template-columns: 1fr;
-  }
 }
 
 .ad-card {
@@ -2566,6 +2566,7 @@ main:has(.sl) .dz.dz-landing {
 
 .ad-card-value {
   font-size: var(--fs-h1);
+  font-weight: 700;
   color: var(--fg);
 }
 
@@ -2579,6 +2580,67 @@ main:has(.sl) .dz.dz-landing {
   margin: 0 0 16px;
   font-size: var(--fs-small);
   color: var(--fg-muted);
+}
+
+/* T-069-01-01 (US-069-01): overview — attention list above totals, health line, scrollable recent table (mockup AdminOverview). */
+.ad-overview-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 16px;
+}
+
+.ad-overview-head .ad-updated,
+.ad-overview-head .mf-h1 {
+  margin: 0;
+}
+
+.ad-h2 {
+  margin: 0 0 8px;
+  font-size: var(--fs-h1);
+  font-weight: 700;
+}
+
+.ad-attention {
+  margin-bottom: 24px;
+}
+
+.ad-attention-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.ad-attention-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.ad-attention-text,
+.ad-attention-ok {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.ad-health {
+  margin: 0 0 24px;
+  font-size: var(--fs-small);
+  color: var(--fg-muted);
+}
+
+.ad-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.ad-scroll > .ad-table {
+  min-width: 640px;
 }
 
 .ad-table {

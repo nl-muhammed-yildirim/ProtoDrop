@@ -5,7 +5,9 @@ import { act } from 'react-dom/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import AdminShell from './AdminShell'
+import { ADMIN_NAV_ITEMS } from './adminRoute'
 import type { AdminScreen } from './adminRoute'
+import i18n from '../../core/i18n/init'
 import { formatBytes } from '../../core/upload/formatBytes'
 
 ;(globalThis as unknown as Record<string, boolean>).IS_REACT_ACT_ENVIRONMENT = true
@@ -56,6 +58,10 @@ function makeOverviewPayload(overrides?: Partial<Record<string, unknown>>): stri
     newUsersToday: 7,
     emailsSent7d: 100,
     emailsFailed7d: 0,
+    emailPendingCount: 0,
+    emailFailedTotal: 0,
+    lastSuccessfulDeliveryAge: SNAPSHOT_ISO,
+    dlqCount: 0,
     snapshotAtUtc: SNAPSHOT_ISO,
     recentTransfers: [
       { linkId: 'abc12345', ownerEmail: 'a@b.c', status: 1, totalBytes: 1024, createdAtUtc: SNAPSHOT_ISO },
@@ -108,7 +114,8 @@ describe('AdminShell (T-011-10)', () => {
       expect(values).toContain('42')
       expect(values).toContain(formatBytes(123456789)) // storage card via formatBytes (TA-8.5)
       expect(values).toContain('7')
-      expect(values).toContain('100 / 0')
+      expect(values).toContain('100')
+      expect(host.querySelectorAll('.ad-card').length).toBe(4)
     } finally {
       cleanup()
     }
@@ -252,9 +259,143 @@ describe('AdminShell (T-011-10)', () => {
       await flush()
       const dangerEl = host.querySelector('.ad-danger')
       expect(dangerEl).not.toBeNull()
-      expect(dangerEl!.textContent).toContain('2')
+      expect(dangerEl!.textContent?.trim()).toBe(i18n.t('admin.overview.emailsSent', { failed: 2 }))
     } finally {
       cleanup()
+    }
+  })
+
+  async function renderOverview(overrides: Partial<Record<string, unknown>>, captured: { calls: string[] } = { calls: [] }) {
+    stubFetch(
+      captured,
+      new Response(JSON.stringify({ role: 'superadmin' }), { status: 200 }),
+      () => new Response(makeOverviewPayload(overrides), { status: 200 }),
+    )
+    const r = renderShell('overview')
+    await flush()
+    return r
+  }
+
+  it('Attention_FailuresPresent_ListedAboveTotals', async () => {
+    const { host, cleanup } = await renderOverview({ dlqCount: 3, emailsFailed7d: 2, emailPendingCount: 12 })
+    try {
+      const lis = host.querySelectorAll('.ad-attention-list li')
+      expect(lis.length).toBe(3)
+      const chips = Array.from(lis).map((li) => li.querySelector('.chip')!)
+      expect(chips.map((c) => c.textContent)).toEqual(['3 messages', '2 emails', '12 emails'])
+      expect(chips[0].classList.contains('chip-bad')).toBe(true)
+      expect(chips[1].classList.contains('chip-bad')).toBe(true)
+      expect(chips[2].classList.contains('chip-warn')).toBe(true)
+      const attention = host.querySelector('.ad-attention')!
+      const cards = host.querySelector('.ad-cards')!
+      expect(attention.compareDocumentPosition(cards) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(host.querySelector('.ad-attention-ok')).toBeNull()
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('Attention_SingleDlqMessage_UsesSingular', async () => {
+    const { host, cleanup } = await renderOverview({ dlqCount: 1 })
+    try {
+      const lis = host.querySelectorAll('.ad-attention-list li')
+      expect(lis.length).toBe(1)
+      expect(lis[0].querySelector('.chip')!.textContent).toBe('1 message')
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('Attention_None_SaysEverythingDelivered', async () => {
+    const { host, cleanup } = await renderOverview({})
+    try {
+      expect(host.querySelector('.ad-attention-ok')!.textContent).toBe(i18n.t('admin.overview.healthy'))
+      expect(host.querySelector('.ad-attention-list')).toBeNull()
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('Attention_OnlyOldFailures_HealthyAndHealthLineStatesTotal', async () => {
+    const { host, cleanup } = await renderOverview({ emailFailedTotal: 5 })
+    try {
+      expect(host.querySelector('.ad-attention-ok')).not.toBeNull()
+      expect(host.querySelector('.ad-health')!.textContent).toContain(i18n.t('admin.overview.health', { pending: 0, failed: 5 }))
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('Overview_UsesOnlyEndpoint20', async () => {
+    const captured: { calls: string[] } = { calls: [] }
+    const { cleanup } = await renderOverview({}, captured)
+    try {
+      expect(captured.calls.length).toBeGreaterThan(0)
+      for (const url of captured.calls) expect(/\/auth\/me|\/admin\/overview/.test(url)).toBe(true)
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('Overview_LoadFails_RetryRefetches', async () => {
+    const captured: { calls: string[] } = { calls: [] }
+    let n = 0
+    stubFetch(
+      captured,
+      new Response(JSON.stringify({ role: 'superadmin' }), { status: 200 }),
+      () => (++n === 1 ? new Response(null, { status: 500 }) : new Response(makeOverviewPayload(), { status: 200 })),
+    )
+    const { host, cleanup } = renderShell('overview')
+    try {
+      await flush()
+      expect(host.querySelector('[role="alert"]')).not.toBeNull()
+      act(() => { (host.querySelector('.mf-retry') as HTMLButtonElement).click() })
+      await flush()
+      expect(captured.calls.filter((u) => u.includes('/admin/overview')).length).toBe(2)
+      expect(host.querySelector('.ad-attention')).not.toBeNull()
+    } finally {
+      cleanup()
+    }
+  })
+
+  for (const [screen, text] of [['overview', 'Overview'], ['flags', 'Flags']] as const) {
+    it('Nav_MarksCurrentScreen_AriaCurrentPage_' + screen, async () => {
+      stubFetch(
+        { calls: [] },
+        new Response(JSON.stringify({ role: 'superadmin' }), { status: 200 }),
+        () => new Response(makeOverviewPayload(), { status: 200 }),
+      )
+      const { host, cleanup } = renderShell(screen)
+      try {
+        await flush()
+        const current = host.querySelectorAll('.ad-nav-item[aria-current="page"]')
+        expect(current.length).toBe(1)
+        expect(current[0].textContent).toBe(text)
+        expect(host.querySelector('nav')!.getAttribute('aria-label')).toBe('Admin')
+        const links = Array.from(host.querySelectorAll('.ad-nav-item'))
+        expect(links.map((a) => a.getAttribute('href'))).toEqual(ADMIN_NAV_ITEMS.map((i) => i.path))
+      } finally {
+        cleanup()
+      }
+    })
+  }
+
+  it('Nav_PlainClick_PushesPath_ModifiedClickDoesNot', async () => {
+    const { host, cleanup } = await renderOverview({})
+    const push = vi.spyOn(window.history, 'pushState')
+    try {
+      const link = Array.from(host.querySelectorAll('.ad-nav-item')).find((a) => a.textContent === 'Transfers')!
+      const plain = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 })
+      act(() => { link.dispatchEvent(plain) })
+      expect(push).toHaveBeenCalledWith('', '', '/admin/transfers')
+      expect(plain.defaultPrevented).toBe(true)
+      push.mockClear()
+      const ctrl = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, ctrlKey: true })
+      act(() => { link.dispatchEvent(ctrl) })
+      expect(push).not.toHaveBeenCalled()
+    } finally {
+      cleanup()
+      window.history.replaceState(null, '', '/')
     }
   })
 

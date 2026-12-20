@@ -36,13 +36,17 @@ describe('matchAdminPath (T-011-10)', () => {
   })
 
   it('ADMIN_NAV_ITEMS_HasAllSixItems_InOrder', () => {
-    expect(ADMIN_NAV_ITEMS.map((i) => i.label)).toEqual([
-      'Overview',
-      'Transfers',
-      'Users',
-      'Flags',
-      'Suppressions',
-      'Erasures',
+    expect(ADMIN_NAV_ITEMS.map((i) => i.screen)).toEqual([
+      'overview',
+      'transfers',
+      'users',
+      'flags',
+      'suppressions',
+      'erasures',
     ])
+  })
+
+  it('ADMIN_NAV_ITEMS_PathRoundTrips_ThroughMatchAdminPath', () => {
+    for (const item of ADMIN_NAV_ITEMS) expect(matchAdminPath(item.path)).toBe(item.screen)
   })
 })

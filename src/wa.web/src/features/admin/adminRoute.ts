@@ -14,14 +14,14 @@ export const ADMIN_ERASURES_PATH = '/admin/erasures'
 
 export type AdminScreen = 'overview' | 'transfers' | 'users' | 'flags' | 'suppressions' | 'erasures'
 
-// §5.6 order — left nav renders these in this exact sequence.
-export const ADMIN_NAV_ITEMS: { label: string; path: string }[] = [
-  { label: 'Overview', path: ADMIN_OVERVIEW_PATH },
-  { label: 'Transfers', path: ADMIN_TRANSFERS_PATH },
-  { label: 'Users', path: ADMIN_USERS_PATH },
-  { label: 'Flags', path: ADMIN_FLAGS_PATH },
-  { label: 'Suppressions', path: ADMIN_SUPPRESSIONS_PATH },
-  { label: 'Erasures', path: ADMIN_ERASURES_PATH },
+// §5.6 order — left nav renders these in this exact sequence. labelKey → i18n (TA-8.5).
+export const ADMIN_NAV_ITEMS: { screen: AdminScreen; path: string; labelKey: string }[] = [
+  { screen: 'overview', path: ADMIN_OVERVIEW_PATH, labelKey: 'admin.nav.overview' },
+  { screen: 'transfers', path: ADMIN_TRANSFERS_PATH, labelKey: 'admin.nav.transfers' },
+  { screen: 'users', path: ADMIN_USERS_PATH, labelKey: 'admin.nav.users' },
+  { screen: 'flags', path: ADMIN_FLAGS_PATH, labelKey: 'admin.nav.flags' },
+  { screen: 'suppressions', path: ADMIN_SUPPRESSIONS_PATH, labelKey: 'admin.nav.suppressions' },
+  { screen: 'erasures', path: ADMIN_ERASURES_PATH, labelKey: 'admin.nav.erasures' },
 ]
 
 export function matchAdminPath(pathname: string): AdminScreen | null {

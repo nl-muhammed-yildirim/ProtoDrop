@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { formatUpdatedAt, statusLabel, statusTone } from './overviewData'
+import { attentionItems, formatUpdatedAt, statusLabel, statusTone } from './overviewData'
 
 describe('statusLabel (T-011-10)', () => {
   it('statusLabel_ReturnsCanonicalText_ForEveryStatusByte', () => {
@@ -36,5 +36,27 @@ describe('formatUpdatedAt (T-011-10)', () => {
   it('formatUpdatedAt_UnparseableIso_ReturnsFallback_NoThrow', () => {
     expect(formatUpdatedAt('not-a-date')).toBe('Unknown')
     expect(formatUpdatedAt('')).toBe('Unknown')
+  })
+})
+
+describe('attentionItems (T-069-01-01)', () => {
+  it('AttentionItems_AllThreeCounts_OrdersDlqFailedPending', () => {
+    const items = attentionItems({ dlqCount: 3, emailsFailed7d: 2, emailPendingCount: 12 })
+    expect(items.map((i) => i.kind)).toEqual(['dlq', 'failed', 'pending'])
+    expect(items.map((i) => i.tone)).toEqual(['bad', 'bad', 'warn'])
+    expect(items.map((i) => i.count)).toEqual([3, 2, 12])
+  })
+
+  it('AttentionItems_AllZero_ReturnsEmpty', () => {
+    expect(attentionItems({ dlqCount: 0, emailsFailed7d: 0, emailPendingCount: 0 })).toEqual([])
+  })
+
+  it('AttentionItems_MissingNaNNegative_TreatedAsZero', () => {
+    expect(attentionItems({} as never)).toEqual([])
+    expect(attentionItems({ dlqCount: NaN, emailsFailed7d: -1, emailPendingCount: undefined } as never)).toEqual([])
+  })
+
+  it('AttentionItems_IgnoresAllTimeFailedTotal', () => {
+    expect(attentionItems({ dlqCount: 0, emailsFailed7d: 0, emailPendingCount: 0, emailFailedTotal: 9 } as never)).toEqual([])
   })
 })

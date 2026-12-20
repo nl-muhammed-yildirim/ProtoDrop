@@ -13,7 +13,7 @@ export default tseslint.config(
     // whitespace/indentation-only text is skipped, {t('...')} expressions are not JSXText.
     // Residual limitation (flagged for Reviewer): attribute literals (placeholder="...", aria-label="...")
     // are NOT caught by this selector; they were swept manually and regressions rely on tests.
-    // Admin console is grandfathered until T-026's full pass (~49 pre-existing strings).
+    // Admin console is grandfathered except AdminShell + AdminOverviewPage (T-069-01-01).
     files: [
       'src/features/landing/**',
       'src/features/sender/**',
@@ -25,6 +25,8 @@ export default tseslint.config(
       'src/features/errors/**',
       'src/core/TopBar.tsx',
       'src/App.tsx',
+      'src/features/admin/AdminShell.tsx',
+      'src/features/admin/AdminOverviewPage.tsx',
     ],
     rules: { 'no-restricted-syntax': ['error', "JSXElement > JSXText[value=/[A-Za-z]/]"] },
   },
