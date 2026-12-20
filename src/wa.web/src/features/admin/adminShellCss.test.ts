@@ -47,7 +47,10 @@ describe('admin shell stacking CSS (T-069-01-01)', () => {
 
   it('AdminTransfersSearch_FieldsShrink_NoOverflowAt390 (T-069-02-01)', () => {
     expect(decls(css, '.ad-search .field')).toContain('min-width: 0')
-    expect(decls(css, '.ad-search .field')).toContain('flex: 1 1 150px')
+    expect(decls(css, '.ad-search .field')).toContain('flex: 0 1 auto')
+    expect(decls(css, '.ad-search .ad-search-q')).toContain('flex: 1 1 260px')
+    expect(decls(css, '.ad-search .ad-search-size')).toContain('flex: 0 1 150px')
+    expect(decls(css, '.ad-transfers > .mf-h1')).toContain('margin-bottom: 32px')
     expect(decls(css, '.ad-search .input')).toContain('width: 100%')
   })
 

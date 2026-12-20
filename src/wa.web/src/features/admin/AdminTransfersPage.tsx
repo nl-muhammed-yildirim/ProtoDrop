@@ -201,11 +201,11 @@ export function AdminTransfersPage({ role }: AdminTransfersPageProps) {
           <label className="field-label" htmlFor="ad-tf-to">{i18n.t('admin.transfers.toLabel')}</label>
           <input id="ad-tf-to" type="date" className="input" value={to} onChange={(e) => setTo(e.target.value)} {...pairProps('date')} />
         </div>
-        <div className="field">
+        <div className="field ad-search-size">
           <label className="field-label" htmlFor="ad-tf-min">{i18n.t('admin.transfers.minLabel')}</label>
           <input id="ad-tf-min" type="number" inputMode="numeric" className="input" value={minBytes} onChange={(e) => setMinBytes(e.target.value)} {...pairProps('size')} />
         </div>
-        <div className="field">
+        <div className="field ad-search-size">
           <label className="field-label" htmlFor="ad-tf-max">{i18n.t('admin.transfers.maxLabel')}</label>
           <input id="ad-tf-max" type="number" inputMode="numeric" className="input" value={maxBytes} onChange={(e) => setMaxBytes(e.target.value)} {...pairProps('size')} />
         </div>
