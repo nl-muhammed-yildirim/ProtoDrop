@@ -2806,6 +2806,15 @@ main:has(.sl) .dz.dz-landing {
   overflow-wrap: anywhere;
 }
 
+/* T-069-03-01 review r1: the Force-delete trigger stays on one line; six columns fit at 760 px, narrower scrolls inside .ad-scroll. */
+.ad-users .ad-row-action {
+  white-space: nowrap;
+}
+
+.ad-users .ad-scroll > .ad-table {
+  min-width: 760px;
+}
+
 /* ===== T-011-13 (FR-011-2 / FR-011-5): Admin Flags screen — hint lines + JSON preview ===== */
 
 .ad-hint {
