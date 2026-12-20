@@ -21,6 +21,18 @@ describe('admin shell stacking CSS (T-069-01-01)', () => {
     expect(decls(css, '.ad-layout')).toContain('flex-wrap: wrap')
   })
 
+  it('AdminLayout_StretchesToFullWidth_SoNavDoesNotWrapAtDesktop', () => {
+    const d = decls(css, '.ad-layout')
+    expect(d).toContain('align-self: stretch')
+    expect(d).toContain('width: 100%')
+  })
+
+  it('AdminHeadingsAndStatValues_UseDisplayHeadingSizeAndBold', () => {
+    expect(decls(css, '.ad-h2')).toContain('font-size: var(--fs-h1)')
+    expect(decls(css, '.ad-h2')).toContain('font-weight: 700')
+    expect(decls(css, '.ad-card-value')).toContain('font-weight: 700')
+  })
+
   it('AdminNav_IsFlexBasis200_NotFixedWidth', () => {
     const d = decls(css, '.ad-nav')
     expect(d).toContain('flex: 1 1 200px')

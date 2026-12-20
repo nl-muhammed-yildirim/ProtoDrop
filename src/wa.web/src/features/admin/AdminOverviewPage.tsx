@@ -129,7 +129,7 @@ export function AdminOverviewPage() {
       <section className="ad-recent" aria-labelledby="ad-recent-title">
         <div className="ad-overview-head">
           <h2 id="ad-recent-title" className="ad-h2">{i18n.t('admin.overview.recentTitle')}</h2>
-          <button type="button" className="au-ghost-btn" onClick={() => navigate(ADMIN_TRANSFERS_PATH)}>
+          <button type="button" className="btn-secondary" onClick={() => navigate(ADMIN_TRANSFERS_PATH)}>
             {i18n.t('admin.overview.viewAll')}
           </button>
         </div>

@@ -2490,6 +2490,8 @@ main:has(.sl) .dz.dz-landing {
 .ad-layout {
   display: flex;
   flex-wrap: wrap;
+  align-self: stretch; /* <main> is a centred flex column: without this the layout shrinks to its content (table min-width) and overflows */
+  width: 100%;
   min-height: 100%;
 }
 
@@ -2564,6 +2566,7 @@ main:has(.sl) .dz.dz-landing {
 
 .ad-card-value {
   font-size: var(--fs-h1);
+  font-weight: 700;
   color: var(--fg);
 }
 
@@ -2596,7 +2599,7 @@ main:has(.sl) .dz.dz-landing {
 
 .ad-h2 {
   margin: 0 0 8px;
-  font-size: var(--fs-body);
+  font-size: var(--fs-h1);
   font-weight: 700;
 }
 
