@@ -10,7 +10,7 @@ interface UnsubscribePageProps {
 
 /**
  * T-006-03 (FR-006-5): unsubscribe landing page at /unsubscribe/{token}. Calls GET /unsubscribe/{token} on mount;
- * success or 404 both show the same card (don't leak detail). Button navigates to / via pushState + popstate.
+ * success or 404 both show the same card (don't leak detail). Button navigates to / via replaceState + popstate.
  * T-067-03-01 (US-067-03): state card says what stops (transfer emails from this sender, AC-067-3.3); the token
  * entry is replaced by / on mount so it never stays in the address bar or history (EC-067-3.1).
  */
