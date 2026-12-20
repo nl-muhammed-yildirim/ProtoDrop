@@ -28,7 +28,8 @@ export function UnsubscribePage({ token }: UnsubscribePageProps) {
   }, [token])
 
   const handleGo = () => {
-    window.history.pushState('', '', '/')
+    // The mount effect already replaced the URL with /; replace again so no duplicate history entry is added.
+    window.history.replaceState(null, '', '/')
     window.dispatchEvent(new PopStateEvent('popstate'))
   }
 

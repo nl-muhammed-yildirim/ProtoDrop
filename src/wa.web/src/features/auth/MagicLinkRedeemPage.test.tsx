@@ -123,6 +123,15 @@ describe('MagicLinkRedeemPage', () => {
     cleanup()
   })
 
+  it('500 shows the generic error with the new-link action', async () => {
+    stubFetch(() => problem(500, 'INTERNAL', 'Something went wrong.'))
+    const { host, cleanup } = await mount('tok-500', vi.fn())
+
+    expect(host.querySelector('h1')?.textContent).toBe('Sign-in did not finish')
+    expect(host.querySelector('button')?.textContent).toBe('Email a new link')
+    cleanup()
+  })
+
   it('StrictMode double-run issues exactly one POST and one sign-in', async () => {
     const calls = stubFetch(() => new Response(JSON.stringify(dto), { status: 200 }))
     const onSignedIn = vi.fn()

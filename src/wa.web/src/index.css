@@ -1221,10 +1221,6 @@ main:has(.sl) .dz.dz-landing {
   color: var(--fg-muted);
 }
 
-.au-state-action {
-  align-self: flex-start;
-}
-
 /* T-067-01-01 (US-067-01): sign-in page = form + benefits; one column below 900 px (form first), benefits left from 900 px (mockup SignIn). */
 .au-split {
   display: grid;
