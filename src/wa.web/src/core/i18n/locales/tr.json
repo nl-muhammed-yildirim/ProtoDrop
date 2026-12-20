@@ -641,5 +641,16 @@
   "landing.flow.leaveEditing": "Yükleme durur ve dosyaların ile ayrıntıların kaybolur.",
   "landing.flow.leaveSending": "Yine de gönderilebilir ama sonucu burada görmezsin.",
   "landing.flow.stay": "Kal",
-  "landing.flow.leave": "Çık"
+  "landing.flow.leave": "Çık",
+  "auth.redeem.loadingTitle": "Oturumunuz açılıyor",
+  "auth.redeem.loadingBody": "E-postanızdaki bağlantıyı kontrol ediyoruz.",
+  "auth.redeem.failedTitle": "Bu oturum açma bağlantısı artık çalışmıyor",
+  "auth.redeem.failedBody": "Oturum açma bağlantıları yalnızca bir kez ve kısa bir süre çalışır.",
+  "auth.redeem.errorTitle": "Oturum açma tamamlanamadı",
+  "auth.redeem.errorBody": "E-postanızdaki bağlantıyı yeniden açın veya kendinize yeni bir bağlantı gönderin.",
+  "auth.redeem.newLink": "Yeni bağlantı gönder",
+  "unsubscribe.page.loading": "Abonelikten çıkılıyor…",
+  "unsubscribe.page.title": "Abonelikten çıktınız",
+  "unsubscribe.page.body": "Bu adrese bu göndericinin aktarımları hakkında artık e-posta göndermeyeceğiz.",
+  "unsubscribe.page.home": "Ana sayfaya git"
 }

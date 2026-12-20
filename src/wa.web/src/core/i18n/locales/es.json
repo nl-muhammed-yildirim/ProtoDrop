@@ -641,5 +641,16 @@
   "landing.flow.leaveEditing": "La subida se detiene y pierdes tus archivos y datos.",
   "landing.flow.leaveSending": "Puede que aún se envíe, pero no verás el resultado aquí.",
   "landing.flow.stay": "Quedarme",
-  "landing.flow.leave": "Salir"
+  "landing.flow.leave": "Salir",
+  "auth.redeem.loadingTitle": "Iniciando sesión",
+  "auth.redeem.loadingBody": "Estamos comprobando el enlace de tu correo.",
+  "auth.redeem.failedTitle": "Este enlace de inicio de sesión ya no funciona",
+  "auth.redeem.failedBody": "Los enlaces de inicio de sesión solo funcionan una vez y durante poco tiempo.",
+  "auth.redeem.errorTitle": "No se pudo completar el inicio de sesión",
+  "auth.redeem.errorBody": "Vuelve a abrir el enlace de tu correo o envíate uno nuevo.",
+  "auth.redeem.newLink": "Enviar un enlace nuevo",
+  "unsubscribe.page.loading": "Cancelando la suscripción…",
+  "unsubscribe.page.title": "Has cancelado la suscripción",
+  "unsubscribe.page.body": "No volveremos a escribir a esta dirección sobre transferencias de este remitente.",
+  "unsubscribe.page.home": "Ir al inicio"
 }

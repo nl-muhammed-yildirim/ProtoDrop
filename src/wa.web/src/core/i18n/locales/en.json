@@ -641,5 +641,16 @@
   "landing.flow.leaveEditing": "The upload stops and your files and details are lost.",
   "landing.flow.leaveSending": "It may still be sent, but you will not see the result here.",
   "landing.flow.stay": "Stay",
-  "landing.flow.leave": "Leave"
+  "landing.flow.leave": "Leave",
+  "auth.redeem.loadingTitle": "Signing you in",
+  "auth.redeem.loadingBody": "Checking the link from your email.",
+  "auth.redeem.failedTitle": "This sign-in link no longer works",
+  "auth.redeem.failedBody": "Sign-in links work once and only for a short time.",
+  "auth.redeem.errorTitle": "Sign-in did not finish",
+  "auth.redeem.errorBody": "Open the link from your email again, or email yourself a new one.",
+  "auth.redeem.newLink": "Email a new link",
+  "unsubscribe.page.loading": "Unsubscribing…",
+  "unsubscribe.page.title": "You are unsubscribed",
+  "unsubscribe.page.body": "We will not email this address about transfers from this sender again.",
+  "unsubscribe.page.home": "Go to home"
 }

@@ -192,7 +192,7 @@ describe('signed-in /account redirect (T-060-04-01)', () => {
     const replaceSpy = vi.spyOn(window.history, 'replaceState')
     const host = mountApp()
     await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
-    act(() => { (host.querySelector('.au-ghost-btn') as HTMLButtonElement).click() })
+    act(() => { (host.querySelector('.au-state-action') as HTMLButtonElement).click() })
     expect(window.location.pathname).toBe('/account/profile')
     expect(replaceSpy).toHaveBeenCalledWith(expect.anything(), '', '/account/profile')
     expect(readSession()).not.toBeNull()

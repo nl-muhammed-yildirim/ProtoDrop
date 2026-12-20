@@ -641,5 +641,16 @@
   "landing.flow.leaveEditing": "Der Upload stoppt und deine Dateien und Angaben gehen verloren.",
   "landing.flow.leaveSending": "Er wird vielleicht trotzdem gesendet, aber du siehst das Ergebnis hier nicht.",
   "landing.flow.stay": "Bleiben",
-  "landing.flow.leave": "Verlassen"
+  "landing.flow.leave": "Verlassen",
+  "auth.redeem.loadingTitle": "Du wirst angemeldet",
+  "auth.redeem.loadingBody": "Wir prüfen den Link aus deiner E-Mail.",
+  "auth.redeem.failedTitle": "Dieser Anmeldelink funktioniert nicht mehr",
+  "auth.redeem.failedBody": "Anmeldelinks funktionieren nur einmal und nur kurze Zeit.",
+  "auth.redeem.errorTitle": "Die Anmeldung wurde nicht abgeschlossen",
+  "auth.redeem.errorBody": "Öffne den Link aus deiner E-Mail erneut oder sende dir einen neuen.",
+  "auth.redeem.newLink": "Neuen Link senden",
+  "unsubscribe.page.loading": "Abmeldung läuft…",
+  "unsubscribe.page.title": "Du bist abgemeldet",
+  "unsubscribe.page.body": "Wir schreiben dieser Adresse keine E-Mails mehr über Übertragungen von diesem Absender.",
+  "unsubscribe.page.home": "Zur Startseite"
 }

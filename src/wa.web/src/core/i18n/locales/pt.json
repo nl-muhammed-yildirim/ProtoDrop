@@ -641,5 +641,16 @@
   "landing.flow.leaveEditing": "O envio pára e perdes os teus ficheiros e dados.",
   "landing.flow.leaveSending": "Ainda pode ser enviada, mas não verás o resultado aqui.",
   "landing.flow.stay": "Ficar",
-  "landing.flow.leave": "Sair"
+  "landing.flow.leave": "Sair",
+  "auth.redeem.loadingTitle": "A iniciar sessão",
+  "auth.redeem.loadingBody": "Estamos a verificar o link do seu e-mail.",
+  "auth.redeem.failedTitle": "Este link de início de sessão já não funciona",
+  "auth.redeem.failedBody": "Os links de início de sessão funcionam uma única vez e durante pouco tempo.",
+  "auth.redeem.errorTitle": "O início de sessão não foi concluído",
+  "auth.redeem.errorBody": "Abra novamente o link do seu e-mail ou envie a si próprio um novo.",
+  "auth.redeem.newLink": "Enviar um novo link",
+  "unsubscribe.page.loading": "A cancelar a subscrição…",
+  "unsubscribe.page.title": "Subscrição cancelada",
+  "unsubscribe.page.body": "Não voltaremos a enviar e-mails para este endereço sobre transferências deste remetente.",
+  "unsubscribe.page.home": "Ir para o início"
 }

@@ -641,5 +641,16 @@
   "landing.flow.leaveEditing": "De upload stopt en je bestanden en gegevens gaan verloren.",
   "landing.flow.leaveSending": "Hij wordt misschien nog verstuurd, maar je ziet het resultaat hier niet.",
   "landing.flow.stay": "Blijven",
-  "landing.flow.leave": "Verlaten"
+  "landing.flow.leave": "Verlaten",
+  "auth.redeem.loadingTitle": "Je wordt ingelogd",
+  "auth.redeem.loadingBody": "We controleren de link uit je e-mail.",
+  "auth.redeem.failedTitle": "Deze inloglink werkt niet meer",
+  "auth.redeem.failedBody": "Inloglinks werken één keer en maar korte tijd.",
+  "auth.redeem.errorTitle": "Inloggen is niet gelukt",
+  "auth.redeem.errorBody": "Open de link uit je e-mail opnieuw, of stuur jezelf een nieuwe.",
+  "auth.redeem.newLink": "Stuur een nieuwe link",
+  "unsubscribe.page.loading": "Bezig met uitschrijven…",
+  "unsubscribe.page.title": "Je bent uitgeschreven",
+  "unsubscribe.page.body": "We mailen dit adres niet meer over overdrachten van deze afzender.",
+  "unsubscribe.page.home": "Naar de startpagina"
 }
