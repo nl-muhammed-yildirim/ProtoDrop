@@ -2758,6 +2758,33 @@ main:has(.sl) .dz.dz-landing {
   color: var(--fg-muted);
 }
 
+/* T-069-02-01 (US-069-02): transfers filter bar — labelled fields wrap; inputs shrink so 390 px has no overflow (mockup AdminTransfers). */
+.ad-search {
+  align-items: flex-end;
+  gap: 12px 16px;
+}
+
+.ad-search .field {
+  flex: 1 1 150px;
+  min-width: 0;
+}
+
+.ad-search .ad-search-q {
+  flex: 3 1 240px;
+}
+
+.ad-search .input {
+  width: 100%;
+}
+
+.ad-transfers .field-error {
+  margin: 0 0 8px;
+}
+
+.ad-transfers .ad-hint {
+  margin: 0 0 16px;
+}
+
 /* ===== T-011-13 (FR-011-2 / FR-011-5): Admin Flags screen — hint lines + JSON preview ===== */
 
 .ad-hint {

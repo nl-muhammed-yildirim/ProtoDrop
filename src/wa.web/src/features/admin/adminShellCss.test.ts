@@ -45,6 +45,12 @@ describe('admin shell stacking CSS (T-069-01-01)', () => {
     expect(d).toContain('min-width: 0')
   })
 
+  it('AdminTransfersSearch_FieldsShrink_NoOverflowAt390 (T-069-02-01)', () => {
+    expect(decls(css, '.ad-search .field')).toContain('min-width: 0')
+    expect(decls(css, '.ad-search .field')).toContain('flex: 1 1 150px')
+    expect(decls(css, '.ad-search .input')).toContain('width: 100%')
+  })
+
   it('AdminScroll_ScrollsTableHorizontally', () => {
     expect(decls(css, '.ad-scroll')).toContain('overflow-x: auto')
   })

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import i18n from '../../core/i18n/init'
 import { attentionItems, formatUpdatedAt, statusLabel, statusTone } from './overviewData'
 
 describe('statusLabel (T-011-10)', () => {
@@ -9,6 +10,8 @@ describe('statusLabel (T-011-10)', () => {
     expect(statusLabel(2)).toBe('Expired')
     expect(statusLabel(3)).toBe('Download limit reached')
     expect(statusLabel(4)).toBe('Deleted')
+    expect(statusLabel(5)).toBe('Scheduled')
+    expect(statusLabel(3)).toBe(i18n.t('admin.status.downloadLimit'))   // T-069-02-01: labels come from the locale keys.
   })
 
   it('statusLabel_UnknownByte_ReturnsStringifiedNumber_NeverThrows', () => {

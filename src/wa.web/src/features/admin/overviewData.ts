@@ -5,6 +5,7 @@
  */
 
 import { formatDate, formatTime } from '../../core/i18n/format'
+import i18n from '../../core/i18n/init'
 
 // T-011-03 wire shape (TA-4.2#20), verified against src/wa.api/Program.cs L513–L521:
 // GET /api/v1/admin/overview returns exactly these camelCase fields — mirror them, no more.
@@ -32,15 +33,16 @@ export interface OverviewDto {
 }
 
 // Status byte map (src/wa.domain/Transfer.cs L10): 0=Draft, 1=Active, 2=Expired, 3=DownloadLimit, 4=Deleted.
+// Labels come from the admin.status.* locale keys (T-069-02-01).
 // Read-only display — unknown byte → String(status), never throws (same defensive style as files/statusChip).
 export function statusLabel(status: number): string {
   switch (status) {
-    case 0: return 'Draft'
-    case 1: return 'Active'
-    case 2: return 'Expired'
-    case 3: return 'Download limit reached'
-    case 4: return 'Deleted'
-    case 5: return 'Scheduled'
+    case 0: return i18n.t('admin.status.draft')
+    case 1: return i18n.t('admin.status.active')
+    case 2: return i18n.t('admin.status.expired')
+    case 3: return i18n.t('admin.status.downloadLimit')
+    case 4: return i18n.t('admin.status.deleted')
+    case 5: return i18n.t('admin.status.scheduled')
     default: return String(status)
   }
 }
