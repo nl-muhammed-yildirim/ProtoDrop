@@ -143,12 +143,14 @@ export function ProfilePage({ profile, onSignedIn, onThemeChange, onDeleteAccoun
         }
       >
         {/* Display name */}
-        <label className="pf-label" htmlFor="pf-name">{i18n.t('profile.field.displayNameLabel')}</label>
-        <input id="pf-name" className="pf-input" type="text" value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />
-        <button type="button" className="pf-save-btn" disabled={savingName || name.trim() === profile.displayName} onClick={() => void saveName()}>
-          {i18n.t('profile.button.save')}
-        </button>
-        {nameError && <p role="alert" className="pf-error">{nameError}</p>}
+        <div className="pf-name">
+          <label className="pf-label" htmlFor="pf-name">{i18n.t('profile.field.displayNameLabel')}</label>
+          <input id="pf-name" className="pf-input" type="text" value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />
+          <button type="button" className="pf-save-btn" disabled={savingName || name.trim() === profile.displayName} onClick={() => void saveName()}>
+            {i18n.t('profile.button.save')}
+          </button>
+          {nameError && <p role="alert" className="pf-error">{nameError}</p>}
+        </div>
         {/* F-PRF-001: organization name — Pro only (disabled on Free); read/saved via /auth/me. */}
         <OrgNameSection brandingEnabled={brandingEnabled} onValueChange={setOrgName} />
         {/* US-021-04: organization logo — plan gate comes from the server (brandingEnabled), not FeatureGate. */}

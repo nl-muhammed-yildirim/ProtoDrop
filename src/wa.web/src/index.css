@@ -3054,7 +3054,22 @@ html[data-theme='dark'] .tb-dropdown {
 
 /* US-021-04: organization logo uploader on the profile page */
 .pf-logo {
-  margin-top: 16px;
+  margin-top: 0;
+}
+
+.pf-logo .pf-label {
+  margin-top: 0;
+}
+
+.pf-name {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.pf-name > button {
+  align-self: flex-start;
 }
 
 .pf-logo-drop {
