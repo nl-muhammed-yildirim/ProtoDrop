@@ -20,7 +20,7 @@ function toStatus(state: string | undefined): ExportStatus {
 }
 
 /**
- * US-047-01 (AC-047-1, EC-047-2, EC-047-6): "My data" section of the profile page — request a GDPR export, watch it prepare,
+ * US-047-01 (AC-047-1, EC-047-2, EC-047-6): "Your data" section of the profile page — request a GDPR export, watch it prepare,
  * download the zip. Rendered inside FeatureGate feature.dataExport (absent when off). GET 204 = no export yet.
  */
 export function DataExportSection() {

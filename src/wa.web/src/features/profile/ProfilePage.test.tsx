@@ -404,8 +404,8 @@ describe('ProfilePage (T-008-07)', () => {
     host.remove()
   })
 
-  describe('US-047-01: My data section behind feature.dataExport', () => {
-    it('gate on: the My data section is rendered', async () => {
+  describe('US-047-01: Your data section behind feature.dataExport', () => {
+    it('gate on: the Your data section is rendered', async () => {
       featuresBody = { 'feature.dataExport': true }
       stubFetch({}, () => Promise.resolve(new Response(null, { status: 204 })))
       const { host, cleanup } = renderProfilePage(BASE_PROFILE)
@@ -415,7 +415,7 @@ describe('ProfilePage (T-008-07)', () => {
       cleanup()
     })
 
-    it('gate off (default): the My data section is absent', async () => {
+    it('gate off (default): the Your data section is absent', async () => {
       stubFetch({}, () => Promise.resolve(new Response(null, { status: 204 })))
       const { host, cleanup } = renderProfilePage(BASE_PROFILE)
       await act(async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve() })

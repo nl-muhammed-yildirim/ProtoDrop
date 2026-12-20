@@ -1356,7 +1356,7 @@ main:has(.sl) .dz.dz-landing {
 .pf-group-fields {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 16px;
   min-width: 0;
 }
 
@@ -1410,6 +1410,11 @@ main:has(.sl) .dz.dz-landing {
   margin: 0;
   font-size: var(--fs-small);
   color: var(--fg-muted);
+}
+
+.pf-lock > span {
+  flex: 1 1 0;
+  min-width: 0;
 }
 
 .pf-lock-icon {
