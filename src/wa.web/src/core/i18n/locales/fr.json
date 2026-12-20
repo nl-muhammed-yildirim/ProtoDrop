@@ -641,5 +641,16 @@
   "landing.flow.leaveEditing": "L’envoi s’arrête et tes fichiers et détails sont perdus.",
   "landing.flow.leaveSending": "Il peut encore être envoyé, mais tu ne verras pas le résultat ici.",
   "landing.flow.stay": "Rester",
-  "landing.flow.leave": "Quitter"
+  "landing.flow.leave": "Quitter",
+  "auth.redeem.loadingTitle": "Connexion en cours",
+  "auth.redeem.loadingBody": "Nous vérifions le lien de votre e-mail.",
+  "auth.redeem.failedTitle": "Ce lien de connexion ne fonctionne plus",
+  "auth.redeem.failedBody": "Les liens de connexion ne fonctionnent qu’une fois et pendant peu de temps.",
+  "auth.redeem.errorTitle": "La connexion n’a pas abouti",
+  "auth.redeem.errorBody": "Ouvrez à nouveau le lien de votre e-mail, ou envoyez-vous un nouveau lien.",
+  "auth.redeem.newLink": "Envoyer un nouveau lien",
+  "unsubscribe.page.loading": "Désabonnement en cours…",
+  "unsubscribe.page.title": "Vous êtes désabonné",
+  "unsubscribe.page.body": "Nous n’enverrons plus d’e-mails à cette adresse au sujet des transferts de cet expéditeur.",
+  "unsubscribe.page.home": "Aller à l’accueil"
 }

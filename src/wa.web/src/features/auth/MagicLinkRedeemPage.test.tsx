@@ -91,11 +91,14 @@ describe('MagicLinkRedeemPage', () => {
     const { host, cleanup } = await mount('tok-expired', onSignedIn)
 
     expect(host.querySelector('[role="alert"]')?.textContent).toBe('This link has expired')
+    expect(host.querySelector('h1')?.textContent).toBe('This sign-in link no longer works')
+    expect(host.textContent).toContain('Sign-in links work once and only for a short time.')
     expect(readSession()).toBeNull()
     expect(onSignedIn).not.toHaveBeenCalled()
 
     const btn = host.querySelector('button')
-    expect(btn?.textContent).toBe('Email me a magic link')
+    expect(btn?.textContent).toBe('Email a new link')
+    expect(btn?.className).toContain('btn-primary')
     act(() => { btn?.click() })
     expect(window.location.pathname).toBe('/account')
     cleanup()
@@ -106,6 +109,7 @@ describe('MagicLinkRedeemPage', () => {
     const { host, cleanup } = await mount('tok-malformed', vi.fn())
 
     expect(host.querySelector('[role="alert"]')?.textContent).toBe('The provided magic link token is malformed.')
+    expect(host.querySelector('h1')?.textContent).toBe('This sign-in link no longer works')
     cleanup()
   })
 
@@ -114,6 +118,8 @@ describe('MagicLinkRedeemPage', () => {
     const { host, cleanup } = await mount('tok-network', vi.fn())
 
     expect(host.querySelector('[role="alert"]')?.textContent).toBeTruthy()
+    expect(host.querySelector('h1')?.textContent).toBe('Sign-in did not finish')
+    expect(host.querySelector('button')?.textContent).toBe('Email a new link')
     cleanup()
   })
 
@@ -171,5 +177,18 @@ describe('MagicLinkRedeemPage', () => {
     expect(calls).toHaveLength(1)   // failed outcome was not cached
     expect(onSignedIn).toHaveBeenCalledWith(dto)
     second.cleanup()
+  })
+
+  it('AC-067-3.1 / EC-067-3.1: shows Signing you in and drops ?ml= before the request settles', async () => {
+    window.history.replaceState(null, '', '/auth?ml=tok-pending')
+    stubFetch(() => new Promise<Response>(() => {}))   // never settles
+    const { host, cleanup } = await mount('tok-pending', vi.fn())
+
+    expect(window.location.pathname + window.location.search).toBe('/auth')
+    expect(host.querySelector('section')?.getAttribute('aria-busy')).toBe('true')
+    expect(host.querySelector('h1')?.textContent).toBe('Signing you in')
+    expect(host.querySelector('[role="status"]')?.textContent).toBe('Checking the link from your email.')
+    expect(host.querySelector('[role="alert"]')).toBeNull()
+    cleanup()
   })
 })

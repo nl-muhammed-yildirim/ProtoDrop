@@ -641,5 +641,16 @@
   "landing.flow.leaveEditing": "Il caricamento si ferma e perdi i file e i dettagli.",
   "landing.flow.leaveSending": "Potrebbe essere ancora inviato, ma non vedrai il risultato qui.",
   "landing.flow.stay": "Resta",
-  "landing.flow.leave": "Esci"
+  "landing.flow.leave": "Esci",
+  "auth.redeem.loadingTitle": "Accesso in corso",
+  "auth.redeem.loadingBody": "Stiamo controllando il link della tua email.",
+  "auth.redeem.failedTitle": "Questo link di accesso non funziona più",
+  "auth.redeem.failedBody": "I link di accesso funzionano una sola volta e per poco tempo.",
+  "auth.redeem.errorTitle": "L’accesso non è stato completato",
+  "auth.redeem.errorBody": "Apri di nuovo il link della tua email oppure inviati un nuovo link.",
+  "auth.redeem.newLink": "Invia un nuovo link",
+  "unsubscribe.page.loading": "Annullamento dell’iscrizione…",
+  "unsubscribe.page.title": "Iscrizione annullata",
+  "unsubscribe.page.body": "Non scriveremo più a questo indirizzo sui trasferimenti di questo mittente.",
+  "unsubscribe.page.home": "Vai alla home"
 }

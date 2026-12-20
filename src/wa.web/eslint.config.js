@@ -13,7 +13,7 @@ export default tseslint.config(
     // whitespace/indentation-only text is skipped, {t('...')} expressions are not JSXText.
     // Residual limitation (flagged for Reviewer): attribute literals (placeholder="...", aria-label="...")
     // are NOT caught by this selector; they were swept manually and regressions rely on tests.
-    // Admin console + unsubscribe are grandfathered until T-026's full pass (~49 pre-existing strings).
+    // Admin console is grandfathered until T-026's full pass (~49 pre-existing strings).
     files: [
       'src/features/landing/**',
       'src/features/sender/**',
@@ -21,6 +21,7 @@ export default tseslint.config(
       'src/features/auth/**',
       'src/features/files/**',
       'src/features/profile/**',
+      'src/features/unsubscribe/**',
       'src/features/errors/**',
       'src/core/TopBar.tsx',
       'src/App.tsx',
