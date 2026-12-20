@@ -78,6 +78,23 @@ async function flush(): Promise<void> {
   await act(async () => { await Promise.resolve() })
 }
 
+function deleteBtn(host: HTMLElement, linkId: string): HTMLButtonElement {
+  return host.querySelector<HTMLButtonElement>(`.ad-row-actions button[aria-label="Force-delete transfer ${linkId}"]`)!
+}
+
+async function submitForm(host: HTMLElement): Promise<void> {
+  const form = host.querySelector('.ad-filter-bar') as HTMLFormElement
+  await act(async () => {
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    await Promise.resolve()
+    await Promise.resolve()
+  })
+}
+
+function byId<T extends HTMLElement>(host: HTMLElement, id: string): T {
+  return host.querySelector<T>(`#${id}`)!
+}
+
 function setInputValue(el: HTMLInputElement, value: string): void {
   const nativeSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
   act(() => {
@@ -258,7 +275,7 @@ describe('AdminTransfersPage (T-011-11 / FR-011-3, FR-011-4)', () => {
     }
   })
 
-  it('ForceDelete_ConfirmModal_ShowsWording_WithFileCountAndSize — AC copy from ROW data + formatBytes', async () => {
+  it('ForceDelete_Dialog_NamesLinkIdSizeAndConsequence — AC-069-2.2', async () => {
     const captured: { calls: string[] } = { calls: [] }
     stubFetch(captured, () => new Response(JSON.stringify({ items: makeRows(1), nextCursor: null }), { status: 200 }))
 
@@ -266,19 +283,17 @@ describe('AdminTransfersPage (T-011-11 / FR-011-3, FR-011-4)', () => {
     try {
       await flush()
 
-      const forceDeleteBtn = Array.from(host.querySelectorAll('.ad-row-actions button')) as HTMLButtonElement[]
-      expect(forceDeleteBtn.find((b) => b.getAttribute('aria-label') === 'Force delete')).toBeDefined()
+      expect(deleteBtn(host, 'link01')).not.toBeNull()
       await act(async () => {
-        (forceDeleteBtn.find((b) => b.getAttribute('aria-label') === 'Force delete') as HTMLButtonElement).dispatchEvent(new MouseEvent('click', { bubbles: true }))
+        deleteBtn(host, 'link01').dispatchEvent(new MouseEvent('click', { bubbles: true }))
       })
 
-      // AC exact copy: "Force-delete transfer {linkId}? {fileCount} files, {formatBytes(totalBytes)}."
       const modalEl = host.querySelector('.pf-modal') as HTMLElement
       expect(modalEl).not.toBeNull()
       const titleEl = modalEl.querySelector('.pf-modal-title') as HTMLElement
       const copyEl = modalEl.querySelector('.pf-modal-copy') as HTMLElement
-      expect(titleEl.textContent).toBe('Force-delete transfer?')
-      expect(copyEl.textContent).toBe('Force-delete transfer link01? 3 files, 1.20 GB.')   // REAL formatBytes output.
+      expect(titleEl.textContent).toBe('Force-delete transfer link01?')
+      expect(copyEl.textContent).toBe("The link stops working now and 1.20 GB of files are deleted. This can't be undone. The action is written to the audit log.")   // REAL formatBytes output.
     } finally {
       cleanup()
     }
@@ -298,9 +313,8 @@ describe('AdminTransfersPage (T-011-11 / FR-011-3, FR-011-4)', () => {
       await flush()
       expect(host.querySelectorAll('.ad-table tbody tr').length).toBe(1)
 
-      const forceDeleteBtn = Array.from(host.querySelectorAll('.ad-row-actions button')) as HTMLButtonElement[]
       await act(async () => {
-        (forceDeleteBtn.find((b) => b.getAttribute('aria-label') === 'Force delete') as HTMLButtonElement).dispatchEvent(new MouseEvent('click', { bubbles: true }))
+        deleteBtn(host, 'link01').dispatchEvent(new MouseEvent('click', { bubbles: true }))
       })
 
       const confirmBtn = host.querySelector('.pf-modal-confirm') as HTMLButtonElement
@@ -312,7 +326,7 @@ describe('AdminTransfersPage (T-011-11 / FR-011-3, FR-011-4)', () => {
 
       expect(captured.calls.some((c) => c.includes('/admin/transfers/00000000000000000000000000000000'))).toBe(true)   // the DELETE was sent.
       const toastEl = host.querySelector('[role="status"]') as HTMLElement
-      expect(toastEl.textContent).toBe('Transfer force-deleted.')   // success state renders immediately after 204.
+      expect(toastEl.textContent).toBe('Transfer link01 force-deleted.')   // success state renders immediately after 204.
       expect(host.querySelector('.pf-modal')).toBeNull()   // the modal closed.
       // The refetch happened — the GET count is 2 (initial + post-delete refetch).
       const getCalls = captured.calls.filter((c) => c.startsWith('http://localhost:8080/api/v1/admin/transfers?'))
@@ -336,9 +350,8 @@ describe('AdminTransfersPage (T-011-11 / FR-011-3, FR-011-4)', () => {
       await flush()
       expect(host.querySelectorAll('.ad-table tbody tr').length).toBe(1)
 
-      const forceDeleteBtn = Array.from(host.querySelectorAll('.ad-row-actions button')) as HTMLButtonElement[]
       await act(async () => {
-        (forceDeleteBtn.find((b) => b.getAttribute('aria-label') === 'Force delete') as HTMLButtonElement).dispatchEvent(new MouseEvent('click', { bubbles: true }))
+        deleteBtn(host, 'link01').dispatchEvent(new MouseEvent('click', { bubbles: true }))
       })
 
       const confirmBtn = host.querySelector('.pf-modal-confirm') as HTMLButtonElement
@@ -365,7 +378,7 @@ describe('AdminTransfersPage (T-011-11 / FR-011-3, FR-011-4)', () => {
     const { host, cleanup } = renderPage('SuperAdmin')
     try {
       await flush()
-      const trigger = host.querySelector<HTMLButtonElement>('.ad-row-actions button[aria-label="Force delete"]')!
+      const trigger = deleteBtn(host, 'link01')
       await expectConfirmDialogContract(host, trigger, held)
     } finally {
       cleanup()
@@ -384,8 +397,10 @@ describe('AdminTransfersPage (T-011-11 / FR-011-3, FR-011-4)', () => {
       expect(actionBtns.length).toBe(2)   // both buttons are present in the DOM (NOT hidden).
       for (const btn of actionBtns) {
         expect(btn.disabled).toBe(true)   // Operator → disabled.
-        expect(btn.getAttribute('title')).toBe('SuperAdmin only')   // tooltip is set.
+        expect(btn.getAttribute('title')).toBe('Only a SuperAdmin can view or force-delete transfers.')   // tooltip is set.
+        expect(btn.getAttribute('aria-describedby')).toBe('ad-tf-role-note')
       }
+      expect(host.querySelector('#ad-tf-role-note')!.textContent).toBe('Only a SuperAdmin can view or force-delete transfers.')   // AC-069-2.3: reason is visible text.
     } finally {
       cleanup()
     }
@@ -404,7 +419,119 @@ describe('AdminTransfersPage (T-011-11 / FR-011-3, FR-011-4)', () => {
       for (const btn of actionBtns) {
         expect(btn.disabled).toBe(false)   // SuperAdmin → enabled.
         expect(btn.getAttribute('title')).toBeNull()   // no tooltip needed.
+        expect(btn.getAttribute('aria-describedby')).toBeNull()
       }
+      expect(host.querySelector('#ad-tf-role-note')).toBeNull()
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('ForceDelete_404NotFound_CountsAsSuccess — EC-069-2.2', async () => {
+    const captured: { calls: string[] } = { calls: [] }
+    stubFetch(captured, (req) => {
+      if (req.method === 'DELETE') {
+        return new Response(JSON.stringify({ code: 'NOT_FOUND' }), { status: 404, headers: { 'content-type': 'application/problem+json' } })
+      }
+      return new Response(JSON.stringify({ items: makeRows(1), nextCursor: null }), { status: 200 })
+    })
+
+    const { host, cleanup } = renderPage('SuperAdmin')
+    try {
+      await flush()
+      await act(async () => {
+        deleteBtn(host, 'link01').dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      })
+      const confirmBtn = host.querySelector('.pf-modal-confirm') as HTMLButtonElement
+      await act(async () => {
+        confirmBtn.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+        await Promise.resolve()
+        await Promise.resolve()
+      })
+      await flush()
+
+      expect((host.querySelector('[role="status"]') as HTMLElement).textContent).toBe('Transfer link01 force-deleted.')
+      expect(host.querySelector('[role="alert"]')).toBeNull()
+      expect(host.querySelector('.pf-modal')).toBeNull()
+      expect(captured.calls.filter((c) => c.startsWith('http://localhost:8080/api/v1/admin/transfers?')).length).toBe(2)
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('Search_HalfSizePair_ShowsErrorAndSendsNothing — EC-069-2.1', async () => {
+    const captured: { calls: string[] } = { calls: [] }
+    stubFetch(captured, () => new Response(JSON.stringify({ items: [], nextCursor: null }), { status: 200 }))
+
+    const { host, cleanup } = renderPage('SuperAdmin')
+    try {
+      await flush()
+      expect(captured.calls.length).toBe(1)
+      setInputValue(byId<HTMLInputElement>(host, 'ad-tf-min'), '100')
+      await submitForm(host)
+
+      expect(captured.calls.length).toBe(1)   // nothing sent.
+      expect(byId(host, 'ad-tf-size-error').textContent).toBe('Fill in both Min size and Max size, or leave both empty.')
+      expect(byId(host, 'ad-tf-min').getAttribute('aria-invalid')).toBe('true')
+      expect(byId(host, 'ad-tf-max').getAttribute('aria-invalid')).toBe('true')
+      expect(document.activeElement).toBe(byId(host, 'ad-tf-max'))
+
+      setInputValue(byId<HTMLInputElement>(host, 'ad-tf-max'), '200')
+      await submitForm(host)
+
+      expect(captured.calls.at(-1)).toContain('minBytes=100')
+      expect(captured.calls.at(-1)).toContain('maxBytes=200')
+      expect(host.querySelector('#ad-tf-size-error')).toBeNull()
+      expect(byId(host, 'ad-tf-min').getAttribute('aria-invalid')).toBeNull()
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('Search_HalfDatePair_ShowsErrorAndSendsNothing — EC-069-2.1', async () => {
+    const captured: { calls: string[] } = { calls: [] }
+    stubFetch(captured, () => new Response(JSON.stringify({ items: [], nextCursor: null }), { status: 200 }))
+
+    const { host, cleanup } = renderPage('SuperAdmin')
+    try {
+      await flush()
+      setInputValue(byId<HTMLInputElement>(host, 'ad-tf-to'), '2026-01-31')
+      await submitForm(host)
+
+      expect(captured.calls.length).toBe(1)
+      expect(byId(host, 'ad-tf-date-error').textContent).toBe('Fill in both From and To, or leave both empty.')
+      expect(document.activeElement).toBe(byId(host, 'ad-tf-from'))
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('Filters_AreLabelled_AndStatusOptionsKeepWireValues — AC-069-2.1', async () => {
+    stubFetch({ calls: [] }, () => new Response(JSON.stringify({ items: [], nextCursor: null }), { status: 200 }))
+
+    const { host, cleanup } = renderPage('SuperAdmin')
+    try {
+      await flush()
+      for (const id of ['ad-tf-q', 'ad-tf-status', 'ad-tf-from', 'ad-tf-to', 'ad-tf-min', 'ad-tf-max']) {
+        expect(host.querySelector(`label[for="${id}"]`)).not.toBeNull()
+      }
+      const options = Array.from(byId<HTMLSelectElement>(host, 'ad-tf-status').options)
+      expect(options.map((o) => o.value)).toEqual(['all', 'draft', 'active', 'expired', 'download_limit', 'deleted'])
+      expect(options.find((o) => o.value === 'download_limit')!.textContent).toBe('Download limit reached')
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('Table_InScrollRegion_WithColumnHeaders — AC-069-2.1', async () => {
+    stubFetch({ calls: [] }, () => new Response(JSON.stringify({ items: makeRows(2), nextCursor: null }), { status: 200 }))
+
+    const { host, cleanup } = renderPage('SuperAdmin')
+    try {
+      await flush()
+      expect(host.querySelector('.ad-scroll[tabindex="0"] > table.ad-table')).not.toBeNull()
+      expect(host.querySelectorAll('th[scope="col"]').length).toBe(8)
+      expect(host.querySelector('h1#ad-transfers-title')!.textContent).toBe('Transfers')
     } finally {
       cleanup()
     }

@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 
 import { API_BASE } from '../../core/config/apiBase'
+import i18n from '../../core/i18n/init'
 import { formatBytes } from '../../core/upload/formatBytes'
 import { statusLabel, statusTone } from './overviewData'
-import type { AdminTransferRowDto, SearchParams } from './transfersData'
-import { buildSearchQuery, formatCreatedAt, parseSearchResponse } from './transfersData'
+import type { AdminTransferRowDto, RangePair, SearchParams } from './transfersData'
+import { buildSearchQuery, formatCreatedAt, parseSearchResponse, toSearchParams } from './transfersData'
 import { getTraceParent } from '../../core/traceparent'
 import { ConfirmDialog } from '../../core/ui/ConfirmDialog'
 
@@ -17,6 +18,16 @@ interface AdminTransfersPageProps {
 // FR-011-3 status vocabulary (TA-4.2#21) — the wire words, verbatim; absent → all.
 const STATUS_OPTIONS = ['all', 'draft', 'active', 'expired', 'download_limit', 'deleted'] as const
 
+// T-069-02-01: option text per wire word (the option VALUE stays the wire word).
+const STATUS_KEY: Record<(typeof STATUS_OPTIONS)[number], string> = {
+  all: 'admin.transfers.statusAll',
+  draft: 'admin.status.draft',
+  active: 'admin.status.active',
+  expired: 'admin.status.expired',
+  download_limit: 'admin.status.downloadLimit',
+  deleted: 'admin.status.deleted',
+}
+
 /**
  * T-011-11 (FR-011-3 / FR-011-4): admin Transfers screen at /admin/transfers — endpoint 21.
  * Filter bar: ONE q box (server OR = LinkId exact CI OR EmailRecipient LIKE %q%), status select,
@@ -27,6 +38,9 @@ const STATUS_OPTIONS = ['all', 'draft', 'active', 'expired', 'download_limit', '
  * Success = 204 NoContent OR 404 NOT_FOUND (EC-011-2: in-flight SAS may outlive the row — no client
  * special handling; render success immediately, then refetch). Operator role: both row action buttons
  * are disabled with a tooltip — NOT hidden (SuperAdmin-only force-delete via the T-011-01 gate).
+ * T-069-02-01 (FR-069-2) redesign: labelled filter fields, a half-filled size/date pair shows a field error and
+ * sends nothing (EC-069-2.1), the Operator reason is visible text (AC-069-2.3), the dialog names link id and size
+ * (AC-069-2.2), all copy via i18n.
  */
 export function AdminTransfersPage({ role }: AdminTransfersPageProps) {
   // Filter bar inputs (uncontrolled until Search is pressed — the form owns the search lifecycle).
@@ -36,6 +50,7 @@ export function AdminTransfersPage({ role }: AdminTransfersPageProps) {
   const [maxBytes, setMaxBytes] = useState('')
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
+  const [incomplete, setIncomplete] = useState<RangePair[]>([])   // EC-069-2.1: pairs filled in only one half.
 
   // The committed search — the form's submit writes it; pagination reuses it via the ref.
   const paramsRef = useRef<SearchParams>({})
@@ -68,7 +83,7 @@ export function AdminTransfersPage({ role }: AdminTransfersPageProps) {
     try {
       const qs = buildSearchQuery({ ...paramsRef.current, cursor: cursor ?? undefined })
       const res = await fetch(`${API_BASE}/admin/transfers?${qs}`, { credentials: 'include', headers: { traceparent: getTraceParent() } })
-      if (!res.ok) throw new Error('Could not load transfers.')
+      if (!res.ok) throw new Error(i18n.t('admin.transfers.loadError'))
       const data = parseSearchResponse((await res.json()) as { items?: unknown[]; nextCursor?: string | null })
       // TA-4.1.4: the returned nextCursor becomes the cursor for the NEXT page past this one.
       cursorsRef.current[index + 1] = data.nextCursor
@@ -77,7 +92,7 @@ export function AdminTransfersPage({ role }: AdminTransfersPageProps) {
       pageIndexRef.current = index   // keep the ref in sync so force-delete's refetch hits THIS page.
       setHasNext(data.nextCursor !== null)   // Next enabled only when the current page still has a next.
     } catch {
-      setError('Could not load transfers.')
+      setError(i18n.t('admin.transfers.loadError'))
     } finally {
       setLoading(false)
     }
@@ -85,19 +100,16 @@ export function AdminTransfersPage({ role }: AdminTransfersPageProps) {
 
   function onSearchSubmit(e: React.FormEvent<HTMLFormElement>): void {
     e.preventDefault()   // no navigation — the screen owns its own fetch lifecycle.
-    const next: SearchParams = {}
-    if (q.trim()) next.q = q
-    if (status !== 'all') next.status = status
-    // Pairing XOR is enforced server-side — only send a pair when BOTH are filled (else 400 VALIDATION).
-    if (minBytes && maxBytes) {
-      next.minBytes = Number(minBytes)
-      next.maxBytes = Number(maxBytes)
+    const result = toSearchParams({ q, status, minBytes, maxBytes, from, to })
+    setIncomplete(result.incomplete)
+    if (result.incomplete.length > 0) {
+      // EC-069-2.1: show why the filter was not applied, focus the empty half, send nothing.
+      const first = result.incomplete[0]
+      const id = first === 'date' ? (from ? 'ad-tf-to' : 'ad-tf-from') : (minBytes ? 'ad-tf-max' : 'ad-tf-min')
+      document.getElementById(id)?.focus()
+      return
     }
-    if (from && to) {
-      next.from = from
-      next.to = to
-    }
-    paramsRef.current = next
+    paramsRef.current = result.params
     cursorsRef.current = [null]   // a new search resets paging (FilesPage pill-change precedent).
     void fetchPage(0)
   }
@@ -113,20 +125,21 @@ export function AdminTransfersPage({ role }: AdminTransfersPageProps) {
   async function confirmDelete(): Promise<void> {
     const id = deleteTargetId
     if (id === null) return
+    const linkId = rows.find((r) => r.id === id)?.linkId ?? ''
     setDeleteError(null)
     try {
       const res = await fetch(`${API_BASE}/admin/transfers/${id}`, { method: 'DELETE', credentials: 'include', headers: { traceparent: getTraceParent() } })
       const parsedBody = (await res.json().catch(() => null)) as { code?: string } | null
       const ok = res.status === 204 || (res.status === 404 && parsedBody?.code === 'NOT_FOUND')
-      if (!ok) throw new Error('Could not force-delete the transfer. Please try again.')
+      if (!ok) throw new Error(i18n.t('admin.transfers.deleteError'))
       if (deleteTargetIdRef.current === id) {   // a late answer must not close another row's dialog
         deleteTargetIdRef.current = null
         setDeleteTargetId(null)
       }
-      setToast('Transfer force-deleted.')
+      setToast(i18n.t('admin.transfers.deleted', { linkId }))
       setRefreshTick((t) => t + 1)   // refetch the current page — the row is gone server-side.
     } catch {
-      if (deleteTargetIdRef.current === id) setDeleteError('Could not force-delete the transfer. Please try again.')   // role=alert; modal stays open.
+      if (deleteTargetIdRef.current === id) setDeleteError(i18n.t('admin.transfers.deleteError'))   // role=alert; modal stays open.
     }
   }
 
@@ -148,125 +161,156 @@ export function AdminTransfersPage({ role }: AdminTransfersPageProps) {
   }
 
   const prevDisabled = pageIndex === 0
+  const locked = role === 'Operator'
+  const lockProps = {
+    disabled: locked,
+    title: locked ? i18n.t('admin.transfers.operatorReason') : undefined,
+    'aria-describedby': locked ? 'ad-tf-role-note' : undefined,
+  }
+  const pairProps = (pair: RangePair) => ({
+    'aria-invalid': incomplete.includes(pair) || undefined,
+    'aria-describedby': incomplete.includes(pair) ? `ad-tf-${pair}-error` : undefined,
+  })
 
   return (
     <div className="ad-transfers">
-      {/* FR-011-3: the five search dimensions — one q box (server OR), status, size pair, date pair. */}
-      <form className="ad-filter-bar" onSubmit={onSearchSubmit}>
-        <input
-          type="text"
-          className="ad-filter-input"
-          placeholder="Link ID or recipient email"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-        />
-        <select className="ad-filter-select" value={status} onChange={(e) => setStatus(e.target.value)}>
-          {STATUS_OPTIONS.map((s) => (
-            <option key={s} value={s}>{s}</option>
-          ))}
-        </select>
-        <input type="number" className="ad-filter-input" placeholder="Min bytes" value={minBytes} onChange={(e) => setMinBytes(e.target.value)} />
-        <input type="number" className="ad-filter-input" placeholder="Max bytes" value={maxBytes} onChange={(e) => setMaxBytes(e.target.value)} />
-        <input type="date" className="ad-filter-input" aria-label="From date" value={from} onChange={(e) => setFrom(e.target.value)} />
-        <input type="date" className="ad-filter-input" aria-label="To date" value={to} onChange={(e) => setTo(e.target.value)} />
-        <button type="submit" className="au-ghost-btn">Search</button>
-      </form>
+      <h1 id="ad-transfers-title" className="mf-h1">{i18n.t('admin.transfers.title')}</h1>
 
-      {loading && <p className="ad-loading">Loading transfers…</p>}
+      {/* AC-069-2.3: the Operator reason is visible text, not only a tooltip (a disabled button takes no focus). */}
+      {locked && <p id="ad-tf-role-note" className="ad-hint">{i18n.t('admin.transfers.operatorReason')}</p>}
+
+      {/* FR-011-3: the five search dimensions — one q box (server OR), status, size pair, date pair. */}
+      <form className="ad-filter-bar ad-search" role="search" aria-label={i18n.t('admin.transfers.searchLabel')} onSubmit={onSearchSubmit} noValidate>
+        <div className="field ad-search-q">
+          <label className="field-label" htmlFor="ad-tf-q">{i18n.t('admin.transfers.qLabel')}</label>
+          <input id="ad-tf-q" type="text" className="input" value={q} onChange={(e) => setQ(e.target.value)} />
+        </div>
+        <div className="field ad-search-status">
+          <label className="field-label" htmlFor="ad-tf-status">{i18n.t('admin.transfers.statusLabel')}</label>
+          <select id="ad-tf-status" className="input" value={status} onChange={(e) => setStatus(e.target.value)}>
+            {STATUS_OPTIONS.map((s) => (
+              <option key={s} value={s}>{i18n.t(STATUS_KEY[s])}</option>
+            ))}
+          </select>
+        </div>
+        <div className="field">
+          <label className="field-label" htmlFor="ad-tf-from">{i18n.t('admin.transfers.fromLabel')}</label>
+          <input id="ad-tf-from" type="date" className="input" value={from} onChange={(e) => setFrom(e.target.value)} {...pairProps('date')} />
+        </div>
+        <div className="field">
+          <label className="field-label" htmlFor="ad-tf-to">{i18n.t('admin.transfers.toLabel')}</label>
+          <input id="ad-tf-to" type="date" className="input" value={to} onChange={(e) => setTo(e.target.value)} {...pairProps('date')} />
+        </div>
+        <div className="field ad-search-size">
+          <label className="field-label" htmlFor="ad-tf-min">{i18n.t('admin.transfers.minLabel')}</label>
+          <input id="ad-tf-min" type="number" inputMode="numeric" className="input" value={minBytes} onChange={(e) => setMinBytes(e.target.value)} {...pairProps('size')} />
+        </div>
+        <div className="field ad-search-size">
+          <label className="field-label" htmlFor="ad-tf-max">{i18n.t('admin.transfers.maxLabel')}</label>
+          <input id="ad-tf-max" type="number" inputMode="numeric" className="input" value={maxBytes} onChange={(e) => setMaxBytes(e.target.value)} {...pairProps('size')} />
+        </div>
+        <button type="submit" className="btn-primary">{i18n.t('admin.transfers.search')}</button>
+      </form>
+      {incomplete.map((pair) => (
+        <p key={pair} id={`ad-tf-${pair}-error`} className="field-error" role="alert">
+          {i18n.t(pair === 'date' ? 'admin.transfers.datePairError' : 'admin.transfers.sizePairError')}
+        </p>
+      ))}
+
+      {loading && <p className="ad-loading">{i18n.t('admin.transfers.loading')}</p>}
 
       {!loading && error && (
         <p role="alert" className="mf-error">
           {error}
           {' '}
-          <button type="button" className="mf-retry" onClick={() => void fetchPage(pageIndex)}>Try again</button>
+          <button type="button" className="mf-retry" onClick={() => void fetchPage(pageIndex)}>{i18n.t('admin.transfers.retry')}</button>
         </p>
       )}
 
       {!loading && !error && rows.length > 0 && (
         <>
           {/* §4.7 table — ad- classes; status via overviewData.ts maps (reused, not duplicated). */}
-          <table className="ad-table">
-            <thead>
-              <tr>
-                <th>Link ID</th>
-                <th>Owner email</th>
-                <th>Status</th>
-                <th>Files</th>
-                <th>Size</th>
-                <th>Created</th>
-                <th>Downloads</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={row.id}>
-                  <td className="ad-linkid">{row.linkId}</td>
-                  <td>{row.ownerEmail ?? '—'}</td>
-                  <td><span className={`ad-chip ad-chip-${statusTone(row.status)}`}>{statusLabel(row.status)}</span></td>
-                  <td>{row.fileCount}</td>
-                  <td>{formatBytes(row.totalBytes)}</td>
-                  <td>{formatCreatedAt(row.createdAtUtc)}</td>
-                  <td>{row.downloadsCount}</td>
-                  {/* Operator: disabled with a tooltip — NOT hidden (exit check). */}
-                  <td className="ad-row-actions">
-                    <button
-                      type="button"
-                      className="au-ghost-btn ad-row-action"
-                      aria-label="View"
-                      title={role === 'Operator' ? 'SuperAdmin only' : undefined}
-                      disabled={role === 'Operator'}
-                      onClick={() => viewLink(row)}
-                    >
-                      View
-                    </button>
-                    <button
-                      type="button"
-                      className="au-ghost-btn ad-danger ad-row-action"
-                      aria-label="Force delete"
-                      title={role === 'Operator' ? 'SuperAdmin only' : undefined}
-                      disabled={role === 'Operator'}
-                      onClick={(e) => { e.currentTarget.focus(); openDelete(row) }}
-                    >
-                      Force-delete
-                    </button>
-                  </td>
+          <div className="ad-scroll" tabIndex={0} aria-labelledby="ad-transfers-title">
+            <table className="ad-table">
+              <thead>
+                <tr>
+                  <th scope="col">{i18n.t('admin.transfers.colLink')}</th>
+                  <th scope="col">{i18n.t('admin.transfers.colOwner')}</th>
+                  <th scope="col">{i18n.t('admin.transfers.colStatus')}</th>
+                  <th scope="col">{i18n.t('admin.transfers.colFiles')}</th>
+                  <th scope="col">{i18n.t('admin.transfers.colSize')}</th>
+                  <th scope="col">{i18n.t('admin.transfers.colCreated')}</th>
+                  <th scope="col">{i18n.t('admin.transfers.colDownloads')}</th>
+                  <th scope="col">{i18n.t('admin.transfers.colActions')}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {rows.map((row) => (
+                  <tr key={row.id}>
+                    <td className="ad-linkid">{row.linkId}</td>
+                    <td>{row.ownerEmail ?? '—'}</td>
+                    <td><span className={`ad-chip ad-chip-${statusTone(row.status)}`}>{statusLabel(row.status)}</span></td>
+                    <td>{row.fileCount}</td>
+                    <td>{formatBytes(row.totalBytes)}</td>
+                    <td>{formatCreatedAt(row.createdAtUtc)}</td>
+                    <td>{row.downloadsCount}</td>
+                    {/* Operator: disabled with a visible reason — NOT hidden (exit check). */}
+                    <td className="ad-row-actions">
+                      <button
+                        type="button"
+                        className="au-ghost-btn ad-row-action"
+                        aria-label={i18n.t('admin.transfers.viewLabel', { linkId: row.linkId })}
+                        {...lockProps}
+                        onClick={() => viewLink(row)}
+                      >
+                        {i18n.t('admin.transfers.view')}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-danger ad-row-action"
+                        aria-label={i18n.t('admin.transfers.deleteLabel', { linkId: row.linkId })}
+                        {...lockProps}
+                        onClick={(e) => { e.currentTarget.focus(); openDelete(row) }}
+                      >
+                        {i18n.t('admin.transfers.delete')}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
 
           <div className="ad-pagination">
             <button type="button" className="mf-prev" disabled={prevDisabled} onClick={() => void fetchPage(pageIndex - 1)}>
-              Previous
+              {i18n.t('admin.transfers.prev')}
             </button>
             <button type="button" className="mf-next" disabled={!hasNext} onClick={() => void fetchPage(pageIndex + 1)}>
-              Next
+              {i18n.t('admin.transfers.next')}
             </button>
           </div>
         </>
       )}
 
       {!loading && !error && rows.length === 0 && (
-        <p className="ad-loading">No transfers found.</p>
+        <p className="ad-loading">{i18n.t('admin.transfers.empty')}</p>
       )}
 
       {/* FR-011-4: force-delete confirm modal; CHORE-dialog-a11y: the shared ConfirmDialog owns focus, Escape and the pending state. */}
       {deleteTarget !== undefined && (
         <ConfirmDialog
           titleId="ad-delete-title"
-          title="Force-delete transfer?"
+          title={i18n.t('admin.transfers.deleteTitle', { linkId: deleteTarget.linkId })}
           error={deleteError}
-          cancelLabel="Cancel"
-          confirmLabel="Force-delete"
-          busyLabel="Force-deleting…"
+          cancelLabel={i18n.t('admin.transfers.cancel')}
+          confirmLabel={i18n.t('admin.transfers.delete')}
+          busyLabel={i18n.t('admin.transfers.deleting')}
           confirmClassName="pf-modal-confirm"
           onClose={closeDelete}
           onConfirm={confirmDelete}
         >
-          {/* Pinned copy (F-TRF-011-admin.md L54): "Force-delete transfer {linkId}? {fileCount} files, {formatBytes(totalBytes)}." */}
           <p className="pf-modal-copy">
-            Force-delete transfer {deleteTarget.linkId}? {deleteTarget.fileCount === 1 ? '1 file' : `${deleteTarget.fileCount} files`}, {formatBytes(deleteTarget.totalBytes)}.
+            {i18n.t('admin.transfers.deleteBody', { size: formatBytes(deleteTarget.totalBytes) })}
           </p>
         </ConfirmDialog>
       )}

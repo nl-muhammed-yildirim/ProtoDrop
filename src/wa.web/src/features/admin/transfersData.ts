@@ -79,3 +79,36 @@ export function formatCreatedAt(iso: string): string {
   const time = formatTime(iso)
   return `${date}, ${time}`
 }
+
+/** T-069-02-01: the raw filter-bar values, as typed. */
+export interface SearchForm {
+  q: string
+  status: string
+  minBytes: string
+  maxBytes: string
+  from: string
+  to: string
+}
+
+/** A range filter that must be filled in both halves or neither (EC-069-2.1). */
+export type RangePair = 'date' | 'size'
+
+/**
+ * T-069-02-01 (AC-069-2.1 / EC-069-2.1): form → SearchParams. A pair is sent only when both halves are filled;
+ * a half-filled pair is listed in `incomplete` (date first, then size — the form order) and left out of params.
+ */
+export function toSearchParams(form: SearchForm): { params: SearchParams; incomplete: RangePair[] } {
+  const params: SearchParams = {}
+  const incomplete: RangePair[] = []
+  if (form.q.trim()) params.q = form.q
+  if (form.status !== 'all') params.status = form.status
+  if (form.from && form.to) {
+    params.from = form.from
+    params.to = form.to
+  } else if (form.from || form.to) incomplete.push('date')
+  if (form.minBytes && form.maxBytes) {
+    params.minBytes = Number(form.minBytes)
+    params.maxBytes = Number(form.maxBytes)
+  } else if (form.minBytes || form.maxBytes) incomplete.push('size')
+  return { params, incomplete }
+}

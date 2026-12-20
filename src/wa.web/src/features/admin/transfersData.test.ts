@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { AdminTransferRowDto } from './transfersData'
-import { buildSearchQuery, parseSearchResponse } from './transfersData'
+import { buildSearchQuery, parseSearchResponse, toSearchParams } from './transfersData'
 
 // T-011-11 (FR-011-3): pure helper facts — no jsdom needed.
 
@@ -72,5 +72,40 @@ describe('parseSearchResponse (T-011-11 / FR-011-3)', () => {
     const parsed = parseSearchResponse({})
     expect(parsed.rows).toEqual([])   // a malformed body can't crash the screen.
     expect(parsed.nextCursor).toBeNull()
+  })
+})
+
+describe('toSearchParams (T-069-02-01)', () => {
+  const empty = { q: '', status: 'all', minBytes: '', maxBytes: '', from: '', to: '' }
+
+  it('ToSearchParams_AllFilled_SendsEveryDimension — AC-069-2.1', () => {
+    const r = toSearchParams({ q: 'ab3', status: 'expired', minBytes: '100', maxBytes: '200', from: '2026-01-01', to: '2026-01-31' })
+    expect(r.params).toEqual({ q: 'ab3', status: 'expired', minBytes: 100, maxBytes: 200, from: '2026-01-01', to: '2026-01-31' })
+    expect(typeof r.params.minBytes).toBe('number')
+    expect(r.incomplete).toEqual([])
+  })
+
+  it('ToSearchParams_Empty_NoParamsNoErrors', () => {
+    const r = toSearchParams({ ...empty, q: '  ' })
+    expect(r.params).toEqual({})
+    expect(r.incomplete).toEqual([])
+  })
+
+  it('ToSearchParams_HalfSizePair_ListedAndOmitted — EC-069-2.1', () => {
+    const r = toSearchParams({ ...empty, minBytes: '100' })
+    expect(r.incomplete).toEqual(['size'])
+    expect('minBytes' in r.params).toBe(false)
+    expect('maxBytes' in r.params).toBe(false)
+  })
+
+  it('ToSearchParams_HalfDatePair_ListedAndOmitted — EC-069-2.1', () => {
+    const r = toSearchParams({ ...empty, to: '2026-01-31' })
+    expect(r.incomplete).toEqual(['date'])
+    expect('to' in r.params).toBe(false)
+  })
+
+  it('ToSearchParams_BothHalfPairs_DateFirst', () => {
+    const r = toSearchParams({ ...empty, maxBytes: '5', from: '2026-01-01' })
+    expect(r.incomplete).toEqual(['date', 'size'])
   })
 })

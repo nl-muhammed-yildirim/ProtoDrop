@@ -2758,6 +2758,47 @@ main:has(.sl) .dz.dz-landing {
   color: var(--fg-muted);
 }
 
+/* T-069-02-01 (US-069-02): transfers filter bar — labelled fields wrap; inputs shrink so 390 px has no overflow (mockup AdminTransfers). */
+.ad-search {
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.ad-search .field {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.ad-search .ad-search-q {
+  flex: 1 1 260px;
+}
+
+/* Status keeps a narrow basis (mockup: ~110 px) so it pairs with From at 375 px and Link or email widens at 1280 px. */
+.ad-search .ad-search-status {
+  flex: 0 1 116px;
+}
+
+/* Size pair keeps a fixed narrow width (mockup: 150 px); wraps as a pair at 375 px. */
+.ad-search .ad-search-size {
+  flex: 0 1 150px;
+}
+
+.ad-search .input {
+  width: 100%;
+}
+
+.ad-transfers > .mf-h1 {
+  margin-bottom: 32px;
+}
+
+.ad-transfers .field-error {
+  margin: 0 0 8px;
+}
+
+.ad-transfers .ad-hint {
+  margin: 0 0 16px;
+}
+
 /* ===== T-011-13 (FR-011-2 / FR-011-5): Admin Flags screen — hint lines + JSON preview ===== */
 
 .ad-hint {
