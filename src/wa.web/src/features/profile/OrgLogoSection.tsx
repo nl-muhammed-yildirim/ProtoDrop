@@ -4,7 +4,6 @@ import type { ChangeEvent, DragEvent, KeyboardEvent } from 'react'
 import i18n from '../../core/i18n/init'
 import { getTraceParent } from '../../core/traceparent'
 import { formatBytes } from '../../core/upload/formatBytes'
-import { PLAN_PATH } from '../billing/planRoute'
 import { ME_BASE } from './ProfilePage'
 
 interface LogoBody {
@@ -18,7 +17,7 @@ interface LogoBody {
  * The size cap comes from the server (GET /auth/me/logo maxLogoSize); the plan gate is the server's brandingEnabled.
  * Renders nothing when the owner read fails.
  */
-export function OrgLogoSection({ onBrandingChange }: { onBrandingChange?: (enabled: boolean) => void }) {
+export function OrgLogoSection({ onBrandingChange, onLogoChange }: { onBrandingChange?: (enabled: boolean) => void; onLogoChange?: (url: string | null) => void }) {
   const [loaded, setLoaded] = useState(false)
   const [logoUrl, setLogoUrl] = useState<string | null>(null)
   const [maxLogoSize, setMaxLogoSize] = useState(0)
@@ -33,7 +32,8 @@ export function OrgLogoSection({ onBrandingChange }: { onBrandingChange?: (enabl
     setMaxLogoSize(body.maxLogoSize ?? 0)
     setBrandingEnabled(body.brandingEnabled === true)
     onBrandingChange?.(body.brandingEnabled === true)   // single GET /auth/me/logo feeds the name section's Pro gate too
-  }, [onBrandingChange])
+    onLogoChange?.(body.logoUrl ?? null)   // US-067-02: the recipient preview shows the stored logo
+  }, [onBrandingChange, onLogoChange])
 
   useEffect(() => {
     alive.current = true
@@ -87,7 +87,7 @@ export function OrgLogoSection({ onBrandingChange }: { onBrandingChange?: (enabl
         headers: { traceparent: getTraceParent() },
       })
       if (!alive.current) return
-      if (res.ok) setLogoUrl(null)
+      if (res.ok) { setLogoUrl(null); onLogoChange?.(null) }
       else setErrorKey('profile.logo.error')
     } catch {
       if (alive.current) setErrorKey('profile.logo.error')
@@ -127,7 +127,7 @@ export function OrgLogoSection({ onBrandingChange }: { onBrandingChange?: (enabl
 
   return (
     <section className="pf-logo">
-      <h2 className="pf-label">{i18n.t('profile.logo.heading')}</h2>
+      <h3 className="pf-label">{i18n.t('profile.logo.heading')}</h3>
       <p className="pf-plan">{i18n.t('profile.logo.helper')}</p>
       {logoUrl && <img className="pf-logo-preview" src={logoUrl} alt={i18n.t('profile.logo.previewAlt')} />}
       <div
@@ -144,12 +144,6 @@ export function OrgLogoSection({ onBrandingChange }: { onBrandingChange?: (enabl
         {i18n.t('profile.logo.dropHint', { limit })}
       </div>
       <input ref={input} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" onChange={onPick} />
-      {!brandingEnabled && (
-        <p className="pf-plan">
-          {i18n.t('profile.logo.proRequired')}{' '}
-          <a className="pf-plan-link" href={PLAN_PATH}>{i18n.t('profile.logo.viewPlan')}</a>
-        </p>
-      )}
       {logoUrl && (
         <button type="button" className="au-ghost-btn" disabled={busy} onClick={() => void remove()}>
           {i18n.t('profile.logo.remove')}

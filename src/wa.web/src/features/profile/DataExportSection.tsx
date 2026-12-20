@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import i18n from '../../core/i18n/init'
 import { getTraceParent } from '../../core/traceparent'
 import { ME_BASE } from './ProfilePage'
+import ProfileGroup from './ProfileGroup'
 
 /** US-047-01 (FR-047-3): refresh cadence while an export is processing. Never faster than 5 s; 30 s keeps GET /auth/me/export well inside the 5/min auth rate rule. */
 export const EXPORT_POLL_MS = 30_000
@@ -19,7 +20,7 @@ function toStatus(state: string | undefined): ExportStatus {
 }
 
 /**
- * US-047-01 (AC-047-1, EC-047-2, EC-047-6): "My data" section of the profile page — request a GDPR export, watch it prepare,
+ * US-047-01 (AC-047-1, EC-047-2, EC-047-6): "Your data" section of the profile page — request a GDPR export, watch it prepare,
  * download the zip. Rendered inside FeatureGate feature.dataExport (absent when off). GET 204 = no export yet.
  */
 export function DataExportSection() {
@@ -100,9 +101,7 @@ export function DataExportSection() {
   const showButton = status !== 'processing'
 
   return (
-    <section className="pf-export">
-      <h2 className="pf-label">{i18n.t('profile.export.heading')}</h2>
-      <p className="pf-plan">{i18n.t('profile.export.helper')}</p>
+    <ProfileGroup id="pf-group-data" className="pf-export" title={i18n.t('profile.data.title')} description={i18n.t('profile.export.helper')}>
       {status === 'processing' && <p className="pf-plan" role="status">{i18n.t('profile.export.preparing')}</p>}
       {inFlightNote && <p className="pf-plan">{i18n.t('profile.export.inFlight')}</p>}
       {status === 'failed' && <p className="pf-error" role="alert">{i18n.t('profile.export.failed')}</p>}
@@ -119,7 +118,7 @@ export function DataExportSection() {
         </button>
       )}
       {requestError && <p role="alert" className="pf-error">{i18n.t('profile.export.error')}</p>}
-    </section>
+    </ProfileGroup>
   )
 }
 

@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 
 import i18n from '../../core/i18n/init'
 import { getTraceParent } from '../../core/traceparent'
-import { PLAN_PATH } from '../billing/planRoute'
 import { ME_BASE } from './ProfilePage'
 
 interface MeBody {
@@ -16,9 +15,10 @@ const ORG_NAME_MAX_LENGTH = 60
  * F-PRF-001 (FR-021-1 / FR-021-5): organization name on the profile page. Read from GET /auth/me, saved with
  * PATCH /auth/me { orgName } (blank clears it); the session profile carries no orgName, hence the one read here.
  * Pro gate = the server's brandingEnabled (GET /auth/me/logo, passed down by ProfilePage): otherwise the input is disabled
- * with the same "Pro plan required" copy the logo section uses. Renders nothing when the read fails.
+ * with a "Pro plan required" hint; the one visible lock lives in the page's recipients group (US-067-02). The live value is
+ * reported through onValueChange for the recipient preview. Renders nothing when the read fails.
  */
-export function OrgNameSection({ brandingEnabled }: { brandingEnabled: boolean | null }) {
+export function OrgNameSection({ brandingEnabled, onValueChange }: { brandingEnabled: boolean | null; onValueChange?: (value: string) => void }) {
   const [loaded, setLoaded] = useState(false)
   const [saved, setSaved] = useState('')
   const [value, setValue] = useState('')
@@ -44,6 +44,10 @@ export function OrgNameSection({ brandingEnabled }: { brandingEnabled: boolean |
     })()
     return () => { alive.current = false }
   }, [])
+
+  useEffect(() => {
+    if (loaded) onValueChange?.(value)
+  }, [loaded, value, onValueChange])
 
   async function save() {
     const trimmed = value.trim()
@@ -99,12 +103,6 @@ export function OrgNameSection({ brandingEnabled }: { brandingEnabled: boolean |
       >
         {i18n.t('profile.button.save')}
       </button>
-      {!pro && (
-        <p className="pf-plan">
-          {i18n.t('profile.logo.proRequired')}{' '}
-          <a className="pf-plan-link" href={PLAN_PATH}>{i18n.t('profile.logo.viewPlan')}</a>
-        </p>
-      )}
       {errorKey && <p id="pf-org-name-error" role="alert" className="pf-error">{i18n.t(errorKey, { max: ORG_NAME_MAX_LENGTH })}</p>}
     </section>
   )

@@ -4,6 +4,7 @@ import i18n from '../../core/i18n/init'
 import { getTraceParent } from '../../core/traceparent'
 import { toastRole } from '../../core/ui/toastRole'
 import { ME_BASE } from './ProfilePage'
+import ProfileGroup from './ProfileGroup'
 
 interface MeBody {
   emailNotifications?: boolean
@@ -74,8 +75,7 @@ export function EmailNotificationsSection() {
   if (!loaded) return null
 
   return (
-    <section className="pf-notify">
-      <h2 className="pf-label">{i18n.t('profile.notifications.heading')}</h2>
+    <ProfileGroup id="pf-group-email" className="pf-notify" title={i18n.t('profile.email.title')} description={i18n.t('profile.notifications.helper')}>
       <label className="pf-switch" htmlFor="pf-notify-switch">
         <input
           id="pf-notify-switch"
@@ -88,10 +88,9 @@ export function EmailNotificationsSection() {
         />
         <span>{i18n.t('profile.notifications.label')}</span>
       </label>
-      <p className="pf-plan">{i18n.t('profile.notifications.helper')}</p>
       {saved && <p role={toastRole('success')} className="dz-toast">{i18n.t('profile.notifications.saved')}</p>}
       {failed && <p role={toastRole('error')} className="pf-error">{i18n.t('profile.notifications.error')}</p>}
-    </section>
+    </ProfileGroup>
   )
 }
 

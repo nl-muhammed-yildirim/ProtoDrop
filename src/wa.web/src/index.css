@@ -1297,8 +1297,137 @@ main:has(.sl) .dz.dz-landing {
 
 /* T-008-07 (UI-Reference §5.5): profile screen — mirrors .au-card */
 .pf {
+  display: flex;
+  flex-direction: column;
+  gap: 48px;
   width: 100%;
-  max-width: 560px;
+  max-width: 1136px;
+  box-sizing: border-box;
+  padding: 40px clamp(16px, 4vw, 24px) 72px;
+}
+
+.pf-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px 24px;
+}
+
+.pf-header .pf-heading {
+  margin: 0;
+  font-size: clamp(var(--fs-h1), 5vw, 48px); /* mockup 48px; no type token */
+  line-height: 1.1;
+}
+
+.pf-email {
+  margin: 4px 0 0;
+  color: var(--fg-muted);
+  overflow-wrap: anywhere;
+}
+
+.pf-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  padding-top: 32px;
+  border-top: 1px solid var(--border);
+}
+
+.pf-group-intro {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.pf-group-title {
+  margin: 0;
+  font-size: var(--fs-h1);
+  line-height: 1.2;
+  color: var(--fg);
+}
+
+.pf-group-body {
+  margin: 0;
+  color: var(--fg-muted);
+}
+
+.pf-group-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.pf-group-fields > button {
+  align-self: flex-start;
+}
+
+.pf-preview {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 8px;
+  padding: 20px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  min-width: 0;
+}
+
+.pf-preview-logo {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
+  border-radius: var(--radius-md);
+}
+
+.pf-preview-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pf-preview-org {
+  font-size: var(--fs-small);
+  color: var(--fg-muted);
+}
+
+.pf-preview-headline {
+  font-size: var(--fs-body);
+  color: var(--fg);
+}
+
+.pf-lock {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--fg-muted);
+}
+
+.pf-lock > span {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.pf-lock-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+@media (min-width: 900px) {
+  .pf-group {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 48px;
+  }
 }
 
 .pf-heading {
@@ -1332,19 +1461,6 @@ main:has(.sl) .dz.dz-landing {
   padding: 8px 0;
   font-size: var(--fs-small);
   color: var(--fg-muted);
-}
-
-/* Danger-zone divider + slot — US-008-06's delete button ships in T-008-09 (UI-Reference §5.5). */
-.pf-divider {
-  border: none;
-  height: 1px;
-  background: var(--border);
-  margin: 16px 0;
-}
-
-.pf-danger-zone {
-  padding: 8px 0;
-  min-height: 24px; /* reserved slot — empty in T-008-07, button lands in T-008-09 */
 }
 
 .pf-error {
@@ -2938,7 +3054,22 @@ html[data-theme='dark'] .tb-dropdown {
 
 /* US-021-04: organization logo uploader on the profile page */
 .pf-logo {
-  margin-top: 16px;
+  margin-top: 0;
+}
+
+.pf-logo .pf-label {
+  margin-top: 0;
+}
+
+.pf-name {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.pf-name > button {
+  align-self: flex-start;
 }
 
 .pf-logo-drop {
