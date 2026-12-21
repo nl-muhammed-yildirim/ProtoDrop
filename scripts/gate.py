@@ -42,7 +42,7 @@ def select(files, run_all, integration):
     def hit(pattern):
         return run_all or any(re.search(pattern, f) for f in files)
 
-    web = hit(r"^src/wa\.web/")
+    web = hit(r"^src/wa\.web/|^scripts/check-bundle-budget")
     dotnet = hit(r"^(src|tests)/(?!wa\.web/).*\.(cs|csproj|props|targets|slnx|json|editorconfig)$|^global\.json$|(^|/)\.editorconfig$")
     steps = []
     if dotnet:
@@ -56,7 +56,8 @@ def select(files, run_all, integration):
         steps.append(("dotnet format", "dotnet format src/wa.slnx --verify-no-changes", ROOT))
     if web:
         for name, command in (("web lint", "npm run lint"), ("web tests", "npm run test:run"),
-                              ("web build", "npm run build")):
+                              ("web build", "npm run build"),
+                              ("bundle budget", "node ../../scripts/check-bundle-budget.mjs && node ../../scripts/check-bundle-budget.mjs selftest")):
             steps.append((name, command, WEB))
     if web or hit(r"^scripts/check-(theme|contrast)"):
         steps.append(("theme tokens", "node scripts/check-theme-tokens.mjs", ROOT))

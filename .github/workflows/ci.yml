@@ -63,7 +63,7 @@ jobs:
           dotnet-version: "10.0.x"
       - run: dotnet test tests/wa.api.integration
 
-  # AGENT.md §4: tsc typecheck + eslint + test:run (one-shot) + build. Gzip size is reference only at M0 (EC-051-4).
+  # AGENT.md §4: tsc typecheck + eslint + test:run (one-shot) + build + TA-8.4 budget check (T-070-03-02, AC-070-3.2; supersedes EC-051-4 "reference only").
   web:
     runs-on: ubuntu-latest
     steps:
@@ -88,15 +88,8 @@ jobs:
       - name: build
         working-directory: src/wa.web
         run: npm run build
-      - name: Report gzip size (reference only, TA-8.4 budgets are not a hard gate at M0)
-        working-directory: src/wa.web
-        run: |
-          total=0
-          while IFS= read -r f; do
-            s=$(gzip -c "$f" | wc -c)
-            total=$((total + s))
-          done < <(find dist -type f)
-          echo "dist gzip total: ${total} bytes"
+      - name: TA-8.4 landing budget + webfont (AC-070-3.2)
+        run: node scripts/check-bundle-budget.mjs && node scripts/check-bundle-budget.mjs selftest
 
   # AGENT.md §4 (T-015-03, FR-015-2): token-diff parity check — plain node script over tokens.css; no npm install needed.
   theme-check:
