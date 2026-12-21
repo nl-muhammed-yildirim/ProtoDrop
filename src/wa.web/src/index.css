@@ -2789,7 +2789,8 @@ main:has(.sl) .dz.dz-landing {
 
 .ad-transfers > .mf-h1,
 .ad-users > .mf-h1,
-.ad-flags > .mf-h1 {
+.ad-flags > .mf-h1,
+.ad-suppressions > .mf-h1 {
   margin-bottom: 32px;
 }
 
@@ -2799,22 +2800,43 @@ main:has(.sl) .dz.dz-landing {
 
 .ad-transfers .ad-hint,
 .ad-users .ad-hint,
-.ad-flags > .ad-hint {
+.ad-flags > .ad-hint,
+.ad-suppressions > .ad-hint,
+.ad-erasures > .ad-hint {
   margin: 0 0 16px;
 }
 
 /* T-069-03-01 (US-069-03): a long email in the force-delete copy wraps inside the dialog at 390 px. */
-.ad-users .pf-modal-copy {
+.ad-users .pf-modal-copy,
+.ad-suppressions .pf-modal-copy {
   overflow-wrap: anywhere;
 }
 
 /* T-069-03-01 review r1: the Force-delete trigger stays on one line; six columns fit at 760 px, narrower scrolls inside .ad-scroll. */
-.ad-users .ad-row-action {
+.ad-users .ad-row-action,
+.ad-suppressions .ad-row-action {
   white-space: nowrap;
 }
 
-.ad-users .ad-scroll > .ad-table {
+.ad-users .ad-scroll > .ad-table,
+.ad-suppressions .ad-scroll > .ad-table,
+.ad-erasures .ad-scroll > .ad-table {
   min-width: 760px;
+}
+
+/* T-069-04-01 review r1 F1: the Actions cell stays a real table cell so its border lines up with the row (.ad-row-actions is display:flex for other screens). */
+.ad-suppressions td.ad-row-actions {
+  display: table-cell;
+}
+
+/* T-069-04-01 (US-069-04): erasures heading and Export CSV share one row (mockup row between); wraps at 390 px. */
+.ad-erasures-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
 }
 
 /* T-069-03-02 (US-069-03): flags — group headings breathe, keys wrap, value fields fill the cell, effect line under the field. */

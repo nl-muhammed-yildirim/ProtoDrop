@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { expectConfirmDialogContract, heldResponses } from '../../test/confirmDialogContract'
 import AdminSuppressionsPage from './AdminSuppressionsPage'
 
 ;(globalThis as unknown as Record<string, boolean>).IS_REACT_ACT_ENVIRONMENT = true
@@ -73,6 +74,16 @@ async function flush(): Promise<void> {
   await act(async () => { await Promise.resolve() })
 }
 
+function removeBtn(host: HTMLElement, address: string): HTMLButtonElement {
+  return host.querySelector<HTMLButtonElement>(`.ad-row-actions button[aria-label="Remove ${address}"]`)!
+}
+
+async function click(el: HTMLElement): Promise<void> {
+  await act(async () => { el.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
+  await flush()
+  await flush()
+}
+
 beforeEach(() => {
   installLocalStorageShim()
 })
@@ -104,39 +115,81 @@ describe('AdminSuppressionsPage (T-011-13 / FR-011-2, FR-011-5)', () => {
     }
   })
 
-  it('Remove_200_RemovesRow_And_Refetches — FR-011-5: DELETE sent; 200 OK → row gone + refetch', async () => {
+  it('Remove_ConfirmThen200_Refetches — AC-069-4.1: dialog first, DELETE only after confirm, then toast + refetch', async () => {
     const captured: { calls: string[] } = { calls: [] }
-    stubFetch(captured, (req) => {
-      if (req.method === 'DELETE') return new Response(null, { status: 200 })   // KEEP 200 — NOT NoContent.
-      return new Response(JSON.stringify(ROWS), { status: 200 })
-    })
+    stubFetch(captured, suppressionsResponder)
 
     const { host, cleanup } = renderPage('SuperAdmin')
     try {
       await flush()
-      expect(host.querySelectorAll('.ad-table tbody tr').length).toBe(1)   // the row renders.
+      await click(removeBtn(host, 'user@x.com'))
 
-      const removeBtn = Array.from(host.querySelectorAll('.ad-row-actions button')) as HTMLButtonElement[]
-      await act(async () => {
-        (removeBtn.find((b) => b.getAttribute('aria-label') === 'Remove') as HTMLButtonElement).dispatchEvent(
-          new MouseEvent('click', { bubbles: true }),
-        )
-        await Promise.resolve()   // flush the DELETE's promise chain (the stub is async).
-        await Promise.resolve()   // flush the refetch's promise chain.
-      })
+      expect(host.querySelector('[role="dialog"]')).not.toBeNull()
+      expect(host.querySelector('.pf-modal-title')!.textContent).toBe('Remove suppression?')
+      expect(host.querySelector('.pf-modal-copy')!.textContent).toBe('user@x.com will get email from us again. The action is written to the audit log.')
+      expect(captured.calls.some((c) => c.includes(`/admin/suppressions/${SUPPRESSION_ID}`))).toBe(false)
 
-      expect(captured.calls.some((c) => c.includes(`/admin/suppressions/${SUPPRESSION_ID}`))).toBe(true)   // the DELETE was sent.
-      const toastEl = host.querySelector('[role="status"]') as HTMLElement
-      expect(toastEl.textContent).toBe('Suppression removed.')   // success state renders immediately after 200 OK.
-      // The refetch happened — the GET count is 2 (initial + post-delete refetch).
-      const getCalls = captured.calls.filter((c) => c.endsWith('/admin/suppressions'))
-      expect(getCalls.length).toBe(2)
+      await click(host.querySelector<HTMLButtonElement>('.pf-modal-confirm')!)
+
+      expect(captured.calls.some((c) => c.includes(`/admin/suppressions/${SUPPRESSION_ID}`))).toBe(true)
+      expect(host.querySelector('[role="dialog"]')).toBeNull()
+      expect(host.querySelector('[role="status"]')!.textContent).toBe('Suppression removed.')
+      expect(captured.calls.filter((c) => c.endsWith('/admin/suppressions')).length).toBe(2)
     } finally {
       cleanup()
     }
   })
 
-  it('Operator_Role_RemoveDisabled_WithTooltip_NotHidden — AC-011-3: Remove present, disabled=true, title set', async () => {
+  it('Remove_Cancel_SendsNothing — AC-069-4.1: Cancel closes the dialog, no DELETE', async () => {
+    const captured: { calls: string[] } = { calls: [] }
+    stubFetch(captured, suppressionsResponder)
+
+    const { host, cleanup } = renderPage('SuperAdmin')
+    try {
+      await flush()
+      await click(removeBtn(host, 'user@x.com'))
+      await click(host.querySelector<HTMLButtonElement>('.pf-modal-cancel')!)
+
+      expect(host.querySelector('[role="dialog"]')).toBeNull()
+      expect(captured.calls.some((c) => c.includes(`/admin/suppressions/${SUPPRESSION_ID}`))).toBe(false)
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('Remove_500_ErrorInDialog_RowStays — failure alert in the dialog, row stays, no toast', async () => {
+    const captured: { calls: string[] } = { calls: [] }
+    stubFetch(captured, (req) => (req.method === 'DELETE' ? new Response(null, { status: 500 }) : new Response(JSON.stringify(ROWS), { status: 200 })))
+
+    const { host, cleanup } = renderPage('SuperAdmin')
+    try {
+      await flush()
+      await click(removeBtn(host, 'user@x.com'))
+      await click(host.querySelector<HTMLButtonElement>('.pf-modal-confirm')!)
+
+      expect(host.querySelector('[role="dialog"]')).not.toBeNull()
+      const alert = host.querySelector('.pf-modal-error[role="alert"]')!
+      expect(alert.textContent).toBe('Could not remove the suppression. Please try again.')
+      expect(host.querySelectorAll('.ad-table tbody tr').length).toBe(1)
+      expect(host.querySelector('[role="status"]')).toBeNull()
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('Remove_ConfirmDialogContract — CHORE-dialog-a11y with a delayed DELETE', async () => {
+    const held = heldResponses()
+    stubFetch({ calls: [] }, (req) => (req.method === 'DELETE' ? held.respond() : new Response(JSON.stringify(ROWS), { status: 200 })))
+    const { host, cleanup } = renderPage('SuperAdmin')
+    try {
+      await flush()
+      await expectConfirmDialogContract(host, removeBtn(host, 'user@x.com'), held)
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('Operator_Role_RemoveDisabled_WithVisibleReason_NotHidden — AC-011-3: present, disabled, reason title + note', async () => {
     const captured: { calls: string[] } = { calls: [] }
     stubFetch(captured, suppressionsResponder)
 
@@ -145,17 +198,20 @@ describe('AdminSuppressionsPage (T-011-13 / FR-011-2, FR-011-5)', () => {
       await flush()
 
       const removeBtns = Array.from(host.querySelectorAll('.ad-row-actions button')) as HTMLButtonElement[]
-      expect(removeBtns.length).toBe(1)   // the Remove button is present in the DOM (NOT hidden).
+      expect(removeBtns.length).toBe(1)
+      const reason = 'Only a SuperAdmin can remove suppressions.'
       for (const btn of removeBtns) {
-        expect(btn.disabled).toBe(true)   // Operator → disabled.
-        expect(btn.getAttribute('title')).toBe('SuperAdmin only')   // tooltip is set.
+        expect(btn.disabled).toBe(true)
+        expect(btn.getAttribute('title')).toBe(reason)
+        expect(btn.getAttribute('aria-describedby')).toBe('ad-sp-role-note')
       }
+      expect(host.querySelector('#ad-sp-role-note')!.textContent).toBe(reason)
     } finally {
       cleanup()
     }
   })
 
-  it('SuperAdmin_Role_RemoveEnabled — SuperAdmin → enabled, no tooltip', async () => {
+  it('SuperAdmin_Role_RemoveEnabled — SuperAdmin → enabled, no tooltip, no role note', async () => {
     const captured: { calls: string[] } = { calls: [] }
     stubFetch(captured, suppressionsResponder)
 
@@ -166,9 +222,50 @@ describe('AdminSuppressionsPage (T-011-13 / FR-011-2, FR-011-5)', () => {
       const removeBtns = Array.from(host.querySelectorAll('.ad-row-actions button')) as HTMLButtonElement[]
       expect(removeBtns.length).toBe(1)
       for (const btn of removeBtns) {
-        expect(btn.disabled).toBe(false)   // SuperAdmin → enabled.
-        expect(btn.getAttribute('title')).toBeNull()   // no tooltip needed.
+        expect(btn.disabled).toBe(false)
+        expect(btn.getAttribute('title')).toBeNull()
+        expect(btn.getAttribute('aria-describedby')).toBeNull()
       }
+      expect(host.querySelector('#ad-sp-role-note')).toBeNull()
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('Layout_HeadingHelperScrollTable — T-069-04-01 mockup layout', async () => {
+    stubFetch({ calls: [] }, suppressionsResponder)
+    const { host, cleanup } = renderPage('SuperAdmin')
+    try {
+      await flush()
+
+      expect(host.querySelector('h1#ad-suppressions-title')!.textContent).toBe('Suppressions')
+      const hints = Array.from(host.querySelectorAll('p.ad-hint')).map((p) => p.textContent)
+      expect(hints).toContain('Addresses that get no email from us.')
+      expect(host.querySelector('.ad-scroll[tabindex="0"][aria-labelledby="ad-suppressions-title"] > table.ad-table')).not.toBeNull()
+      expect(host.querySelectorAll('th[scope="col"]').length).toBe(4)
+      const btn = removeBtn(host, 'user@x.com')
+      expect(btn.className).toContain('btn-secondary')
+      expect(btn.textContent).toBe('Remove')
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('Masking_AddressRenderedVerbatim — EC-069-4.1: masked and full values shown as the server sends them', async () => {
+    const rows = [
+      { id: SUPPRESSION_ID, address: 'u****@x.com', senderEmail: null, createdAtUtc: '2026-10-31T12:00:00.000Z' },
+      { id: '00000000000000000000000000000002', address: 'full.name@x.com', senderEmail: 's****@y.com', createdAtUtc: '2026-10-30T12:00:00.000Z' },
+    ]
+    stubFetch({ calls: [] }, () => new Response(JSON.stringify(rows), { status: 200 }))
+    const { host, cleanup } = renderPage('SuperAdmin')
+    try {
+      await flush()
+
+      const trs = host.querySelectorAll('.ad-table tbody tr')
+      expect(trs[0].querySelectorAll('td')[0].textContent).toBe('u****@x.com')
+      expect(trs[1].querySelectorAll('td')[0].textContent).toBe('full.name@x.com')
+      expect(trs[1].querySelectorAll('td')[1].textContent).toBe('s****@y.com')
+      expect(removeBtn(host, 'u****@x.com')).not.toBeNull()
     } finally {
       cleanup()
     }
