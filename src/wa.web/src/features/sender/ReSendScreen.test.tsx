@@ -255,6 +255,32 @@ describe('T-064-04-01 re-send screen (US-064-04)', () => {
     expect(router.resendCalls()).toBe(2)
   })
 
+  it('AC-070-1.1: load-error state keeps the page h1 above the alert', async () => {
+    stubRouter([{ status: 500, body: { status: 500 } }])
+    const host = mount()
+    await act(async () => {})
+
+    const h1s = host.querySelectorAll('h1')
+    expect(h1s.length).toBe(1)
+    expect(h1s[0].textContent).toBe('Send again')
+    const alert = host.querySelector('.rs-error-message') as HTMLElement
+    expect(h1s[0].compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(document.activeElement).toBe(host.querySelector('.rs-error-retry'))
+  })
+
+  it('AC-070-1.1: loading state renders the page h1', async () => {
+    let resolveFetch!: (r: Response) => void
+    vi.stubGlobal('fetch', () => new Promise<Response>((resolve) => { resolveFetch = resolve }))
+
+    const host = renderClient(createElement(ReSendScreen, { originalTransferId: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890', onUpload: () => {} }))
+    expect(host.querySelector('h1')?.textContent).toBe('Send again')
+
+    await act(async () => {
+      resolveFetch(new Response(JSON.stringify(successResult()), { status: 200 }))
+    })
+    host.remove()
+  })
+
   it('AC-064-4.3: a rejected fetch lands on the error state', async () => {
     stubRouter(['reject'])
     const host = mount()

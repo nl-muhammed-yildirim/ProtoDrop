@@ -52,18 +52,24 @@ export function AdminOverviewPage() {
     window.dispatchEvent(new PopStateEvent('popstate')) // App's popstate listener updates pathname.
   }
 
-  if (state.kind === 'loading') {
-    return <div className="ad-loading">{i18n.t('admin.overview.loading')}</div>
-  }
+  const heading = <h1 id="ad-overview-title" className="mf-h1">{i18n.t('admin.overview.title')}</h1>
 
-  if (state.kind === 'error') {
+  if (state.kind !== 'ready') {
+    // AC-070-1.1: loading and error keep the page h1 (WCAG 1.3.1 / 2.4.6).
     return (
-      <div className="mf-error" role="alert">
-        {state.message}{' '}
-        <button type="button" className="mf-retry" onClick={() => { setState({ kind: 'loading' }); setAttempt((a) => a + 1) }}>
-          {i18n.t('admin.overview.retry')}
-        </button>
-      </div>
+      <section className="ad-overview" aria-labelledby="ad-overview-title">
+        <div className="ad-overview-head">{heading}</div>
+        {state.kind === 'loading'
+          ? <div className="ad-loading">{i18n.t('admin.overview.loading')}</div>
+          : (
+            <div className="mf-error" role="alert">
+              {state.message}{' '}
+              <button type="button" className="mf-retry" onClick={() => { setState({ kind: 'loading' }); setAttempt((a) => a + 1) }}>
+                {i18n.t('admin.overview.retry')}
+              </button>
+            </div>
+          )}
+      </section>
     )
   }
 
@@ -77,7 +83,7 @@ export function AdminOverviewPage() {
   return (
     <section className="ad-overview" aria-labelledby="ad-overview-title">
       <div className="ad-overview-head">
-        <h1 id="ad-overview-title" className="mf-h1">{i18n.t('admin.overview.title')}</h1>
+        {heading}
         {/* FR-011-6: staleness stated on screen — the server's snapshot time, no client computation. */}
         <p className="ad-updated">{i18n.t('admin.overview.updated', { time: formatUpdatedAt(data.snapshotAtUtc) })}</p>
       </div>

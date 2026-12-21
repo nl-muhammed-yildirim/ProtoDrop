@@ -92,7 +92,10 @@ export function ReSendScreen({ originalTransferId, onUpload }: ReSendScreenProps
   if (state.phase === 'loading') {
     return (
       <section className="ls rs-state" aria-busy="true">
-        <div className="ls-card"><p className="rs-loading" role="status">{i18n.t('link.resend.loading')}</p></div>
+        <div className="ls-card">
+          <h1 className="ls-heading">{i18n.t('app.title.resend')}</h1>
+          <p className="rs-loading" role="status">{i18n.t('link.resend.loading')}</p>
+        </div>
       </section>
     )
   }
@@ -115,6 +118,7 @@ export function ReSendScreen({ originalTransferId, onUpload }: ReSendScreenProps
     return (
       <section className="ls rs-state rs-error" aria-label={i18n.t('link.resend.errorAria')}>
         <div className="ls-card">
+          <h1 className="ls-heading">{i18n.t('app.title.resend')}</h1>
           <p role="alert" className="rs-error-message">{i18n.t('link.resend.errorMessage')}</p>
           <button type="button" ref={retryRef} className="btn-primary rs-error-retry" onClick={() => { setState({ phase: 'loading' }); setLoadKey((k) => k + 1) }}>{i18n.t('link.resend.tryAgain')}</button>
         </div>

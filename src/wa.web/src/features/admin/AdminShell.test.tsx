@@ -337,6 +337,28 @@ describe('AdminShell (T-011-10)', () => {
     }
   })
 
+  it('Overview_LoadFails_KeepsPageHeading', async () => {
+    const captured: { calls: string[] } = { calls: [] }
+    stubFetch(
+      captured,
+      new Response(JSON.stringify({ role: 'superadmin' }), { status: 200 }),
+      () => new Response(null, { status: 500 }),
+    )
+    const { host, cleanup } = renderShell('overview')
+    try {
+      await flush()
+      const h1 = host.querySelector('#ad-overview-title') as HTMLElement
+      const alert = host.querySelector('[role="alert"]') as HTMLElement
+      expect(h1.tagName).toBe('H1')
+      expect(h1.textContent).toBe('Overview')
+      expect(alert).not.toBeNull()
+      expect(h1.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(host.querySelectorAll('h1').length).toBe(1)
+    } finally {
+      cleanup()
+    }
+  })
+
   it('Overview_LoadFails_RetryRefetches', async () => {
     const captured: { calls: string[] } = { calls: [] }
     let n = 0
