@@ -1,6 +1,6 @@
-# Iteration W-52A-26: audit fix, Collect launch blockers, collector email
+# Iteration W-52-26, second batch: audit fix, Collect launch blockers, collector email
 
-**Planned:** 2026-12-21. W-52-26 closed with all 12 tasks done (redesign finished, audit, copy review, journey E2E, performance budget).
+**Planned:** 2026-12-21, added to the current iteration W-52-26 after its first 12 tasks were done (redesign finished, audit, copy review, journey E2E, performance budget).
 **Source of truth:** the board's Iteration field (@ProtoDrop, project 2). The Ready column, top to bottom, is the order. This file explains it.
 **Process:** `start task <n>` runs one task from plan to merge (architect, coder, reviewer), one task at a time.
 
