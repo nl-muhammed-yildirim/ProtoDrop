@@ -1210,6 +1210,34 @@ describe('CollectPage redesign (US-068-04)', () => {
       } finally { cleanup() }
     })
 
+    it('a Retry that fails again before the next frame hands focus to that row\'s Remove', async () => {
+      stubFetch({ abcd2345: reply({}) })
+      const { host, cleanup } = render('abcd2345')
+      try {
+        await flush()
+        act(() => { useUploadEngine.getState().addFiles([{ name: 'a.txt', size: 3 }]) })
+        failRows('a.txt')
+        act(() => {
+          useUploadEngine.setState({
+            retry: async () => { /* the row stays failed: the Retry node is replaced, focus falls to body */ },
+          })
+        })
+        const oldRetry = host.querySelector('.sl-retry') as HTMLButtonElement
+        act(() => { oldRetry.focus() })
+        act(() => { oldRetry.click() })
+        // The row goes uploading (the old Retry node leaves, focus falls to body) and fails again before the frame (a new Retry node).
+        act(() => { useUploadEngine.setState((s) => ({ files: s.files.map((f) => ({ ...f, status: 'uploading' as const })) })) })
+        act(() => { useUploadEngine.setState((s) => ({ files: s.files.map((f) => ({ ...f, status: 'failed' as const })) })) })
+        expect(oldRetry.isConnected).toBe(false)
+        expect(document.activeElement).toBe(document.body)
+        await act(async () => { await frame() })
+        const row = host.querySelector('li.sl-row') as HTMLElement
+        expect(row.querySelector('.sl-retry')).not.toBeNull()
+        expect(document.activeElement).toBe(row.querySelector('.sl-remove'))
+        expect(document.activeElement).not.toBe(document.body)
+      } finally { cleanup() }
+    })
+
     it('a Send that did not finish gives focus back to Send when it fell to the page', async () => {
       const { open } = holdFinalize()
       fakeUploadDone()
