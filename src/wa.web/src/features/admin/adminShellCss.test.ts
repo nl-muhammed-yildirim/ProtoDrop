@@ -69,6 +69,9 @@ describe('admin shell stacking CSS (T-069-01-01)', () => {
     expect(decls(css, '.ad-flags .ad-flag-key')).toContain('overflow-wrap: anywhere')
     expect(decls(css, '.ad-flags .ad-table .input')).toContain('width: 100%')
     expect(decls(css, '.ad-flags .ad-row-action')).toContain('white-space: nowrap')
+    expect(decls(css, '.ad-flags td.ad-flag-actions')).toContain('display: table-cell')
+    expect(decls(css, '.ad-flags .ad-table caption')).toContain('text-align: left')
+    expect(decls(css, '.ad-flags .ad-flag-switch')).toContain('min-height: 44px')
   })
 
   it('AdminScroll_ScrollsTableHorizontally', () => {

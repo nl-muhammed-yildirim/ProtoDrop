@@ -2844,6 +2844,28 @@ main:has(.sl) .dz.dz-landing {
   white-space: nowrap;
 }
 
+/* T-069-03-02 review r1 F1: the Actions cell stays a real table cell so its border lines up with the row (.ad-row-actions is display:flex for other screens). */
+.ad-flags td.ad-flag-actions {
+  display: table-cell;
+}
+
+/* F3: the plan name reads as a small left-aligned label above its table, not centred (clipped at phone width). */
+.ad-flags .ad-table caption {
+  text-align: left;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  padding: 0 0 8px;
+}
+
+/* F4: switch and its On/Off text form one clickable target of at least 44 px. */
+.ad-flags .ad-flag-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
 /* ===== T-011-13 (FR-011-2 / FR-011-5): Admin Flags screen — hint lines + JSON preview ===== */
 
 .ad-hint {

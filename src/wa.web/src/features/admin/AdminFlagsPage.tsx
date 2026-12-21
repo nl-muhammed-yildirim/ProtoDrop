@@ -199,7 +199,7 @@ export function AdminFlagsPage({ role }: AdminFlagsPageProps) {
                         {rowError(row.key)}
                       </td>
                       <td>{row.planDefault ?? ''}</td>
-                      <td className="ad-row-actions">{saveButton(row.key)}</td>
+                      <td className="ad-row-actions ad-flag-actions">{saveButton(row.key)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -228,21 +228,24 @@ export function AdminFlagsPage({ role }: AdminFlagsPageProps) {
                           {row.description && <p className="ad-hint">{row.description}</p>}
                         </td>
                         <td>
-                          <input
-                            id={flagDomId(row.key)}
-                            type="checkbox"
-                            role="switch"
-                            aria-label={row.key}
-                            aria-describedby={locked ? `${flagDomId(row.key)}-effect ad-fl-role-note` : `${flagDomId(row.key)}-effect`}
-                            title={row.description ?? undefined}
-                            checked={(drafts[row.key] ?? row.value) === 'true'}
-                            disabled={locked}
-                            onChange={(e) => setDrafts((d) => ({ ...d, [row.key]: e.target.checked ? 'true' : 'false' }))}
-                          />
+                          <label className="ad-flag-switch" htmlFor={flagDomId(row.key)}>
+                            <input
+                              id={flagDomId(row.key)}
+                              type="checkbox"
+                              role="switch"
+                              aria-label={row.key}
+                              aria-describedby={locked ? `${flagDomId(row.key)}-effect ad-fl-role-note` : `${flagDomId(row.key)}-effect`}
+                              title={row.description ?? undefined}
+                              checked={(drafts[row.key] ?? row.value) === 'true'}
+                              disabled={locked}
+                              onChange={(e) => setDrafts((d) => ({ ...d, [row.key]: e.target.checked ? 'true' : 'false' }))}
+                            />
+                            <span>{(drafts[row.key] ?? row.value) === 'true' ? i18n.t('admin.flags.on') : i18n.t('admin.flags.off')}</span>
+                          </label>
                           {effectLine(row)}
                           {rowError(row.key)}
                         </td>
-                        <td className="ad-row-actions">{saveButton(row.key)}</td>
+                        <td className="ad-row-actions ad-flag-actions">{saveButton(row.key)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -283,7 +286,7 @@ export function AdminFlagsPage({ role }: AdminFlagsPageProps) {
                           {rowError(row.key)}
                         </td>
                         <td><span className="ad-json-preview">{row.value}</span></td>
-                        <td className="ad-row-actions">{saveButton(row.key)}</td>
+                        <td className="ad-row-actions ad-flag-actions">{saveButton(row.key)}</td>
                       </tr>
                     ))}
                   </tbody>

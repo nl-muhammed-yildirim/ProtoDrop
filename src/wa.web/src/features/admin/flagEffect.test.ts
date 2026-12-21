@@ -32,6 +32,18 @@ describe('flagEffect (AC-069-3.2)', () => {
     expect(flagEffect(r, '1.5')).toBe(INVALID)
   })
 
+  it('InvalidInt_ServerRejectedValues_ShowRejection', () => {
+    expect(flagEffect(row('limits.free.maxTransferSize', 'int', '10737418240'), '-1')).toBe(INVALID)
+    expect(flagEffect(row('limits.free.maxEmails', 'int', '500'), '0')).toBe(INVALID)
+    expect(flagEffect(row('limits.free.maxDownloads', 'int', '10'), '0')).toBe(INVALID)
+    expect(flagEffect(row('limits.free.retentionDays', 'int', '7'), '-5')).toBe(INVALID)
+  })
+
+  it('Unlimited_StaysValid_OnMaxDownloadsAndActiveTransfersMax', () => {
+    expect(flagEffect(row('limits.free.maxDownloads', 'int', '10'), '-1')).toBe('After saving: Unlimited (now 10).')
+    expect(flagEffect(row('limits.free.activeTransfersMax', 'int', '3'), '-1')).toBe('After saving: Unlimited (now 3).')
+  })
+
   it('Bool_ShowsOnOff', () => {
     expect(flagEffect(row('feature.collect', 'bool', 'false'), 'true')).toBe('After saving: On (now Off).')
   })
