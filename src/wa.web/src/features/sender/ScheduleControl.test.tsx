@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, createElement, useState } from 'react'
-import { createRoot } from 'react-dom/client'
+import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { resetFeatureGates, useFeatureGateStore } from '../../core/features/featureGates'
@@ -15,6 +15,13 @@ vi.mock('../../core/features/featureGates', async (importOriginal) => {
 
 ;(globalThis as unknown as Record<string, boolean>).IS_REACT_ACT_ENVIRONMENT = true
 
+const roots: Root[] = []
+
+/** Unmounts every root this file created, so the component's alive guard stops late plan reads (issue #944). */
+function unmountAll(): void {
+  act(() => { for (const r of roots.splice(0)) r.unmount() })
+}
+
 function Harness({ error }: { error: ScheduleError | null }) {
   const [mode, setMode] = useState<SendMode>('now')
   const [value, setValue] = useState('')
@@ -25,6 +32,7 @@ function renderClient(error: ScheduleError | null = null): HTMLDivElement {
   const host = document.createElement('div')
   document.body.appendChild(host)
   const root = createRoot(host)
+  roots.push(root)
   act(() => { root.render(createElement(Harness, { error })) })
   return host
 }
@@ -50,7 +58,7 @@ const flush = async (): Promise<void> => { await act(async () => { await Promise
 
 describe('ScheduleControl', () => {
   beforeEach(() => { resetFeatureGates() })
-  afterEach(() => { vi.unstubAllGlobals(); resetFeatureGates(); document.body.innerHTML = '' })
+  afterEach(() => { unmountAll(); vi.unstubAllGlobals(); resetFeatureGates(); document.body.innerHTML = '' })
 
   it('gate off: renders nothing and never reads the plan (FR-044-7)', async () => {
     const fetchMock = stubPlan(true)
@@ -153,7 +161,7 @@ describe('ScheduleControl', () => {
 
 describe('T-064-05-02 ScheduleControl', () => {
   beforeEach(() => { resetFeatureGates(); useFeatureGateStore.setState({ 'feature.scheduling': true }) })
-  afterEach(() => { vi.unstubAllGlobals(); resetFeatureGates(); document.body.innerHTML = '' })
+  afterEach(() => { unmountAll(); vi.unstubAllGlobals(); resetFeatureGates(); document.body.innerHTML = '' })
 
   function StoreHarness({ plan, initial = 'now' }: { plan: SchedulingInfo; initial?: SendMode }) {
     const [mode, setMode] = useState<SendMode>(initial)
@@ -163,7 +171,9 @@ describe('T-064-05-02 ScheduleControl', () => {
   function renderStore(plan: SchedulingInfo, initial: SendMode = 'now'): HTMLDivElement {
     const host = document.createElement('div')
     document.body.appendChild(host)
-    act(() => { createRoot(host).render(createElement(StoreHarness, { plan, initial })) })
+    const root = createRoot(host)
+    roots.push(root)
+    act(() => { root.render(createElement(StoreHarness, { plan, initial })) })
     return host
   }
 
