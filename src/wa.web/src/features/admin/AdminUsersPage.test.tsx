@@ -92,6 +92,12 @@ function setSelectValue(el: HTMLSelectElement, value: string): void {
   })
 }
 
+const REASON = 'Only a SuperAdmin can change plans or force-delete users.'
+
+function deleteBtn(host: HTMLElement, email: string): HTMLButtonElement {
+  return host.querySelector<HTMLButtonElement>(`.ad-row-actions button[aria-label="Force-delete user ${email}"]`)!
+}
+
 beforeEach(() => {
   installLocalStorageShim()
 })
@@ -235,7 +241,7 @@ describe('AdminUsersPage (T-011-12 / FR-011-2)', () => {
     }
   })
 
-  it('PlanChange_Failure_RendersInlineAlert_AndSelectReverts — no optimistic update', async () => {
+  it('PlanChange_Failure_RendersInlineAlert_AndSelectReverts — EC-069-3.1, no optimistic update', async () => {
     const captured: { calls: string[] } = { calls: [] }
     stubFetch(captured, (req) => {
       if (req.method === 'PATCH') return new Response(null, { status: 404 })   // a real failure.
@@ -255,9 +261,38 @@ describe('AdminUsersPage (T-011-12 / FR-011-2)', () => {
       // because its value derives from row data (no optimistic update).
       const alertEl = host.querySelector('[role="alert"]') as HTMLElement
       expect(alertEl.textContent).toBe('Could not save the plan. Please try again.')
+      expect(alertEl.id).toBe('ad-us-plan-error')
       // The select value is still the original (Free → …01) — it reverted automatically.
       const selectAfter = host.querySelector('.ad-table tbody tr select') as HTMLSelectElement
       expect(selectAfter.value).toBe('11111111-0000-4000-8000-000000000001')
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('PlanChange_500_RevertsSelect_ThenSuccessClearsAlert — EC-069-3.1', async () => {
+    const captured: { calls: string[] } = { calls: [] }
+    let patches = 0
+    stubFetch(captured, (req) => {
+      if (req.method === 'PATCH') return new Response(null, { status: ++patches === 1 ? 500 : 204 })
+      return new Response(JSON.stringify({ items: makeRows(1), nextCursor: null }), { status: 200 })
+    })
+
+    const { host, cleanup } = renderPage('SuperAdmin')
+    try {
+      await flush()
+      const select = () => host.querySelector('.ad-table tbody tr select') as HTMLSelectElement
+
+      setSelectValue(select(), '11111111-0000-4000-8000-000000000002')   // Pro → 500.
+      await flush()
+      expect((host.querySelector('[role="alert"]') as HTMLElement).textContent).toBe('Could not save the plan. Please try again.')
+      expect(select().value).toBe('11111111-0000-4000-8000-000000000001')   // reverted.
+
+      setSelectValue(select(), '11111111-0000-4000-8000-000000000003')   // Business → 204.
+      await flush()
+      await flush()
+      expect(host.querySelector('[role="alert"]')).toBeNull()
+      expect(captured.calls.filter((c) => c.includes('/admin/users?')).length).toBe(2)   // initial GET + refetch after the 204 only.
     } finally {
       cleanup()
     }
@@ -271,10 +306,11 @@ describe('AdminUsersPage (T-011-12 / FR-011-2)', () => {
     try {
       await flush()
 
-      const forceDeleteBtn = Array.from(host.querySelectorAll('.ad-row-actions button')) as HTMLButtonElement[]
-      expect(forceDeleteBtn.find((b) => b.getAttribute('aria-label') === 'Force delete')).toBeDefined()
+      const trigger = deleteBtn(host, 'user0@x.com')
+      expect(trigger).not.toBeNull()
+      expect(trigger.textContent).toBe('Force-delete')
       await act(async () => {
-        (forceDeleteBtn.find((b) => b.getAttribute('aria-label') === 'Force delete') as HTMLButtonElement).dispatchEvent(new MouseEvent('click', { bubbles: true }))
+        trigger.dispatchEvent(new MouseEvent('click', { bubbles: true }))
       })
 
       // AC exact copy: "Force-delete {email}? Their active transfers will be re-homed to anonymous."
@@ -283,7 +319,7 @@ describe('AdminUsersPage (T-011-12 / FR-011-2)', () => {
       const titleEl = modalEl.querySelector('.pf-modal-title') as HTMLElement
       const copyEl = modalEl.querySelector('.pf-modal-copy') as HTMLElement
       expect(titleEl.textContent).toBe('Force-delete user?')
-      expect(copyEl.textContent).toBe('Force-delete user0@x.com? Their active transfers will be re-homed to anonymous.')
+      expect(copyEl.textContent).toBe('Force-delete user0@x.com? Their active transfers will be re-homed to anonymous. The action is written to the audit log.')
     } finally {
       cleanup()
     }
@@ -301,9 +337,8 @@ describe('AdminUsersPage (T-011-12 / FR-011-2)', () => {
       await flush()
       expect(host.querySelectorAll('.ad-table tbody tr').length).toBe(1)
 
-      const forceDeleteBtn = Array.from(host.querySelectorAll('.ad-row-actions button')) as HTMLButtonElement[]
       await act(async () => {
-        (forceDeleteBtn.find((b) => b.getAttribute('aria-label') === 'Force delete') as HTMLButtonElement).dispatchEvent(new MouseEvent('click', { bubbles: true }))
+        deleteBtn(host, 'user0@x.com').dispatchEvent(new MouseEvent('click', { bubbles: true }))
       })
 
       const confirmBtn = host.querySelector('.pf-modal-confirm') as HTMLButtonElement
@@ -336,9 +371,8 @@ describe('AdminUsersPage (T-011-12 / FR-011-2)', () => {
     try {
       await flush()
 
-      const forceDeleteBtn = Array.from(host.querySelectorAll('.ad-row-actions button')) as HTMLButtonElement[]
       await act(async () => {
-        (forceDeleteBtn.find((b) => b.getAttribute('aria-label') === 'Force delete') as HTMLButtonElement).dispatchEvent(new MouseEvent('click', { bubbles: true }))
+        deleteBtn(host, 'user0@x.com').dispatchEvent(new MouseEvent('click', { bubbles: true }))
       })
 
       const confirmBtn = host.querySelector('.pf-modal-confirm') as HTMLButtonElement
@@ -366,7 +400,7 @@ describe('AdminUsersPage (T-011-12 / FR-011-2)', () => {
     const { host, cleanup } = renderPage('SuperAdmin')
     try {
       await flush()
-      const trigger = host.querySelector<HTMLButtonElement>('.ad-row-actions button[aria-label="Force delete"]')!
+      const trigger = deleteBtn(host, 'user0@x.com')
       await expectConfirmDialogContract(host, trigger, held)
     } finally {
       cleanup()
@@ -385,13 +419,17 @@ describe('AdminUsersPage (T-011-12 / FR-011-2)', () => {
       const select = host.querySelector('.ad-table tbody tr select') as HTMLSelectElement
       expect(select).not.toBeNull()
       expect(select.disabled).toBe(true)
-      expect(select.getAttribute('title')).toBe('SuperAdmin only')
+      expect(select.getAttribute('title')).toBe(REASON)
+      expect(select.getAttribute('aria-describedby')).toBe('ad-us-role-note')
 
       // The trash button is present in the DOM (NOT hidden), disabled=true, title set.
       const forceDeleteBtn = Array.from(host.querySelectorAll('.ad-row-actions button')) as HTMLButtonElement[]
       expect(forceDeleteBtn.length).toBe(1)   // exactly one action button per row.
       expect(forceDeleteBtn[0].disabled).toBe(true)
-      expect(forceDeleteBtn[0].getAttribute('title')).toBe('SuperAdmin only')
+      expect(forceDeleteBtn[0].getAttribute('title')).toBe(REASON)
+      expect(forceDeleteBtn[0].getAttribute('aria-describedby')).toBe('ad-us-role-note')
+      // EC-069-3.2: the reason is visible text, not only a tooltip.
+      expect(host.querySelector('#ad-us-role-note')!.textContent).toBe(REASON)
     } finally {
       cleanup()
     }
@@ -409,11 +447,35 @@ describe('AdminUsersPage (T-011-12 / FR-011-2)', () => {
       const select = host.querySelector('.ad-table tbody tr select') as HTMLSelectElement
       expect(select.disabled).toBe(false)
       expect(select.getAttribute('title')).toBeNull()
+      expect(select.getAttribute('aria-describedby')).toBeNull()
+      expect(host.querySelector('#ad-us-role-note')).toBeNull()
 
       // The trash button is enabled, no tooltip.
       const forceDeleteBtn = Array.from(host.querySelectorAll('.ad-row-actions button')) as HTMLButtonElement[]
       expect(forceDeleteBtn[0].disabled).toBe(false)
       expect(forceDeleteBtn[0].getAttribute('title')).toBeNull()
+      expect(forceDeleteBtn[0].getAttribute('aria-describedby')).toBeNull()
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('Layout_LabelledSearch_ScrollTable_NamedControls — AC-069-3.1', async () => {
+    stubFetch({ calls: [] }, () => new Response(JSON.stringify({ items: makeRows(1), nextCursor: null }), { status: 200 }))
+    const { host, cleanup } = renderPage('SuperAdmin')
+    try {
+      await flush()
+      expect(host.querySelector('h1#ad-users-title')!.textContent).toBe('Users')
+      expect(host.querySelector('form[role="search"]')!.getAttribute('aria-label')).toBe('Search users')
+      expect(host.querySelector('label[for="ad-us-q"]')!.textContent).toBe('Email')
+      expect(host.querySelector('.ad-scroll[tabindex="0"][aria-labelledby="ad-users-title"] > table.ad-table')).not.toBeNull()
+      expect(host.querySelectorAll('th[scope="col"]').length).toBe(6)
+      const select = host.querySelector('.ad-table tbody tr select') as HTMLSelectElement
+      expect(select.getAttribute('aria-label')).toBe('Plan for user0@x.com')
+      expect(select.className).toContain('input')
+      const btn = deleteBtn(host, 'user0@x.com')
+      expect(btn.className).toContain('btn-danger')
+      expect(btn.querySelector('svg')).toBeNull()
     } finally {
       cleanup()
     }
