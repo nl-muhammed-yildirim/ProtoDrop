@@ -6,6 +6,9 @@ public class Collection
     /// <summary>Maximum title length in UTF-16 code units; matches the NVARCHAR column width (D-23).</summary>
     public const int TitleMaxLength = 80;
 
+    /// <summary>COLLECTION_MAX_ENTRIES, D-37: stored entries per collection; same for all plans.</summary>
+    public const int MaxEntries = 200;
+
     /// <summary>Maximum description length in UTF-16 code units; matches the NVARCHAR column width (D-23).</summary>
     public const int DescriptionMaxLength = 500;
 

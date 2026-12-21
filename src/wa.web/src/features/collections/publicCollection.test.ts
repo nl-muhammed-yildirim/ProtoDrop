@@ -28,7 +28,7 @@ describe('fetchPublicCollection (US-025-02)', () => {
 
   it('200 -> found, description null kept', async () => {
     stub(new Response(JSON.stringify({ title: 'T', description: null }), { status: 200 }))
-    expect(await fetchPublicCollection('abcd2345')).toEqual({ kind: 'found', title: 'T', description: null, fieldSetup: DEFAULT_FIELD_SETUP, limits: getPlanLimits(), pastDueUntil: null, closed: false, collectorName: null, dueAt: null, graceEndsAt: null })
+    expect(await fetchPublicCollection('abcd2345')).toEqual({ kind: 'found', title: 'T', description: null, fieldSetup: DEFAULT_FIELD_SETUP, limits: getPlanLimits(), pastDueUntil: null, closed: false, full: false, collectorName: null, dueAt: null, graceEndsAt: null })
   })
 
   it('200 open with a collector name and a due date -> both are carried (US-068-03)', async () => {
@@ -80,7 +80,7 @@ describe('fetchPublicCollection (US-025-02)', () => {
   it('200 with the field setup -> mapped verbatim (US-025-03)', async () => {
     stub(new Response(JSON.stringify({ title: 'T', description: null, requireName: false, requireEmail: true, requireFiles: false }), { status: 200 }))
     expect(await fetchPublicCollection('abcd2345')).toEqual({
-      kind: 'found', title: 'T', description: null, fieldSetup: { requireName: false, requireEmail: true, requireFiles: false }, limits: getPlanLimits(), pastDueUntil: null, closed: false, collectorName: null, dueAt: null, graceEndsAt: null,
+      kind: 'found', title: 'T', description: null, fieldSetup: { requireName: false, requireEmail: true, requireFiles: false }, limits: getPlanLimits(), pastDueUntil: null, closed: false, full: false, collectorName: null, dueAt: null, graceEndsAt: null,
     })
   })
 
@@ -104,6 +104,15 @@ describe('fetchPublicCollection (US-025-02)', () => {
     const outcome = await fetchPublicCollection('abcd2345')
     expect(outcome.kind === 'found' && outcome.closed).toBe(true)
     expect(outcome.kind === 'found' && outcome.pastDueUntil).toBeNull()
+  })
+
+  it('200 full true -> full true; absent -> false (D-37)', async () => {
+    stub(new Response(JSON.stringify({ title: 'T', description: null, status: 'open', full: true }), { status: 200 }))
+    const full = await fetchPublicCollection('abcd2345')
+    expect(full.kind === 'found' && full.full).toBe(true)
+    stub(new Response(JSON.stringify({ title: 'T', description: null, status: 'open' }), { status: 200 }))
+    const open = await fetchPublicCollection('abcd2345')
+    expect(open.kind === 'found' && open.full).toBe(false)
   })
 
   it.each(['NOT_FOUND', 'FEATURE_DISABLED'])('404 %s -> notFound', async (code) => {

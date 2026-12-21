@@ -182,6 +182,7 @@ internal static class CollectionEndpoints
                 status = StatusWire(r.Status),
                 dueAt = r.DueAtUtc is { } due ? EndpointFormatting.AsUtc(due) : (DateTime?)null,
                 graceEndsAt = r.DueAtUtc is { } g ? EndpointFormatting.AsUtc(CollectionLifecycle.GraceEndsAtUtc(g)) : (DateTime?)null, // US-028-01: due + D-29 grace; the client shows it on a pastDue collection
+                full = r.Full, // D-37: true once the collection holds Collection.MaxEntries entries; the count is not exposed
                 limits = new { maxTransferSize = r.MaxTransferSize, maxSingleFile = r.MaxSingleFile } // FR-026-4: the owner plan size limits, for the client pre-check (AC-026-3).
             }, statusCode: 200);
         }).RequireFeature(FeatureGates.Collect);
@@ -196,6 +197,7 @@ internal static class CollectionEndpoints
             }
             catch (TransferSizeExceededException ex) { throw new BusinessException(ProblemCodes.TransferSizeExceeded, ex.Message); }
             catch (CollectionClosedException ex) { throw new BusinessException(ProblemCodes.Forbidden, ex.Message, ex); }
+            catch (CollectionFullException ex) { throw new BusinessException(ProblemCodes.CollectionFull, ex.Message, ex); }
 
             if (result is null) throw new BusinessException(ProblemCodes.NotFound, ProblemCodes.TitleOf(ProblemCodes.NotFound));
             return Results.Json(new { draftId = result.DraftId.ToString("n"), expiresInSec = result.ExpiresInSec, files = result.Files.Select(f => new { fileId = f.FileId.ToString("n"), uploadUrl = f.UploadUrl.ToString() }) }, statusCode: 201);
@@ -228,6 +230,7 @@ internal static class CollectionEndpoints
                 }, statusCode: 201);
             }
             catch (TransferSizeExceededException ex) { throw new BusinessException(ProblemCodes.TransferSizeExceeded, ex.Message); }
+            catch (CollectionFullException ex) { throw new BusinessException(ProblemCodes.CollectionFull, ex.Message, ex); }
             catch (BlobSizeMismatchException ex) { throw new BusinessException(ProblemCodes.Validation, ex.Message, ex); }
             catch (CollectionValidationException ex)
             {

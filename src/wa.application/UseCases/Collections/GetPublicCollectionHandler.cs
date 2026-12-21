@@ -1,4 +1,5 @@
 using MediatR;
+using wa.domain;
 using wa.domain.ValueObjects;
 
 namespace wa.application.UseCases.Collections;
@@ -25,8 +26,9 @@ public sealed class GetPublicCollectionHandler(ISubmissionStore store, IOwnerPla
 
         var collection = target.Collection;
         var limits = await _ownerLimits.ForOwnerAsync(collection.OwnerAppUserId, cancellationToken);
+        var full = await _store.CountEntriesAsync(collection.Id, cancellationToken) >= Collection.MaxEntries;
         return new GetPublicCollectionResult(
             collection.Title, collection.Description, collection.RequireName, collection.RequireEmail, collection.RequireFiles,
-            collection.Status, collection.DueAtUtc, limits.MaxTransferSize, limits.MaxSingleFile, target.CollectorName);
+            collection.Status, collection.DueAtUtc, limits.MaxTransferSize, limits.MaxSingleFile, target.CollectorName, full);
     }
 }

@@ -382,6 +382,40 @@ describe('CollectPage submission (US-026-01)', () => {
     } finally { cleanup() }
   })
 
+  it('full -> "This collection is full and takes no more files.", no form, no file input (D-37)', async () => {
+    stubFetch({ abcd2345: () => new Response(JSON.stringify({ title: 'Client onboarding', description: 'Send your ID.', status: 'open', full: true }), { status: 200 }) })
+    const { host, cleanup } = render('abcd2345')
+    try {
+      await flush()
+      expect(host.querySelector('.due-banner-closed')!.textContent).toBe('This collection is full and takes no more files.')
+      expect(host.querySelector('form')).toBeNull()
+      expect(host.querySelector('input[type=file]')).toBeNull()
+    } finally { cleanup() }
+  })
+
+  it('closed and full -> the closed line wins (D-37)', async () => {
+    stubFetch({ abcd2345: () => new Response(JSON.stringify({ title: 'Client onboarding', description: null, status: 'closed', full: true }), { status: 200 }) })
+    const { host, cleanup } = render('abcd2345')
+    try {
+      await flush()
+      expect(host.querySelector('.due-banner-closed')!.textContent).toBe('This collection is closed.')
+    } finally { cleanup() }
+  })
+
+  it('409 COLLECTION_FULL on the draft -> the page swaps to the full view (D-37)', async () => {
+    stubFetch({ ...submitHandlers(), draft: () => new Response(JSON.stringify({ code: 'COLLECTION_FULL', status: 409 }), { status: 409 }) })
+    const { host, cleanup } = render('abcd2345')
+    try {
+      await flush()
+      act(() => { useUploadEngine.getState().addFiles([{ name: 'a.txt', size: 3 }]) })
+      typeInto(host.querySelector('#cp-name') as HTMLInputElement, 'Bo')
+      await act(async () => { (host.querySelector('.cp-submit') as HTMLButtonElement).click() })
+      await flush()
+      expect(host.querySelector('.due-banner-closed')!.textContent).toBe('This collection is full and takes no more files.')
+      expect(host.querySelector('form')).toBeNull()
+    } finally { cleanup() }
+  })
+
   it('500 on finalize -> generic retry line', async () => {
     stubFetch({ ...submitHandlers(), finalize: () => new Response(JSON.stringify({ code: 'INTERNAL', status: 500 }), { status: 500 }) })
     fakeUploadDone()

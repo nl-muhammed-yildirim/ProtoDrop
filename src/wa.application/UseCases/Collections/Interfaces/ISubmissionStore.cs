@@ -11,11 +11,18 @@ public interface ISubmissionStore
     /// <returns>The submission target, or null when no collection matches.</returns>
     Task<SubmissionTarget?> FindTargetAsync(string linkId, CancellationToken ct);
 
-    /// <summary>Stores one entry with its blob refs and files in a single transaction.</summary>
+    /// <summary>Counts every stored entry of a collection, whatever its status (D-37).</summary>
+    /// <param name="collectionId">The collection ID.</param>
+    /// <param name="ct">Token that cancels the operation.</param>
+    /// <returns>The number of stored entries.</returns>
+    Task<int> CountEntriesAsync(Guid collectionId, CancellationToken ct);
+
+    /// <summary>Stores one entry with its blob refs and files in a single transaction. The entry count is checked under a lock on the collection row (D-37).</summary>
     /// <param name="entry">The entry to insert.</param>
     /// <param name="blobRefs">One ref-counted blob per file.</param>
     /// <param name="fileItems">The entry's files, each pointing at one of <paramref name="blobRefs"/>.</param>
+    /// <param name="maxEntries">The entry cap of the collection.</param>
     /// <param name="ct">Token that cancels the operation.</param>
-    /// <returns>A task that completes when the transaction is committed.</returns>
-    Task SaveEntryAsync(CollectionEntry entry, IReadOnlyList<BlobRef> blobRefs, IReadOnlyList<FileItem> fileItems, CancellationToken ct);
+    /// <returns>True when stored; false, with nothing written, when the collection already holds <paramref name="maxEntries"/> entries.</returns>
+    Task<bool> SaveEntryAsync(CollectionEntry entry, IReadOnlyList<BlobRef> blobRefs, IReadOnlyList<FileItem> fileItems, int maxEntries, CancellationToken ct);
 }

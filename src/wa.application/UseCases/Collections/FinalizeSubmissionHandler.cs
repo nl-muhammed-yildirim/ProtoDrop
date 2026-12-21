@@ -18,6 +18,7 @@ namespace wa.application.UseCases.Collections;
 /// <c>collection.entry.created</c> and emits <c>collection_submitted</c>. A malformed or unknown link answers null. A collection closed in the meantime
 /// still stores the entry, as <see cref="CollectionEntryStatus.Declined"/> (EC-026-2). Every call creates a new entry (AC-026-2); replay safety
 /// comes from the API's idempotency middleware.
+/// D-37: a collection that holds <see cref="Collection.MaxEntries"/> entries refuses the finalize with <see cref="CollectionFullException"/> (early check, then again under a lock at save); copied blobs are deleted.
 /// US-026-02 (FR-026-1/4, EC-026-1/5): a required name or email that is missing, and any email that is not a valid address, is refused before a blob moves.
 /// A name that is not given is stored as null (shown as "Anonymous" at render); an entry without an email publishes <c>senderEmail: null</c>, so no contributor email is sent.
 /// </summary>
@@ -56,6 +57,7 @@ public sealed partial class FinalizeSubmissionHandler(
         var target = await _store.FindTargetAsync(request.LinkId, cancellationToken);
         if (target is null) return null;
         var collection = target.Collection;
+        if (await _store.CountEntriesAsync(collection.Id, cancellationToken) >= Collection.MaxEntries) throw new CollectionFullException(); // D-37: early refusal, before any blob copy
 
         if (request.Files.Count == 0 && collection.RequireFiles) throw CollectionValidationException.ForFilesRequired();
 
@@ -150,14 +152,21 @@ public sealed partial class FinalizeSubmissionHandler(
             });
         }
 
+        bool saved;
         try
         {
-            await _store.SaveEntryAsync(entry, blobRefs, fileItems, cancellationToken);
+            saved = await _store.SaveEntryAsync(entry, blobRefs, fileItems, Collection.MaxEntries, cancellationToken);
         }
         catch
         {
             await DeleteCopiedAsync(copiedPaths);
             throw;
+        }
+
+        if (!saved) // D-37: lost the race for the last slot — the store wrote nothing
+        {
+            await DeleteCopiedAsync(copiedPaths);
+            throw new CollectionFullException();
         }
 
         await _events.PublishAsync(new EventEnvelope

@@ -1,4 +1,5 @@
 using AspNetCoreRateLimit;
+using System.Globalization;
 using Azure.Storage;
 using Azure.Storage.Blobs;
 using Microsoft.EntityFrameworkCore;
@@ -136,15 +137,18 @@ public static class ApiServices
         var authRule = new RateLimitRule { Endpoint = "*:/api/v1/auth/*", Period = "1m", Limit = 5 };
         // On breach the library's ReturnQuotaExceededResponse writes AFTER our hook on the same unstarted response — an empty application/json body keeps the Problem payload intact.
         authRule.QuotaExceededResponse = new QuotaExceededResponse { StatusCode = 429, ContentType = "application/json", Content = "" };
+        // TA-9.5 / D-37: the /api/v1/transfers/draft value (10/min per IP), applied to the guest submission draft only; finalize is not matched.
+        var submissionDraftRule = new RateLimitRule { Endpoint = "*:/api/v1/public/collections/*/submissions/draft", Period = "1m", Limit = 10 };
+        submissionDraftRule.QuotaExceededResponse = new QuotaExceededResponse { StatusCode = 429, ContentType = "application/json", Content = "" };
         services.Configure<IpRateLimitOptions>(opts =>
         {
             opts.EnableEndpointRateLimiting = true; // required — without it GeneralRules only match Endpoint == "*" (Core/RateLimitProcessor.cs)
-            opts.GeneralRules = [authRule];
+            opts.GeneralRules = [authRule, submissionDraftRule];
             // The library sets Retry-After only AFTER our hook returns (RateLimitMiddleware.Invoke → ReturnQuotaExceededResponse), but Kestrel flushes headers with the first body byte — so we set it here, before WriteCompleteAsync commits headers (same formula the library uses: Extensions.RetryAfterFrom).
             opts.RequestBlockedBehaviorAsync = async (context, _, counter, rule) =>
             {
                 context.Response.Headers["Retry-After"] = counter.Timestamp.RetryAfterFrom(rule); // set BEFORE WriteCompleteAsync — its StartAsync commits headers before any body byte, so this survives Kestrel's header flush
-                await ProblemWriter.WriteCompleteAsync(context, 429, ProblemCodes.RateLimited, "Too many requests — limit is 5 per minute.");
+                await ProblemWriter.WriteCompleteAsync(context, 429, ProblemCodes.RateLimited, $"Too many requests — limit is {rule.Limit.ToString(CultureInfo.InvariantCulture)} per minute.");
             };
         });
         // AC-056-4 (T-056-04): one reporter for every event — names from the closed TA-10.2 set, template shapes pinned in its doc comment (T-056-05 asserts them).

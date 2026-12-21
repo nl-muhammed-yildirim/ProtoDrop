@@ -23,6 +23,7 @@ public sealed class CreateSubmissionDraftHandler(ISubmissionStore store, IOwnerP
 
     /// <inheritdoc />
     /// <exception cref="CollectionClosedException">The collection is closed.</exception>
+    /// <exception cref="CollectionFullException">The collection holds <see cref="Collection.MaxEntries"/> entries (D-37).</exception>
     /// <exception cref="TransferSizeExceededException">The selection exceeds the owner's plan limits.</exception>
     public async Task<CreateDraftResult?> Handle(CreateSubmissionDraftCommand request, CancellationToken cancellationToken)
     {
@@ -31,6 +32,7 @@ public sealed class CreateSubmissionDraftHandler(ISubmissionStore store, IOwnerP
         var target = await _store.FindTargetAsync(request.LinkId, cancellationToken);
         if (target is null) return null;
         if (target.Collection.Status == CollectionStatus.Closed) throw new CollectionClosedException();
+        if (await _store.CountEntriesAsync(target.Collection.Id, cancellationToken) >= Collection.MaxEntries) throw new CollectionFullException(); // D-37
 
         var limits = await _ownerLimits.ForOwnerAsync(target.Collection.OwnerAppUserId, cancellationToken);
         var violation = SubmissionSize.Violation(request.Files.Select(f => f.SizeBytes).ToList(), limits);

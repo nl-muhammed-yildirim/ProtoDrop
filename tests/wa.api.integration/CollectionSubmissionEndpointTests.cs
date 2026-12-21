@@ -99,10 +99,11 @@ public class CollectionSubmissionEndpointTests : IAsyncLifetime
 
     private static async Task<JsonElement> JsonOf(HttpResponseMessage r) => JsonDocument.Parse(await r.Content.ReadAsStringAsync()).RootElement.Clone();
 
-    private Task<HttpResponseMessage> PostAsync(string path, string json, string? idempotencyKey = null)
+    private Task<HttpResponseMessage> PostAsync(string path, string json, string? idempotencyKey = null, string? ip = null)
     {
         var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
         if (idempotencyKey is not null) request.Headers.Add("Idempotency-Key", idempotencyKey);
+        if (ip is not null) request.Headers.Add("X-Real-IP", ip); // the rate limiter's default RealIpHeader
         return _client!.SendAsync(request);
     }
 
@@ -139,6 +140,15 @@ public class CollectionSubmissionEndpointTests : IAsyncLifetime
             files.Add((fileId, $"f{i}.txt", payloads[i].Length));
         }
         return await FinalizeAsync(draftId, name, email, files, $"submission-{draftId}");
+    }
+
+    /// <summary>D-37: inserts <paramref name="n"/> stored entries for the collection straight into the database.</summary>
+    private async Task SeedEntriesAsync(int n)
+    {
+        for (var i = 0; i < n; i++)
+            _db.Set<CollectionEntry>().Add(new CollectionEntry { Id = Guid.NewGuid(), CollectionId = _collection.Id, SizeBytes = 1, FileCount = 1, Status = CollectionEntryStatus.Received, CreatedAtUtc = DateTime.UtcNow });
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
     }
 
     private Task<int> EntryCountAsync() => _db.Set<CollectionEntry>().AsNoTracking().CountAsync();
@@ -659,6 +669,131 @@ public class CollectionSubmissionEndpointTests : IAsyncLifetime
             Guid.NewGuid(), transfer.Id, entry.Id, blobRefId));
 
         Assert.Contains("CK_FileItem_Parent", ex.ToString());
+    }
+
+    [Fact]
+    public async Task Cap_Entry200Finalizes_Entry201Rejected409CollectionFull() // D-37
+    {
+        await StartAsync();
+        await SeedEntriesAsync(Collection.MaxEntries - 1);
+
+        using var last = await SubmitAsync("Bo", null, [1]);
+        Assert.Equal(HttpStatusCode.Created, last.StatusCode);
+        Assert.Equal(Collection.MaxEntries, await EntryCountAsync());
+
+        using var draft = await DraftAsync(("a.txt", 1));
+        await AssertFullAsync(draft);
+
+        using var finalize = await FinalizeUnstagedAsync("Bo", null);
+        await AssertFullAsync(finalize);
+        Assert.Equal(Collection.MaxEntries, await EntryCountAsync());
+    }
+
+    [Fact]
+    public async Task FullCollection_Draft409_NoUploadUrls() // D-37
+    {
+        await StartAsync();
+        await SeedEntriesAsync(Collection.MaxEntries);
+
+        using var draft = await DraftAsync(("a.txt", 1));
+
+        var body = await AssertFullAsync(draft);
+        Assert.False(body.TryGetProperty("files", out _));
+    }
+
+    [Fact]
+    public async Task LastSlot_TwoFinalizesRace_OneWins() // D-37
+    {
+        await StartAsync();
+        await SeedEntriesAsync(Collection.MaxEntries - 1);
+        var staged = new List<(string DraftId, string FileId)>();
+        for (var i = 0; i < 2; i++)
+        {
+            using var draft = await DraftAsync(("a.txt", 1));
+            var body = await JsonOf(draft);
+            var draftId = body.GetProperty("draftId").GetString()!;
+            var fileId = body.GetProperty("files")[0].GetProperty("fileId").GetString()!;
+            await StageAsync(draftId, fileId, [1]);
+            staged.Add((draftId, fileId));
+        }
+
+        var responses = await Task.WhenAll(staged.Select(s => FinalizeAsync(s.DraftId, "Bo", null, [(s.FileId, "a.txt", 1)], $"submission-{s.DraftId}")));
+
+        Assert.Equal([HttpStatusCode.Created, HttpStatusCode.Conflict], responses.Select(r => r.StatusCode).Order().ToArray());
+        Assert.Equal(Collection.MaxEntries, await EntryCountAsync());
+        var winner = responses.Single(r => r.StatusCode == HttpStatusCode.Created);
+        var loser = responses.Single(r => r.StatusCode == HttpStatusCode.Conflict);
+        await AssertFullAsync(loser);
+        var winnerEntryId = (await JsonOf(winner)).GetProperty("entryId").GetString()!;
+        var blobs = new List<string>();
+        await foreach (var b in _svc.GetBlobContainerClient(BlobPaths.CollectionsContainer).GetBlobsAsync()) blobs.Add(b.Name);
+        var only = Assert.Single(blobs);
+        Assert.Contains(winnerEntryId, only);
+        foreach (var r in responses) r.Dispose();
+    }
+
+    [Fact]
+    public async Task SubmissionStore_ConcurrentSaveForLastSlot_ExactlyOneTrue() // D-37: the lock path, deterministically
+    {
+        await StartAsync();
+        await SeedEntriesAsync(Collection.MaxEntries - 1);
+        var store = new SubmissionStore(_factory!.Services.GetRequiredService<IDbContextFactory<WaDbContext>>());
+        CollectionEntry NewEntry() => new() { Id = Guid.NewGuid(), CollectionId = _collection.Id, SizeBytes = 1, FileCount = 0, Status = CollectionEntryStatus.Received, CreatedAtUtc = DateTime.UtcNow };
+
+        var results = await Task.WhenAll(
+            Task.Run(() => store.SaveEntryAsync(NewEntry(), [], [], Collection.MaxEntries, default)),
+            Task.Run(() => store.SaveEntryAsync(NewEntry(), [], [], Collection.MaxEntries, default)));
+
+        Assert.Equal(1, results.Count(r => r));
+        Assert.Equal(Collection.MaxEntries, await EntryCountAsync());
+    }
+
+    [Fact]
+    public async Task PublicGet_FullFlag_FalseBelowCap_TrueAtCap() // D-37
+    {
+        await StartAsync();
+        await SeedEntriesAsync(Collection.MaxEntries - 1);
+
+        using var below = await _client!.GetAsync($"/api/v1/public/collections/{_collection.LinkId}");
+        Assert.False((await JsonOf(below)).GetProperty("full").GetBoolean());
+
+        await SeedEntriesAsync(1);
+        using var atCap = await _client.GetAsync($"/api/v1/public/collections/{_collection.LinkId}");
+        Assert.True((await JsonOf(atCap)).GetProperty("full").GetBoolean());
+    }
+
+    [Fact]
+    public async Task DraftRateLimit_EleventhInAMinute_429ProblemJson() // D-37, TA-9.5
+    {
+        await StartAsync();
+        var path = $"/api/v1/public/collections/{_collection.LinkId}/submissions/draft";
+        const string json = "{\"files\":[{\"name\":\"a.txt\",\"sizeBytes\":1,\"contentType\":\"text/plain\"}]}";
+
+        for (var i = 0; i < 10; i++)
+        {
+            using var ok = await PostAsync(path, json, ip: "203.0.113.10");
+            Assert.Equal(HttpStatusCode.Created, ok.StatusCode);
+        }
+
+        using var limited = await PostAsync(path, json, ip: "203.0.113.10");
+        Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
+        var body = await JsonOf(limited);
+        Assert.Equal("RATE_LIMITED", body.GetProperty("code").GetString());
+        Assert.Equal(429, body.GetProperty("status").GetInt32());
+        Assert.Contains("10", body.GetProperty("details").GetString());
+        Assert.True(limited.Headers.Contains("Retry-After"));
+
+        using var otherIp = await PostAsync(path, json, ip: "203.0.113.11");
+        Assert.Equal(HttpStatusCode.Created, otherIp.StatusCode);
+    }
+
+    private static async Task<JsonElement> AssertFullAsync(HttpResponseMessage response)
+    {
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        var body = await JsonOf(response);
+        Assert.Equal("COLLECTION_FULL", body.GetProperty("code").GetString());
+        Assert.Equal(409, body.GetProperty("status").GetInt32());
+        return body;
     }
 
     [Fact]

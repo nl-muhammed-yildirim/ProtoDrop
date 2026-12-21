@@ -28,6 +28,7 @@ export type SubmissionOutcome =
   | { kind: 'tooLarge'; details?: string }
   | { kind: 'invalidField'; field: 'name' | 'email'; details?: string }
   | { kind: 'closed' }
+  | { kind: 'full' }
   | { kind: 'notFound' }
   | { kind: 'uploadIncomplete' }
   | { kind: 'error'; correlationId?: string }
@@ -61,6 +62,7 @@ export function buildSubmissionPayload(minted: MintedFile[], fields: SubmissionF
 /** Maps a non-2xx response to its outcome: 422 over the owner's limit, 403 closed, 404 gone, anything else a generic error. */
 function failureOutcome(res: Response, body: unknown): SubmissionOutcome {
   const problem = parseProblem(body)
+  if (problem?.code === 'COLLECTION_FULL') return { kind: 'full' } // D-37: told apart from the finalize IDEMPOTENCY_CONFLICT 409 by its code
   if (res.status === 400) { // US-026-02: a refused sender field keeps the page on the form, under that field
     const first = (body as { errors?: { field?: unknown; message?: unknown }[] } | null)?.errors?.[0]
     const details = typeof first?.message === 'string' ? first.message : problem?.details
@@ -177,7 +179,7 @@ async function finalize(draft: PendingDraft, fields: SubmissionFields, run: Read
   // 409, 429 and a refused sender field copied no blob: the next Send finalizes the same draft without uploading again. Any other 4xx
   // cannot succeed on this draft. Only our own problem 5xx past the SAS lifetime drops it (the staging blobs may be gone); an unknown
   // outcome always keeps it, so the same submission replays.
-  const keep = server ? parseProblem(body) === null || Date.now() < draft.expiresAt : [409, 429].includes(res.status) || failure.kind === 'invalidField'
+  const keep = server ? parseProblem(body) === null || Date.now() < draft.expiresAt : ([409, 429].includes(res.status) && failure.kind !== 'full') || failure.kind === 'invalidField'
   if (!keep) forget()
   return failure
 }

@@ -543,6 +543,7 @@
   "collect.guest.late": "Arquivos atrasados são aceitos até {{date}}.",
   "collect.guest.noAccount": "Não é preciso ter conta.",
   "collect.guest.closed": "Esta coleção está fechada.",
+  "collect.guest.full": "Esta coleção está cheia e não aceita mais arquivos.",
   "collect.guest.pastDue": "Esta coleta está vencida — ainda é possível enviar até {{date}}.",
   "collect.guest.sendFailed": "Algo correu mal. Tente novamente.",
   "collect.confirm.title": "Seus arquivos foram enviados.",

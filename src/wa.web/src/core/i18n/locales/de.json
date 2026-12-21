@@ -543,6 +543,7 @@
   "collect.guest.late": "Verspätete Dateien werden bis zum {{date}} angenommen.",
   "collect.guest.noAccount": "Kein Konto erforderlich.",
   "collect.guest.closed": "Diese Sammlung ist geschlossen.",
+  "collect.guest.full": "Diese Sammlung ist voll und nimmt keine Dateien mehr an.",
   "collect.guest.pastDue": "Diese Sammlung ist überfällig — Einsendungen sind noch bis {{date}} möglich.",
   "collect.guest.sendFailed": "Etwas ist schiefgelaufen. Versuche es erneut.",
   "collect.confirm.title": "Deine Dateien sind angekommen.",

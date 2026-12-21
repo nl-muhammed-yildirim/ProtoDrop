@@ -543,6 +543,7 @@
   "collect.guest.late": "Te late bestanden worden geaccepteerd tot en met {{date}}.",
   "collect.guest.noAccount": "Geen account nodig.",
   "collect.guest.closed": "Deze verzameling is gesloten.",
+  "collect.guest.full": "Deze verzameling is vol en neemt geen bestanden meer aan.",
   "collect.guest.pastDue": "Deze verzameling is over datum — insturen kan nog tot {{date}}.",
   "collect.guest.sendFailed": "Er ging iets mis. Probeer het opnieuw.",
   "collect.confirm.title": "Je bestanden zijn binnen.",
