@@ -1,4 +1,3 @@
-using AspNetCoreRateLimit;
 using System.Globalization;
 using wa.api.Middleware;
 using Serilog;
@@ -25,7 +24,7 @@ app.UseMiddleware<SecurityHeadersMiddleware>(); // TA-9.5: first, so preflight 2
 app.UseMiddleware<CorsAllowListMiddleware>();
 app.UseMiddleware<CorrelationMiddleware>(); // FR-056-1: runs before everything that logs — correlationId present in every log line incl. UseSerilogRequestLogging's per-request line
 // Rate limiting sits after correlation so the 429 body gets a correlationId, and BEFORE GlobalError so its empty-body 404 rewrite can't touch the 429. The limiter short-circuits: a 429 writes no request log line.
-app.UseIpRateLimiting();
+app.UseMiddleware<ProblemRateLimitMiddleware>(); // = UseIpRateLimiting(), minus the library's second status/header write on the response the 429 hook already committed
 // T-008-02 (TA-4.1.5): session middleware — after idempotency, before GlobalError so refreshed cookies + error bodies keep correlationId. An idempotency replay stops here: no request log line.
 app.UseMiddleware<IdempotencyMiddleware>();
 app.UseMiddleware<SessionMiddleware>(); // TA-9.1: reads wa.session cookie → sets HttpContext.Items['wa.session.userId']; refreshes < 15 d remaining (FR-008-2)

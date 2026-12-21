@@ -543,6 +543,7 @@
   "collect.guest.late": "Geç gelen dosyalar için son gün: {{date}}.",
   "collect.guest.noAccount": "Hesap gerekmez.",
   "collect.guest.closed": "Bu koleksiyon kapalı.",
+  "collect.guest.full": "Bu koleksiyon dolu, daha fazla dosya kabul etmiyor.",
   "collect.guest.pastDue": "Bu koleksiyonun süresi geçti — {{date}} tarihine kadar hâlâ gönderim yapılabilir.",
   "collect.guest.sendFailed": "Bir şeyler ters gitti. Tekrar dene.",
   "collect.confirm.title": "Dosyaların ulaştı.",

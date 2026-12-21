@@ -16,11 +16,12 @@ import type { FieldSetup } from './fieldSetup'
  * valid limits falls back to the guest defaults (the server still enforces the real ones).
  * US-028-01 (F-COL-004): the found outcome carries `pastDueUntil` — the server's grace end, only while the collection is pastDue.
  * US-028-03: and `closed` — true once the collection is closed (no form, no drop zone).
+ * D-37: `full` — the collection takes no more entries (the server never sends the count).
  * US-068-03 (D-34): and `collectorName` (the server's public name, null when it withholds it) and `dueAt` (the one due field, EC-068-3.2); US-068-04: `graceEndsAt` is the server's grace end for every status; the page shows it as the last day for late files.
  */
 
 export type PublicCollectionOutcome =
-  | { kind: 'found'; title: string; description: string | null; fieldSetup: FieldSetup; limits: PlanLimits; pastDueUntil: string | null; closed: boolean; collectorName: string | null; dueAt: string | null; graceEndsAt: string | null }
+  | { kind: 'found'; title: string; description: string | null; fieldSetup: FieldSetup; limits: PlanLimits; pastDueUntil: string | null; closed: boolean; full: boolean; collectorName: string | null; dueAt: string | null; graceEndsAt: string | null }
   | { kind: 'notFound' }
   | { kind: 'error'; correlationId?: string }
 
@@ -35,8 +36,8 @@ export async function fetchPublicCollection(linkId: string): Promise<PublicColle
   try {
     const res = await fetch(`${API_BASE}/public/collections/${linkId}`, { headers: { traceparent: getTraceParent() } })
     if (res.ok) {
-      const dto = (await res.json()) as { title: string; description?: string | null; requireName?: unknown; requireEmail?: unknown; requireFiles?: unknown; status?: unknown; graceEndsAt?: unknown; collectorName?: unknown; dueAt?: unknown; limits?: { maxTransferSize?: unknown; maxSingleFile?: unknown } }
-      return { kind: 'found', title: dto.title, description: dto.description ?? null, fieldSetup: readFieldSetup(dto), limits: readLimits(dto.limits), pastDueUntil: pastDueUntil(dto.status, dto.graceEndsAt), closed: dto.status === 'closed', collectorName: readCollectorName(dto.collectorName), dueAt: readDueAt(dto.dueAt), graceEndsAt: readDueAt(dto.graceEndsAt) }
+      const dto = (await res.json()) as { title: string; description?: string | null; requireName?: unknown; requireEmail?: unknown; requireFiles?: unknown; status?: unknown; graceEndsAt?: unknown; collectorName?: unknown; dueAt?: unknown; full?: unknown; limits?: { maxTransferSize?: unknown; maxSingleFile?: unknown } }
+      return { kind: 'found', title: dto.title, description: dto.description ?? null, fieldSetup: readFieldSetup(dto), limits: readLimits(dto.limits), pastDueUntil: pastDueUntil(dto.status, dto.graceEndsAt), closed: dto.status === 'closed', full: dto.full === true, collectorName: readCollectorName(dto.collectorName), dueAt: readDueAt(dto.dueAt), graceEndsAt: readDueAt(dto.graceEndsAt) }
     }
     if (res.status === 404) return { kind: 'notFound' }
     const problem = parseProblem(await res.json().catch(() => null))

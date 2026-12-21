@@ -58,6 +58,20 @@ public class GetPublicCollectionHandlerTests
     }
 
     [Fact]
+    public async Task Full_FalseBelowCap_TrueAtCap() // D-37
+    {
+        var store = new StubStore(new Collection { Title = "T", LinkId = "abcd2345" }) { EntryCount = Collection.MaxEntries - 1 };
+        var handler = new GetPublicCollectionHandler(store, new StubOwnerLimits());
+
+        var below = await handler.Handle(new GetPublicCollectionQuery("abcd2345"), CancellationToken.None);
+        store.EntryCount = Collection.MaxEntries;
+        var atCap = await handler.Handle(new GetPublicCollectionQuery("abcd2345"), CancellationToken.None);
+
+        Assert.False(below!.Full);
+        Assert.True(atCap!.Full);
+    }
+
+    [Fact]
     public async Task NoCollectorName_StillReturnsTheCollection() // US-068-03 (AC-068-3.3)
     {
         var store = new StubStore(new Collection { Title = "Client onboarding", LinkId = "abcd2345" }, collectorName: null);
@@ -112,7 +126,11 @@ public class GetPublicCollectionHandlerTests
             return Task.FromResult(found is null ? null : new SubmissionTarget(found, collectorName));
         }
 
-        public Task SaveEntryAsync(CollectionEntry entry, IReadOnlyList<BlobRef> blobRefs, IReadOnlyList<FileItem> fileItems, CancellationToken ct) =>
+        public int EntryCount { get; set; }
+
+        public Task<int> CountEntriesAsync(Guid collectionId, CancellationToken ct) => Task.FromResult(EntryCount);
+
+        public Task<bool> SaveEntryAsync(CollectionEntry entry, IReadOnlyList<BlobRef> blobRefs, IReadOnlyList<FileItem> fileItems, int maxEntries, CancellationToken ct) =>
             throw new NotSupportedException();
     }
 }

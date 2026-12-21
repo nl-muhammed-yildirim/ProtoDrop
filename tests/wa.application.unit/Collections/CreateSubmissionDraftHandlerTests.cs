@@ -66,6 +66,38 @@ public class CreateSubmissionDraftHandlerTests
     }
 
     [Fact]
+    public async Task FullCollection_Throws_NoUploadUrlMinted() // D-37
+    {
+        var f = new Fixture(Collection(), new LimitsRecord { MaxTransferSize = 1000, MaxSingleFile = 1000 });
+        f.Store.EntryCount = Collection_MaxEntries;
+
+        await Assert.ThrowsAsync<CollectionFullException>(() => f.Run(new CreateDraftFile { Name = "a", SizeBytes = 1 }));
+        Assert.Empty(f.Minter.Mints);
+    }
+
+    [Fact]
+    public async Task OneSlotLeft_DraftMinted() // D-37
+    {
+        var f = new Fixture(Collection(), new LimitsRecord { MaxTransferSize = 1000, MaxSingleFile = 1000 });
+        f.Store.EntryCount = Collection_MaxEntries - 1;
+
+        var result = await f.Run(new CreateDraftFile { Name = "a", SizeBytes = 1 });
+
+        Assert.NotNull(result);
+    }
+
+    [Fact]
+    public async Task ClosedAndFull_ClosedWins() // D-37: closed keeps precedence
+    {
+        var f = new Fixture(Collection(CollectionStatus.Closed), new LimitsRecord { MaxTransferSize = 1000, MaxSingleFile = 1000 });
+        f.Store.EntryCount = Collection_MaxEntries;
+
+        await Assert.ThrowsAsync<CollectionClosedException>(() => f.Run(new CreateDraftFile { Name = "a", SizeBytes = 1 }));
+    }
+
+    private const int Collection_MaxEntries = wa.domain.Collection.MaxEntries;
+
+    [Fact]
     public async Task PastDue_ReturnsDraft_AC026_5()
     {
         var f = new Fixture(Collection(CollectionStatus.PastDue), new LimitsRecord { MaxTransferSize = 1000, MaxSingleFile = 1000 });
@@ -154,7 +186,11 @@ public class CreateSubmissionDraftHandlerTests
             return Task.FromResult(found is null ? null : new SubmissionTarget(found, "Ana"));
         }
 
-        public Task SaveEntryAsync(CollectionEntry entry, IReadOnlyList<BlobRef> blobRefs, IReadOnlyList<FileItem> fileItems, CancellationToken ct) =>
+        public int EntryCount { get; set; }
+
+        public Task<int> CountEntriesAsync(Guid collectionId, CancellationToken ct) => Task.FromResult(EntryCount);
+
+        public Task<bool> SaveEntryAsync(CollectionEntry entry, IReadOnlyList<BlobRef> blobRefs, IReadOnlyList<FileItem> fileItems, int maxEntries, CancellationToken ct) =>
             throw new InvalidOperationException("A draft must not write a row (EC-026-4).");
     }
 

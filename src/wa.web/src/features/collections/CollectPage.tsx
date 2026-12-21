@@ -119,6 +119,17 @@ export default function CollectPage({ linkId, resubmit = false }: { linkId: stri
     )
   }
 
+  if (phase.full) { // D-37: the collection holds its maximum of entries — closed wins above; no form, no drop zone
+    return (
+      <section className="cp" ref={sectionRef} tabIndex={-1}>
+        <div className="cp-card">
+          <h1 className="cp-heading">{i18n.t('collect.guest.heading', { title: phase.title })}</h1>
+          <p className="due-banner due-banner-closed">{i18n.t('collect.guest.full')}</p>
+        </div>
+      </section>
+    )
+  }
+
   // FR-026-4: the OWNER's plan limits (from the public read), never the guest's own plan.
   const check = checkLimits(files, phase.limits)
   const message = limitMessage(files, check, phase.limits)
@@ -154,6 +165,7 @@ export default function CollectPage({ linkId, resubmit = false }: { linkId: stri
       }
       else if (outcome.kind === 'notFound') setPhase({ kind: 'notFound' })
       else if (outcome.kind === 'closed') setProblem(i18n.t('collect.guest.closed'))
+      else if (outcome.kind === 'full') setPhase((p) => (p.kind === 'found' ? { ...p, full: true } : p)) // D-37: swap the page to the full view
       else if (outcome.kind === 'tooLarge') setProblem(outcome.details ?? i18n.t('collect.guest.sendFailed')) // AC-026-3: the server names the limit
       else if (outcome.kind !== 'uploadIncomplete') setProblem(i18n.t('collect.guest.sendFailed')) // an incomplete upload already shows its failed rows with Retry
     } finally {

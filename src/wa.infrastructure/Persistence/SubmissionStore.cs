@@ -27,10 +27,29 @@ public sealed class SubmissionStore(IDbContextFactory<WaDbContext> factory) : IS
     }
 
     /// <inheritdoc />
-    public async Task SaveEntryAsync(CollectionEntry entry, IReadOnlyList<BlobRef> blobRefs, IReadOnlyList<FileItem> fileItems, CancellationToken ct)
+    public async Task<int> CountEntriesAsync(Guid collectionId, CancellationToken ct)
+    {
+        await using var db = await _factory.CreateDbContextAsync(ct);
+        return await db.Set<CollectionEntry>().CountAsync(e => e.CollectionId == collectionId, ct);
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> SaveEntryAsync(CollectionEntry entry, IReadOnlyList<BlobRef> blobRefs, IReadOnlyList<FileItem> fileItems, int maxEntries, CancellationToken ct)
     {
         await using var db = await _factory.CreateDbContextAsync(ct);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
+        // D-37: the collection row under UPDLOCK serialises finalizes of one collection, so two cannot both take the last slot.
+        await db.Set<Collection>()
+            .FromSqlRaw("SELECT * FROM [Collection] WITH (UPDLOCK, ROWLOCK) WHERE [Id] = {0}", entry.CollectionId)
+            .AsNoTracking()
+            .FirstOrDefaultAsync(ct);
+        var count = await db.Set<CollectionEntry>().CountAsync(e => e.CollectionId == entry.CollectionId, ct);
+        if (count >= maxEntries)
+        {
+            await tx.RollbackAsync(ct);
+            return false;
+        }
+
         db.Set<CollectionEntry>().Add(entry);
         foreach (var br in blobRefs)
             db.Set<BlobRef>().Add(br);
@@ -39,5 +58,6 @@ public sealed class SubmissionStore(IDbContextFactory<WaDbContext> factory) : IS
 
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
+        return true;
     }
 }

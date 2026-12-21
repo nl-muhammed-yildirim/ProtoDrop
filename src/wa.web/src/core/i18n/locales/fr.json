@@ -543,6 +543,7 @@
   "collect.guest.late": "Les fichiers en retard sont acceptés jusqu’au {{date}}.",
   "collect.guest.noAccount": "Aucun compte nécessaire.",
   "collect.guest.closed": "Cette collection est fermée.",
+  "collect.guest.full": "Cette collection est complète et n’accepte plus de fichiers.",
   "collect.guest.pastDue": "Cette collection est en retard — vous pouvez encore envoyer jusqu’au {{date}}.",
   "collect.guest.sendFailed": "Une erreur s'est produite. Réessayez.",
   "collect.confirm.title": "Vos fichiers sont bien reçus.",

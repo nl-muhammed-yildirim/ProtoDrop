@@ -244,6 +244,11 @@ describe('submitToCollection (US-026-01)', () => {
     expect(await submitToCollection(LINK, { name: '', email: '' })).toEqual({ kind: 'tooLarge', details: 'Transfer size 11.0 GB exceeds the 10.0 GB limit.' })
   })
 
+  it('409 COLLECTION_FULL on the draft -> full (D-37)', async () => {
+    stubFetch(json(409, { code: 'COLLECTION_FULL', status: 409 }))
+    expect(await submitToCollection(LINK, { name: '', email: '' })).toEqual({ kind: 'full' })
+  })
+
   it('403 -> closed, 404 -> notFound', async () => {
     stubFetch(json(403, { code: 'FORBIDDEN', status: 403 }))
     expect(await submitToCollection(LINK, { name: '', email: '' })).toEqual({ kind: 'closed' })
@@ -464,6 +469,14 @@ describe('CHORE-collection-resend: Send after an unfinished or disturbed send', 
     onFinalize = (n) => (n === 1 ? new Response('<html>', { status: 403 }) : undefined)
     add('a')
     expect(await send()).toEqual({ kind: 'closed' })
+    expect(await send()).toEqual(submitted)
+    expect(entries).toEqual([{ draft: 'd2', email: null, files: ['a:aaa'] }])
+  })
+
+  it('409 COLLECTION_FULL on finalize -> full, and the draft is not kept: the next Send mints a new one (D-37)', async () => {
+    onFinalize = (n) => (n === 1 ? json(409, { code: 'COLLECTION_FULL', status: 409 }) : undefined)
+    add('a')
+    expect(await send()).toEqual({ kind: 'full' })
     expect(await send()).toEqual(submitted)
     expect(entries).toEqual([{ draft: 'd2', email: null, files: ['a:aaa'] }])
   })

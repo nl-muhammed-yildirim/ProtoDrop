@@ -1,7 +1,7 @@
 namespace wa.domain.Errors;
 
 /// <summary>
-/// The closed TA-4.1.3 machine-code list — exactly these 28 members, no others in MVP (golden rule: adding one later is an architecture change).
+/// The closed TA-4.1.3 machine-code list — exactly these 29 members, no others in MVP (golden rule: adding one later is an architecture change).
 /// Canonical status + title are pinned here so the wire shape never depends on caller text; at M0 only NOT_FOUND, INTERNAL and RATE_LIMITED are exercised.
 /// </summary>
 public static class ProblemCodes
@@ -83,6 +83,8 @@ public static class ProblemCodes
     /// US-045-01 (EC-045-3): q longer than SearchTerm.MaxLength (100 chars) on endpoints 14 and 21 — nothing queried.
     /// </summary>
     public const string QTooLong = "Q_TOO_LONG";
+    /// <summary>HTTP 409: D-37 (CHORE-collect-entry-cap): the collection holds Collection.MaxEntries entries; draft and finalize are refused.</summary>
+    public const string CollectionFull = "COLLECTION_FULL";
     /// <summary>HTTP 500: an unexpected server error; the body carries only the correlation id, never internals.</summary>
     public const string Internal = "INTERNAL";
 
@@ -115,6 +117,7 @@ public static class ProblemCodes
         [LogoTypeInvalid] = (415, "Logo type not supported"), // US-021-04 (FR-021-5)
         [ScheduleOutOfWindow] = (422, "Schedule out of window"), // US-022-03 (FR-022-2): well-formed but out of range
         [QTooLong] = (400, "Search query too long"), // US-045-01 (EC-045-3): q over SearchTerm.MaxLength — nothing queried
+        [CollectionFull] = (409, "Collection full"), // D-37
         [Internal] = (500, "Internal server error") // /health's component-unreachable variant writes an explicit 503 through the same writer
     };
 

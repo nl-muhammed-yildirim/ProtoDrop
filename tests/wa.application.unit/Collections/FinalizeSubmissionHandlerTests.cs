@@ -180,6 +180,57 @@ public class FinalizeSubmissionHandlerTests
     }
 
     [Fact]
+    public async Task FullCollection_ThrowsBeforeAnyBlobCopy() // D-37
+    {
+        var f = new Fixture();
+        f.Store.EntryCount = Collection.MaxEntries;
+        var draft = Guid.NewGuid();
+        var a = F("a.txt", 1);
+        f.Blobs.Seed(draft, a, 1);
+
+        await Assert.ThrowsAsync<CollectionFullException>(() => f.Run(draft, null, null, a));
+
+        Assert.Empty(f.Blobs.Copies);
+        Assert.Empty(f.Store.Entries);
+        Assert.Empty(f.Events.Published);
+    }
+
+    [Fact]
+    public async Task LastSlot_Saved_PassesMaxEntries() // D-37
+    {
+        var f = new Fixture();
+        f.Store.EntryCount = Collection.MaxEntries - 1;
+        var draft = Guid.NewGuid();
+        var a = F("a.txt", 1);
+        f.Blobs.Seed(draft, a, 1);
+
+        var r = await f.Run(draft, null, null, a);
+
+        Assert.NotNull(r);
+        Assert.Single(f.Store.Entries);
+        Assert.Equal(Collection.MaxEntries, f.Store.LastMaxEntries);
+    }
+
+    [Fact]
+    public async Task SaveRefusedAtCap_RaceLost_CopiesDeleted_NoEvent() // D-37
+    {
+        var f = new Fixture();
+        f.Store.SaveReturns = false;
+        var draft = Guid.NewGuid();
+        var a = F("a.txt", 1);
+        var b = F("b.txt", 1);
+        f.Blobs.Seed(draft, a, 1);
+        f.Blobs.Seed(draft, b, 1);
+
+        await Assert.ThrowsAsync<CollectionFullException>(() => f.Run(draft, null, null, a, b));
+
+        Assert.Equal(2, f.Blobs.Copies.Count);
+        Assert.Equal(f.Blobs.Copies.Select(c => c.Destination).Order(), f.Blobs.Deleted.Order());
+        Assert.Empty(f.Events.Published);
+        Assert.Empty(f.Logger.Entries);
+    }
+
+    [Fact]
     public async Task SaveFails_AllCopiedPathsDeleted_ErrorRethrown()
     {
         var f = new Fixture();
@@ -584,6 +635,9 @@ public class FinalizeSubmissionHandlerTests
         public SubmissionTarget? LaterTarget { get; set; }
         private int _reads;
         public bool ThrowOnSave { get; set; }
+        public bool SaveReturns { get; set; } = true;
+        public int EntryCount { get; set; }
+        public int? LastMaxEntries { get; private set; }
         public List<CollectionEntry> Entries { get; } = [];
         public List<BlobRef> BlobRefs { get; } = [];
         public List<FileItem> FileItems { get; } = [];
@@ -591,13 +645,17 @@ public class FinalizeSubmissionHandlerTests
         public Task<SubmissionTarget?> FindTargetAsync(string linkId, CancellationToken ct) =>
             Task.FromResult(++_reads >= 2 && LaterTarget is not null ? LaterTarget : Target);
 
-        public Task SaveEntryAsync(CollectionEntry entry, IReadOnlyList<BlobRef> blobRefs, IReadOnlyList<FileItem> fileItems, CancellationToken ct)
+        public Task<int> CountEntriesAsync(Guid collectionId, CancellationToken ct) => Task.FromResult(EntryCount);
+
+        public Task<bool> SaveEntryAsync(CollectionEntry entry, IReadOnlyList<BlobRef> blobRefs, IReadOnlyList<FileItem> fileItems, int maxEntries, CancellationToken ct)
         {
             if (ThrowOnSave) throw new InvalidOperationException("save failed");
+            LastMaxEntries = maxEntries;
+            if (!SaveReturns) return Task.FromResult(false);
             Entries.Add(entry);
             BlobRefs.AddRange(blobRefs);
             FileItems.AddRange(fileItems);
-            return Task.CompletedTask;
+            return Task.FromResult(true);
         }
     }
 
