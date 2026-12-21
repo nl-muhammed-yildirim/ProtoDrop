@@ -138,6 +138,27 @@ You (the human) are the QA for tasks whose exit checks say "manual pass in brows
 
 ---
 
+## W — Web redesign release quality (F-UXR-011)
+
+### S-W.1 Accessibility pass (US-070-01, T-070-01-01)
+
+**Automated part.** With the local stack up (`docker compose -f docker-compose.local.yml up -d`), from `src/wa.web` run `A11Y_AUDIT_OUT=<dir> npx playwright test e2e/a11y-audit.spec.ts --project=chromium` (154 tests: WCAG rules, keyboard walk, reflow at 390 and 640 px, reduced motion, on 22 routes). A red test is a finding (EC-070-1.1): it is not waived and not marked to fail. `<dir>/findings.jsonl` lists every finding. The gate also runs `src/wa.web/src/styles/reducedMotion.test.ts`. Report: `docs/reviews/T-070-01-01-a11y-audit.md`.
+
+**Manual part.** Do every step in light and dark, on every route of the report's coverage table plus the filled states. For the filled states, sign in as the local dev admin (AGENT.md §5.2) and create one transfer and one collection.
+
+1. Keyboard only: visible focus, no trap, logical order. Escape closes menus and dialogs, and focus comes back.
+2. NVDA or Narrator: headings, landmarks and control names are announced. Upload progress, toasts and errors are announced through live regions.
+3. Browser zoom to 200 % at 1280 px, and DevTools at 390 px: nothing cut off, no horizontal scroll except data tables.
+4. Text spacing (1.4.12): paste `* { line-height: 1.5 !important; letter-spacing: .12em !important; word-spacing: .16em !important } p { margin-bottom: 2em !important }` into a DevTools style. Nothing is clipped.
+5. Color is never the only signal (1.4.1). Borders and icons reach 3:1 (1.4.11).
+6. Tooltips and popovers can be dismissed and hovered (1.4.13).
+7. Windows Settings, Accessibility, Visual effects, Animation effects off: nothing animates.
+8. Form errors name the field and the fix (3.3.1, 3.3.3).
+
+Record PASS/FAIL per route in the report's "Manual pass" table. A FAIL becomes a fix task, not a waiver.
+
+---
+
 ## Runbook per task
 
 1. Find the task's **exit check** in `Milestone-Backlog.md`.
