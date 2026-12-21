@@ -43,6 +43,8 @@ Font stack: body and UI text use the system stack (`-apple-system, BlinkMacSyste
 
 Webfont budget (TA-8.4, T-061-02-01): `@fontsource-variable/schibsted-grotesk` 5.3.0 woff2 subsets — latin 46,752 bytes, latin-ext 20,924 bytes, total 67,676 bytes. The latin-ext file is fetched only when a page contains Latin Extended code points (`unicode-range`). woff2 is already compressed and sits outside the "index.html + JS < 300 KB gz" figure.
 
+Landing budget (TA-8.4, T-070-03-02): counted = `index.html` + every JS file it loads, gzipped (zlib level 6), limit 300,000 bytes. Pre-redesign (develop `857a913`): 195,026 bytes (index.html 701 + theme-init.js 743 + entry JS 193,582; CSS 6,007; no webfont). BEFORE (develop `e5b345d`): 287,145 bytes (index.html 686 + theme-init.js 723 + entry JS 285,736; CSS 11,121; woff2 67,676 raw), headroom 12,855 (4.3 %). AFTER (this task, no bundle change): 287,145 bytes, same as BEFORE. The redesign window grew the counted total by about 92 KB, and the task is within budget, so no reduction was needed. Gated by `scripts/check-bundle-budget.mjs` in the CI `web` job and `scripts/gate.py`; CSS and woff2 are reported, not counted; the font gate requires one family, `font-display: swap`, same-origin files.
+
 ## 3. Spacing / radii / elevation / motion
 
 | Token | Value |
