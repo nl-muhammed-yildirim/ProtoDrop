@@ -68,8 +68,14 @@ async function stubAdminApi(page: Page, userId: string): Promise<void> {
 }
 
 /** Installs theme + session for the route's access level, opens the route, runs its setup and asserts html[data-theme]. */
-export async function openRoute(page: Page, context: BrowserContext, route: AuditRoute, theme: Theme, user: AuditUser): Promise<void> {
+export async function openRoute(page: Page, context: BrowserContext, route: AuditRoute, theme: Theme, user: AuditUser, locale?: string): Promise<void> {
   await page.emulateMedia({ colorScheme: theme })
+  if (locale) {
+    // T-070-02-01: same seeding as account-menu.spec.ts — the stored account locale (init.ts) picks the bundle.
+    await page.addInitScript((lng) => {
+      window.localStorage.setItem('protoDrop.accountLocale', lng)
+    }, locale)
+  }
   if (route.access !== 'guest') {
     const stored = { ...user.profile, theme }
     await page.addInitScript((profile) => {
@@ -339,6 +345,62 @@ export async function motion(page: Page): Promise<Finding[]> {
     if (running > 0) out.push({ rule: 'running-animation', sc: '2.3.3', severity: 'major', target: 'document', detail: `${running} animation(s) running` })
     return out
   })
+}
+
+/**
+ * T-070-02-01 (AC-070-2.2): a label (button, link, label, table head, legend, h1-h3, tab, menu item) must show all of its
+ * text. Unlike cutOff, an ellipsis counts as a cut-off here: a translated label that needs "..." does not fit.
+ */
+export async function labelCut(page: Page): Promise<Finding[]> {
+  return page.evaluate((): Finding[] => {
+    const out: Finding[] = []
+    const describe = (el: Element): string => {
+      const txt = (el.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 40)
+      return `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}${typeof (el as HTMLElement).className === 'string' && (el as HTMLElement).className ? `.${(el as HTMLElement).className.trim().split(/\s+/).slice(0, 3).join('.')}` : ''}${txt ? ` "${txt}"` : ''}`
+    }
+    const LABELS = 'button, a[href], label, th, legend, h1, h2, h3, [role="tab"], [role="menuitem"], [role="button"]'
+    for (const el of Array.from(document.body.querySelectorAll<HTMLElement>(LABELS))) {
+      const cs = getComputedStyle(el)
+      if (cs.display === 'none' || cs.visibility === 'hidden') continue
+      const r = el.getBoundingClientRect()
+      if (r.width <= 1 || r.height <= 1) continue
+      if (el.closest('[hidden], [aria-hidden="true"], [inert]')) continue
+      if (!(el.textContent ?? '').trim()) continue
+      const clips = cs.overflowX === 'hidden' || cs.overflowX === 'clip' || cs.overflowY === 'hidden' || cs.overflowY === 'clip' || cs.textOverflow === 'ellipsis'
+      if (!clips) continue
+      if (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1) {
+        out.push({ rule: 'label-cut', sc: '1.4.10', severity: 'major', target: describe(el), detail: `scroll ${el.scrollWidth}x${el.scrollHeight} > client ${el.clientWidth}x${el.clientHeight} (overflow ${cs.overflowX}, text-overflow ${cs.textOverflow})` })
+      }
+    }
+    return out
+  })
+}
+
+/**
+ * T-070-02-01 (AC-070-2.1): visible text, aria-label, placeholder or title that is an English value the locale translates
+ * differently (english-fallback), or that looks like an i18n key (raw-key: a missed t() or a missing key).
+ */
+export async function localeLeaks(page: Page, englishOnly: string[]): Promise<Finding[]> {
+  return page.evaluate((english): Finding[] => {
+    const out: Finding[] = []
+    const en = new Set(english)
+    const keyScheme = /^[a-z][a-zA-Z0-9]*\.[a-z][a-zA-Z0-9]*\.[a-z][a-zA-Z0-9]*(?:_(?:one|other))?$/
+    const describe = (el: Element): string => `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}${typeof (el as HTMLElement).className === 'string' && (el as HTMLElement).className ? `.${(el as HTMLElement).className.trim().split(/\s+/).slice(0, 3).join('.')}` : ''}`
+    const check = (el: Element, where: string, raw: string | null): void => {
+      const text = (raw ?? '').trim().replace(/\s+/g, ' ')
+      if (!text) return
+      if (en.has(text)) out.push({ rule: 'english-fallback', sc: '3.1.2', severity: 'major', target: `${describe(el)} ${where}`, detail: `English text "${text.slice(0, 60)}" in a translated page` })
+      else if (keyScheme.test(text)) out.push({ rule: 'raw-key', sc: '3.1.2', severity: 'major', target: `${describe(el)} ${where}`, detail: `i18n key shown as text "${text}"` })
+    }
+    for (const el of Array.from(document.body.querySelectorAll('*'))) {
+      if (/^(SCRIPT|STYLE|NOSCRIPT)$/.test(el.tagName)) continue
+      const cs = getComputedStyle(el)
+      if (cs.display === 'none' || cs.visibility === 'hidden' || el.closest('[hidden]')) continue
+      for (const c of Array.from(el.childNodes)) if (c.nodeType === Node.TEXT_NODE) check(el, 'text', c.textContent)
+      for (const attr of ['aria-label', 'placeholder', 'title']) check(el, attr, el.getAttribute(attr))
+    }
+    return out
+  }, englishOnly)
 }
 
 /** EC-070-1.1: appends one JSON line per test to $A11Y_AUDIT_OUT/findings.jsonl; no-op when the variable is unset. */

@@ -157,6 +157,18 @@ You (the human) are the QA for tasks whose exit checks say "manual pass in brows
 
 Record PASS/FAIL per route in the report's "Manual pass" table. A FAIL becomes a fix task, not a waiver.
 
+### S-W.2 Language pass (US-070-02, T-070-02-01)
+
+Automated: from `src/wa.web`, with the local stack up, run `npx playwright test e2e/locale-length.spec.ts --project chromium` (set `A11Y_AUDIT_OUT=<dir>` to collect findings). It checks `de` and `tr` on 22 routes at 390 and 1280 px.
+
+Manual (owner), for each of the 8 locales:
+1. Profile, language select: switch to the locale.
+2. Walk landing, send, link ready, recipient, My files, at 390 px and 1280 px, in light and dark.
+3. Check: no English text, no cut-off label, a calm tone, the same term for the same action.
+4. Work through the list for that locale in `docs/reviews/T-070-02-01-locale-review.md` section 6 and record reviewer, date and sign-off there.
+
+A FAIL becomes a fix task, not a waiver.
+
 ---
 
 ## Runbook per task

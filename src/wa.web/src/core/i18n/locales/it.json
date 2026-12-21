@@ -309,7 +309,7 @@
   "auth.linkSent.sectionAria": "Link inviato",
   "auth.page.ariaLabel": "Accesso",
   "plural.test.files_one": "{{count}} file",
-  "plural.test.files_other": "{{count}} files",
+  "plural.test.files_other": "{{count}} file",
   "billing.plan.heading": "Il tuo piano",
   "billing.plan.current": "Piano attuale: {{name}}",
   "billing.plan.nameFree": "Gratuito",
