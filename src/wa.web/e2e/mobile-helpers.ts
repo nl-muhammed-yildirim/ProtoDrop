@@ -48,6 +48,82 @@ export async function expectPhoneLayout(page: Page, screen: string): Promise<voi
   expect(result.offenders, `${screen}: tap-target / input font offenders`).toEqual([])
 }
 
+/** T-070-03-01 (AC-070-3.1): the two journey widths — desktop and phone (values of send-flow / topbar-nav). */
+export const JOURNEY_VIEWPORTS = [{ width: 1280, height: 800 }, { width: 390, height: 844 }] as const
+
+/** Phone ceiling of the 44x44 rule (FR-017-3, scripts/check-tap-targets.mjs) and the overlap slack for shared pill borders. */
+const PHONE_MAX_WIDTH_PX = 640
+const OVERLAP_TOLERANCE_PX = 2
+/** UI-Reference §4.5: buttons and single-line fields are at least 44 px tall at every width. */
+const HEIGHT_FLOOR = 'button, [role="button"], select, input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"])'
+
+/**
+ * T-070-03-01 (AC-070-3.1, EC-070-3.1): layout facts instead of screenshots — no sideways scroll, target sizes (phone:
+ * expectPhoneLayout; wider: the §4.5 height floor), no two interactive controls overlapping in the same pin layer, and the
+ * optional primary control not covered by anything at its centre.
+ */
+export async function expectLayoutFacts(page: Page, screen: string, primary?: string): Promise<void> {
+  if (page.viewportSize()!.width <= PHONE_MAX_WIDTH_PX) await expectPhoneLayout(page, screen)
+  const facts = await page.evaluate(
+    ({ selector, floorSelector, minTarget, tol, overlapTol, maxPhone }) => {
+      const iw = window.innerWidth
+      const visible = (el: HTMLElement): boolean => {
+        const cs = getComputedStyle(el)
+        if (cs.display === 'none' || cs.visibility === 'hidden' || cs.opacity === '0' || cs.pointerEvents === 'none') return false
+        const r = el.getBoundingClientRect()
+        return r.width > 1 && r.height > 1 && r.right > 0 && r.left < iw
+      }
+      const layer = (el: Element): Element | null => {
+        for (let n: Element | null = el; n; n = n.parentElement) {
+          const p = getComputedStyle(n).position
+          if (p === 'fixed' || p === 'sticky') return n
+        }
+        return null
+      }
+      const label = (el: HTMLElement): string => {
+        const r = el.getBoundingClientRect()
+        return `${el.tagName.toLowerCase()}.${String(el.className).trim().replace(/\s+/g, '.')} ${Math.round(r.width)}x${Math.round(r.height)}`
+      }
+      const items = Array.from(document.querySelectorAll<HTMLElement>(selector)).filter(visible).map((el) => ({
+        el,
+        layer: layer(el),
+        rects: Array.from(el.getClientRects()).map((r) => ({ l: Math.max(r.left, 0), r: Math.min(r.right, iw), t: r.top, b: r.bottom })),
+      }))
+      const overlaps: string[] = []
+      for (let i = 0; i < items.length; i++) {
+        for (let j = i + 1; j < items.length; j++) {
+          const a = items[i]
+          const b = items[j]
+          if (a.layer !== b.layer || a.el.contains(b.el) || b.el.contains(a.el)) continue
+          const hit = a.rects.some((x) => b.rects.some((y) => Math.min(x.r, y.r) - Math.max(x.l, y.l) > overlapTol && Math.min(x.b, y.b) - Math.max(x.t, y.t) > overlapTol))
+          if (hit) overlaps.push(`${label(a.el)} overlaps ${label(b.el)}`)
+        }
+      }
+      const short: string[] = []
+      if (iw > maxPhone) {
+        for (const el of Array.from(document.querySelectorAll<HTMLElement>(floorSelector))) {
+          if (visible(el) && el.getBoundingClientRect().height + tol < minTarget) short.push(`height<44: ${label(el)}`)
+        }
+      }
+      return { scrollWidth: document.documentElement.scrollWidth, innerWidth: iw, overlaps, short }
+    },
+    { selector: INTERACTIVE, floorSelector: HEIGHT_FLOOR, minTarget: MIN_TARGET_PX, tol: SUBPIXEL_TOLERANCE, overlapTol: OVERLAP_TOLERANCE_PX, maxPhone: PHONE_MAX_WIDTH_PX },
+  )
+  expect(facts.scrollWidth, `${screen}: no horizontal scroll`).toBeLessThanOrEqual(facts.innerWidth)
+  expect(facts.overlaps, `${screen}: overlapping controls`).toEqual([])
+  expect(facts.short, `${screen}: controls under the 44 px height floor`).toEqual([])
+  if (primary) {
+    const target = page.locator(primary).first()
+    await target.scrollIntoViewIfNeeded()
+    const uncovered = await target.evaluate((el) => {
+      const r = el.getBoundingClientRect()
+      const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+      return top !== null && (top === el || el.contains(top))
+    })
+    expect(uncovered, `${screen}: ${primary} is covered by another element`).toBe(true)
+  }
+}
+
 /** Scrolls to the bottom and asserts the last row's bottom edge sits above the fixed bar's top (reserve is enough). */
 export async function expectStickyClear(page: Page, lastSelector: string, barSelector: string): Promise<void> {
   const last = page.locator(lastSelector).last()

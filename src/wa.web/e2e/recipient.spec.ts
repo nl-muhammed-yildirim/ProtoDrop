@@ -10,6 +10,7 @@ import {
   patternByteAt,
   seedTransfer,
 } from './seed-transfer'
+import { expectLayoutFacts, JOURNEY_VIEWPORTS } from './mobile-helpers'
 import { setTransferExpired, setTransferStatus, UNKNOWN_LINK_ID } from './sql'
 
 /**
@@ -101,6 +102,25 @@ test.describe('T-003-09 Recipient page E2E', () => {
     await page.setViewportSize({ width: 390, height: 844 })
     expect(await noOverflow()).toBe(true)
   })
+
+  // ---- T-070-03-01 (AC-070-3.1): receive journey at 1280 and 390 — layout facts, then a per-file download ----
+  for (const viewport of JOURNEY_VIEWPORTS) {
+    test(`AC-070-3.1 — receive journey at ${viewport.width}px`, async ({ page, request }) => {
+      await page.setViewportSize(viewport)
+      const seeded = await seedTransfer(request, {
+        files: [
+          { name: 'alpha.txt', sizeBytes: 1024, contentType: 'text/plain' },
+          { name: 'beta.bin', sizeBytes: 512, contentType: 'application/octet-stream' },
+        ],
+      })
+      await page.goto(`/t/${seeded.linkId}`)
+      await expect(page.locator('.rp-row')).toHaveCount(2)
+      await expectLayoutFacts(page, `receive ${viewport.width}px`, '.rp-download-all')
+      const [download] = await Promise.all([page.waitForEvent('download'), page.locator('.rp-row .rp-download').first().click()])
+      expect(download.suggestedFilename()).toBe('alpha.txt')
+      await expectLayoutFacts(page, `receive after download ${viewport.width}px`)
+    })
+  }
 
   // ---- AC-003-2: Password gate → unlock → no re-prompt on refresh in same context ----
   test('AC-003-2 — password-protected link unlocks via correct password and survives refresh', async ({ page, request }) => {
