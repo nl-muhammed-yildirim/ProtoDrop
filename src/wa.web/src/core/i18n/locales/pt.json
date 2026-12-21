@@ -794,7 +794,7 @@
   "admin.flags.saveLabel": "Guardar {{key}}",
   "admin.flags.effectCurrent": "Agora: {{value}}.",
   "admin.flags.effectChange": "Depois de guardar: {{next}} (agora {{current}}).",
-  "admin.flags.effectInvalid": "Não é um número inteiro. A gravação será rejeitada e o valor atual mantém-se.",
+  "admin.flags.effectInvalid": "Não é um valor válido para este campo. A gravação será rejeitada e o valor atual mantém-se.",
   "admin.flags.unlimited": "Ilimitado",
   "admin.flags.on": "Ligado",
   "admin.flags.off": "Desligado",

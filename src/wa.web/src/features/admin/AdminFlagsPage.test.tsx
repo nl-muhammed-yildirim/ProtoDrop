@@ -342,7 +342,7 @@ describe('AdminFlagsPage (T-011-13 / FR-011-2, FR-011-5)', () => {
       })
       expect(input.value).toBe('abc')
       const row = input.closest('tr') as HTMLElement
-      expect(row.querySelector('.ad-flag-effect')?.textContent).toBe('Not a whole number. Saving will be rejected and the current value stays.')
+      expect(row.querySelector('.ad-flag-effect')?.textContent).toBe('Not a valid value for this field. Saving will be rejected and the current value stays.')
       await act(async () => {
         ;(row.querySelector('button') as HTMLButtonElement).dispatchEvent(new MouseEvent('click', { bubbles: true }))
         await Promise.resolve()

@@ -794,7 +794,7 @@
   "admin.flags.saveLabel": "{{key}} kaydet",
   "admin.flags.effectCurrent": "Şimdi: {{value}}.",
   "admin.flags.effectChange": "Kaydettikten sonra: {{next}} (şimdi {{current}}).",
-  "admin.flags.effectInvalid": "Tam sayı değil. Kaydetme reddedilir ve geçerli değer korunur.",
+  "admin.flags.effectInvalid": "Bu alan için geçerli bir değer değil. Kaydetme reddedilir ve geçerli değer korunur.",
   "admin.flags.unlimited": "Sınırsız",
   "admin.flags.on": "Açık",
   "admin.flags.off": "Kapalı",

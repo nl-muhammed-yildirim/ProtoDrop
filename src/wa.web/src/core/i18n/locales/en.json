@@ -794,7 +794,7 @@
   "admin.flags.saveLabel": "Save {{key}}",
   "admin.flags.effectCurrent": "Now: {{value}}.",
   "admin.flags.effectChange": "After saving: {{next}} (now {{current}}).",
-  "admin.flags.effectInvalid": "Not a whole number. Saving will be rejected and the current value stays.",
+  "admin.flags.effectInvalid": "Not a valid value for this field. Saving will be rejected and the current value stays.",
   "admin.flags.unlimited": "Unlimited",
   "admin.flags.on": "On",
   "admin.flags.off": "Off",

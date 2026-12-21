@@ -8,7 +8,7 @@ function row(key: string, type: 'int' | 'bool', value: string): FlagRowDto {
   return { key, value, updatedAt: '2026-11-01T00:00:00Z', type, planDefault: null, overridden: false, description: null }
 }
 
-const INVALID = 'Not a whole number. Saving will be rejected and the current value stays.'
+const INVALID = 'Not a valid value for this field. Saving will be rejected and the current value stays.'
 
 describe('flagEffect (AC-069-3.2)', () => {
   it('Bytes_ShowHumanSizeAndCurrent', () => {

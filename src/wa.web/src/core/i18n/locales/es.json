@@ -794,7 +794,7 @@
   "admin.flags.saveLabel": "Guardar {{key}}",
   "admin.flags.effectCurrent": "Ahora: {{value}}.",
   "admin.flags.effectChange": "Tras guardar: {{next}} (ahora {{current}}).",
-  "admin.flags.effectInvalid": "No es un número entero. Se rechazará el guardado y se mantiene el valor actual.",
+  "admin.flags.effectInvalid": "No es un valor válido para este campo. Se rechazará el guardado y se mantiene el valor actual.",
   "admin.flags.unlimited": "Ilimitado",
   "admin.flags.on": "Sí",
   "admin.flags.off": "No",

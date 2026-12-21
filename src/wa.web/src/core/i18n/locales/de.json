@@ -794,7 +794,7 @@
   "admin.flags.saveLabel": "{{key}} speichern",
   "admin.flags.effectCurrent": "Jetzt: {{value}}.",
   "admin.flags.effectChange": "Nach dem Speichern: {{next}} (jetzt {{current}}).",
-  "admin.flags.effectInvalid": "Keine ganze Zahl. Das Speichern wird abgelehnt und der aktuelle Wert bleibt.",
+  "admin.flags.effectInvalid": "Kein gültiger Wert für dieses Feld. Das Speichern wird abgelehnt und der aktuelle Wert bleibt.",
   "admin.flags.unlimited": "Unbegrenzt",
   "admin.flags.on": "An",
   "admin.flags.off": "Aus",

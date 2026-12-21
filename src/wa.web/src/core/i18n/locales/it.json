@@ -794,7 +794,7 @@
   "admin.flags.saveLabel": "Salva {{key}}",
   "admin.flags.effectCurrent": "Ora: {{value}}.",
   "admin.flags.effectChange": "Dopo il salvataggio: {{next}} (ora {{current}}).",
-  "admin.flags.effectInvalid": "Non è un numero intero. Il salvataggio sarà rifiutato e il valore attuale resta.",
+  "admin.flags.effectInvalid": "Non è un valore valido per questo campo. Il salvataggio sarà rifiutato e il valore attuale resta.",
   "admin.flags.unlimited": "Illimitato",
   "admin.flags.on": "Attivo",
   "admin.flags.off": "Disattivo",

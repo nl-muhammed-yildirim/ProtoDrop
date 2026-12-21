@@ -794,7 +794,7 @@
   "admin.flags.saveLabel": "Enregistrer {{key}}",
   "admin.flags.effectCurrent": "Actuellement : {{value}}.",
   "admin.flags.effectChange": "Après l'enregistrement : {{next}} (actuellement {{current}}).",
-  "admin.flags.effectInvalid": "Ce n'est pas un nombre entier. L'enregistrement sera refusé et la valeur actuelle reste.",
+  "admin.flags.effectInvalid": "Ce n'est pas une valeur valide pour ce champ. L'enregistrement sera refusé et la valeur actuelle reste.",
   "admin.flags.unlimited": "Illimité",
   "admin.flags.on": "Activé",
   "admin.flags.off": "Désactivé",

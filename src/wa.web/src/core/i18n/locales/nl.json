@@ -794,7 +794,7 @@
   "admin.flags.saveLabel": "{{key}} opslaan",
   "admin.flags.effectCurrent": "Nu: {{value}}.",
   "admin.flags.effectChange": "Na opslaan: {{next}} (nu {{current}}).",
-  "admin.flags.effectInvalid": "Geen geheel getal. Opslaan wordt geweigerd en de huidige waarde blijft.",
+  "admin.flags.effectInvalid": "Geen geldige waarde voor dit veld. Opslaan wordt geweigerd en de huidige waarde blijft.",
   "admin.flags.unlimited": "Onbeperkt",
   "admin.flags.on": "Aan",
   "admin.flags.off": "Uit",
