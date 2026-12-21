@@ -142,7 +142,7 @@ You (the human) are the QA for tasks whose exit checks say "manual pass in brows
 
 ### S-W.1 Accessibility pass (US-070-01, T-070-01-01)
 
-**Automated part.** With the local stack up (`docker compose -f docker-compose.local.yml up -d`), from `src/wa.web` run `A11Y_AUDIT_OUT=<dir> npx playwright test e2e/a11y-audit.spec.ts --project=chromium` (147 tests: WCAG rules, keyboard walk, reflow at 390 and 640 px, reduced motion, on 21 routes). A red test is a finding (EC-070-1.1): it is not waived and not marked to fail. `<dir>/findings.jsonl` lists every finding. The gate also runs `src/wa.web/src/styles/reducedMotion.test.ts`. Report: `docs/reviews/T-070-01-01-a11y-audit.md`.
+**Automated part.** With the local stack up (`docker compose -f docker-compose.local.yml up -d`), from `src/wa.web` run `A11Y_AUDIT_OUT=<dir> npx playwright test e2e/a11y-audit.spec.ts --project=chromium` (154 tests: WCAG rules, keyboard walk, reflow at 390 and 640 px, reduced motion, on 22 routes). A red test is a finding (EC-070-1.1): it is not waived and not marked to fail. `<dir>/findings.jsonl` lists every finding. The gate also runs `src/wa.web/src/styles/reducedMotion.test.ts`. Report: `docs/reviews/T-070-01-01-a11y-audit.md`.
 
 **Manual part.** Do every step in light and dark, on every route of the report's coverage table plus the filled states. For the filled states, sign in as the local dev admin (AGENT.md §5.2) and create one transfer and one collection.
 

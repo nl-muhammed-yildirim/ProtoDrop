@@ -36,6 +36,7 @@ const ROUTES: AuditRoute[] = [
   { id: 'recipient-missing', access: 'guest', path: () => `/t/${UNKNOWN_LINK_ID}`, state: 'not found' },
   { id: 'collect-missing', access: 'guest', path: () => `/collect/${UNKNOWN_LINK_ID}`, state: 'not found' },
   { id: 'unsubscribe', access: 'guest', path: () => '/unsubscribe/a11y-audit-token', state: 'invalid token' },
+  { id: 'magic-link', access: 'guest', path: () => '/auth?ml=invalid', state: 'invalid or expired token' },
   { id: 'not-found', access: 'guest', path: () => '/a11y-audit-missing', state: 'SPA 404' },
   { id: 'profile', access: 'user', path: () => '/account/profile', state: 'own profile' },
   { id: 'plan', access: 'user', path: () => '/account/plan', state: 'Free plan' },
