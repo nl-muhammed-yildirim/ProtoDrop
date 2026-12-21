@@ -2818,8 +2818,15 @@ main:has(.sl) .dz.dz-landing {
   white-space: nowrap;
 }
 
-.ad-users .ad-scroll > .ad-table {
+.ad-users .ad-scroll > .ad-table,
+.ad-suppressions .ad-scroll > .ad-table,
+.ad-erasures .ad-scroll > .ad-table {
   min-width: 760px;
+}
+
+/* T-069-04-01 review r1 F1: the Actions cell stays a real table cell so its border lines up with the row (.ad-row-actions is display:flex for other screens). */
+.ad-suppressions td.ad-row-actions {
+  display: table-cell;
 }
 
 /* T-069-04-01 (US-069-04): erasures heading and Export CSV share one row (mockup row between); wraps at 390 px. */
