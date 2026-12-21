@@ -65,10 +65,12 @@ describe('AdminErasuresPage (US-047-03 / FR-047-6)', () => {
       expect(c0[0].textContent).toBe('d****@x1.com')
       expect(c0[2].textContent).toBe('3')
       expect(c0[3].textContent).toBe('Pending')
+      expect(c0[3].querySelector('.ad-chip.ad-chip-amber')).not.toBeNull()
       const c1 = rows[1].querySelectorAll('td')
       expect(c1[0].textContent).toBe('—')
       expect(c1[2].textContent).toBe('0')
       expect(c1[3].textContent).toMatch(/^Swept /)
+      expect(c1[3].querySelector('.ad-chip.ad-chip-green')).not.toBeNull()
     } finally {
       cleanup()
     }
@@ -83,6 +85,22 @@ describe('AdminErasuresPage (US-047-03 / FR-047-6)', () => {
       const rows = host.querySelectorAll('.ad-table tbody tr')
       expect(rows[0].classList.contains('ad-row-lagging')).toBe(true)
       expect(rows[1].classList.contains('ad-row-lagging')).toBe(false)
+      const c0 = rows[0].querySelectorAll('td')[3]   // AC-069-4.2: lagging is text + red chip, pending stays amber.
+      expect(c0.textContent).toBe('Lagging')
+      expect(c0.querySelector('.ad-chip')!.classList.contains('chip-bad')).toBe(true)
+      expect(rows[1].querySelectorAll('td')[3].textContent).toBe('Pending')
+      expect(host.querySelector('#ad-er-lag-note')!.textContent).toBe('Pending for more than 2 days — check the sweep job.')
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('NoLaggingRow_NoLagNote', async () => {
+    stubFetch([], () => json([makeRow(1), makeRow(2)], null))
+    const { host, cleanup } = renderPage()
+    try {
+      await flush()
+      expect(host.querySelector('#ad-er-lag-note')).toBeNull()
     } finally {
       cleanup()
     }
@@ -150,6 +168,60 @@ describe('AdminErasuresPage (US-047-03 / FR-047-6)', () => {
       await flush()
       const labels = Array.from(host.querySelectorAll('button')).map((b) => b.textContent)
       expect(labels).toEqual(['Export CSV', 'Previous', 'Next'])
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('ExportFailure_ShowsAlert', async () => {
+    let n = 0
+    stubFetch([], () => (n++ === 0 ? json([makeRow(1)], null) : new Response(null, { status: 500 })))
+    const { host, cleanup } = renderPage()
+    try {
+      await flush()
+      const exportBtn = Array.from(host.querySelectorAll('button')).find((b) => b.textContent === 'Export CSV') as HTMLButtonElement
+      await act(async () => { exportBtn.click() })
+      await flush()
+      expect(host.querySelector('[role="alert"]')!.textContent).toBe('Could not export the list. Try again.')
+      expect(Array.from(host.querySelectorAll('button')).some((b) => b.textContent === 'Export CSV')).toBe(true)
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('Layout_HeadRowAndScrollTable', async () => {
+    stubFetch([], () => json([makeRow(1)], null))
+    const { host, cleanup } = renderPage()
+    try {
+      await flush()
+      expect(host.querySelector('.ad-erasures-head > h1#ad-erasures-title')!.textContent).toBe('Erasures')
+      expect(host.querySelector('.ad-erasures-head > button.btn-secondary')!.textContent).toBe('Export CSV')
+      expect(host.querySelector('.ad-scroll[tabindex="0"][aria-labelledby="ad-erasures-title"] > table.ad-table')).not.toBeNull()
+      expect(host.querySelectorAll('th[scope="col"]').length).toBe(4)
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('Masking_EmailVerbatimInTableAndCsv — EC-069-4.1', async () => {
+    stubFetch([], () => json([makeRow(1, { email: 'd****@x1.com' }), makeRow(2, { email: 'dpo@x2.com' })], null))
+    const blobs: Blob[] = []
+    vi.stubGlobal('URL', Object.assign(URL, {
+      createObjectURL: (b: Blob) => { blobs.push(b); return 'blob:x' },
+      revokeObjectURL: () => undefined,
+    }))
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined)
+    const { host, cleanup } = renderPage()
+    try {
+      await flush()
+      const cells = Array.from(host.querySelectorAll('.ad-table tbody tr')).map((r) => r.querySelectorAll('td')[0].textContent)
+      expect(cells).toEqual(['d****@x1.com', 'dpo@x2.com'])
+      const exportBtn = Array.from(host.querySelectorAll('button')).find((b) => b.textContent === 'Export CSV') as HTMLButtonElement
+      await act(async () => { exportBtn.click() })
+      await flush()
+      const text = await blobs[0].text()
+      expect(text).toContain(',d****@x1.com,')
+      expect(text).toContain(',dpo@x2.com,')
     } finally {
       cleanup()
     }

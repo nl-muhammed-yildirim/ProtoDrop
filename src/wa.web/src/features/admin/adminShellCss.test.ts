@@ -74,6 +74,17 @@ describe('admin shell stacking CSS (T-069-01-01)', () => {
     expect(decls(css, '.ad-flags .ad-flag-switch')).toContain('min-height: 44px')
   })
 
+  it('AdminSuppressionsErasures_Css (T-069-04-01)', () => {
+    expect(decls(css, '.ad-suppressions > .mf-h1')).toContain('margin-bottom: 32px')
+    expect(decls(css, '.ad-suppressions > .ad-hint')).toContain('margin: 0 0 16px')
+    expect(decls(css, '.ad-erasures > .ad-hint')).toContain('margin: 0 0 16px')
+    expect(decls(css, '.ad-suppressions .pf-modal-copy')).toContain('overflow-wrap: anywhere')
+    expect(decls(css, '.ad-suppressions .ad-row-action')).toContain('white-space: nowrap')
+    const head = decls(css, '.ad-erasures-head')
+    expect(head).toContain('flex-wrap: wrap')
+    expect(head).toContain('justify-content: space-between')
+  })
+
   it('AdminScroll_ScrollsTableHorizontally', () => {
     expect(decls(css, '.ad-scroll')).toContain('overflow-x: auto')
   })
