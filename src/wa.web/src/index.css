@@ -2788,7 +2788,8 @@ main:has(.sl) .dz.dz-landing {
 }
 
 .ad-transfers > .mf-h1,
-.ad-users > .mf-h1 {
+.ad-users > .mf-h1,
+.ad-flags > .mf-h1 {
   margin-bottom: 32px;
 }
 
@@ -2797,7 +2798,8 @@ main:has(.sl) .dz.dz-landing {
 }
 
 .ad-transfers .ad-hint,
-.ad-users .ad-hint {
+.ad-users .ad-hint,
+.ad-flags > .ad-hint {
   margin: 0 0 16px;
 }
 
@@ -2813,6 +2815,33 @@ main:has(.sl) .dz.dz-landing {
 
 .ad-users .ad-scroll > .ad-table {
   min-width: 760px;
+}
+
+/* T-069-03-02 (US-069-03): flags — group headings breathe, keys wrap, value fields fill the cell, effect line under the field. */
+.ad-flags .ad-h2 {
+  margin: 32px 0 12px;
+}
+
+.ad-flags .ad-scroll {
+  margin-bottom: 16px;
+}
+
+.ad-flags .ad-flag-key {
+  font-family: monospace;
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+
+.ad-flags .ad-table .input {
+  width: 100%;
+}
+
+.ad-flags .ad-flag-effect {
+  margin-top: 4px;
+}
+
+.ad-flags .ad-row-action {
+  white-space: nowrap;
 }
 
 /* ===== T-011-13 (FR-011-2 / FR-011-5): Admin Flags screen — hint lines + JSON preview ===== */

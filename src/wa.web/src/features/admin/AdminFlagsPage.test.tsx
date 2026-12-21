@@ -101,9 +101,10 @@ describe('AdminFlagsPage (T-011-13 / FR-011-2, FR-011-5)', () => {
 
       const rowCells = host.querySelectorAll('.ad-table tbody tr')[0].querySelectorAll('td')
       expect(rowCells[0].textContent).toBe(FLAG_KEY)   // the key renders.
+      expect(host.querySelector('label[for="ad-fl-feature-ads"]')?.textContent).toBe(FLAG_KEY)   // AC-069-3.2: visible key label.
       const previewEl = host.querySelector('.ad-json-preview') as HTMLElement
       expect(previewEl.textContent).toBe(FLAG_VALUE)   // the current value, read-only.
-      const textarea = host.querySelector('textarea.ad-filter-input') as HTMLTextAreaElement
+      const textarea = host.querySelector('textarea.input') as HTMLTextAreaElement
       expect(textarea.value).toBe(FLAG_VALUE)          // the editable raw string starts at the wire value.
     } finally {
       cleanup()
@@ -179,7 +180,7 @@ describe('AdminFlagsPage (T-011-13 / FR-011-2, FR-011-5)', () => {
 
       const alertEl = host.querySelector('[role="alert"]') as HTMLElement
       expect(alertEl.textContent).toBe('Invalid value (400 FLAG_INVALID) — the previous value stays live.')   // EC-044-1 inline copy.
-      const textarea = host.querySelector('textarea.ad-filter-input') as HTMLTextAreaElement
+      const textarea = host.querySelector('textarea.input') as HTMLTextAreaElement
       expect(textarea.value).toBe(FLAG_VALUE)            // the old value stays live in the field.
     } finally {
       cleanup()
@@ -206,7 +207,7 @@ describe('AdminFlagsPage (T-011-13 / FR-011-2, FR-011-5)', () => {
 
       const alertEl = host.querySelector('[role="alert"]') as HTMLElement
       expect(alertEl.textContent).toBe('Could not save the flag. Please try again.')   // role=alert.
-      const textarea = host.querySelector('textarea.ad-filter-input') as HTMLTextAreaElement
+      const textarea = host.querySelector('textarea.input') as HTMLTextAreaElement
       expect(textarea.value).toBe(FLAG_VALUE)            // the old value stays live in the field.
     } finally {
       cleanup()
@@ -237,7 +238,7 @@ describe('AdminFlagsPage (T-011-13 / FR-011-2, FR-011-5)', () => {
     }
   })
 
-  it('Operator_Role_SaveDisabled_WithTooltip_NotHidden — AC-011-3: Save present, disabled=true, title set', async () => {
+  it('Operator_Role_SaveDisabled_WithTooltip_NotHidden — EC-069-3.2: Save present, disabled, reason visible', async () => {
     const captured: { calls: string[]; bodies: string[] } = { calls: [], bodies: [] }
     stubFetch(captured, flagsResponder)
 
@@ -249,8 +250,10 @@ describe('AdminFlagsPage (T-011-13 / FR-011-2, FR-011-5)', () => {
       expect(saveBtns.length).toBe(1)   // the Save button is present in the DOM (NOT hidden).
       for (const btn of saveBtns) {
         expect(btn.disabled).toBe(true)   // Operator → disabled.
-        expect(btn.getAttribute('title')).toBe('SuperAdmin only')   // tooltip is set.
+        expect(btn.getAttribute('title')).toBe('Only a SuperAdmin can change flags.')   // tooltip is set.
+        expect(btn.getAttribute('aria-describedby')).toBe('ad-fl-role-note')
       }
+      expect(host.querySelector('#ad-fl-role-note')?.textContent).toBe('Only a SuperAdmin can change flags.')   // visible reason.
     } finally {
       cleanup()
     }
@@ -339,6 +342,7 @@ describe('AdminFlagsPage (T-011-13 / FR-011-2, FR-011-5)', () => {
       })
       expect(input.value).toBe('abc')
       const row = input.closest('tr') as HTMLElement
+      expect(row.querySelector('.ad-flag-effect')?.textContent).toBe('Not a whole number. Saving will be rejected and the current value stays.')
       await act(async () => {
         ;(row.querySelector('button') as HTMLButtonElement).dispatchEvent(new MouseEvent('click', { bubbles: true }))
         await Promise.resolve()
@@ -349,6 +353,30 @@ describe('AdminFlagsPage (T-011-13 / FR-011-2, FR-011-5)', () => {
       expect(alertEl.textContent).toBe('Invalid value (400 FLAG_INVALID) — the previous value stays live.')
       expect(host.querySelectorAll('[role="alert"]').length).toBe(1)   // only that row.
       expect((host.querySelector(`input[aria-label="${LIMIT_KEY}"]`) as HTMLInputElement).value).toBe('10737418240')
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('Effect_Limit_ShowsKeyValueAndEffect_BeforeSave — AC-069-3.2', async () => {
+    const captured: { calls: string[]; bodies: string[] } = { calls: [], bodies: [] }
+    stubFetch(captured, (req) => limitsResponder(req))
+
+    const { host, cleanup } = renderPage('SuperAdmin')
+    try {
+      await flush()
+      const id = 'ad-fl-limits-free-maxTransferSize'
+      expect(host.querySelector(`label[for="${id}"]`)?.textContent).toBe(LIMIT_KEY)
+      const input = host.querySelector(`input[aria-label="${LIMIT_KEY}"]`) as HTMLInputElement
+      expect(input.getAttribute('aria-describedby')).toBe(`${id}-effect`)
+      expect(host.querySelector(`#${id}-effect`)?.textContent).toBe('Now: 10 GB.')
+      await act(async () => {
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set as (v: string) => void
+        setter.call(input, '5368709120')
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      expect(host.querySelector(`#${id}-effect`)?.textContent).toBe('After saving: 5 GB (now 10 GB).')
+      expect(captured.calls.some((c) => c.includes('/admin/flags/'))).toBe(false)   // nothing saved yet.
     } finally {
       cleanup()
     }
@@ -367,7 +395,9 @@ describe('AdminFlagsPage (T-011-13 / FR-011-2, FR-011-5)', () => {
       for (const btn of saveBtns) {
         expect(btn.disabled).toBe(false)   // SuperAdmin → enabled.
         expect(btn.getAttribute('title')).toBeNull()   // no tooltip needed.
+        expect(btn.getAttribute('aria-describedby')).toBeNull()
       }
+      expect(host.querySelector('#ad-fl-role-note')).toBeNull()
     } finally {
       cleanup()
     }
@@ -438,6 +468,50 @@ describe('AdminFlagsPage Features group (US-044-02)', () => {
       expect(sw.disabled).toBe(true)
       const saveBtn = sw.closest('tr')!.querySelector('button') as HTMLButtonElement
       expect(saveBtn.disabled).toBe(true)
+      expect(sw.getAttribute('aria-describedby')).toBe('ad-fl-feature-dataExport-effect ad-fl-role-note')   // EC-069-3.2.
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('Effect_Feature_ToggleShowsOnOff_AndDescriptionVisible — AC-069-3.2', async () => {
+    const captured: { calls: string[]; bodies: string[] } = { calls: [], bodies: [] }
+    stubFetch(captured, featuresResponder)
+
+    const { host, cleanup } = renderPage('SuperAdmin')
+    try {
+      await flush()
+      const sw = host.querySelector('input[role="switch"][aria-label="feature.dataExport"]') as HTMLInputElement
+      expect(sw.closest('tr')!.querySelector('td p.ad-hint')?.textContent).toBe('Data export gate (F-XCT-004)')
+      await act(async () => { sw.click() })
+      expect(host.querySelector('#ad-fl-feature-dataExport-effect')?.textContent).toBe('After saving: On (now Off).')
+      expect(captured.calls.some((c) => c.includes('/admin/flags/'))).toBe(false)   // nothing saved yet.
+    } finally {
+      cleanup()
+    }
+  })
+})
+
+describe('AdminFlagsPage layout and effect (T-069-03-02)', () => {
+  it('Layout_TitleHintsScrollTablesNamedSave', async () => {
+    stubFetch({ calls: [], bodies: [] }, flagsResponder)
+
+    const { host, cleanup } = renderPage('SuperAdmin')
+    try {
+      await flush()
+      expect(host.querySelector('h1#ad-flags-title')?.textContent).toBe('Flags')
+      expect(host.querySelector('.ad-flags-intro')?.textContent).toBe('Changes take effect within 30 seconds. Changes are logged.')
+      const tables = Array.from(host.querySelectorAll('.ad-table'))
+      expect(tables.length).toBeGreaterThan(0)
+      for (const t of tables) {
+        const wrap = t.parentElement as HTMLElement
+        expect(wrap.matches('.ad-scroll[tabindex="0"]')).toBe(true)
+        expect((wrap.getAttribute('aria-labelledby') ?? '').length).toBeGreaterThan(0)
+      }
+      for (const th of Array.from(host.querySelectorAll('th'))) expect(th.getAttribute('scope')).toBe('col')
+      const save = host.querySelector('.ad-row-actions button') as HTMLButtonElement
+      expect(save.getAttribute('aria-label')).toBe('Save feature.ads')
+      expect(save.className).toContain('btn-secondary')
     } finally {
       cleanup()
     }

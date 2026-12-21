@@ -63,6 +63,14 @@ describe('admin shell stacking CSS (T-069-01-01)', () => {
     expect(decls(css, '.ad-users .ad-scroll > .ad-table')).toContain('min-width: 760px')
   })
 
+  it('AdminFlags_HeadingHintKeyAndEffect_Css (T-069-03-02)', () => {
+    expect(decls(css, '.ad-flags > .mf-h1')).toContain('margin-bottom: 32px')
+    expect(decls(css, '.ad-flags > .ad-hint')).toContain('margin: 0 0 16px')
+    expect(decls(css, '.ad-flags .ad-flag-key')).toContain('overflow-wrap: anywhere')
+    expect(decls(css, '.ad-flags .ad-table .input')).toContain('width: 100%')
+    expect(decls(css, '.ad-flags .ad-row-action')).toContain('white-space: nowrap')
+  })
+
   it('AdminScroll_ScrollsTableHorizontally', () => {
     expect(decls(css, '.ad-scroll')).toContain('overflow-x: auto')
   })
