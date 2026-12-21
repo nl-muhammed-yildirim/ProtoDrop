@@ -421,6 +421,18 @@ describe('landing flow: focus table (spec 5.4)', () => {
     await vi.waitFor(() => expect(active()).toBe(q('.lf-panel-heading')))
   })
 
+  it('U-12: Retry leaves focus alone when the user moved it', async () => {
+    hangFetch()
+    mount()
+    add({ name: 'a.jpg', size: 3 })
+    act(() => { useUploadEngine.setState((s) => ({ files: s.files.map((f) => ({ ...f, status: 'failed' as const })) })) })
+    focusIn(q('.sl-retry'))
+    click(q('.sl-retry'))
+    focusIn(q('#lf-files-heading'))
+    await act(async () => { await new Promise<void>((r) => { requestAnimationFrame(() => r()) }) })
+    expect(active()?.id).toBe('lf-files-heading')
+  })
+
   it('U-14: Remove hands focus to the next Remove; the last row hands it to the main button', async () => {
     hangFetch()
     mount()

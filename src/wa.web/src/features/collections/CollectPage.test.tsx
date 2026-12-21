@@ -44,10 +44,11 @@ async function flush(): Promise<void> {
 const ok = (title: string, description: string | null, setup?: Partial<FieldSetup>): Handler => () => new Response(JSON.stringify({ title, description, ...setup }), { status: 200 })
 
 const realStart = useUploadEngine.getState().start
+const realRetry = useUploadEngine.getState().retry
 
 afterEach(() => {
   vi.unstubAllGlobals()
-  useUploadEngine.setState({ start: realStart }) // fakeUploadDone() replaces it per test
+  useUploadEngine.setState({ start: realStart, retry: realRetry }) // fakeUploadDone() replaces it per test
   useUploadEngine.getState().reset()
   useFolderDrop.setState({ reading: 0 })
 })
@@ -1102,6 +1103,112 @@ describe('CollectPage redesign (US-068-04)', () => {
       })
       return { open }
     }
+
+    /** Replaces the engine's retry: the row goes to uploading (Retry and Remove leave), and optionally fails again. */
+    function stubRetry(failAgain = false): void {
+      const setStatus = (id: string, status: 'uploading' | 'failed'): void => {
+        useUploadEngine.setState((s) => ({ files: s.files.map((f) => (f.id === id ? { ...f, status } : f)) }))
+      }
+      act(() => {
+        useUploadEngine.setState({
+          retry: async (id: string) => {
+            setStatus(id, 'uploading')
+            if (failAgain) { await new Promise<void>((r) => { setTimeout(r, 40) }); setStatus(id, 'failed') }
+          },
+        })
+      })
+    }
+    const failRows = (...names: string[]): void => {
+      act(() => { useUploadEngine.setState((s) => ({ files: s.files.map((f) => (names.includes(f.name) ? { ...f, status: 'failed' as const } : f)) })) })
+    }
+    const setDone = (name: string): void => {
+      act(() => { useUploadEngine.setState((s) => ({ files: s.files.map((f) => (f.name === name ? { ...f, status: 'done' as const } : f)) })) })
+    }
+    const clickRetry = (host: HTMLElement): void => {
+      const retry = host.querySelector('.sl-retry') as HTMLButtonElement
+      act(() => { retry.focus() })
+      act(() => { retry.click() })
+    }
+
+    it('Retry on the only row hands focus to Send', async () => {
+      stubFetch({ abcd2345: reply({}) })
+      const { host, cleanup } = render('abcd2345')
+      try {
+        await flush()
+        act(() => { useUploadEngine.getState().addFiles([{ name: 'a.txt', size: 3 }]) })
+        failRows('a.txt')
+        stubRetry()
+        clickRetry(host)
+        await act(async () => { await frame() })
+        expect(host.querySelector('.sl-retry')).toBeNull()
+        expect(host.querySelector('.sl-remove')).toBeNull() // EC-064-1.3
+        expect(document.activeElement).toBe(host.querySelector('.cp-submit'))
+      } finally { cleanup() }
+    })
+
+    it("Retry on one of several rows hands focus to the next row's Remove", async () => {
+      stubFetch({ abcd2345: reply({}) })
+      const { host, cleanup } = render('abcd2345')
+      try {
+        await flush()
+        act(() => { useUploadEngine.getState().addFiles([{ name: 'a.txt', size: 3 }, { name: 'b.txt', size: 3 }]) })
+        setDone('b.txt')
+        failRows('a.txt')
+        stubRetry()
+        clickRetry(host)
+        await act(async () => { await frame() })
+        expect(document.activeElement).toBe(host.querySelectorAll('li.sl-row')[1].querySelector('.sl-remove'))
+      } finally { cleanup() }
+    })
+
+    it('Retry on the last of several rows hands focus to Send', async () => {
+      stubFetch({ abcd2345: reply({}) })
+      const { host, cleanup } = render('abcd2345')
+      try {
+        await flush()
+        act(() => { useUploadEngine.getState().addFiles([{ name: 'a.txt', size: 3 }, { name: 'b.txt', size: 3 }]) })
+        setDone('a.txt')
+        failRows('b.txt')
+        stubRetry()
+        clickRetry(host)
+        await act(async () => { await frame() })
+        expect(document.activeElement).toBe(host.querySelector('.cp-submit'))
+      } finally { cleanup() }
+    })
+
+    it('Retry leaves focus alone when the contributor moved it', async () => {
+      stubFetch({ abcd2345: reply({}) })
+      const { host, cleanup } = render('abcd2345')
+      try {
+        await flush()
+        act(() => { useUploadEngine.getState().addFiles([{ name: 'a.txt', size: 3 }]) })
+        failRows('a.txt')
+        stubRetry()
+        clickRetry(host)
+        const name = host.querySelector('#cp-name') as HTMLInputElement
+        act(() => { name.focus() })
+        await act(async () => { await frame() })
+        expect(document.activeElement).toBe(name)
+      } finally { cleanup() }
+    })
+
+    it('a Retry that fails again keeps focus on the page', async () => {
+      stubFetch({ abcd2345: reply({}) })
+      const { host, cleanup } = render('abcd2345')
+      try {
+        await flush()
+        act(() => { useUploadEngine.getState().addFiles([{ name: 'a.txt', size: 3 }]) })
+        failRows('a.txt')
+        stubRetry(true)
+        clickRetry(host)
+        await act(async () => { await frame() }) // the frame comes first: the row is still uploading, focus goes to Send
+        expect(document.activeElement).toBe(host.querySelector('.cp-submit'))
+        await act(async () => { await new Promise<void>((r) => { setTimeout(r, 80) }) }) // then the row fails again with a new Retry
+        expect(host.querySelector('.sl-retry')).not.toBeNull()
+        expect(document.activeElement).toBe(host.querySelector('.cp-submit'))
+        expect(document.activeElement).not.toBe(document.body)
+      } finally { cleanup() }
+    })
 
     it('a Send that did not finish gives focus back to Send when it fell to the page', async () => {
       const { open } = holdFinalize()
