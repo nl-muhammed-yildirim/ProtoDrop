@@ -4,10 +4,24 @@ import { formatBytes } from '../../core/upload/formatBytes'
 import { useUploadEngine } from '../../core/upload/UploadEngine'
 import type { StagedFile } from '../../core/upload/UploadEngine'
 
+/** CHORE-retry-keeps-focus: where focus goes when a row's Retry disappears — this row's Remove, the landing panel heading, the next row's Remove, an enabled Send, else Choose files. */
+function retryFocusTarget(row: Element | null): HTMLElement | null {
+  const live = row?.isConnected ? row : null
+  const own = live?.querySelector<HTMLElement>('.sl-remove')
+  if (own) return own
+  const heading = document.querySelector<HTMLElement>('.lf-panel-heading')
+  if (heading) return heading
+  for (let next = live?.nextElementSibling ?? null; next; next = next.nextElementSibling) {
+    const remove = next.querySelector<HTMLElement>('.sl-remove')
+    if (remove) return remove
+  }
+  return document.querySelector<HTMLElement>('.sl-send:not(:disabled), .ls-send-btn:not(:disabled)') ?? document.querySelector<HTMLElement>('.dz-button')
+}
+
 /**
  * The staged-file rows (T-001-03 / T-001-07 / T-001-08 / T-016-04), extracted from StagingList so the landing page and the collection
  * page (US-026-01) render identical rows: type badge, truncated name, size, status text, an 8 px bar while uploading, row-local failure with Retry, and a
- * remove button that hands focus to the next row (or, when it was the last one, to the Send button if enabled, else to Choose files). Remove and Retry read the
+ * remove button that hands focus to the next row (or, when it was the last one, to the Send button if enabled, else to Choose files). Retry hands focus the same way (CHORE-retry-keeps-focus). Remove and Retry read the
  * upload store directly, as StagingList did.
  */
 export function StagingRows({ files, overFileIds, onRemove, onRetry, removeWhileUploading = false, canRemove }: {
@@ -53,10 +67,16 @@ export function StagingRows({ files, overFileIds, onRemove, onRetry, removeWhile
           </div>
           {f.status === 'failed' && (
             <button type="button" className="sl-retry" aria-label={i18n.t('landing.staging.retryAria', { name: f.name })} onClick={(e) => {
-              const row = e.currentTarget.closest('li')
+              const retry = e.currentTarget
+              const row = retry.closest('li')
               void retryFile(f.id)
-              // T-064-05-02 (focus table U-12): Retry goes away, so focus moves to this row's Remove, or in a waiting panel to its heading.
-              if (onRetry) requestAnimationFrame(() => (row?.querySelector<HTMLElement>('.sl-remove') ?? document.querySelector<HTMLElement>('.lf-panel-heading'))?.focus())
+              // T-064-05-02 (U-12) + CHORE-retry-keeps-focus: Retry goes away, so on the next frame hand focus to a control that is still there.
+              // Only when focus fell to the page: a user who already moved focus keeps it.
+              requestAnimationFrame(() => {
+                const active = document.activeElement
+                if (retry.isConnected || (active !== null && active !== document.body)) return
+                retryFocusTarget(row)?.focus()
+              })
             }}>{i18n.t('landing.staging.retryButton')}</button>
           )}
           {/* EC-064-1.3: the engine cannot cancel the file in flight, so Remove is not offered while it uploads — except where the caller aborts it (the landing). */}
