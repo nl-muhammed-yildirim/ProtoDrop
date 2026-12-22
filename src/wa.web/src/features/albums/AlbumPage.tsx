@@ -81,7 +81,7 @@ export default function AlbumPage({ linkId }: { linkId: string }): ReactElement 
       <section className="rp rp-album" ref={sectionRef} tabIndex={-1}>
         <h1 className="rp-heading">{phase.title}</h1>
         <Suspense fallback={null}>
-          <AlbumGrid linkId={linkId} onGated={() => setAttempt((n) => n + 1)} />
+          <AlbumGrid key={attempt} linkId={linkId} onGated={() => setAttempt((n) => n + 1)} />
         </Suspense>
       </section>
     )

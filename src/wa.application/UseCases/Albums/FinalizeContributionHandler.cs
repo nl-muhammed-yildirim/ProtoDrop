@@ -95,7 +95,7 @@ public sealed partial class FinalizeContributionHandler(
                     var thumbPath = BlobPaths.AlbumThumb(album.Id, itemId);
                     thumbPaths.Add(thumbPath); // tracked before the write, so a later failure deletes it
                     await AlbumThumbnails.TryStoreAsync(
-                        _blobStore, _thumbWriter, BlobPaths.StagingFile(request.DraftId, thumbFileId), thumbPath, _logger, cancellationToken);
+                        _blobStore, _thumbWriter, BlobPaths.StagingFile(request.DraftId, thumbFileId), thumbPath, album.Id, _logger, cancellationToken);
                 }
             }
 

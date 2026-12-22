@@ -20,11 +20,12 @@ internal static partial class AlbumThumbnails
     /// <param name="writer">Writer that stores the checked bytes with the sniffed Content-Type.</param>
     /// <param name="source">Staging path of the thumbnail.</param>
     /// <param name="destination">Album path the thumbnail is written to.</param>
-    /// <param name="logger">Logger; carries only a reason, no file name (TA-9.4).</param>
+    /// <param name="albumId">Album the thumbnail belongs to; logged so a skip can be traced (not PII).</param>
+    /// <param name="logger">Logger; carries the album id and a reason, no file name (TA-9.4).</param>
     /// <param name="cancellationToken">Token that cancels the operation.</param>
     /// <returns><see langword="true"/> when the thumbnail was written.</returns>
     public static async Task<bool> TryStoreAsync(
-        IBlobStore blobStore, IBlobContentWriter writer, string source, string destination, ILogger logger, CancellationToken cancellationToken)
+        IBlobStore blobStore, IBlobContentWriter writer, string source, string destination, Guid albumId, ILogger logger, CancellationToken cancellationToken)
     {
         try
         {
@@ -34,14 +35,14 @@ internal static partial class AlbumThumbnails
 
             if (bytes.Length > AlbumItem.ThumbMaxBytes)
             {
-                LogSkipped(logger, "too large");
+                LogSkipped(logger, albumId, "too large");
                 return false;
             }
 
             var type = LogoContentSniffer.Sniff(bytes.AsSpan(0, Math.Min(bytes.Length, SniffBytes)));
             if (type is null or LogoImageType.Svg)
             {
-                LogSkipped(logger, "type not allowed");
+                LogSkipped(logger, albumId, "type not allowed");
                 return false;
             }
 
@@ -56,7 +57,7 @@ internal static partial class AlbumThumbnails
         catch (Exception ex)
         {
             var reason = ex.GetType().Name;
-            LogSkipped(logger, reason);
+            LogSkipped(logger, albumId, reason);
             return false;
         }
     }
@@ -78,6 +79,6 @@ internal static partial class AlbumThumbnails
         return ms.ToArray();
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Album thumbnail skipped: {Reason}")]
-    private static partial void LogSkipped(ILogger logger, string reason);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Album thumbnail skipped: {Reason} (album {AlbumId})")]
+    private static partial void LogSkipped(ILogger logger, Guid albumId, string reason);
 }
