@@ -290,6 +290,7 @@
   "app.title.newCollection": "Yeni koleksiyon",
   "app.title.collection": "Gönderimler",
   "app.title.collect": "Dosya yükle",
+  "app.title.album": "Albüm",
   "app.title.recipient": "Dosyaları indir",
   "app.title.unsubscribe": "Abonelikten çık",
   "app.title.notFound": "Sayfa bulunamadı",
@@ -848,5 +849,14 @@
   "albums.gate.seePlans": "Planları gör",
   "albums.created.heading": "Albüm oluşturuldu",
   "albums.created.linkLabel": "Paylaşılacak bağlantı",
-  "albums.created.backToFiles": "Dosyalarıma geri dön"
+  "albums.created.backToFiles": "Dosyalarıma geri dön",
+  "albums.page.loading": "Albüm yükleniyor…",
+  "albums.unlock.heading": "Bu albüm şifre korumalı.",
+  "albums.unlock.passwordLabel": "Şifre",
+  "albums.unlock.showPasswordAria": "Şifreyi göster",
+  "albums.unlock.hidePasswordAria": "Şifreyi gizle",
+  "albums.unlock.helper": "Hesap gerekmez.",
+  "albums.unlock.open": "Aç",
+  "albums.unlock.wrongPassword": "Tekrar deneyin.",
+  "albums.unlock.failed": "Bir şeyler ters gitti. Tekrar deneyin."
 }

@@ -290,6 +290,7 @@
   "app.title.newCollection": "Neue Sammlung",
   "app.title.collection": "Einsendungen",
   "app.title.collect": "Dateien hochladen",
+  "app.title.album": "Album",
   "app.title.recipient": "Dateien herunterladen",
   "app.title.unsubscribe": "E-Mails abbestellen",
   "app.title.notFound": "Seite nicht gefunden",
@@ -848,5 +849,14 @@
   "albums.gate.seePlans": "Tarife ansehen",
   "albums.created.heading": "Album erstellt",
   "albums.created.linkLabel": "Link zum Teilen",
-  "albums.created.backToFiles": "Zurück zu Meine Dateien"
+  "albums.created.backToFiles": "Zurück zu Meine Dateien",
+  "albums.page.loading": "Album wird geladen…",
+  "albums.unlock.heading": "Dieses Album ist passwortgeschützt.",
+  "albums.unlock.passwordLabel": "Passwort",
+  "albums.unlock.showPasswordAria": "Passwort anzeigen",
+  "albums.unlock.hidePasswordAria": "Passwort verbergen",
+  "albums.unlock.helper": "Kein Konto nötig.",
+  "albums.unlock.open": "Öffnen",
+  "albums.unlock.wrongPassword": "Versuche es erneut.",
+  "albums.unlock.failed": "Etwas ist schiefgelaufen. Versuche es erneut."
 }

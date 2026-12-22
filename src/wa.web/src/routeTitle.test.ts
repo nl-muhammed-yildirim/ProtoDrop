@@ -64,6 +64,8 @@ const MATRIX: Array<[string, string, boolean, RouteTitleKey]> = [
   [`/collect/${LINK}`, '', true, 'app.title.collect'],
   [`/t/${LINK}`, '', false, 'app.title.recipient'],
   [`/t/${LINK}`, '', true, 'app.title.recipient'],
+  [`/album/${LINK}`, '', false, 'app.title.album'],
+  [`/album/${LINK}`, '', true, 'app.title.album'],
   ['/', '', false, 'app.title.home'],
   ['/', '', true, 'app.title.home'],
   ['/no-such-page', '', false, 'app.title.notFound'],

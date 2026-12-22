@@ -75,6 +75,11 @@ public sealed class WaTelemetryReporter(ILogger<WaTelemetryReporter> logger, byt
     public void TransferPageViewed(string linkIdHash) =>
         _logger.LogInformation("transfer_page_viewed {linkId}", linkIdHash);
 
+    /// <summary>Emit album_unlock_failed (US-034-02) with its one property, the internal album row id (not a link capability, not PII).</summary>
+    /// <param name="albumId">Row id of the album whose password was wrong.</param>
+    public void AlbumUnlockFailed(Guid albumId) =>
+        _logger.LogInformation("album_unlock_failed {albumId}", albumId.ToString("n"));
+
     // ---- TA-9.4 PII slots — "the reporter's property slots are where those transforms live" ----
 
     /// <summary>TA-9.4: file name → SHA-256 (deterministic). Call this before putting a file name into an event property.</summary>

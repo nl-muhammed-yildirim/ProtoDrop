@@ -290,6 +290,7 @@
   "app.title.newCollection": "Nova coleção",
   "app.title.collection": "Envios",
   "app.title.collect": "Enviar arquivos",
+  "app.title.album": "Álbum",
   "app.title.recipient": "Baixar arquivos",
   "app.title.unsubscribe": "Cancelar inscrição",
   "app.title.notFound": "Página não encontrada",
@@ -848,5 +849,14 @@
   "albums.gate.seePlans": "Ver planos",
   "albums.created.heading": "Álbum criado",
   "albums.created.linkLabel": "Link para compartilhar",
-  "albums.created.backToFiles": "Voltar para Meus arquivos"
+  "albums.created.backToFiles": "Voltar para Meus arquivos",
+  "albums.page.loading": "Carregando o álbum…",
+  "albums.unlock.heading": "Este álbum está protegido por senha.",
+  "albums.unlock.passwordLabel": "Senha",
+  "albums.unlock.showPasswordAria": "Mostrar senha",
+  "albums.unlock.hidePasswordAria": "Ocultar senha",
+  "albums.unlock.helper": "Não precisa de conta.",
+  "albums.unlock.open": "Abrir",
+  "albums.unlock.wrongPassword": "Tente novamente.",
+  "albums.unlock.failed": "Algo deu errado. Tente novamente."
 }

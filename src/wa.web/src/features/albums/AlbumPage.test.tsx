@@ -1,0 +1,107 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import AlbumPage from './AlbumPage'
+
+const LINK = 'abcd2345'
+
+function reply(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+}
+
+const fetchMock = vi.fn<typeof fetch>()
+
+/** A password album: gated without the token, wrong unless the password is "right". */
+function passwordAlbum(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  if (init?.method === 'POST') {
+    const { password } = JSON.parse(String(init.body)) as { password: string }
+    return Promise.resolve(password === 'right' ? reply(200, { token: 'tok' }) : reply(401, { code: 'WRONG_PASSWORD' }))
+  }
+  const open = String(input).includes('?t=tok')
+  return Promise.resolve(reply(200, { title: open ? 'Holiday' : null, status: 'active', passwordRequired: !open }))
+}
+
+const posts = () => fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST').length
+
+beforeEach(() => {
+  window.sessionStorage.clear()
+  fetchMock.mockReset()
+  fetchMock.mockImplementation(passwordAlbum)
+  vi.stubGlobal('fetch', fetchMock)
+})
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+async function typeAndOpen(password: string): Promise<void> {
+  fireEvent.change(await screen.findByLabelText('Password'), { target: { value: password } })
+  fireEvent.click(screen.getByRole('button', { name: 'Open' }))
+}
+
+describe('AlbumPage (US-034-02)', () => {
+  it('shows only the gate for a password album (AC-034-2)', async () => {
+    render(<AlbumPage linkId={LINK} />)
+    expect(await screen.findByRole('heading', { name: 'This album is password-protected.' })).toBeTruthy()
+    const field = screen.getByLabelText('Password') as HTMLInputElement
+    expect(field.type).toBe('password')
+    expect(field.getAttribute('autocomplete')).toBe('current-password')
+    expect(screen.getByText('No account needed.')).toBeTruthy()
+    expect((screen.getByRole('button', { name: 'Open' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.queryByText('Holiday')).toBeNull()
+  })
+
+  it('shows and hides the password', async () => {
+    render(<AlbumPage linkId={LINK} />)
+    const field = (await screen.findByLabelText('Password')) as HTMLInputElement
+    fireEvent.click(screen.getByRole('button', { name: 'Show password' }))
+    expect(field.type).toBe('text')
+    fireEvent.click(screen.getByRole('button', { name: 'Hide password' }))
+    expect(field.type).toBe('password')
+  })
+
+  it('wrong password: "Try again." with a shake, no attempt count, still gated', async () => {
+    const { container } = render(<AlbumPage linkId={LINK} />)
+    await typeAndOpen('nope')
+    expect((await screen.findByRole('alert')).textContent).toBe('Try again.')
+    expect(container.querySelector('.rp-shake')).not.toBeNull()
+    expect(screen.queryByText('Holiday')).toBeNull()
+  })
+
+  it('right password opens the album and a remount shows no gate', async () => {
+    render(<AlbumPage linkId={LINK} />)
+    await typeAndOpen('right')
+    expect(await screen.findByRole('heading', { name: 'Holiday' })).toBeTruthy()
+    cleanup()
+    render(<AlbumPage linkId={LINK} />)
+    expect(await screen.findByRole('heading', { name: 'Holiday' })).toBeTruthy()
+    expect(screen.queryByLabelText('Password')).toBeNull()
+  })
+
+  it('shows an open album without a gate', async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(reply(200, { title: 'Open album', status: 'active', passwordRequired: false })))
+    render(<AlbumPage linkId={LINK} />)
+    expect(await screen.findByRole('heading', { name: 'Open album' })).toBeTruthy()
+    expect(screen.queryByLabelText('Password')).toBeNull()
+  })
+
+  it('shows the not-found screen on 404', async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(reply(404, { code: 'NOT_FOUND' })))
+    render(<AlbumPage linkId={LINK} />)
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull())
+    expect(screen.getByRole('heading').textContent).not.toBe('')
+    expect(screen.queryByLabelText('Password')).toBeNull()
+  })
+
+  it('a double submit sends once', async () => {
+    render(<AlbumPage linkId={LINK} />)
+    fireEvent.change(await screen.findByLabelText('Password'), { target: { value: 'right' } })
+    const form = screen.getByRole('button', { name: 'Open' }).closest('form')!
+    fireEvent.submit(form)
+    fireEvent.submit(form)
+    expect(await screen.findByRole('heading', { name: 'Holiday' })).toBeTruthy()
+    expect(posts()).toBe(1)
+  })
+})

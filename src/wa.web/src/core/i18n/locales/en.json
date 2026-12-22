@@ -290,6 +290,7 @@
   "app.title.newCollection": "New collection",
   "app.title.collection": "Submissions",
   "app.title.collect": "Upload files",
+  "app.title.album": "Album",
   "app.title.recipient": "Download files",
   "app.title.unsubscribe": "Unsubscribe",
   "app.title.notFound": "Page not found",
@@ -848,5 +849,14 @@
   "albums.gate.seePlans": "See plans",
   "albums.created.heading": "Album created",
   "albums.created.linkLabel": "Link to share",
-  "albums.created.backToFiles": "Back to My Files"
+  "albums.created.backToFiles": "Back to My Files",
+  "albums.page.loading": "Loading album…",
+  "albums.unlock.heading": "This album is password-protected.",
+  "albums.unlock.passwordLabel": "Password",
+  "albums.unlock.showPasswordAria": "Show password",
+  "albums.unlock.hidePasswordAria": "Hide password",
+  "albums.unlock.helper": "No account needed.",
+  "albums.unlock.open": "Open",
+  "albums.unlock.wrongPassword": "Try again.",
+  "albums.unlock.failed": "Something went wrong. Try again."
 }
