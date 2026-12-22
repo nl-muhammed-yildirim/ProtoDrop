@@ -91,6 +91,7 @@ const SAME_AS_EN: Record<string, string[]> = {
   "billing.plan.upgrade": ["de"],
   "collect.dashboard.colPerson": ["de"],
   "collect.guest.optional": ["de"],
+  "albums.contribute.optional": ["de"],
   "admin.nav.flags": ["de"],
   "admin.flags.title": ["de"],
   "admin.flags.limitsTitle": ["de"],

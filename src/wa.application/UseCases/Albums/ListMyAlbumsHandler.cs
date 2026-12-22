@@ -8,9 +8,11 @@ namespace wa.application.UseCases.Albums;
 /// A malformed cursor throws <see cref="CursorFormatException"/>; the endpoint maps it to 400 VALIDATION.
 /// </summary>
 /// <param name="store">Persistence port for albums.</param>
-public sealed class ListMyAlbumsHandler(IAlbumStore store) : IRequestHandler<ListMyAlbumsQuery, ListMyAlbumsResult>
+/// <param name="contributions">Source of the item count and size of each album.</param>
+public sealed class ListMyAlbumsHandler(IAlbumStore store, IAlbumContributionStore contributions) : IRequestHandler<ListMyAlbumsQuery, ListMyAlbumsResult>
 {
     private readonly IAlbumStore _store = store;
+    private readonly IAlbumContributionStore _contributions = contributions;
 
     /// <inheritdoc />
     public async Task<ListMyAlbumsResult> Handle(ListMyAlbumsQuery request, CancellationToken cancellationToken)
@@ -28,8 +30,13 @@ public sealed class ListMyAlbumsHandler(IAlbumStore store) : IRequestHandler<Lis
         var page = rows.Take(request.Limit).ToList();
         var next = rows.Count > request.Limit ? CursorCodec.Encode(page[^1].CreatedAtUtc, page[^1].Id) : null;
 
-        // ItemCount / SizeBytes are 0 until AlbumItem exists (F-ALB-003); the row contract is stable already.
-        var items = page.Select(a => new MyAlbumRow(a.Id, a.LinkId, a.Title, 0, 0, a.Status, a.CreatedAtUtc)).ToList();
+        // An album without items has no totals entry: it reports 0 / 0.
+        var totals = await _contributions.GetTotalsAsync(page.Select(a => a.Id).ToList(), cancellationToken);
+        var items = page.Select(a =>
+        {
+            var t = totals.GetValueOrDefault(a.Id);
+            return new MyAlbumRow(a.Id, a.LinkId, a.Title, t.ItemCount, t.SizeBytes, a.Status, a.CreatedAtUtc);
+        }).ToList();
         return new ListMyAlbumsResult(items, next);
     }
 }

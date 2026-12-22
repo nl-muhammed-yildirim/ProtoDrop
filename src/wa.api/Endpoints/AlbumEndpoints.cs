@@ -1,6 +1,8 @@
+using System.Text.Json;
 using MediatR;
 using wa.application.Limits;
 using wa.application.UseCases.Albums;
+using wa.application.UseCases.Transfers;
 using wa.domain;
 using wa.domain.Errors;
 using wa.api.Middleware;
@@ -13,8 +15,19 @@ namespace wa.api.Endpoints;
 /// <param name="MaxSizeBytes">Optional size cap in bytes, at most the plan storage quota.</param>
 internal sealed record CreateAlbumRequest(string? Title, string? Password, long? MaxSizeBytes);
 
+/// <summary>Body of POST /api/v1/albums/{id}/contributors (US-036-01).</summary>
+/// <param name="Email">Address of the person to invite.</param>
+internal sealed record InviteContributorRequest(string? Email);
+
+/// <summary>Body of POST /api/v1/albums/{id}/contributions/draft (TA-4.2 #42).</summary>
+/// <param name="ContributorToken">The contributor link token; absent when the owner uploads.</param>
+/// <param name="Files">The selected files.</param>
+internal sealed record ContributionDraftRequest(string? ContributorToken, List<CreateDraftFile>? Files);
+
 /// <summary>
 /// US-034-01 (F-ALB-001): the album routes — create (TA-4.2 #39, session user, Pro+), My Albums list (TA-4.2 #40) and the anonymous public read and password unlock.
+/// US-036-01 (F-ALB-003): the owner's album detail and contributor invite, the contribute page state, and the contribution draft and finalize (TA-4.2 #42/#43), which take a
+/// contributor link token from the body or the owner's session.
 /// All sit behind the <c>feature.albums</c> phase gate (404 FEATURE_DISABLED while it is off).
 /// </summary>
 internal static class AlbumEndpoints
@@ -112,6 +125,128 @@ internal static class AlbumEndpoints
             };
         }).RequireFeature(FeatureGates.Albums);
 
+        MapContributionRoutes(endpoints);
         return endpoints;
+    }
+
+    private static void MapContributionRoutes(IEndpointRouteBuilder endpoints)
+    {
+        // US-036-01 (AC-036-5): POST /api/v1/albums/{id}/contributors — owner only; answers the link row id and expiry, never the token.
+        endpoints.MapPost("/api/v1/albums/{id}/contributors", async (string id, InviteContributorRequest? req, HttpContext ctx, ISender sender, CancellationToken ct) =>
+        {
+            if (SessionUser(ctx) is not { } userId) return Unauthenticated();
+            var albumId = AlbumIdOf(id);
+            return await Guard(async () =>
+            {
+                var r = await sender.Send(new InviteAlbumContributorCommand(userId, albumId, req?.Email), ct);
+                return Results.Json(new { id = r.Id.ToString("n"), expiresAt = EndpointFormatting.AsUtc(r.ExpiresAtUtc) }, statusCode: 201);
+            });
+        }).RequireFeature(FeatureGates.Albums);
+
+        // US-036-01: GET /api/v1/albums/{id} — the owner's album detail. The guid constraint keeps it apart from the 8-char link id routes.
+        endpoints.MapGet("/api/v1/albums/{id:guid}", async (Guid id, HttpContext ctx, ISender sender, CancellationToken ct) =>
+        {
+            if (SessionUser(ctx) is not { } userId) return Unauthenticated();
+            return await Guard(async () =>
+            {
+                var r = await sender.Send(new GetMyAlbumQuery(userId, id), ct);
+                return Results.Json(new
+                {
+                    id = r.Id.ToString("n"),
+                    linkId = r.LinkId,
+                    title = r.Title,
+                    status = AlbumStatus.WireName(r.Status),
+                    itemCount = r.ItemCount,
+                    sizeBytes = r.SizeBytes,
+                    maxSizeBytes = r.MaxSizeBytes,
+                    limits = new { maxTransferSize = r.MaxTransferSize, maxSingleFile = r.MaxSingleFile }
+                }, statusCode: 200);
+            });
+        }).RequireFeature(FeatureGates.Albums);
+
+        // US-036-01: GET /api/v1/public/albums/{linkId}/contribute?t= — anonymous; under the /api/v1/public/* WAF rate rule (TA-9.5).
+        endpoints.MapGet("/api/v1/public/albums/{linkId}/contribute", async (string linkId, HttpRequest request, ISender sender, CancellationToken ct) =>
+            await Guard(async () =>
+            {
+                var r = await sender.Send(new GetContributeStateQuery(linkId, request.Query["t"].FirstOrDefault()), ct);
+                return Results.Json(new
+                {
+                    albumId = r.AlbumId.ToString("n"),
+                    title = r.Title,
+                    status = AlbumStatus.WireName(r.Status),
+                    contributorName = r.ContributorName,
+                    limits = new { maxTransferSize = r.MaxTransferSize, maxSingleFile = r.MaxSingleFile }
+                }, statusCode: 200);
+            })).RequireFeature(FeatureGates.Albums);
+
+        // TA-4.2 #42: POST /api/v1/albums/{id}/contributions/draft — contributor link token or owner session; stateless like the transfer draft.
+        endpoints.MapPost("/api/v1/albums/{id}/contributions/draft", async (string id, ContributionDraftRequest? req, HttpContext ctx, ISender sender, CancellationToken ct) =>
+        {
+            var albumId = AlbumIdOf(id);
+            var command = new CreateContributionDraftCommand(albumId, req?.ContributorToken, SessionUser(ctx), req?.Files ?? []);
+            return await Guard(async () =>
+            {
+                var r = await sender.Send(command, ct);
+                return Results.Json(new { draftId = r.DraftId.ToString("n"), expiresInSec = r.ExpiresInSec, files = r.Files.Select(f => new { fileId = f.FileId.ToString("n"), uploadUrl = f.UploadUrl.ToString() }) }, statusCode: 201);
+            }, contributor: !string.IsNullOrEmpty(command.ContributorToken));
+        }).RequireFeature(FeatureGates.Albums);
+
+        // TA-4.2 #43: POST /api/v1/albums/{id}/contributions/draft/{draftId}/finalize — idempotent through the Idempotency-Key middleware.
+        endpoints.MapPost("/api/v1/albums/{id}/contributions/draft/{draftId}/finalize", async (string id, string draftId, HttpContext ctx, ISender sender, CancellationToken ct) =>
+        {
+            var albumId = AlbumIdOf(id);
+            if (!Guid.TryParse(draftId, out var draft)) throw NotFound();
+
+            using var ms = new MemoryStream();
+            await ctx.Request.Body.CopyToAsync(ms, CancellationToken.None);
+            var userId = SessionUser(ctx);
+            var command = RequestJson.Parse(ms, root => // unreadable body -> 400 VALIDATION (TA-4.1.3)
+                new FinalizeContributionCommand(albumId, draft, OptionalString(root, "contributorToken"), userId, OptionalString(root, "contributorName"), RequestJson.FinalizeFiles(root)));
+
+            return await Guard(async () =>
+            {
+                var r = await sender.Send(command, ct);
+                return Results.Json(new { items = r.ItemIds.Select(i => new { id = i.ToString("n") }) }, statusCode: 201);
+            }, contributor: !string.IsNullOrEmpty(command.ContributorToken));
+        }).RequireFeature(FeatureGates.Albums);
+    }
+
+    private static Guid? SessionUser(HttpContext ctx) => ctx.Items[SessionMiddleware.SessionUserIdKey] as Guid?;
+
+    private static IResult Unauthenticated() =>
+        Results.Json(ProblemWriter.Build(401, ProblemCodes.Unauthenticated, ProblemCodes.TitleOf(ProblemCodes.Unauthenticated)), statusCode: 401);
+
+    private static BusinessException NotFound() => new(ProblemCodes.NotFound, ProblemCodes.TitleOf(ProblemCodes.NotFound));
+
+    private static Guid AlbumIdOf(string id) => Guid.TryParse(id, out var albumId) ? albumId : throw NotFound();
+
+    private static string? OptionalString(JsonElement root, string name) =>
+        root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+
+    /// <summary>Runs an album use case and maps its refusals to problem codes. A contributor never sees the owner's quota numbers.</summary>
+    private static async Task<IResult> Guard(Func<Task<IResult>> run, bool contributor = false)
+    {
+        try
+        {
+            return await run();
+        }
+        catch (AlbumContributionException ex)
+        {
+            return ex.Reason switch
+            {
+                AlbumContributionReason.Unauthenticated => Unauthenticated(),
+                AlbumContributionReason.LinkUpdated => throw new BusinessException(ProblemCodes.LinkExpired, ex.Message, ex),
+                AlbumContributionReason.Closed => throw new BusinessException(ProblemCodes.Forbidden, ex.Message, ex),
+                AlbumContributionReason.Full => throw new BusinessException(ProblemCodes.TransferSizeExceeded, ex.Message, ex),
+                _ => throw NotFound()
+            };
+        }
+        catch (AlbumValidationException ex)
+        {
+            throw new BusinessException(ProblemCodes.Validation, ex.Message, ex) { Errors = [new ProblemFieldError(ex.Field, ex.Message)] };
+        }
+        catch (TransferSizeExceededException ex) { throw new BusinessException(ProblemCodes.TransferSizeExceeded, ex.Message); }
+        catch (StorageQuotaExceededException ex) { throw new BusinessException(ProblemCodes.StorageQuotaExceeded, contributor ? "This album cannot take more files right now." : ex.Message); }
+        catch (BlobSizeMismatchException ex) { throw new BusinessException(ProblemCodes.Validation, ex.Message, ex); }
     }
 }

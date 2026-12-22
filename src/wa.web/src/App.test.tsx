@@ -577,6 +577,18 @@ describe('App leave warning (T-064-05-02, spec 5.5)', () => {
     cleanup()
   })
 
+  it.each([`/album/abcd2345/contribute/${'a'.repeat(64)}`, `/albums/${'0'.repeat(32)}`])('L-3: Back to %s asks first, since the page empties the upload store (US-036-01)', (path) => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
+    window.history.pushState('', '', '/')
+    const { host, cleanup } = renderClientApp()
+    stage()
+    act(() => { window.history.pushState('', '', path); window.dispatchEvent(new PopStateEvent('popstate')) })
+    expect(host.querySelector('.pf-modal')).not.toBeNull()
+    expect(window.location.pathname).toBe('/')
+    expect(useUploadEngine.getState().files).toHaveLength(1)
+    cleanup()
+  })
+
   it('L-3: while a transfer is being made the dialog says it may still be sent', () => {
     vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
     window.history.pushState('', '', '/')

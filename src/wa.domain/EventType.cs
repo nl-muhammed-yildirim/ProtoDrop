@@ -99,5 +99,17 @@ public enum EventType
     /// US-034-01 (F-ALB-001): an owner created a shared album; the wire name is <c>album.created</c>. 18th member.
     /// </summary>
     [JsonPropertyName("album.created")]
-    AlbumCreated
+    AlbumCreated,
+
+    /// <summary>
+    /// US-036-01 (F-ALB-003): an owner invited someone to add to an album; the wire name is <c>album.contributor_invited</c>. 19th member.
+    /// </summary>
+    [JsonPropertyName("album.contributor_invited")]
+    AlbumContributorInvited,
+
+    /// <summary>
+    /// US-036-01 (F-ALB-003): a file was added to an album; the wire name is <c>album.item_added</c>. 20th member.
+    /// </summary>
+    [JsonPropertyName("album.item_added")]
+    AlbumItemAdded
 }

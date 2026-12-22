@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using wa.application.Events;
 using wa.application.Limits;
 using wa.application.Ports;
+using wa.application.UseCases.Albums;
 using wa.application.UseCases.Auth;
 using wa.application.UseCases.Billing;
 using wa.application.UseCases.Collections;
@@ -252,11 +253,25 @@ public static class WorkerServices
             sp.GetRequiredService<ILogger<SendCollectionSubmissionEmailHandler>>(),
             Path.Combine(AppContext.BaseDirectory, "Emails", "templates"), sp.GetRequiredService<TimeProvider>()));
 
+        // US-036-01: contributor invite email on album.contributor_invited — recipient audience, so no owner gate.
+        services.AddSingleton<IAlbumInviteEmailStore>(sp => new AlbumInviteEmailStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
+        services.AddSingleton<SendAlbumContributorInviteEmailHandler>(sp => new SendAlbumContributorInviteEmailHandler(
+            sp.GetRequiredService<IAlbumInviteEmailStore>(),
+            sp.GetRequiredService<ICollectionEmailStore>(),
+            sp.GetRequiredService<IEmailStore>(),
+            sp.GetRequiredService<IEmailSender>(),
+            sp.GetRequiredService<IEventPublisher>(),
+            sp.GetRequiredService<IConfiguration>(),
+            sp.GetRequiredService<wa.application.Telemetry.WaTelemetryReporter>(),
+            sp.GetRequiredService<ILogger<SendAlbumContributorInviteEmailHandler>>(),
+            Path.Combine(AppContext.BaseDirectory, "Emails", "templates"), sp.GetRequiredService<TimeProvider>()));
+
         // CHORE-local-email: both email triggers (f-email Service Bus, f-email-handoff HTTP) share this one dispatch path.
         services.AddSingleton<IEmailEnvelopeDispatcher>(sp => new EmailEnvelopeDispatcher(
             sp.GetRequiredService<SendNotificationEmailsHandler>(), sp.GetRequiredService<SendMagicLinkEmailHandler>(),
             sp.GetRequiredService<SendForgotPasswordEmailHandler>(), sp.GetRequiredService<SendBillingEmailHandler>(),
             sp.GetRequiredService<SendCollectionStatusEmailHandler>(), sp.GetRequiredService<SendCollectionSubmissionEmailHandler>(),
+            sp.GetRequiredService<SendAlbumContributorInviteEmailHandler>(),
             sp.GetRequiredService<ILogger<EmailEnvelopeDispatcher>>()));
 
         return services;

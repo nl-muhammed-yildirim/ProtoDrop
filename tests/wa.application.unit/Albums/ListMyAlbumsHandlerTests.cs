@@ -15,7 +15,7 @@ public class ListMyAlbumsHandlerTests
         var rows = Rows(3);
         var store = new StubStore(rows);
 
-        var result = await new ListMyAlbumsHandler(store).Handle(new ListMyAlbumsQuery(Owner, null, 2), CancellationToken.None);
+        var result = await new ListMyAlbumsHandler(store, new StubContributionStore()).Handle(new ListMyAlbumsQuery(Owner, null, 2), CancellationToken.None);
 
         Assert.Equal(3, store.LastTake); // limit + 1
         Assert.Equal(2, result.Items.Count);
@@ -25,9 +25,22 @@ public class ListMyAlbumsHandlerTests
     }
 
     [Fact]
+    public async Task ItemCountsAndSizes_ComeFromTheItems_ZeroWithoutAny()
+    {
+        var rows = Rows(2);
+        var totals = new StubContributionStore();
+        totals.Totals[rows[0].Id] = new AlbumTotals(2, 300);
+
+        var result = await new ListMyAlbumsHandler(new StubStore(rows), totals).Handle(new ListMyAlbumsQuery(Owner, null, 25), CancellationToken.None);
+
+        Assert.Equal((2, 300L), (result.Items[0].ItemCount, result.Items[0].SizeBytes));
+        Assert.Equal((0, 0L), (result.Items[1].ItemCount, result.Items[1].SizeBytes));
+    }
+
+    [Fact]
     public async Task LastPage_NextCursorNull()
     {
-        var result = await new ListMyAlbumsHandler(new StubStore(Rows(2))).Handle(new ListMyAlbumsQuery(Owner, null, 2), CancellationToken.None);
+        var result = await new ListMyAlbumsHandler(new StubStore(Rows(2)), new StubContributionStore()).Handle(new ListMyAlbumsQuery(Owner, null, 2), CancellationToken.None);
 
         Assert.Equal(2, result.Items.Count);
         Assert.Null(result.NextCursor);
@@ -40,7 +53,7 @@ public class ListMyAlbumsHandlerTests
         var at = new DateTime(2026, 12, 1, 10, 0, 0, DateTimeKind.Utc);
         var id = Guid.NewGuid();
 
-        await new ListMyAlbumsHandler(store).Handle(new ListMyAlbumsQuery(Owner, CursorCodec.Encode(at, id), 25), CancellationToken.None);
+        await new ListMyAlbumsHandler(store, new StubContributionStore()).Handle(new ListMyAlbumsQuery(Owner, CursorCodec.Encode(at, id), 25), CancellationToken.None);
 
         Assert.Equal((at, id), (store.AfterUtc, store.AfterId));
     }
@@ -48,7 +61,7 @@ public class ListMyAlbumsHandlerTests
     [Fact]
     public async Task MalformedCursor_Throws()
     {
-        await Assert.ThrowsAsync<CursorFormatException>(() => new ListMyAlbumsHandler(new StubStore([])).Handle(new ListMyAlbumsQuery(Owner, "###", 25), CancellationToken.None));
+        await Assert.ThrowsAsync<CursorFormatException>(() => new ListMyAlbumsHandler(new StubStore([]), new StubContributionStore()).Handle(new ListMyAlbumsQuery(Owner, "###", 25), CancellationToken.None));
     }
 
     private static List<Album> Rows(int n) => Enumerable.Range(0, n)

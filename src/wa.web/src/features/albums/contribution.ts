@@ -1,0 +1,172 @@
+import { API_BASE } from '../../core/config/apiBase'
+import { parseProblem } from '../../core/api/errorMap'
+import { getTraceParent } from '../../core/traceparent'
+import type { PlanLimits } from '../../core/upload/planLimits'
+import { createDraftSender } from '../landing/draftSubmission'
+import { buildFinalizePayload } from '../landing/finalize'
+
+/**
+ * US-036-01 (F-ALB-003): client for adding to an album. A contributor works through the token in their link and sends no
+ * credentials; the owner works through the session. Upload and retry rules are the shared draftSubmission.ts.
+ */
+
+export interface ContributeState {
+  albumId: string
+  title: string
+  status: string
+  contributorName: string | null
+  limits: PlanLimits
+}
+
+export type ContributeStateOutcome =
+  | ({ kind: 'found' } & ContributeState)
+  | { kind: 'notFound' }
+  | { kind: 'linkUpdated' }
+  | { kind: 'error'; correlationId?: string }
+
+export interface MyAlbum {
+  id: string
+  linkId: string
+  title: string
+  status: string
+  itemCount: number
+  sizeBytes: number
+  maxSizeBytes: number | null
+  limits: PlanLimits
+}
+
+export type MyAlbumOutcome =
+  | { kind: 'found'; album: MyAlbum }
+  | { kind: 'notFound' }
+  | { kind: 'error'; correlationId?: string }
+
+export type InviteOutcome =
+  | { kind: 'invited' }
+  | { kind: 'invalidEmail' }
+  | { kind: 'closed' }
+  | { kind: 'notFound' }
+  | { kind: 'error' }
+
+/** Who sends: `token` is the contributor link's token, null for the signed-in owner. */
+export interface ContributionScope {
+  albumId: string
+  token: string | null
+}
+
+export interface ContributionFields {
+  /** The contributor's optional name; blank clears the stored one. Not sent for the owner. */
+  name: string
+}
+
+export type ContributionOutcome =
+  | { kind: 'added'; count: number }
+  | { kind: 'tooLarge'; details?: string }
+  | { kind: 'storageFull'; details?: string }
+  | { kind: 'closed' }
+  | { kind: 'linkUpdated' }
+  | { kind: 'notFound' }
+  | { kind: 'invalidName'; details?: string }
+  | { kind: 'uploadIncomplete' }
+  | { kind: 'error' }
+
+// The album reads carry no retention: files stay with the album. Only the two size limits are used here.
+function readLimits(raw: unknown): PlanLimits {
+  const dto = (raw ?? {}) as { maxTransferSize?: unknown; maxSingleFile?: unknown }
+  // A missing limit does not block the client; the server enforces the real one.
+  const size = (v: unknown): number => (typeof v === 'number' && v > 0 ? v : Number.MAX_SAFE_INTEGER)
+  return { maxTransferSize: size(dto.maxTransferSize), maxSingleFile: size(dto.maxSingleFile), retentionDays: 0 }
+}
+
+async function errorOutcome(res: Response): Promise<{ kind: 'error'; correlationId?: string }> {
+  return { kind: 'error', correlationId: parseProblem(await res.json().catch(() => null))?.correlationId }
+}
+
+export async function loadContributeState(linkId: string, token: string): Promise<ContributeStateOutcome> {
+  try {
+    const res = await fetch(`${API_BASE}/public/albums/${linkId}/contribute?t=${encodeURIComponent(token)}`, {
+      credentials: 'omit',
+      headers: { traceparent: getTraceParent() },
+    })
+    if (res.status === 404) return { kind: 'notFound' }
+    if (res.status === 410) return { kind: 'linkUpdated' }
+    if (!res.ok) return await errorOutcome(res)
+    const dto = (await res.json()) as { albumId: string; title?: string | null; status: string; contributorName?: string | null; limits?: unknown }
+    return { kind: 'found', albumId: dto.albumId, title: dto.title ?? '', status: dto.status, contributorName: dto.contributorName ?? null, limits: readLimits(dto.limits) }
+  } catch {
+    return { kind: 'error' }
+  }
+}
+
+export async function loadMyAlbum(id: string): Promise<MyAlbumOutcome> {
+  try {
+    const res = await fetch(`${API_BASE}/albums/${id}`, { credentials: 'include', headers: { traceparent: getTraceParent() } })
+    if (res.status === 404) return { kind: 'notFound' }
+    if (!res.ok) return await errorOutcome(res)
+    const dto = (await res.json()) as Omit<MyAlbum, 'limits'> & { limits?: unknown }
+    return { kind: 'found', album: { ...dto, limits: readLimits(dto.limits) } }
+  } catch {
+    return { kind: 'error' }
+  }
+}
+
+export async function inviteContributor(albumId: string, email: string): Promise<InviteOutcome> {
+  try {
+    const res = await fetch(`${API_BASE}/albums/${albumId}/contributors`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json', traceparent: getTraceParent() },
+      body: JSON.stringify({ email }),
+    })
+    if (res.ok) return { kind: 'invited' }
+    if (res.status === 400) return { kind: 'invalidEmail' }
+    if (res.status === 403) return { kind: 'closed' }
+    if (res.status === 404) return { kind: 'notFound' }
+    return { kind: 'error' }
+  } catch {
+    return { kind: 'error' }
+  }
+}
+
+const contributionsPath = (scope: ContributionScope): string => `${API_BASE}/albums/${scope.albumId}/contributions/draft`
+
+function failureOutcome(res: Response, body: unknown): ContributionOutcome {
+  const details = parseProblem(body)?.details
+  if (res.status === 403) return { kind: 'closed' }
+  if (res.status === 410) return { kind: 'linkUpdated' }
+  if (res.status === 404) return { kind: 'notFound' }
+  if (res.status === 422) return { kind: 'tooLarge', details }
+  if (res.status === 507) return { kind: 'storageFull', details }
+  const errors = (body as { errors?: unknown } | null)?.errors
+  if (res.status === 400 && Array.isArray(errors) && (errors[0] as { field?: unknown } | undefined)?.field === 'contributorName') {
+    return { kind: 'invalidName', details }
+  }
+  return { kind: 'error' }
+}
+
+const sender = createDraftSender<ContributionScope, ContributionFields, ContributionOutcome>({
+  scopeKey: (scope) => `${scope.albumId}:${scope.token ?? ''}`,
+  draftUrl: contributionsPath,
+  finalizeUrl: (scope, draftId) => `${contributionsPath(scope)}/${draftId}/finalize`,
+  credentials: (scope) => (scope.token === null ? 'include' : 'omit'),
+  draftExtras: (scope) => (scope.token === null ? {} : { contributorToken: scope.token }),
+  finalizeBody: (minted, fields, scope) => ({
+    ...buildFinalizePayload(minted),
+    ...(scope.token === null ? {} : { contributorToken: scope.token, contributorName: fields.name }),
+  }),
+  idempotencyKey: (draftId) => `contribution-${draftId}`,
+  success: (body) => {
+    const items = (body as { items?: unknown } | null)?.items
+    return { kind: 'added', count: Array.isArray(items) ? items.length : 0 }
+  },
+  failure: failureOutcome,
+  // 409, 429 and a refused name copied no blob.
+  keepDraft: (res, failure) => res.status === 409 || res.status === 429 || failure.kind === 'invalidName',
+  incomplete: { kind: 'uploadIncomplete' },
+  error: { kind: 'error' },
+})
+
+/** Forgets the kept draft and cuts off a Send in progress (uploader mount/unmount). */
+export const resetPendingContribution = sender.reset
+
+/** Sends the staged files to the album (see createDraftSender); resolves with an outcome and never rejects. */
+export const sendContribution = sender.send

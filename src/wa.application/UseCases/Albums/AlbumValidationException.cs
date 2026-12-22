@@ -7,7 +7,7 @@ public sealed class AlbumValidationException : Exception
 {
     private AlbumValidationException(string field, string message) : base(message) => Field = field;
 
-    /// <summary>The request field that failed: <c>title</c>, <c>maxSizeBytes</c> or <c>password</c>.</summary>
+    /// <summary>The request field that failed: <c>title</c>, <c>maxSizeBytes</c>, <c>password</c>, <c>email</c>, <c>files</c> or <c>contributorName</c>.</summary>
     public string Field { get; }
 
     /// <summary>The title is empty after normalization.</summary>
@@ -25,4 +25,16 @@ public sealed class AlbumValidationException : Exception
     /// <summary>The unlock request carried no password (US-034-02).</summary>
     /// <returns>A new exception for the <c>password</c> field.</returns>
     public static AlbumValidationException ForPasswordMissing() => new("password", "A password is required to open this album.");
+
+    /// <summary>The invited address is empty, too long or not a bare email address (US-036-01).</summary>
+    /// <returns>A new exception for the <c>email</c> field.</returns>
+    public static AlbumValidationException ForEmailInvalid() => new("email", "Enter a valid email address.");
+
+    /// <summary>A contribution finalize carried no files (US-036-01).</summary>
+    /// <returns>A new exception for the <c>files</c> field.</returns>
+    public static AlbumValidationException ForFilesRequired() => new("files", "Add at least one file.");
+
+    /// <summary>The contributor name is longer than <see cref="ContributorToken.NameMaxLength"/> (FR-036-5).</summary>
+    /// <returns>A new exception for the <c>contributorName</c> field.</returns>
+    public static AlbumValidationException ForContributorNameTooLong() => new("contributorName", $"Name must be at most {ContributorToken.NameMaxLength} characters.");
 }

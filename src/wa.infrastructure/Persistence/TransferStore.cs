@@ -54,9 +54,17 @@ public sealed class TransferStore(IDbContextFactory<WaDbContext> factory) : ITra
             .Where(f => f.CollectionEntryId != null && ownerEntryIds.Contains(f.CollectionEntryId.Value))
             .Select(f => f.BlobRefId);
 
-        // (c) sum each physical blob once — transfer and collection blobs never share a BlobRef, so OR-ing the two sets cannot double-count.
+        // (e) US-036-01: blobs of the items in the owner's albums, counted like collection blobs.
+        var ownerAlbumIds = db.Set<Album>()
+            .Where(a => a.OwnerAppUserId == ownerId)
+            .Select(a => a.Id);
+        var albumBlobIds = db.Set<AlbumItem>()
+            .Where(i => ownerAlbumIds.Contains(i.AlbumId))
+            .Select(i => i.BlobRefId);
+
+        // (c) sum each physical blob once — transfer, collection and album blobs never share a BlobRef, so OR-ing the sets cannot double-count.
         return await db.Set<BlobRef>()
-            .Where(b => blobIds.Contains(b.Id) || (b.RefCount > 0 && collectionBlobIds.Contains(b.Id)))
+            .Where(b => blobIds.Contains(b.Id) || (b.RefCount > 0 && (collectionBlobIds.Contains(b.Id) || albumBlobIds.Contains(b.Id))))
             .SumAsync(b => b.SizeBytes, ct);
     }
 

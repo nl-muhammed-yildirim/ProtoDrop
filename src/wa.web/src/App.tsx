@@ -33,7 +33,9 @@ import FilesPage from './features/files/FilesPage'
 import { matchFilesPath } from './features/files/filesRoute'
 import CreateAlbumPage from './features/albums/CreateAlbumPage'
 import AlbumPage from './features/albums/AlbumPage'
-import { matchAlbumPath, matchNewAlbumPath } from './features/albums/albumsRoute'
+import ContributePage from './features/albums/ContributePage'
+import AlbumDetailPage from './features/albums/AlbumDetailPage'
+import { matchAlbumDetailPath, matchAlbumPath, matchContributePath, matchNewAlbumPath } from './features/albums/albumsRoute'
 import CreateCollectionPage from './features/collections/CreateCollectionPage'
 import CollectPage from './features/collections/CollectPage'
 import CollectionDashboardPage from './features/collections/CollectionDashboardPage'
@@ -49,6 +51,10 @@ import { matchUnsubscribePath } from './features/unsubscribe/unsubscribeRoute'
 import { RouteTitle } from './routeTitle'
 import AppErrorBoundary from './features/errors/AppErrorBoundary'
 import ErrorScreen from './features/errors/ErrorScreen'
+
+/** Pages that empty the shared upload store on mount (collect, album contribute, album detail). */
+const emptiesUploadStore = (pathname: string): boolean =>
+  matchCollectPath(pathname) !== null || matchContributePath(pathname) !== null || matchAlbumDetailPath(pathname) !== null
 
 /**
  * T-003-02 (FR-003-1): pathname routing — /t/{linkId} → recipient page; landing unchanged at /.
@@ -72,7 +78,7 @@ export default function App() {
   const [, setLimitsVersion] = useState(0)
 
   // T-064-05-02 (spec 5.5): the leave warning. L-1: a browser warning while a transfer is being made; L-3: Back or Forward to a
-  // contributor page (it empties the shared upload store on mount) asks first; L-2: every other in-app page change asks nothing.
+  // contributor or album page (it empties the shared upload store on mount) asks first; L-2: every other in-app page change asks nothing.
   const warn = useLeaveWarning()
   const flowState = useSendFlow((st) => st.flow.s)
   const warnRef = useRef(warn)
@@ -83,7 +89,7 @@ export default function App() {
   useEffect(() => {
     const onPop = () => {
       const next = window.location.pathname
-      if (matchCollectPath(next) !== null && warnRef.current && matchCollectPath(shownRef.current.split('?')[0]) === null) {
+      if (emptiesUploadStore(next) && warnRef.current && !emptiesUploadStore(shownRef.current.split('?')[0])) {
         // L-3: put the shown page back (the URL already changed), leave that page in place and ask.
         const target = next + window.location.search
         window.history.pushState('', '', shownRef.current)
@@ -120,6 +126,8 @@ export default function App() {
   const linkId = matchLinkPath(pathname)
   const collectLinkId = matchCollectPath(pathname)
   const albumLinkId = matchAlbumPath(pathname) // US-034-02
+  const contribute = matchContributePath(pathname) // US-036-01
+  const albumDetailId = matchAlbumDetailPath(pathname) // US-036-01
   const dashboardCollectionId = matchCollectionDashboardPath(pathname) // US-027-01
   const unsubscribeToken = matchUnsubscribePath(pathname)
   const magicLinkToken = matchMagicLinkRedeem(pathname, search)
@@ -171,7 +179,7 @@ export default function App() {
   // US-062-03 (AC-062-3.2): a guest who chose a plan on the landing stays on /account/plan after signing in.
   const handleSignedIn = useCallback((p: StoredProfile) => {
     setSession(p)
-    if (!matchNewCollectionPath(window.location.pathname) && !matchNewAlbumPath(window.location.pathname) && !matchPlanPath(window.location.pathname)) goHome()
+    if (!matchNewCollectionPath(window.location.pathname) && !matchNewAlbumPath(window.location.pathname) && !matchAlbumDetailPath(window.location.pathname) && !matchPlanPath(window.location.pathname)) goHome()
   }, [])
 
   // Emailed-link redeem: MagicLinkRedeemPage has already REPLACED the /auth?ml=<token> entry with '/' (no push, so Back
@@ -272,6 +280,9 @@ export default function App() {
           ) : matchNewAlbumPath(pathname) ? (
             // US-034-01 (F-ALB-001): create-album screen; a signed-out visitor gets the sign-in card.
             session ? <CreateAlbumPage /> : <AuthPage onSignedIn={handleSignedIn} />
+          ) : albumDetailId !== null ? (
+            // US-036-01: the owner's album page; a signed-out visitor gets the sign-in card.
+            session ? <AlbumDetailPage key={albumDetailId} id={albumDetailId} /> : <AuthPage onSignedIn={handleSignedIn} />
           ) : dashboardCollectionId !== null ? (
             // US-027-01 (F-COL-003): the owner's submissions dashboard; a signed-out visitor gets the sign-in card.
             session ? <CollectionDashboardPage collectionId={dashboardCollectionId} /> : <AuthPage onSignedIn={handleSignedIn} />
@@ -283,6 +294,9 @@ export default function App() {
           ) : collectLinkId !== null ? (
             // US-025-02 (AC-025-2): guest collection page — no session needed.
             <CollectPage linkId={collectLinkId} resubmit={isResubmit(search)} />
+          ) : contribute !== null ? (
+            // US-036-01: the contributor page — no session needed, the token in the path is the permission.
+            <ContributePage key={contribute.token} linkId={contribute.linkId} token={contribute.token} />
           ) : albumLinkId !== null ? (
             // US-034-02: guest album page with the password gate — no session needed.
             <AlbumPage key={albumLinkId} linkId={albumLinkId} />

@@ -46,6 +46,18 @@ describe('MyAlbumsSection (US-034-01)', () => {
     } finally { cleanup() }
   })
 
+  it('the title links to the album page (US-036-01)', async () => {
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ items: [row({ id: '01234567-89ab-cdef-0123-456789abcdef' })], nextCursor: null }), { status: 200 }))
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      const link = host.querySelector('.ma-title a') as HTMLAnchorElement
+      expect(link.getAttribute('href')).toBe('/albums/0123456789abcdef0123456789abcdef')
+      await act(async () => { link.click() })
+      expect(window.location.pathname).toBe('/albums/0123456789abcdef0123456789abcdef')
+    } finally { cleanup() }
+  })
+
   it('empty list -> tagline only', async () => {
     vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ items: [], nextCursor: null }), { status: 200 }))
     const { host, cleanup } = render()

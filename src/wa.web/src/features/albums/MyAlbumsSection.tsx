@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { ReactElement } from 'react'
+import type { MouseEvent, ReactElement } from 'react'
 
 import i18n from '../../core/i18n/init'
 import { formatBytes } from '../../core/upload/formatBytes'
-import { NEW_ALBUM_PATH } from './albumsRoute'
+import { albumDetailPath, NEW_ALBUM_PATH } from './albumsRoute'
 import { listMyAlbums } from './albums'
 import type { AlbumRow } from './albums'
 
@@ -11,6 +11,13 @@ type State = { kind: 'loading' } | { kind: 'ok'; items: AlbumRow[] } | { kind: '
 
 function newAlbum(): void {
   window.history.pushState('', '', NEW_ALBUM_PATH)
+  window.dispatchEvent(new PopStateEvent('popstate'))
+}
+
+function openAlbum(e: MouseEvent<HTMLAnchorElement>, path: string): void {
+  if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return // new tab / window: the browser's job
+  e.preventDefault()
+  window.history.pushState('', '', path)
   window.dispatchEvent(new PopStateEvent('popstate'))
 }
 
@@ -48,7 +55,7 @@ export default function MyAlbumsSection(): ReactElement {
             <li key={a.id} className="ma-row">
               <span className="ma-thumb" aria-hidden="true" />
               <div className="ma-body">
-                <span className="ma-title">{a.title}</span>
+                <span className="ma-title"><a className="al-link" href={albumDetailPath(a.id)} onClick={(e) => openAlbum(e, albumDetailPath(a.id))}>{a.title}</a></span>
                 <span className="ma-meta">
                   {i18n.t('files.albums.itemCount', { count: a.itemCount })} · {formatBytes(a.sizeBytes)}
                 </span>

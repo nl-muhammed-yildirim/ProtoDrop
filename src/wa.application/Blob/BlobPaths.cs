@@ -22,6 +22,18 @@ public static class BlobPaths
     /// <summary>Collections container name (US-026-01, TA-3.5 collections row); no lifecycle rule.</summary>
     public const string CollectionsContainer = "collections";
 
+    /// <summary>Albums container name (US-036-01, TA-3.5 albums row); no lifecycle rule.</summary>
+    public const string AlbumsContainer = "albums";
+
+    /// <summary>
+    /// TA-3.5 albums row (US-036-01): a file copied from staging into an album by the server-side blob copy on contribution finalize. Lifetime: with the album (no lifecycle rule).
+    /// </summary>
+    /// <param name="albumId">The album that received the file.</param>
+    /// <param name="itemId">Id of the album item.</param>
+    /// <returns>The blob path <c>albums/{albumId}/files/{itemId}</c> (GUIDs in compact "N" form).</returns>
+    public static string AlbumFile(Guid albumId, Guid itemId)
+        => $"albums/{albumId:N}/files/{itemId:N}";
+
     /// <summary>
     /// TA-3.5 avatars row (US-021-04): the org logo of one user. Lifetime: with the user (deleted with the account); no lifecycle rule.
     /// </summary>

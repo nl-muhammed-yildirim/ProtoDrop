@@ -1,0 +1,117 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { FormEvent, ReactElement } from 'react'
+
+import i18n from '../../core/i18n/init'
+import { formatBytes } from '../../core/upload/formatBytes'
+import ErrorScreen from '../errors/ErrorScreen'
+import AlbumUploader from './AlbumUploader'
+import { inviteContributor, loadMyAlbum, sendContribution } from './contribution'
+import type { ContributionOutcome, MyAlbumOutcome } from './contribution'
+
+type Phase = { kind: 'loading' } | MyAlbumOutcome
+
+function navigate(path: string): void {
+  window.history.pushState('', '', path)
+  window.dispatchEvent(new PopStateEvent('popstate'))
+}
+
+/**
+ * US-036-01 (F-ALB-003): the owner's album page at /albums/{id}: status, counts, the add-contributor form (hidden while the
+ * album is closed; a new link turns off the earlier one) and the owner's own upload (allowed also while closed).
+ */
+export default function AlbumDetailPage({ id }: { id: string }): ReactElement {
+  const [phase, setPhase] = useState<Phase>({ kind: 'loading' })
+  const [email, setEmail] = useState('')
+  const [emailError, setEmailError] = useState<string | null>(null)
+  const [inviting, setInviting] = useState(false)
+  const [invited, setInvited] = useState<string | null>(null) // the address the last link went to
+  const [inviteProblem, setInviteProblem] = useState<string | null>(null)
+  const sectionRef = useRef<HTMLElement>(null)
+
+  const load = useCallback(async (): Promise<void> => {
+    setPhase({ kind: 'loading' })
+    setPhase(await loadMyAlbum(id))
+  }, [id])
+
+  useEffect(() => { void load() }, [load])
+
+  const found = phase.kind === 'found'
+  useEffect(() => { if (found) sectionRef.current?.focus() }, [found]) // focus lands on the page, never <body>
+
+  if (phase.kind === 'loading') return <p role="status">{i18n.t('albums.detail.loading')}</p>
+  if (phase.kind === 'notFound') return <ErrorScreen titleKey="notFoundTitle" actionLabelKey="goHome" onAction={() => navigate('/')} />
+  if (phase.kind === 'error') {
+    return <ErrorScreen titleKey="somethingWrongTitle" actionLabelKey="tryAgain" correlationId={phase.correlationId} onAction={() => void load()} />
+  }
+
+  const { album } = phase
+  const closed = album.status === 'closed'
+
+  // A silent re-read: the page and the uploader stay mounted; a failed one keeps the old counts.
+  const refresh = async (): Promise<void> => {
+    const outcome = await loadMyAlbum(id)
+    if (outcome.kind === 'found') setPhase(outcome)
+  }
+
+  const invite = async (e: FormEvent<HTMLFormElement>): Promise<void> => {
+    e.preventDefault()
+    if (inviting) return
+    const to = email.trim()
+    setInvited(null)
+    setInviteProblem(null)
+    if (to === '') {
+      setEmailError(i18n.t('albums.detail.emailInvalid'))
+      return
+    }
+    setEmailError(null)
+    setInviting(true)
+    const outcome = await inviteContributor(id, to)
+    setInviting(false)
+    if (outcome.kind === 'invited') {
+      setInvited(to)
+      setEmail('')
+    }
+    else if (outcome.kind === 'invalidEmail') setEmailError(i18n.t('albums.detail.emailInvalid'))
+    else if (outcome.kind === 'closed') await refresh() // closed elsewhere: the form goes away
+    else if (outcome.kind === 'notFound') setPhase({ kind: 'notFound' })
+    else setInviteProblem(i18n.t('albums.detail.inviteFailed'))
+  }
+
+  const send = async (): Promise<ContributionOutcome> => {
+    const outcome = await sendContribution({ albumId: id, token: null }, { name: '' })
+    if (outcome.kind === 'added') await refresh()
+    else if (outcome.kind === 'notFound') setPhase({ kind: 'notFound' })
+    return outcome
+  }
+
+  return (
+    <section className="cp al-detail" ref={sectionRef} tabIndex={-1}>
+      <div className="cp-card">
+        <h1 className="cp-heading">{album.title}</h1>
+        <p className="al-summary">
+          <span className={`mf-chip ${closed ? 'mf-chip-gray' : 'mf-chip-green'}`}>{i18n.t(closed ? 'files.albums.statusClosed' : 'files.albums.statusActive')}</span>
+          <span className="ma-meta">{i18n.t('files.albums.itemCount', { count: album.itemCount })} · {formatBytes(album.sizeBytes)}</span>
+        </p>
+      </div>
+      {!closed && (
+        <form className="cp-form al-invite" noValidate onSubmit={(e) => void invite(e)}>
+          <h2 className="mf-collections-heading">{i18n.t('albums.detail.inviteHeading')}</h2>
+          <div className="cp-field">
+            <label className="pf-label" htmlFor="al-email">{i18n.t('albums.detail.emailLabel')}</label>
+            <input id="al-email" className="cc-input" type="email" autoComplete="off" value={email}
+              aria-invalid={emailError ? true : undefined} aria-describedby={emailError ? 'al-email-error al-invite-note' : 'al-invite-note'}
+              onChange={(e) => { setEmail(e.target.value); setEmailError(null) }} />
+            {emailError && <p className="cp-field-error" id="al-email-error" role="alert">{emailError}</p>}
+            <p className="cp-note" id="al-invite-note">{i18n.t('albums.detail.inviteNote')}</p>
+          </div>
+          {inviteProblem && <p className="cp-problem" role="alert">{inviteProblem}</p>}
+          <p className="al-added" role="status">{invited === null ? '' : i18n.t('albums.detail.invited', { email: invited })}</p>
+          <div className="cp-actions">
+            <button type="submit" className="btn-secondary" disabled={inviting}>{i18n.t('albums.detail.inviteButton')}</button>
+          </div>
+        </form>
+      )}
+      <AlbumUploader limits={album.limits} onSend={send} />
+    </section>
+  )
+}
