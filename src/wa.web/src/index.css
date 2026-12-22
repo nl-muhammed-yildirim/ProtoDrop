@@ -3900,6 +3900,87 @@ html[data-theme='dark'] .cc-input[type='date'] {
   color: var(--fg-muted);
 }
 
+/* US-036-02: the album grid. 3 columns, 2 up to 1024 px, 1 up to 640 px; square tiles, tokens only. */
+.al-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.al-tile {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  background: var(--bg-subtle);
+  border-radius: var(--radius-sm);
+}
+
+.al-tile-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.al-tile-file {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  padding: 12px;
+  box-sizing: border-box;
+  color: var(--fg-muted);
+  text-align: center;
+}
+
+.al-tile-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.al-cover-chip {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+}
+
+.al-grid-more {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.al-grid-more .btn-secondary {
+  min-height: 44px;
+}
+
+.al-empty {
+  margin: 0;
+  color: var(--fg-muted);
+}
+
+@media (max-width: 1024px) {
+  .al-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .al-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* T-061-03-01 shared controls (US-061-03, FR-061-3): mockup pd.css .b/.f/.in/.chip mapped to tokens.css.
    Existing component classes are grouped here (markup unchanged); their own rules keep layout only. Keep this block last. */
 .btn,

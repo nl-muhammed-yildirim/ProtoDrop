@@ -102,6 +102,34 @@ internal static class AlbumEndpoints
             return Results.Json(new { title = r.Title, status = AlbumStatus.WireName(r.Status), passwordRequired = r.PasswordRequired }, statusCode: 200);
         }).RequireFeature(FeatureGates.Albums);
 
+        // GET /api/v1/public/albums/{linkId}/items?t=&cursor=&limit= (US-036-02, TA-4.1.4) — anonymous, under the /api/v1/public/* WAF rate rule (TA-9.5). Cover first, then upload order; a password album without a valid ?t= answers 401.
+        endpoints.MapGet("/api/v1/public/albums/{linkId}/items", async (string linkId, HttpRequest request, ISender sender, CancellationToken ct) =>
+        {
+            var limitParam = request.Query["limit"].FirstOrDefault() ?? "25";
+            if (!int.TryParse(limitParam, out var limit) || limit is <= 0 or > 25)
+                throw new BusinessException(ProblemCodes.Validation, "limit must be a positive integer at most 25.");
+
+            ListAlbumItemsResult? r;
+            try { r = await sender.Send(new ListAlbumItemsQuery(linkId, request.Query["t"].FirstOrDefault(), request.Query["cursor"].FirstOrDefault(), limit), ct); }
+            catch (wa.domain.Transfers.CursorFormatException ex) { throw new BusinessException(ProblemCodes.Validation, ex.Message, ex); }
+
+            if (r is null) throw NotFound();
+            if (r.Gated) return Unauthenticated();
+            return Results.Json(new
+            {
+                items = r.Items.Select(i => new
+                {
+                    id = i.Id.ToString("n"),
+                    name = i.Name,
+                    contentType = i.ContentType,
+                    sizeBytes = i.SizeBytes,
+                    isCover = i.IsCover,
+                    thumbUrl = i.ThumbUrl?.ToString()
+                }),
+                nextCursor = r.NextCursor
+            }, statusCode: 200);
+        }).RequireFeature(FeatureGates.Albums);
+
         // POST /api/v1/public/albums/{linkId}/unlock (US-034-02, D-38) — anonymous; under the /api/v1/public/* WAF rate rule (TA-9.5).
         endpoints.MapPost("/api/v1/public/albums/{linkId}/unlock", async (string linkId, HttpRequest request, ISender sender, CancellationToken ct) =>
         {
@@ -188,7 +216,7 @@ internal static class AlbumEndpoints
             return await Guard(async () =>
             {
                 var r = await sender.Send(command, ct);
-                return Results.Json(new { draftId = r.DraftId.ToString("n"), expiresInSec = r.ExpiresInSec, files = r.Files.Select(f => new { fileId = f.FileId.ToString("n"), uploadUrl = f.UploadUrl.ToString() }) }, statusCode: 201);
+                return Results.Json(new { draftId = r.DraftId.ToString("n"), expiresInSec = r.ExpiresInSec, thumbMaxBytes = r.ThumbMaxBytes, files = r.Files.Select(f => new { fileId = f.FileId.ToString("n"), uploadUrl = f.UploadUrl.ToString(), thumbFileId = f.ThumbFileId.ToString("n"), thumbUploadUrl = f.ThumbUploadUrl.ToString() }) }, statusCode: 201);
             }, contributor: !string.IsNullOrEmpty(command.ContributorToken));
         }).RequireFeature(FeatureGates.Albums);
 
@@ -202,7 +230,7 @@ internal static class AlbumEndpoints
             await ctx.Request.Body.CopyToAsync(ms, CancellationToken.None);
             var userId = SessionUser(ctx);
             var command = RequestJson.Parse(ms, root => // unreadable body -> 400 VALIDATION (TA-4.1.3)
-                new FinalizeContributionCommand(albumId, draft, OptionalString(root, "contributorToken"), userId, OptionalString(root, "contributorName"), RequestJson.FinalizeFiles(root)));
+                new FinalizeContributionCommand(albumId, draft, OptionalString(root, "contributorToken"), userId, OptionalString(root, "contributorName"), RequestJson.FinalizeFiles(root), ThumbsOf(root)));
 
             return await Guard(async () =>
             {
@@ -210,6 +238,20 @@ internal static class AlbumEndpoints
                 return Results.Json(new { items = r.ItemIds.Select(i => new { id = i.ToString("n") }) }, statusCode: 201);
             }, contributor: !string.IsNullOrEmpty(command.ContributorToken));
         }).RequireFeature(FeatureGates.Albums);
+    }
+
+    /// <summary>Reads the optional <c>files[i].thumbFileId</c> (US-036-02). A row without a valid pair is skipped: a thumbnail never blocks its original (D-39).</summary>
+    private static Dictionary<Guid, Guid> ThumbsOf(JsonElement root)
+    {
+        var thumbs = new Dictionary<Guid, Guid>();
+        foreach (var e in root.GetProperty("files").EnumerateArray())
+        {
+            if (e.TryGetProperty("fileId", out var f) && f.ValueKind == JsonValueKind.String && Guid.TryParse(f.GetString(), out var fileId)
+                && e.TryGetProperty("thumbFileId", out var t) && t.ValueKind == JsonValueKind.String && Guid.TryParse(t.GetString(), out var thumbFileId))
+                thumbs[fileId] = thumbFileId;
+        }
+
+        return thumbs;
     }
 
     private static Guid? SessionUser(HttpContext ctx) => ctx.Items[SessionMiddleware.SessionUserIdKey] as Guid?;

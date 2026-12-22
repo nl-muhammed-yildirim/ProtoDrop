@@ -61,6 +61,15 @@ public static class BlobPaths
         => $"transfers/{transferId:N}/files/{fileId:N}";
 
     /// <summary>
+    /// TA-3.5 albums row (US-036-02, D-39): the 300 px thumbnail of one album item, written by the server after it checked size and type. Lifetime: with the album (no lifecycle rule).
+    /// </summary>
+    /// <param name="albumId">The album that holds the item.</param>
+    /// <param name="itemId">The album item the thumbnail belongs to.</param>
+    /// <returns>The blob path <c>albums/{albumId}/thumbs/{itemId}</c> (GUIDs in compact "N" form).</returns>
+    public static string AlbumThumb(Guid albumId, Guid itemId)
+        => $"albums/{albumId:N}/thumbs/{itemId:N}";
+
+    /// <summary>
     /// TA-3.5 collections row (US-026-01): a file copied from staging into a collection entry by the server-side blob copy on submission finalize. Lifetime: until the collection lifecycle removes it (no lifecycle rule).
     /// </summary>
     /// <param name="collectionId">The collection that received the entry.</param>

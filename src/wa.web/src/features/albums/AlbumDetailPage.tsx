@@ -111,6 +111,7 @@ export default function AlbumDetailPage({ id }: { id: string }): ReactElement {
           </div>
         </form>
       )}
+      {album.itemCount === 0 && <p className="al-empty">{i18n.t('albums.grid.empty')}</p>}
       <AlbumUploader limits={album.limits} cap={album.maxSizeBytes === null ? null : { maxSizeBytes: album.maxSizeBytes, usedBytes: album.sizeBytes }} onSend={send} />
     </section>
   )

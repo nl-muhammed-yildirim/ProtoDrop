@@ -1,10 +1,13 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactElement } from 'react'
 
 import i18n from '../../core/i18n/init'
 import ErrorScreen from '../errors/ErrorScreen'
 import { fetchPublicAlbum, unlockAlbum } from './publicAlbum'
 import type { PublicAlbumOutcome } from './publicAlbum'
+
+// Loaded on demand: the grid is only needed once the album is open, and the landing payload has a budget (TA-8.4).
+const AlbumGrid = lazy(() => import('./AlbumGrid'))
 
 type Phase = { kind: 'loading' } | PublicAlbumOutcome
 
@@ -15,7 +18,7 @@ function navigate(path: string): void {
 
 /**
  * US-034-02 (F-ALB-001): the guest page at /album/{linkId}. A password album shows only the gate (same classes as the
- * transfer gate) until the right password; the album grid comes with US-036-02.
+ * transfer gate) until the right password; then the album grid (US-036-02, AlbumGrid.tsx).
  */
 export default function AlbumPage({ linkId }: { linkId: string }): ReactElement {
   const [phase, setPhase] = useState<Phase>({ kind: 'loading' })
@@ -77,6 +80,9 @@ export default function AlbumPage({ linkId }: { linkId: string }): ReactElement 
     return (
       <section className="rp rp-album" ref={sectionRef} tabIndex={-1}>
         <h1 className="rp-heading">{phase.title}</h1>
+        <Suspense fallback={null}>
+          <AlbumGrid linkId={linkId} onGated={() => setAttempt((n) => n + 1)} />
+        </Suspense>
       </section>
     )
   }

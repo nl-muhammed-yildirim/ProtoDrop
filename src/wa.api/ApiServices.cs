@@ -67,6 +67,7 @@ public static class ApiServices
         // US-025-01 (F-COL-001): collection persistence port.
         services.AddSingleton<wa.application.UseCases.Collections.ICollectionStore>(sp => new wa.infrastructure.Persistence.CollectionStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
         services.AddSingleton<wa.application.UseCases.Albums.IAlbumStore>(sp => new wa.infrastructure.Persistence.AlbumStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
+        services.AddSingleton<wa.application.UseCases.Albums.IAlbumItemStore>(sp => new wa.infrastructure.Persistence.AlbumItemStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
         services.AddSingleton<wa.application.UseCases.Albums.IAlbumContributionStore>(sp => new wa.infrastructure.Persistence.AlbumContributionStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
         // US-036-01: contributor link tokens — the same Wa:Jwt:Secret bytes as the unlock tokens.
         services.AddSingleton(_ => new wa.application.UseCases.Albums.ContributorLinkTokens(System.Text.Encoding.UTF8.GetBytes(configuration["Wa:Jwt:Secret"]!)));
@@ -130,6 +131,7 @@ public static class ApiServices
         services.AddSingleton<IBlobSasMinter>(sasMinter);
         services.AddSingleton<IExportSasMinter>(sasMinter); // US-047-01: export download SAS (TA-3.6)
         services.AddSingleton<IOrgLogoSasMinter>(sasMinter); // US-021-04: org logo read SAS (TA-3.6)
+        services.AddSingleton<IAlbumSasMinter>(sasMinter); // US-036-02: album thumbnail read SAS (TA-3.6)
         services.AddSingleton<ICollectionZipSasMinter>(sasMinter); // US-027-02: collector entry zip SAS (TA-3.6)
         services.AddSingleton<wa.application.UseCases.DataExport.IDataExportStore>(sp => new wa.infrastructure.Persistence.DataExportStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
         // TA-9.5 second line (T-056-03): AspNetCoreRateLimit frozen at 5.0.0, in-memory store — per-instance state is correct at M0 scale; a distributed store would be an ADR change.

@@ -41,6 +41,21 @@ describe('AlbumDetailPage (US-036-01)', () => {
     cleanup()
   })
 
+  it('an album without items says No photos yet above the uploader (US-036-02, AC2)', async () => {
+    vi.stubGlobal('fetch', async () => album({ itemCount: 0, sizeBytes: 0 }))
+    const { host, cleanup } = await render()
+    expect(host.querySelector('.al-empty')!.textContent).toBe('No photos yet.')
+    expect(host.querySelector('button.cp-submit')).not.toBeNull()
+    cleanup()
+  })
+
+  it('an album with items has no empty text', async () => {
+    vi.stubGlobal('fetch', async () => album())
+    const { host, cleanup } = await render()
+    expect(host.querySelector('.al-empty')).toBeNull()
+    cleanup()
+  })
+
   it('an invite names the address (AC-036-5)', async () => {
     vi.stubGlobal('fetch', async (_: unknown, init?: RequestInit) => (init?.method === 'POST' ? json(201, { id: 't1', expiresAt: '2027-01-01T00:00:00Z' }) : album()))
     const { host, cleanup } = await render()

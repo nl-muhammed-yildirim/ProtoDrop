@@ -9,6 +9,15 @@ import type { MintedFile } from './finalize'
  * The draft -> upload -> finalize sequence behind a "Send" that runs through the shared UploadEngine: a collection submission
  * (US-026-01) and an album contribution (US-036-01). A target describes the endpoints and the outcomes; the retry rules live here.
  */
+/** A row of a new draft after its upload ran: the staged row, the minted fileId and the raw minted JSON of the file (it may carry extra slots). */
+export interface UploadedRow {
+  stagedId: string
+  fileId: string
+  minted: unknown
+  /** True when the file reached its blob; a hook skips the rest. */
+  done: boolean
+}
+
 export interface DraftTarget<TScope, TFields, TOutcome extends { kind: string }> {
   /** Identifies what is being sent to; a kept draft is only continued for the same key. */
   scopeKey: (scope: TScope) => string
@@ -18,7 +27,13 @@ export interface DraftTarget<TScope, TFields, TOutcome extends { kind: string }>
   credentials?: (scope: TScope) => RequestCredentials
   /** Extra draft body fields next to `files`. */
   draftExtras?: (scope: TScope) => Record<string, unknown>
-  finalizeBody: (minted: MintedFile[], fields: TFields, scope: TScope) => object
+  /** `extra` is what `afterUpload` resolved to for this draft (undefined without the hook). */
+  finalizeBody: (minted: MintedFile[], fields: TFields, scope: TScope, extra?: unknown) => object
+  /**
+   * Runs once per new draft after its files were uploaded (US-036-02: the album thumbnails). It must never reject. Its result is kept on the
+   * draft and handed to `finalizeBody`, so a replayed finalize carries a byte-identical body (EC-002-1).
+   */
+  afterUpload?: (rows: UploadedRow[], minted: unknown) => Promise<unknown>
   /** Derived from the draft id, so a retried finalize replays instead of creating a second entry (EC-002-1). */
   idempotencyKey: (draftId: string) => string
   success: (body: unknown) => TOutcome
@@ -44,7 +59,7 @@ export function createDraftSender<TScope, TFields, TOutcome extends { kind: stri
    * The draft of a Send that did not finish, kept so the next Send continues it: its blobs exist only under that draft. `fileIds` maps
    * staged id to fileId. `uncertain` = the body of a finalize whose outcome is unknown: the server may replay exactly that submission.
    */
-  interface PendingDraft { scope: TScope; draftId: string; expiresAt: number; fileIds: Map<string, string>; uncertain: string | null }
+  interface PendingDraft { scope: TScope; draftId: string; expiresAt: number; fileIds: Map<string, string>; uncertain: string | null; extra: unknown }
 
   let pending: PendingDraft | null = null
   let running: ReadonlySet<string> | null = null // staged ids at the Send in progress; null = none, or its page is gone
@@ -54,7 +69,7 @@ export function createDraftSender<TScope, TFields, TOutcome extends { kind: stri
   const credentialsOf = (scope: TScope): { credentials?: RequestCredentials } =>
     target.credentials ? { credentials: target.credentials(scope) } : {}
   const bodyOf = (draft: PendingDraft, rows: StagedFile[], fields: TFields): string =>
-    JSON.stringify(target.finalizeBody(rows.map((f) => ({ stagedId: f.id, name: f.name, sizeBytes: f.size, fileId: draft.fileIds.get(f.id)! })), fields, draft.scope))
+    JSON.stringify(target.finalizeBody(rows.map((f) => ({ stagedId: f.id, name: f.name, sizeBytes: f.size, fileId: draft.fileIds.get(f.id)! })), fields, draft.scope, draft.extra))
 
   /**
    * Runs the whole Send for the files staged in the upload store: continues the kept draft when it can, else draft and upload (skipped
@@ -117,9 +132,17 @@ export function createDraftSender<TScope, TFields, TOutcome extends { kind: stri
         expiresAt: asked + minted.expiresInSec * 1000,
         fileIds: new Map(now.map((f, i) => [f.id, aligned[i].fileId])),
         uncertain: null,
+        extra: undefined,
       }
       pending = draft
       if (now.length > 0) await engine().start({ ...minted, files: aligned }) // never rejects: per-file failures surface as 'failed' rows
+      if (target.afterUpload && now.length > 0) {
+        const status = new Map(engine().files.map((f) => [f.id, f.status]))
+        draft.extra = await target.afterUpload(
+          now.map((f, i) => ({ stagedId: f.id, fileId: aligned[i].fileId, minted: aligned[i] as unknown, done: status.get(f.id) === 'done' })),
+          minted as unknown,
+        )
+      }
       return draft
     }
   }

@@ -143,14 +143,22 @@ function failureOutcome(res: Response, body: unknown): ContributionOutcome {
   return { kind: 'error' }
 }
 
+/** Adds `thumbFileId` to the rows whose thumbnail landed (`extra` maps fileId to thumbFileId). Same input, same body: a replay is byte-identical. */
+function withThumbs(payload: ReturnType<typeof buildFinalizePayload>, extra: unknown): ReturnType<typeof buildFinalizePayload> {
+  const thumbs = (extra ?? {}) as Record<string, string>
+  return { files: payload.files.map((f) => (thumbs[f.fileId] ? { ...f, thumbFileId: thumbs[f.fileId] } : f)) }
+}
+
 const sender = createDraftSender<ContributionScope, ContributionFields, ContributionOutcome>({
   scopeKey: (scope) => `${scope.albumId}:${scope.token ?? ''}`,
   draftUrl: contributionsPath,
   finalizeUrl: (scope, draftId) => `${contributionsPath(scope)}/${draftId}/finalize`,
   credentials: (scope) => (scope.token === null ? 'include' : 'omit'),
   draftExtras: (scope) => (scope.token === null ? {} : { contributorToken: scope.token }),
-  finalizeBody: (minted, fields, scope) => ({
-    ...buildFinalizePayload(minted),
+  // US-036-02: the grid thumbnail of each file that reached its blob; loaded on demand to keep the landing payload (TA-8.4) small
+  afterUpload: async (rows, minted) => (await import('./albumThumbnail')).uploadThumbnails(rows, minted),
+  finalizeBody: (minted, fields, scope, extra) => ({
+    ...withThumbs(buildFinalizePayload(minted), extra),
     ...(scope.token === null ? {} : { contributorToken: scope.token, contributorName: fields.name }),
   }),
   idempotencyKey: (draftId) => `contribution-${draftId}`,

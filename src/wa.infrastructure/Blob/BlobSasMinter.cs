@@ -166,6 +166,20 @@ public sealed class BlobSasMinter
             startsOn: null,
             respContentDisposition: LogoContentDisposition);
 
+    private const string AlbumThumbContentDisposition = "inline";
+
+    /// <summary>US-036-02 (TA-3.6 album-thumbnail row): <c>albums</c> container, permissions <c>r</c>, 30 min, no start bound, inline Content-Disposition.</summary>
+    /// <param name="albumId">The album that holds the item.</param>
+    /// <param name="itemId">The album item.</param>
+    /// <returns>An absolute read-only SAS URL for the thumbnail, valid for <see cref="RecipientTtl"/>, served inline.</returns>
+    public Uri MintAlbumThumb(Guid albumId, Guid itemId)
+        => Mint(
+            BlobPaths.AlbumThumb(albumId, itemId),
+            permissions: "r",
+            expiresOn: _now().Add(RecipientTtl),
+            startsOn: null,
+            respContentDisposition: AlbumThumbContentDisposition);
+
     private Uri Mint(
         string path, string permissions, DateTimeOffset expiresOn, DateTimeOffset? startsOn, string? respContentDisposition)
     {
