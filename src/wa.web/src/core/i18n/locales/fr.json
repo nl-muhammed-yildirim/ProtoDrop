@@ -290,6 +290,7 @@
   "app.title.newCollection": "Nouvelle collection",
   "app.title.collection": "Dépôts",
   "app.title.collect": "Envoyer des fichiers",
+  "app.title.album": "Album",
   "app.title.recipient": "Télécharger les fichiers",
   "app.title.unsubscribe": "Se désabonner",
   "app.title.notFound": "Page introuvable",
@@ -848,5 +849,14 @@
   "albums.gate.seePlans": "Voir les offres",
   "albums.created.heading": "Album créé",
   "albums.created.linkLabel": "Lien à partager",
-  "albums.created.backToFiles": "Retour à Mes fichiers"
+  "albums.created.backToFiles": "Retour à Mes fichiers",
+  "albums.page.loading": "Chargement de l’album…",
+  "albums.unlock.heading": "Cet album est protégé par un mot de passe.",
+  "albums.unlock.passwordLabel": "Mot de passe",
+  "albums.unlock.showPasswordAria": "Afficher le mot de passe",
+  "albums.unlock.hidePasswordAria": "Masquer le mot de passe",
+  "albums.unlock.helper": "Aucun compte nécessaire.",
+  "albums.unlock.open": "Ouvrir",
+  "albums.unlock.wrongPassword": "Réessayez.",
+  "albums.unlock.failed": "Une erreur s’est produite. Réessayez."
 }

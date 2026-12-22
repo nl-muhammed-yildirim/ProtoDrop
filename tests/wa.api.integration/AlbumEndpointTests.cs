@@ -136,8 +136,9 @@ public class AlbumEndpointTests : IAsyncLifetime
         using var get = await _client.GetAsync($"/api/v1/public/albums/{linkId}"); // no cookie
         Assert.Equal(HttpStatusCode.OK, get.StatusCode);
         var pub = await JsonOf(get);
-        Assert.Equal("Holiday 2026", pub.GetProperty("title").GetString());
-        Assert.Equal(["status", "title"], pub.EnumerateObject().Select(p => p.Name).Order().ToArray());
+        Assert.True(pub.GetProperty("passwordRequired").GetBoolean()); // US-034-02: gated without an unlock token
+        Assert.Equal(JsonValueKind.Null, pub.GetProperty("title").ValueKind);
+        Assert.Equal(["passwordRequired", "status", "title"], pub.EnumerateObject().Select(p => p.Name).Order().ToArray());
         Assert.False(pub.TryGetProperty("expiresAt", out _));
 
         var envelope = Assert.Single(_factory!.Publisher.Published);

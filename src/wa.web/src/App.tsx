@@ -32,7 +32,8 @@ import { matchPlanPath } from './features/billing/planRoute'
 import FilesPage from './features/files/FilesPage'
 import { matchFilesPath } from './features/files/filesRoute'
 import CreateAlbumPage from './features/albums/CreateAlbumPage'
-import { matchNewAlbumPath } from './features/albums/albumsRoute'
+import AlbumPage from './features/albums/AlbumPage'
+import { matchAlbumPath, matchNewAlbumPath } from './features/albums/albumsRoute'
 import CreateCollectionPage from './features/collections/CreateCollectionPage'
 import CollectPage from './features/collections/CollectPage'
 import CollectionDashboardPage from './features/collections/CollectionDashboardPage'
@@ -118,6 +119,7 @@ export default function App() {
 
   const linkId = matchLinkPath(pathname)
   const collectLinkId = matchCollectPath(pathname)
+  const albumLinkId = matchAlbumPath(pathname) // US-034-02
   const dashboardCollectionId = matchCollectionDashboardPath(pathname) // US-027-01
   const unsubscribeToken = matchUnsubscribePath(pathname)
   const magicLinkToken = matchMagicLinkRedeem(pathname, search)
@@ -281,6 +283,9 @@ export default function App() {
           ) : collectLinkId !== null ? (
             // US-025-02 (AC-025-2): guest collection page — no session needed.
             <CollectPage linkId={collectLinkId} resubmit={isResubmit(search)} />
+          ) : albumLinkId !== null ? (
+            // US-034-02: guest album page with the password gate — no session needed.
+            <AlbumPage key={albumLinkId} linkId={albumLinkId} />
           ) : linkId !== null ? (
             <RecipientPage linkId={linkId} />
           ) : pathname === '/' ? (

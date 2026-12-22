@@ -290,6 +290,7 @@
   "app.title.newCollection": "Nuova raccolta",
   "app.title.collection": "Invii",
   "app.title.collect": "Carica file",
+  "app.title.album": "Album",
   "app.title.recipient": "Scarica i file",
   "app.title.unsubscribe": "Annulla iscrizione",
   "app.title.notFound": "Pagina non trovata",
@@ -848,5 +849,14 @@
   "albums.gate.seePlans": "Vedi i piani",
   "albums.created.heading": "Album creato",
   "albums.created.linkLabel": "Link da condividere",
-  "albums.created.backToFiles": "Torna a I miei file"
+  "albums.created.backToFiles": "Torna a I miei file",
+  "albums.page.loading": "Caricamento dell’album…",
+  "albums.unlock.heading": "Questo album è protetto da password.",
+  "albums.unlock.passwordLabel": "Password",
+  "albums.unlock.showPasswordAria": "Mostra password",
+  "albums.unlock.hidePasswordAria": "Nascondi password",
+  "albums.unlock.helper": "Non serve un account.",
+  "albums.unlock.open": "Apri",
+  "albums.unlock.wrongPassword": "Riprova.",
+  "albums.unlock.failed": "Qualcosa è andato storto. Riprova."
 }

@@ -290,6 +290,7 @@
   "app.title.newCollection": "Nieuwe verzameling",
   "app.title.collection": "Inzendingen",
   "app.title.collect": "Bestanden uploaden",
+  "app.title.album": "Album",
   "app.title.recipient": "Bestanden downloaden",
   "app.title.unsubscribe": "Uitschrijven",
   "app.title.notFound": "Pagina niet gevonden",
@@ -848,5 +849,14 @@
   "albums.gate.seePlans": "Abonnementen bekijken",
   "albums.created.heading": "Album gemaakt",
   "albums.created.linkLabel": "Link om te delen",
-  "albums.created.backToFiles": "Terug naar Mijn bestanden"
+  "albums.created.backToFiles": "Terug naar Mijn bestanden",
+  "albums.page.loading": "Album laden…",
+  "albums.unlock.heading": "Dit album is beveiligd met een wachtwoord.",
+  "albums.unlock.passwordLabel": "Wachtwoord",
+  "albums.unlock.showPasswordAria": "Wachtwoord tonen",
+  "albums.unlock.hidePasswordAria": "Wachtwoord verbergen",
+  "albums.unlock.helper": "Geen account nodig.",
+  "albums.unlock.open": "Openen",
+  "albums.unlock.wrongPassword": "Probeer het opnieuw.",
+  "albums.unlock.failed": "Er ging iets mis. Probeer het opnieuw."
 }

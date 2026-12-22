@@ -107,6 +107,10 @@
   outline: none;
 }
 
+.rp-album:focus-visible {
+  outline: none;
+}
+
 /* EC-063-2.3: a collapsed ad slot must not keep a flex gap. */
 .rp-active > .rp-ad[data-state='collapsed'] {
   display: none;

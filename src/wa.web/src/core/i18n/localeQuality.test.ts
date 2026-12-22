@@ -45,6 +45,8 @@ const SAME_AS_EN: Record<string, string[]> = {
   "billing.plan.namePro": ["nl", "fr", "es", "pt", "it", "de", "tr"],
   "billing.plan.nameBusiness": ["nl", "fr", "es", "pt", "it", "de", "tr"],
   "billing.meter.unlimited": ["nl", "fr", "es", "pt", "it", "de", "tr"],
+  "app.title.album": ["nl", "fr", "it", "de"],
+  "albums.unlock.passwordLabel": ["it"],
   "billing.compare.rowDownloads": ["nl"],
   "admin.erasures.colEmail": ["nl", "it"],
   "files.analytics.toggle": ["nl", "de"],

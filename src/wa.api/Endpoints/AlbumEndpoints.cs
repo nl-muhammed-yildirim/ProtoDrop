@@ -14,7 +14,7 @@ namespace wa.api.Endpoints;
 internal sealed record CreateAlbumRequest(string? Title, string? Password, long? MaxSizeBytes);
 
 /// <summary>
-/// US-034-01 (F-ALB-001): the album routes — create (TA-4.2 #39, session user, Pro+), My Albums list (TA-4.2 #40) and the anonymous public read.
+/// US-034-01 (F-ALB-001): the album routes — create (TA-4.2 #39, session user, Pro+), My Albums list (TA-4.2 #40) and the anonymous public read and password unlock.
 /// All sit behind the <c>feature.albums</c> phase gate (404 FEATURE_DISABLED while it is off).
 /// </summary>
 internal static class AlbumEndpoints
@@ -80,12 +80,36 @@ internal static class AlbumEndpoints
             }, statusCode: 200);
         }).RequireFeature(FeatureGates.Albums);
 
-        // GET /api/v1/public/albums/{linkId} — anonymous, title and status only; malformed and unknown links share one 404 (AC-034-1: no expiry).
-        endpoints.MapGet("/api/v1/public/albums/{linkId}", async (string linkId, ISender sender, CancellationToken ct) =>
+        // GET /api/v1/public/albums/{linkId}?t= — anonymous; malformed and unknown links share one 404 (AC-034-1: no expiry). A password album answers gated, title null, until ?t= carries its unlock token (US-034-02).
+        endpoints.MapGet("/api/v1/public/albums/{linkId}", async (string linkId, HttpRequest request, ISender sender, CancellationToken ct) =>
         {
-            var r = await sender.Send(new GetPublicAlbumQuery(linkId), ct);
+            var r = await sender.Send(new GetPublicAlbumQuery(linkId, request.Query["t"].FirstOrDefault()), ct);
             if (r is null) throw new BusinessException(ProblemCodes.NotFound, ProblemCodes.TitleOf(ProblemCodes.NotFound));
-            return Results.Json(new { title = r.Title, status = AlbumStatus.WireName(r.Status) }, statusCode: 200);
+            return Results.Json(new { title = r.Title, status = AlbumStatus.WireName(r.Status), passwordRequired = r.PasswordRequired }, statusCode: 200);
+        }).RequireFeature(FeatureGates.Albums);
+
+        // POST /api/v1/public/albums/{linkId}/unlock (US-034-02, D-38) — anonymous; under the /api/v1/public/* WAF rate rule (TA-9.5).
+        endpoints.MapPost("/api/v1/public/albums/{linkId}/unlock", async (string linkId, HttpRequest request, ISender sender, CancellationToken ct) =>
+        {
+            string? password = null;
+            using var ms = new MemoryStream();
+            await request.Body.CopyToAsync(ms, CancellationToken.None);
+            if (ms.Length > 0)
+                password = RequestJson.Parse(ms, root => root.TryGetProperty("password", out var pw) ? pw.GetString() : null);
+
+            UnlockAlbumResult r;
+            try { r = await sender.Send(new UnlockAlbumCommand(linkId, password), ct); }
+            catch (AlbumValidationException ex)
+            {
+                throw new BusinessException(ProblemCodes.Validation, ex.Message, ex) { Errors = [new ProblemFieldError(ex.Field, ex.Message)] };
+            }
+
+            return r.State switch
+            {
+                AlbumUnlockState.Unlocked => Results.Json(new { token = r.Token }, statusCode: 200),
+                AlbumUnlockState.WrongPassword => Results.Json(ProblemWriter.Build(401, ProblemCodes.WrongPassword, ProblemCodes.TitleOf(ProblemCodes.WrongPassword)), statusCode: 401),
+                _ => throw new BusinessException(ProblemCodes.NotFound, ProblemCodes.TitleOf(ProblemCodes.NotFound))
+            };
         }).RequireFeature(FeatureGates.Albums);
 
         return endpoints;

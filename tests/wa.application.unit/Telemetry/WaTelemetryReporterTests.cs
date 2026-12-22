@@ -111,7 +111,20 @@ public class WaTelemetryReporterTests
 
         // Closed-set gate: storage_bytes_active stays a metric (same pipeline), not an event.
         Assert.False(TelemetryEvents.IsEvent(TelemetryEvents.StorageBytesActive));
-        Assert.Equal(37, TelemetryEvents.AllNames().Count); // closed-set count — matches wa.domain.unit ConstMembers pin (30 events + 7 metrics)
+        Assert.Equal(38, TelemetryEvents.AllNames().Count); // closed-set count — matches wa.domain.unit ConstMembers pin (31 events + 7 metrics)
+    }
+
+    [Fact]
+    public void AlbumUnlockFailed_RendersTheNameAndTheAlbumIdOnly()
+    {
+        var logger = new RecordingLogger();
+        var albumId = Guid.NewGuid();
+
+        new WaTelemetryReporter(logger, Key).AlbumUnlockFailed(albumId);
+
+        var entry = Assert.Single(logger.Entries);
+        Assert.Equal($"album_unlock_failed {albumId:n}", entry.RenderedText);
+        Assert.Equal(new object[] { albumId.ToString("n") }, entry.Args);
     }
 
     [Fact]
