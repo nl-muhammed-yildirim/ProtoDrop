@@ -69,6 +69,14 @@ describe('App document title (T-060-03-01)', () => {
     expect(document.title).toBe('Page not found - ProtoDrop')
   })
 
+  it('names the two album upload pages (US-036-01)', () => {
+    window.history.pushState('', '', `/album/abcd2345/contribute/${'a'.repeat(64)}`)
+    mountApp()
+    expect(document.title).toBe('Add to an album - ProtoDrop')
+    navigateTo(`/albums/${'0'.repeat(32)}`) // signed out: the sign-in card
+    expect(document.title).toBe('Sign in - ProtoDrop')
+  })
+
   it('follows a language switch without reload (EC-060-3.1)', async () => {
     window.history.pushState('', '', '/')
     mountApp()

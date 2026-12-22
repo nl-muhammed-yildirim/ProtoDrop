@@ -15,3 +15,21 @@ const ALBUM_PATH_RE = /^\/album\/([0-9a-hjkmnpqrstvwxyz]{8})$/
 export function matchAlbumPath(pathname: string): string | null {
   return ALBUM_PATH_RE.exec(pathname)?.[1] ?? null
 }
+
+// US-036-01: the contributor page (the token is 64 base64url characters) and the owner's album page (the album id as 32 hex).
+const CONTRIBUTE_PATH_RE = /^\/album\/([0-9a-hjkmnpqrstvwxyz]{8})\/contribute\/([A-Za-z0-9_-]{64})$/
+const ALBUM_DETAIL_PATH_RE = /^\/albums\/([0-9a-f]{32})$/
+
+export function matchContributePath(pathname: string): { linkId: string; token: string } | null {
+  const m = CONTRIBUTE_PATH_RE.exec(pathname)
+  return m ? { linkId: m[1], token: m[2] } : null
+}
+
+export function matchAlbumDetailPath(pathname: string): string | null {
+  return ALBUM_DETAIL_PATH_RE.exec(pathname)?.[1] ?? null
+}
+
+/** The API gives the id as a GUID with or without dashes; the path takes 32 lower-case hex characters. */
+export function albumDetailPath(id: string): string {
+  return `/albums/${id.replace(/-/g, '').toLowerCase()}`
+}

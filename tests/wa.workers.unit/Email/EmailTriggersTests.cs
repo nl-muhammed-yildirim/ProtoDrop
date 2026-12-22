@@ -8,6 +8,7 @@ using Microsoft.Azure.Functions.Worker;
 using Microsoft.Azure.Functions.Worker.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
+using wa.application.UseCases.Albums;
 using wa.domain;
 using wa.infrastructure.Events;
 using Xunit;
@@ -131,7 +132,7 @@ public class EmailTriggersTests
     [Fact]
     public async Task Dispatcher_UnroutedEventType_AndNullEnvelope_CompleteWithoutHandlers()
     {
-        var dispatcher = new EmailEnvelopeDispatcher(null!, null!, null!, null!, null!, null!, NullLogger<EmailEnvelopeDispatcher>.Instance);
+        var dispatcher = new EmailEnvelopeDispatcher(null!, null!, null!, null!, null!, null!, null!, NullLogger<EmailEnvelopeDispatcher>.Instance);
         var emailSent = JsonSerializer.Serialize(new EventEnvelope
         {
             EventId = Guid.NewGuid(),
@@ -146,7 +147,46 @@ public class EmailTriggersTests
         await dispatcher.DispatchAsync("null", 1, CancellationToken.None);
     }
 
+    [Fact]
+    public async Task Dispatcher_AlbumContributorInvited_ReachesTheInviteHandler()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "wa-album-route-" + Guid.NewGuid().ToString("n"));
+        var dir = Path.Combine(root, SendAlbumContributorInviteEmailHandler.Folder);
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "en.html"), "x");
+        File.WriteAllText(Path.Combine(dir, "en.txt"), "x");
+        var store = new RecordingInviteStore();
+        var handler = new SendAlbumContributorInviteEmailHandler(
+            store, null!, null!, null!, null!, null!, null!, NullLogger<SendAlbumContributorInviteEmailHandler>.Instance, root, TimeProvider.System);
+        var dispatcher = new EmailEnvelopeDispatcher(null!, null!, null!, null!, null!, null!, handler, NullLogger<EmailEnvelopeDispatcher>.Instance);
+        var tokenId = Guid.NewGuid();
+
+        await dispatcher.DispatchAsync(JsonSerializer.Serialize(new EventEnvelope
+        {
+            EventId = Guid.NewGuid(),
+            Type = EventType.AlbumContributorInvited,
+            OccurredAtUtc = new DateTime(2026, 12, 22, 10, 0, 0, DateTimeKind.Utc),
+            CorrelationId = Guid.NewGuid(),
+            PartitionKey = "p",
+            Payload = new { albumId = Guid.NewGuid(), contributorTokenId = tokenId, to = "maria@example.com" }
+        }), 1, CancellationToken.None);
+
+        Directory.Delete(root, true);
+        Assert.Equal(tokenId, store.Asked);
+    }
+
     // ---- Hand stubs (no Moq) ----
+
+    private sealed class RecordingInviteStore : IAlbumInviteEmailStore
+    {
+        public Guid Asked { get; private set; }
+
+        public Task<AlbumInviteEmailContext?> GetAsync(Guid tokenId, CancellationToken ct)
+        {
+            Asked = tokenId;
+            return Task.FromResult<AlbumInviteEmailContext?>(null);
+        }
+    }
 
     private sealed class RecordingDispatcher : IEmailEnvelopeDispatcher
     {

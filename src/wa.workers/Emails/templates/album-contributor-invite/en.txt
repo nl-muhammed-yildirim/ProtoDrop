@@ -1,0 +1,11 @@
+Hi,
+
+You are invited to add photos and files to the album {{AlbumTitle}}. No account is needed.
+
+Add files:
+{{CtaUrl}}
+
+Your link works until {{ExpiresOn}}. Keep it to yourself: anyone who has it can add to the album.
+
+Unsubscribe:
+{{UnsubscribeUrl}}

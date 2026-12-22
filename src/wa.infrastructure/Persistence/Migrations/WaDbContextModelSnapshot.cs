@@ -68,6 +68,49 @@ namespace wa.infrastructure.Persistence.Migrations
                     b.ToTable("Album", (string)null);
                 });
 
+            modelBuilder.Entity("wa.domain.AlbumItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AlbumId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("BlobRefId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ContentType")
+                        .HasColumnType("VARCHAR(200)");
+
+                    b.Property<string>("ContributorName")
+                        .HasColumnType("NVARCHAR(100)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("OriginalName")
+                        .IsRequired()
+                        .HasColumnType("NVARCHAR(500)");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("BIGINT");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id")
+                        .HasName("PK_AlbumItem");
+
+                    b.HasIndex("BlobRefId")
+                        .HasDatabaseName("IX_AlbumItem_B");
+
+                    b.HasIndex("AlbumId", "SortOrder")
+                        .HasDatabaseName("IX_AlbumItem_Album");
+
+                    b.ToTable("AlbumItem", (string)null);
+                });
+
             modelBuilder.Entity("wa.domain.AppUser", b =>
                 {
                     b.Property<Guid>("Id")
@@ -331,6 +374,33 @@ namespace wa.infrastructure.Persistence.Migrations
                         .HasDatabaseName("IX_CollectionEntry_Collection");
 
                     b.ToTable("CollectionEntry", (string)null);
+                });
+
+            modelBuilder.Entity("wa.domain.ContributorToken", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AlbumId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("ExpiresAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Name")
+                        .HasColumnType("NVARCHAR(100)");
+
+                    b.Property<DateTime?>("RevokedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id")
+                        .HasName("PK_ContributorToken");
+
+                    b.HasIndex("AlbumId")
+                        .HasDatabaseName("IX_ContributorToken_Album");
+
+                    b.ToTable("ContributorToken", (string)null);
                 });
 
             modelBuilder.Entity("wa.domain.DataExport", b =>
@@ -1280,6 +1350,23 @@ namespace wa.infrastructure.Persistence.Migrations
                         .HasConstraintName("FK_Album_Owner");
                 });
 
+            modelBuilder.Entity("wa.domain.AlbumItem", b =>
+                {
+                    b.HasOne("wa.domain.Album", null)
+                        .WithMany()
+                        .HasForeignKey("AlbumId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_AlbumItem_Album");
+
+                    b.HasOne("wa.domain.BlobRef", null)
+                        .WithMany()
+                        .HasForeignKey("BlobRefId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_AlbumItem_B");
+                });
+
             modelBuilder.Entity("wa.domain.AppUser", b =>
                 {
                     b.HasOne("wa.domain.Plan", null)
@@ -1308,6 +1395,16 @@ namespace wa.infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired()
                         .HasConstraintName("FK_CollectionEntry_Collection");
+                });
+
+            modelBuilder.Entity("wa.domain.ContributorToken", b =>
+                {
+                    b.HasOne("wa.domain.Album", null)
+                        .WithMany()
+                        .HasForeignKey("AlbumId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_ContributorToken_Album");
                 });
 
             modelBuilder.Entity("wa.domain.EmailRecipient", b =>

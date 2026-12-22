@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using Xunit;
 using wa.application.Ports;
 using wa.application.UseCases.Auth;
+using wa.application.UseCases.Albums;
 using wa.application.UseCases.Billing;
 using wa.application.UseCases.Collections;
 using wa.application.UseCases.EmailSettings;
@@ -30,6 +31,7 @@ public class EmailAudienceClassificationTests
         [typeof(SendBillingEmailHandler)] = Billing,
         [typeof(SendCollectionStatusEmailHandler)] = Recipient,
         [typeof(SendCollectionSubmissionEmailHandler)] = Owner,
+        [typeof(SendAlbumContributorInviteEmailHandler)] = Recipient,
     };
 
     private static readonly Dictionary<string, string> TemplateFolders = new()
@@ -43,6 +45,7 @@ public class EmailAudienceClassificationTests
         ["collection-declined"] = Recipient,
         ["collection-done"] = Recipient,
         ["collection-new-submission"] = Owner,
+        ["album-contributor-invite"] = Recipient,
     };
 
     // Tripwire: EmailEnvelopeDispatcher.DispatchAsync's switch is private — this table forces a decision per new EventType member.
@@ -66,6 +69,8 @@ public class EmailAudienceClassificationTests
         [EventType.CollectionEntryStatusChanged] = Recipient, // T-029-02/03: done, accepted, declined contributor emails
         [EventType.CollectionStatusChanged] = None, // US-028-01: no email (grace/close emails are not in scope)
         [EventType.AlbumCreated] = None, // US-034-01: no consumer yet
+        [EventType.AlbumContributorInvited] = Recipient, // US-036-01: contributor invite email
+        [EventType.AlbumItemAdded] = None, // US-036-01: no email
     };
 
     [Fact]

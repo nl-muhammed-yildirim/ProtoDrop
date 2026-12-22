@@ -1,6 +1,6 @@
 namespace wa.application.UseCases.Albums;
 
-/// <summary>One My Albums row. ItemCount and SizeBytes stay 0 until album items exist (F-ALB-003).</summary>
+/// <summary>One My Albums row. ItemCount and SizeBytes are computed from the album items (F-ALB-003).</summary>
 /// <param name="Id">Album id.</param>
 /// <param name="LinkId">The public link ID.</param>
 /// <param name="Title">Album title.</param>

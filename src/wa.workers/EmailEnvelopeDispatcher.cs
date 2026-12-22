@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using wa.application.UseCases.Albums;
 using wa.application.UseCases.Auth;
 using wa.application.UseCases.Billing;
 using wa.application.UseCases.Collections;
@@ -19,6 +20,7 @@ namespace wa.workers;
 /// US-019-04 (FR-019-7): BillingEmailRequested → SendBillingEmailHandler (billing_payment_failed, steps 1..3).
 /// T-029-02 (F-COL-005): CollectionEntryStatusChanged → SendCollectionStatusEmailHandler (contributor status emails).
 /// CHORE-collector-new-submission-email (FR-029-7): CollectionEntryCreated → SendCollectionSubmissionEmailHandler (collector email, owner audience).
+/// US-036-01: AlbumContributorInvited → SendAlbumContributorInviteEmailHandler (contributor link, recipient audience).
 /// </summary>
 /// <param name="notificationHandler">Handler for <c>transfer.created</c> recipient notifications.</param>
 /// <param name="magicLinkHandler">Handler for sign-in link emails.</param>
@@ -26,6 +28,7 @@ namespace wa.workers;
 /// <param name="billingHandler">Handler for billing emails.</param>
 /// <param name="collectionStatusHandler">Handler for contributor emails on collection entry status changes.</param>
 /// <param name="collectionSubmissionHandler">Handler for the collector email on a new collection entry.</param>
+/// <param name="albumInviteHandler">Handler for the album contributor invite email.</param>
 /// <param name="logger">Logger for the correlation scope and dispatch failures (never logs addresses).</param>
 public sealed partial class EmailEnvelopeDispatcher(
     SendNotificationEmailsHandler notificationHandler,
@@ -34,6 +37,7 @@ public sealed partial class EmailEnvelopeDispatcher(
     SendBillingEmailHandler billingHandler,
     SendCollectionStatusEmailHandler collectionStatusHandler,
     SendCollectionSubmissionEmailHandler collectionSubmissionHandler,
+    SendAlbumContributorInviteEmailHandler albumInviteHandler,
     ILogger<EmailEnvelopeDispatcher> logger) : IEmailEnvelopeDispatcher
 {
     /// <summary>MaxDeliveryCount for the core/email subscription (TA-5.1) — broker-side; passed to the handler as a plain int so wa.application stays SB-free.</summary>
@@ -45,6 +49,7 @@ public sealed partial class EmailEnvelopeDispatcher(
     private readonly SendBillingEmailHandler _billingHandler = billingHandler;
     private readonly SendCollectionStatusEmailHandler _collectionStatusHandler = collectionStatusHandler;
     private readonly SendCollectionSubmissionEmailHandler _collectionSubmissionHandler = collectionSubmissionHandler;
+    private readonly SendAlbumContributorInviteEmailHandler _albumInviteHandler = albumInviteHandler;
     private readonly ILogger<EmailEnvelopeDispatcher> _logger = logger;
 
     /// <inheritdoc />
@@ -71,6 +76,7 @@ public sealed partial class EmailEnvelopeDispatcher(
             EventType.BillingEmailRequested => _billingHandler,
             EventType.CollectionEntryStatusChanged => _collectionStatusHandler,
             EventType.CollectionEntryCreated => _collectionSubmissionHandler,
+            EventType.AlbumContributorInvited => _albumInviteHandler,
             _ => null
         };
 

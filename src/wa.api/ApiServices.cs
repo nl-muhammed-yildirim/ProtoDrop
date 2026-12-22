@@ -67,6 +67,9 @@ public static class ApiServices
         // US-025-01 (F-COL-001): collection persistence port.
         services.AddSingleton<wa.application.UseCases.Collections.ICollectionStore>(sp => new wa.infrastructure.Persistence.CollectionStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
         services.AddSingleton<wa.application.UseCases.Albums.IAlbumStore>(sp => new wa.infrastructure.Persistence.AlbumStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
+        services.AddSingleton<wa.application.UseCases.Albums.IAlbumContributionStore>(sp => new wa.infrastructure.Persistence.AlbumContributionStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
+        // US-036-01: contributor link tokens — the same Wa:Jwt:Secret bytes as the unlock tokens.
+        services.AddSingleton(_ => new wa.application.UseCases.Albums.ContributorLinkTokens(System.Text.Encoding.UTF8.GetBytes(configuration["Wa:Jwt:Secret"]!)));
         // US-027-01 (F-COL-003): owner-side collection entry list port.
         services.AddSingleton<wa.application.UseCases.Collections.ICollectionEntryStore>(sp => new wa.infrastructure.Persistence.CollectionEntryStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
         services.AddSingleton<wa.application.UseCases.Collections.ICollectionEntryZipSource>(sp => new wa.infrastructure.Persistence.CollectionEntryZipSource(sp.GetRequiredService<IDbContextFactory<WaDbContext>>())); // US-027-02
@@ -141,10 +144,13 @@ public static class ApiServices
         // TA-9.5 / D-37: the /api/v1/transfers/draft value (10/min per IP), applied to the guest submission draft only; finalize is not matched.
         var submissionDraftRule = new RateLimitRule { Endpoint = "*:/api/v1/public/collections/*/submissions/draft", Period = "1m", Limit = 10 };
         submissionDraftRule.QuotaExceededResponse = new QuotaExceededResponse { StatusCode = 429, ContentType = "application/json", Content = "" };
+        // TA-9.5 / D-37 value: the contribution draft is outside the /api/v1/public/* WAF rule, so it has its own (10/min per IP); finalize is not matched.
+        var contributionDraftRule = new RateLimitRule { Endpoint = "*:/api/v1/albums/*/contributions/draft", Period = "1m", Limit = 10 };
+        contributionDraftRule.QuotaExceededResponse = new QuotaExceededResponse { StatusCode = 429, ContentType = "application/json", Content = "" };
         services.Configure<IpRateLimitOptions>(opts =>
         {
             opts.EnableEndpointRateLimiting = true; // required — without it GeneralRules only match Endpoint == "*" (Core/RateLimitProcessor.cs)
-            opts.GeneralRules = [authRule, submissionDraftRule];
+            opts.GeneralRules = [authRule, submissionDraftRule, contributionDraftRule];
             // The library sets Retry-After only AFTER our hook returns (RateLimitMiddleware.Invoke → ReturnQuotaExceededResponse), but Kestrel flushes headers with the first body byte — so we set it here, before WriteCompleteAsync commits headers (same formula the library uses: Extensions.RetryAfterFrom).
             opts.RequestBlockedBehaviorAsync = async (context, _, counter, rule) =>
             {

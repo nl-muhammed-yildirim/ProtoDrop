@@ -3865,6 +3865,41 @@ html[data-theme='dark'] .cc-input[type='date'] {
 
 }
 
+/* US-036-01: the album title in My Albums is a link to the owner's album page, which stacks its card, invite form and uploader. */
+.al-link {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 640px) {
+  .al-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+
+.al-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding-block: clamp(32px, 5vw, 56px) 72px;
+}
+
+.al-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0;
+}
+
+.al-added {
+  margin: 0;
+  color: var(--fg-muted);
+}
+
 /* T-061-03-01 shared controls (US-061-03, FR-061-3): mockup pd.css .b/.f/.in/.chip mapped to tokens.css.
    Existing component classes are grouped here (markup unchanged); their own rules keep layout only. Keep this block last. */
 .btn,

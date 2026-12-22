@@ -18,6 +18,7 @@ namespace wa.api.Middleware;
 ///   POST /api/v1/transfers/draft/{draftId}/finalize
 ///   POST /api/v1/transfers/{id}/send
 ///   POST /api/v1/public/collections/{linkId}/submissions/draft/{draftId}/finalize
+///   POST /api/v1/albums/{id}/contributions/draft/{draftId}/finalize
 ///
 /// Pipeline position: after IpRateLimiting, before SessionMiddleware, the request log and GlobalErrorMiddleware — on replay the
 /// cached response is written directly (bypassing all three); on miss the full pipeline runs and
@@ -152,7 +153,7 @@ public sealed partial class IdempotencyMiddleware(
         }
     }
 
-    /// <summary>Matches the three idempotency-protected POST paths (TA-4.1.5).</summary>
+    /// <summary>Matches the four idempotency-protected POST paths (TA-4.1.5).</summary>
     private static bool IsProtectedPath(string path)
     {
         // POST /api/v1/transfers/draft/{draftId}/finalize
@@ -166,6 +167,12 @@ public sealed partial class IdempotencyMiddleware(
         // POST /api/v1/public/collections/{linkId}/submissions/draft/{draftId}/finalize (US-026-01)
         if (path.StartsWith("/api/v1/public/collections/", StringComparison.Ordinal)
             && path.Contains("/submissions/draft/", StringComparison.Ordinal)
+            && path.EndsWith("/finalize", StringComparison.Ordinal))
+            return true;
+
+        // POST /api/v1/albums/{id}/contributions/draft/{draftId}/finalize (US-036-01)
+        if (path.StartsWith("/api/v1/albums/", StringComparison.Ordinal)
+            && path.Contains("/contributions/draft/", StringComparison.Ordinal)
             && path.EndsWith("/finalize", StringComparison.Ordinal))
             return true;
 
