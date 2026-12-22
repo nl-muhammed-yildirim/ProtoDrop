@@ -14,13 +14,13 @@
 `ACTIVE_TRANSFERS_EXCEEDED`, `FLAG_INVALID`, `FLAG_UNKNOWN`, `FEATURE_DISABLED`, `EXPORT_IN_FLIGHT`,
 `LOGO_TOO_LARGE`, `LOGO_TYPE_INVALID`, `SCHEDULE_OUT_OF_WINDOW`, `Q_TOO_LONG`, `INTERNAL`.
 
-### Telemetry (`src/wa.domain/Telemetry/TelemetryEvents.cs`) — **29 events + 7 metrics = 36 names** (TA-10.2, "names are code")
+### Telemetry (`src/wa.domain/Telemetry/TelemetryEvents.cs`) — **31 events + 7 metrics = 38 names** (TA-10.2, "names are code")
 Events: `upload_started`, `upload_completed`, `upload_failed`, `transfer_page_viewed`,
 `transfer_not_found`, `password_correct`, `password_wrong`, `download_started`,
 `download_completed`, `zip_generated`, `zip_failed`, `email_sent`, `email_failed`,
 `user_created`, `login_success`, `login_failed`, `account_deleted`, `plan_changed`,
 `translation_missing`, `admin_action`, `dlq_count`, `email.template_fallback`, `template_render_error`,
-`branding_logo_missing`, `ad_impression`, `ad_error` (client-only, F-PRF-004), `collection_created` (server-only, property-free, US-025-01), `collection_submitted` (server-only; sizeBytes, durationMs, retries; US-026-01), `collection_status_changed` (server-only, property-free; submission status US-027-03, collection status US-028-03).
+`branding_logo_missing`, `ad_impression`, `ad_error` (client-only, F-PRF-004), `collection_created` (server-only, property-free, US-025-01), `collection_submitted` (server-only; sizeBytes, durationMs, retries; US-026-01), `collection_status_changed` (server-only, property-free; submission status US-027-03, collection status US-028-03), `album_created` (server-only, property-free, US-034-01), `album_unlock_failed` (server-only; albumId, US-034-02).
 Metrics: `upload.success_rate`, `link_to_download_seconds`, `expiry_job_lag_seconds`,
 `email_failures_1h`, `active_transfers`, `storage_bytes_active`, `api.requests{status}`.
 
@@ -59,6 +59,8 @@ Typography/shape: `--fs-display 40px`, `--fs-h1 28px`, `--fs-body 16px`, `--fs-s
 | | `/api/v1/public/transfers/{linkId}/unlock` | POST |
 | | `/api/v1/public/transfers/{linkId}/files/{fileId}/download-url` | GET |
 | | `/api/v1/public/transfers/{linkId}/download-all-url` | GET |
+| Public (album) | `/api/v1/public/albums/{linkId}` | GET |
+| | `/api/v1/public/albums/{linkId}/unlock` | POST |
 | Collections | `/api/v1/collections` (Pro+, `feature.collect` gate) | POST |
 | | `/api/v1/collections/{id}/entries` (owner, `feature.collect` gate; cursor paging, limit ≤ 25; US-027-04 `q` name/email search + `status` filter; US-068-02 `collection.createdAt` and `receivedCount`) | GET |
 | | `/api/v1/collections/{id}/reopen` (owner, `feature.collect` gate; body `{ dueAt? }`; US-028-03) | POST |

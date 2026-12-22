@@ -39,7 +39,7 @@ Then the album loads and the gate is not shown again this session
 ## Edge cases
 
 - Password change: owner can replace it (My Albums detail, P2 — MVP: set at creation only, documented against the FR-034-1 shape).
-- Case-insensitive password check (the transfer rule), constant-time compare.
+- Case-sensitive password check (the transfer rule; owner decision 2026-12-22, logged in Open-Decisions Part 3), constant-time compare.
 
 ## UI notes
 
@@ -49,7 +49,7 @@ Then the album loads and the gate is not shown again this session
 ## Technical notes
 
 - `Album.PasswordHash VARCHAR(256) NULL` (F-ALB-001 DDL).
-- Gate endpoint: `POST /api/v1/albums/{linkId}/unlock` → session cookie `album_unlocked_{linkId}` (HMAC, short TTL — 12 h, documented).
+- Gate endpoint: `POST /api/v1/public/albums/{linkId}/unlock` → signed unlock token, 7-day lifetime, album-bound (D-38; the transfer unlock-token mechanism, no cookie). Superseded: the earlier 12 h cookie and `/api/v1/albums/...` path.
 - Telemetry `album_unlock_failed { albumId }` (no address/PII).
 
 ## Links
