@@ -10,6 +10,7 @@ namespace wa.domain;
 /// The 15th (CollectionEntryCreated) added for US-026-01 (F-COL-002).
 /// The 16th (CollectionEntryStatusChanged) added for US-027-03 (F-COL-003).
 /// The 17th (CollectionStatusChanged) added for US-028-01 (F-COL-004).
+/// The 18th (AlbumCreated) added for US-034-01 (F-ALB-001).
 /// </summary>
 [JsonConverter(typeof(EventTypeConverter))]
 public enum EventType
@@ -92,5 +93,11 @@ public enum EventType
     /// US-028-01 (F-COL-004): a collection's status changed (Open→PastDue by the timer; later PastDue→Closed and re-open); the wire name is <c>collection.status_changed</c>. 17th member.
     /// </summary>
     [JsonPropertyName("collection.status_changed")]
-    CollectionStatusChanged
+    CollectionStatusChanged,
+
+    /// <summary>
+    /// US-034-01 (F-ALB-001): an owner created a shared album; the wire name is <c>album.created</c>. 18th member.
+    /// </summary>
+    [JsonPropertyName("album.created")]
+    AlbumCreated
 }

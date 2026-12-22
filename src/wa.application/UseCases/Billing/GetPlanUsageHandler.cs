@@ -46,6 +46,7 @@ public sealed class GetPlanUsageHandler : IRequestHandler<GetPlanUsageQuery, Pla
             plan.Features.Analytics,   // US-023-01 (FR-023-5): lets the SPA skip the analytics call on Free
             plan.Features.Collect,    // US-025-01 (D-23): lets the SPA show the Collect gate before the user types
             RetentionDays: plan.Limits.RetentionDays,   // US-062-01: drop zone close date
-            CollectorName: collectorName);   // US-068-01 (D-34)
+            CollectorName: collectorName,   // US-068-01 (D-34)
+            Albums: plan.Features.Albums);   // US-034-01 (D-38): lets the SPA show the Albums gate before the user types
     }
 }

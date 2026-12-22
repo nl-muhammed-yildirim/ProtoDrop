@@ -31,6 +31,8 @@ import PlanPage from './features/billing/PlanPage'
 import { matchPlanPath } from './features/billing/planRoute'
 import FilesPage from './features/files/FilesPage'
 import { matchFilesPath } from './features/files/filesRoute'
+import CreateAlbumPage from './features/albums/CreateAlbumPage'
+import { matchNewAlbumPath } from './features/albums/albumsRoute'
 import CreateCollectionPage from './features/collections/CreateCollectionPage'
 import CollectPage from './features/collections/CollectPage'
 import CollectionDashboardPage from './features/collections/CollectionDashboardPage'
@@ -167,7 +169,7 @@ export default function App() {
   // US-062-03 (AC-062-3.2): a guest who chose a plan on the landing stays on /account/plan after signing in.
   const handleSignedIn = useCallback((p: StoredProfile) => {
     setSession(p)
-    if (!matchNewCollectionPath(window.location.pathname) && !matchPlanPath(window.location.pathname)) goHome()
+    if (!matchNewCollectionPath(window.location.pathname) && !matchNewAlbumPath(window.location.pathname) && !matchPlanPath(window.location.pathname)) goHome()
   }, [])
 
   // Emailed-link redeem: MagicLinkRedeemPage has already REPLACED the /auth?ml=<token> entry with '/' (no push, so Back
@@ -265,6 +267,9 @@ export default function App() {
           ) : matchNewCollectionPath(pathname) ? (
             // US-025-01 (F-COL-001): create-collection screen; a signed-out visitor gets the sign-in card.
             session ? <CreateCollectionPage /> : <AuthPage onSignedIn={handleSignedIn} />
+          ) : matchNewAlbumPath(pathname) ? (
+            // US-034-01 (F-ALB-001): create-album screen; a signed-out visitor gets the sign-in card.
+            session ? <CreateAlbumPage /> : <AuthPage onSignedIn={handleSignedIn} />
           ) : dashboardCollectionId !== null ? (
             // US-027-01 (F-COL-003): the owner's submissions dashboard; a signed-out visitor gets the sign-in card.
             session ? <CollectionDashboardPage collectionId={dashboardCollectionId} /> : <AuthPage onSignedIn={handleSignedIn} />

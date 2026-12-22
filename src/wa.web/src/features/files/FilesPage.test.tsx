@@ -1496,3 +1496,39 @@ describe('T-065-03-01 downloads panel and delete dialog (US-065-03)', () => {
     }
   })
 })
+
+// US-034-01 (F-ALB-001): My albums section exists only with feature.albums on; below Collections.
+describe('FilesPage My albums section (US-034-01)', () => {
+  const albumsOn = (req: Request): Response => {
+    if (req.url.endsWith('/features')) return new Response(JSON.stringify({ 'feature.albums': true }), { status: 200 })
+    if (req.url.includes('/albums')) return new Response(JSON.stringify({ items: [], nextCursor: null }), { status: 200 })
+    return new Response(JSON.stringify({ items: makeRows(1, 1, 3600_000), nextCursor: null }), { status: 200 })
+  }
+
+  it('GateOn_SectionShown_AlbumsListRequested', async () => {
+    const captured = { calls: [] as string[] }
+    stubFetch(captured, albumsOn)
+    const { host, cleanup } = renderAppAtFiles()
+    try {
+      await flush()
+      expect(host.querySelector('.ma-section')).not.toBeNull()
+      expect(host.querySelector('#ma-heading')!.textContent).toBe('My albums')
+      expect(captured.calls.some((c) => c.includes('/albums'))).toBe(true)
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('GateOff_NoSection_NoAlbumsRequest', async () => {
+    const captured = { calls: [] as string[] }
+    stubFetch(captured, () => new Response(JSON.stringify({ items: makeRows(1, 1, 3600_000), nextCursor: null }), { status: 200 }))
+    const { host, cleanup } = renderAppAtFiles()
+    try {
+      await flush()
+      expect(host.querySelector('.ma-section')).toBeNull()
+      expect(captured.calls.some((c) => c.includes('/albums'))).toBe(false)
+    } finally {
+      cleanup()
+    }
+  })
+})

@@ -17,7 +17,7 @@ public class TelemetryEventsTests
             "password_correct", "password_wrong", "download_started", "download_completed", "zip_generated",
             "zip_failed", "email_sent", "email_failed", "user_created", "login_success", "login_failed",
             "account_deleted", "plan_changed", "translation_missing", "admin_action", "dlq_count",
-            "email.template_fallback", "template_render_error", "branding_logo_missing", "ad_impression", "ad_error", "collection_created", "collection_submitted", "collection_status_changed",
+            "email.template_fallback", "template_render_error", "branding_logo_missing", "ad_impression", "ad_error", "collection_created", "collection_submitted", "collection_status_changed", "album_created",
             // Metrics (TA-10.2 line 818, verbatim) — exactly these 7:
             "upload.success_rate", "link_to_download_seconds", "expiry_job_lag_seconds", "email_failures_1h",
             "active_transfers", "storage_bytes_active", "api.requests{status}"
@@ -36,7 +36,7 @@ public class TelemetryEventsTests
             .Select(f => (string)f.GetRawConstantValue()!)
             .ToList();
 
-        Assert.Equal(36, fields.Count); // 29 events + 7 metrics, nothing else
+        Assert.Equal(37, fields.Count); // 30 events + 7 metrics, nothing else
     }
 
     [Theory]

@@ -15,6 +15,7 @@ import { loadStorageUsage } from '../billing/storageUsage'
 import type { StorageUsage } from '../billing/storageUsage'
 import { SEARCH_DEBOUNCE_MS, SEARCH_MAX_LENGTH, buildListUrl, normalizeQuery } from './search'
 import { DownloadsPanel, downloadsPanelId } from './DownloadsPanel'
+import MyAlbumsSection from '../albums/MyAlbumsSection'
 import {
   downloadsLabel,
   formatRemaining,
@@ -63,6 +64,7 @@ export function FilesPage({ onNewTransfer }: FilesPageProps) {
   const analyticsOn = useFeatureGate('feature.analytics')
   // US-025-01 (F-COL-001): the Collections section exists only when feature.collect is on (absent, never disabled).
   const collectOn = useFeatureGate('feature.collect')
+  const albumsOn = useFeatureGate('feature.albums')
   const [storage, setStorage] = useState<StorageUsage | null>(null)
   const [openAnalyticsId, setOpenAnalyticsId] = useState<string | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
@@ -456,6 +458,9 @@ export function FilesPage({ onNewTransfer }: FilesPageProps) {
           <p className="mf-collections-tagline">{i18n.t('files.collections.tagline')}</p>
         </section>
       )}
+
+      {/* US-034-01 (F-ALB-001): My albums below Collections; exists only with feature.albums on. */}
+      {albumsOn && <MyAlbumsSection />}
 
       {/* T-009-06 (AC-009-2 client half): delete confirm modal; CHORE-dialog-a11y: the shared ConfirmDialog owns focus, Escape and the pending state. */}
       {deleteTarget !== undefined && (
