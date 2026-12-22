@@ -35,8 +35,8 @@ public class LoginEndpointTests : IAsyncLifetime
     /// <summary>Unix epoch for converting DateTime to unix seconds (1970-01-01T00:00:00Z).</summary>
     private static readonly DateTime Epoch = new(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
-    private AzuriteContainer _azurite = null!;
-    private MsSqlContainer _sql = null!;
+    private SharedAzurite _azurite = null!;
+    private SharedMsSql _sql = null!;
     private WaDbContext _db = null!;
     private HttpClient _client = null!;
     private ISessionTokenMinter _minter = null!;
@@ -44,7 +44,7 @@ public class LoginEndpointTests : IAsyncLifetime
     public async Task InitializeAsync()
     {
         // Program.cs builds eagerly from top-level statements — env vars are always visible (SignupEndpointTests' comment).
-        _azurite = new AzuriteBuilder("mcr.microsoft.com/azure-storage/azurite:3.37.0").Build();
+        _azurite = new SharedAzurite();
         await _azurite.StartAsync();
         var port = _azurite.GetMappedPublicPort(AzuriteBuilder.BlobPort);
         // Account name as first path segment — the form Azurite with an IP host expects (TA-9.1 style).
@@ -56,7 +56,7 @@ public class LoginEndpointTests : IAsyncLifetime
         Environment.SetEnvironmentVariable("Wa__Url__Public", "http://localhost:5173");
 
         // Fresh SQL + migrations: seeds the free plan row (TA-3.4) and creates dbo.AppUser (T-052).
-        _sql = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest").Build();
+        _sql = new SharedMsSql();
         await _sql.StartAsync();
         var connString = _sql.GetConnectionString();
         Environment.SetEnvironmentVariable("ConnectionStrings__WaDb", connString);

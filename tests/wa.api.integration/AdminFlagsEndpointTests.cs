@@ -26,8 +26,8 @@ public class AdminFlagsEndpointTests : IAsyncLifetime
     private const string SeedValue = "5368709120";   // migration seed for limits.free.maxTransferSize
     private const string NewValue = "10737418240";   // 10 GB — the edit written by the tests
 
-    private AzuriteContainer _azurite = null!;
-    private MsSqlContainer _sql = null!;
+    private SharedAzurite _azurite = null!;
+    private SharedMsSql _sql = null!;
     private WaDbContext _db = null!;
     private TestFactory _factory = null!;
     private HttpClient _client = null!;
@@ -35,7 +35,7 @@ public class AdminFlagsEndpointTests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        _azurite = new AzuriteBuilder("mcr.microsoft.com/azure-storage/azurite:3.37.0").Build();
+        _azurite = new SharedAzurite();
         await _azurite.StartAsync();
         var port = _azurite.GetMappedPublicPort(AzuriteBuilder.BlobPort);
         var accountUrl = new Uri($"http://127.0.0.1:{port}/{AzuriteBuilder.AccountName}");
@@ -48,7 +48,7 @@ public class AdminFlagsEndpointTests : IAsyncLifetime
         Environment.SetEnvironmentVariable("Wa__AdminEmails", AdminEmail);
         Environment.SetEnvironmentVariable("Wa__ServiceBus__ConnectionString", "Endpoint=" + accountUrl + ";SharedAccessKeyName=Dummy;SharedAccessKey=dummy");
 
-        _sql = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest").Build();
+        _sql = new SharedMsSql();
         await _sql.StartAsync();
         var connString = _sql.GetConnectionString();
         Environment.SetEnvironmentVariable("ConnectionStrings__WaDb", connString);

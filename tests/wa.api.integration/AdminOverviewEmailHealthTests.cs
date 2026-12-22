@@ -23,8 +23,8 @@ public class AdminOverviewEmailHealthTests : IAsyncLifetime
     // T-011-01 gate: seed this user into Wa__AdminEmails (SuperAdmin) and sign requests with its TA-9.1 session cookie.
     private const string AdminEmail = "health-admin@x.com";
 
-    private AzuriteContainer _azurite = null!;
-    private MsSqlContainer _sql = null!;
+    private SharedAzurite _azurite = null!;
+    private SharedMsSql _sql = null!;
     private WaDbContext _db = null!;
     private TestFactory _factory = null!;
     private HttpClient _client = null!;
@@ -32,7 +32,7 @@ public class AdminOverviewEmailHealthTests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        _azurite = new AzuriteBuilder("mcr.microsoft.com/azure-storage/azurite:3.37.0").Build();
+        _azurite = new SharedAzurite();
         await _azurite.StartAsync();
         var port = _azurite.GetMappedPublicPort(AzuriteBuilder.BlobPort);
         var accountUrl = new Uri($"http://127.0.0.1:{port}/{AzuriteBuilder.AccountName}");
@@ -46,7 +46,7 @@ public class AdminOverviewEmailHealthTests : IAsyncLifetime
         // Hub down: dummy Service Bus connection — same pattern as SendEndpointTests L45.
         Environment.SetEnvironmentVariable("Wa__ServiceBus__ConnectionString", "Endpoint=" + accountUrl + ";SharedAccessKeyName=Dummy;SharedAccessKey=***");
 
-        _sql = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest").Build();
+        _sql = new SharedMsSql();
         await _sql.StartAsync();
         var connString = _sql.GetConnectionString();
         Environment.SetEnvironmentVariable("ConnectionStrings__WaDb", connString);

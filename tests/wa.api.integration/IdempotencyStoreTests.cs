@@ -11,20 +11,24 @@ namespace wa.api.integration;
 /// </summary>
 public class IdempotencyStoreTests : IAsyncLifetime
 {
+    private readonly SharedMsSql _sql = new();
     private WaDbContext _db = null!;
     private IdempotencyStore _store = null!;
 
     public async Task InitializeAsync()
     {
-        var container = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest").Build();
-        await container.StartAsync();
-        var options = new DbContextOptionsBuilder<WaDbContext>().UseSqlServer(container.GetConnectionString()).Options;
+        await _sql.StartAsync();
+        var options = new DbContextOptionsBuilder<WaDbContext>().UseSqlServer(_sql.GetConnectionString()).Options;
         _db = new WaDbContext(options);
         await _db.Database.MigrateAsync();
         _store = new IdempotencyStore(new AppDbContextFactory(options), TimeProvider.System);
     }
 
-    public async Task DisposeAsync() => await _db.DisposeAsync();
+    public async Task DisposeAsync()
+    {
+        await _db.DisposeAsync();
+        await _sql.DisposeAsync();
+    }
 
     [Fact]
     public async Task Claim_NewKey_InsertsPendingRow_SecondClaimLoses()

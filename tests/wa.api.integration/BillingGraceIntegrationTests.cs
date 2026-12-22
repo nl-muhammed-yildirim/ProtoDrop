@@ -20,7 +20,7 @@ public class BillingGraceIntegrationTests : IAsyncLifetime
     private static readonly DateTime P = T0.AddDays(7).AddHours(1);
     private const string Email = "payer@example.com";
 
-    private MsSqlContainer _sql = null!;
+    private SharedMsSql _sql = null!;
     private WaDbContext _db = null!;
     private StripeBillingStore _stripe = null!;
     private BillingSequenceStore _sequence = null!;
@@ -33,7 +33,7 @@ public class BillingGraceIntegrationTests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        _sql = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest").Build();
+        _sql = new SharedMsSql();
         await _sql.StartAsync();
 
         var options = new DbContextOptionsBuilder<WaDbContext>().UseSqlServer(_sql.GetConnectionString()).Options;

@@ -19,13 +19,13 @@ public class PlanCatalogIntegrationTests : IAsyncLifetime
 
     private const string FreePrice = "{\"currency\":\"USD\",\"monthly\":{\"amount\":0,\"stripePriceId\":null},\"annual\":{\"amount\":0,\"stripePriceId\":null},\"perSeatMonthly\":null}";
 
-    private MsSqlContainer _sql = null!;
+    private SharedMsSql _sql = null!;
     private DbContextOptions<WaDbContext> _options = null!;
     private WaDbContext _db = null!;
 
     public async Task InitializeAsync()
     {
-        _sql = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest").Build();
+        _sql = new SharedMsSql();
         await _sql.StartAsync();
         _options = new DbContextOptionsBuilder<WaDbContext>().UseSqlServer(_sql.GetConnectionString()).Options;
         _db = new WaDbContext(_options);

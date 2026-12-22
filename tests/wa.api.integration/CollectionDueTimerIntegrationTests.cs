@@ -20,7 +20,7 @@ public class CollectionDueTimerIntegrationTests : IAsyncLifetime
     // A fixed instant on a 15-min boundary.
     private static readonly DateTime T0 = new(2026, 12, 1, 12, 0, 0, DateTimeKind.Utc);
 
-    private MsSqlContainer _sql = null!;
+    private SharedMsSql _sql = null!;
     private DbContextOptions<WaDbContext> _options = null!;
     private WaDbContext _db = null!;
     private readonly RecordingPublisher _publisher = new();
@@ -30,7 +30,7 @@ public class CollectionDueTimerIntegrationTests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        _sql = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest").Build();
+        _sql = new SharedMsSql();
         await _sql.StartAsync();
         _options = new DbContextOptionsBuilder<WaDbContext>().UseSqlServer(_sql.GetConnectionString()).Options;
         _db = new WaDbContext(_options);

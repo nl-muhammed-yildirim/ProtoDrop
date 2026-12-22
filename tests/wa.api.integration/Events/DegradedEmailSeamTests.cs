@@ -22,8 +22,8 @@ namespace wa.api.integration.Events;
 /// </summary>
 public class DegradedEmailSeamTests : IAsyncLifetime
 {
-    private AzuriteContainer _azurite = null!;
-    private MsSqlContainer _sql = null!;
+    private SharedAzurite _azurite = null!;
+    private SharedMsSql _sql = null!;
     private WaDbContext _db = null!;
     private HttpClient _client = null!;
     private Uri _accountUrl = null!;
@@ -31,7 +31,7 @@ public class DegradedEmailSeamTests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        _azurite = new AzuriteBuilder("mcr.microsoft.com/azure-storage/azurite:3.37.0").Build();
+        _azurite = new SharedAzurite();
         await _azurite.StartAsync();
         var port = _azurite.GetMappedPublicPort(AzuriteBuilder.BlobPort);
         _accountUrl = new Uri($"http://127.0.0.1:{port}/{AzuriteBuilder.AccountName}");
@@ -44,7 +44,7 @@ public class DegradedEmailSeamTests : IAsyncLifetime
         // BEFORE broker publish; an unreachable (dummy) connection string exercises that path deterministically.
         Environment.SetEnvironmentVariable("Wa__ServiceBus__ConnectionString", "Endpoint=" + _accountUrl + ";SharedAccessKeyName=Dummy;SharedAccessKey=***");
 
-        _sql = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest").Build();
+        _sql = new SharedMsSql();
         await _sql.StartAsync();
         var connString = _sql.GetConnectionString();
         Environment.SetEnvironmentVariable("ConnectionStrings__WaDb", connString);

@@ -21,8 +21,8 @@ namespace wa.api.integration;
 /// </summary>
 public class DraftEndpointTests : IAsyncLifetime
 {
-    private AzuriteContainer _azurite = null!;
-    private MsSqlContainer _sql = null!;
+    private SharedAzurite _azurite = null!;
+    private SharedMsSql _sql = null!;
     private WaDbContext _db = null!;
     private HttpClient _client = null!;
     private Uri _accountUrl = null!;
@@ -30,7 +30,7 @@ public class DraftEndpointTests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        _azurite = new AzuriteBuilder("mcr.microsoft.com/azure-storage/azurite:3.37.0").Build();
+        _azurite = new SharedAzurite();
         await _azurite.StartAsync();
         var port = _azurite.GetMappedPublicPort(AzuriteBuilder.BlobPort);
         // Account name as first path segment — the form Azurite with an IP host expects (same shape as the §5.2 local profile URL).
@@ -42,7 +42,7 @@ public class DraftEndpointTests : IAsyncLifetime
         Environment.SetEnvironmentVariable("Wa__Jwt__Secret", "test-jwt-secret");
 
         // Fresh SQL + migrations: the SeedPlansAndFeatureFlags migration seeds the free plan row the handler resolves.
-        _sql = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest").Build();
+        _sql = new SharedMsSql();
         await _sql.StartAsync();
         var connString = _sql.GetConnectionString();
         Environment.SetEnvironmentVariable("ConnectionStrings__WaDb", connString);

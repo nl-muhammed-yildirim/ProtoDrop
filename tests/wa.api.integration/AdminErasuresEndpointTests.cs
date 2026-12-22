@@ -21,8 +21,8 @@ public class AdminErasuresEndpointTests : IAsyncLifetime
     private const string SuperEmail = "erasure-super@x.com";
     private const string OperatorEmail = "erasure-operator@x.com";
 
-    private AzuriteContainer _azurite = null!;
-    private MsSqlContainer _sql = null!;
+    private SharedAzurite _azurite = null!;
+    private SharedMsSql _sql = null!;
     private WaDbContext _db = null!;
     private TestFactory _factory = null!;
     private HttpClient _client = null!;
@@ -31,7 +31,7 @@ public class AdminErasuresEndpointTests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        _azurite = new AzuriteBuilder("mcr.microsoft.com/azure-storage/azurite:3.37.0").Build();
+        _azurite = new SharedAzurite();
         await _azurite.StartAsync();
         var port = _azurite.GetMappedPublicPort(AzuriteBuilder.BlobPort);
         var accountUrl = new Uri($"http://127.0.0.1:{port}/{AzuriteBuilder.AccountName}");
@@ -45,7 +45,7 @@ public class AdminErasuresEndpointTests : IAsyncLifetime
         Environment.SetEnvironmentVariable("Wa__OperatorEmails", OperatorEmail);
         Environment.SetEnvironmentVariable("Wa__ServiceBus__ConnectionString", "Endpoint=" + accountUrl + ";SharedAccessKeyName=Dummy;SharedAccessKey=***");
 
-        _sql = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest").Build();
+        _sql = new SharedMsSql();
         await _sql.StartAsync();
         var connString = _sql.GetConnectionString();
         Environment.SetEnvironmentVariable("ConnectionStrings__WaDb", connString);

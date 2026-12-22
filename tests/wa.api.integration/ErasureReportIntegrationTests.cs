@@ -11,14 +11,14 @@ namespace wa.api.integration;
 /// </summary>
 public class ErasureReportIntegrationTests : IAsyncLifetime
 {
-    private MsSqlContainer _sql = null!;
+    private SharedMsSql _sql = null!;
     private WaDbContext _db = null!;
     private DbContextOptions<WaDbContext> _options = null!;
     private Guid _planId;
 
     public async Task InitializeAsync()
     {
-        _sql = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest").Build();
+        _sql = new SharedMsSql();
         await _sql.StartAsync();
         _options = new DbContextOptionsBuilder<WaDbContext>().UseSqlServer(_sql.GetConnectionString()).Options;
         _db = new WaDbContext(_options);

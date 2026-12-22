@@ -30,8 +30,8 @@ public class FlagOverrideIntegrationTests : IAsyncLifetime
     private const long TenGb = 10_737_418_240L;                // 10 GB — the override value written by the tests
     private const long SixGb = 6_442_450_944L;                 // 6 GB — over 5 GB, under 10 GB: single-file payload that isolates MAX_TRANSFER_SIZE
 
-    private AzuriteContainer _azurite = null!;
-    private MsSqlContainer _sql = null!;
+    private SharedAzurite _azurite = null!;
+    private SharedMsSql _sql = null!;
     private WaDbContext _db = null!;
     private HttpClient _client = null!;
     private Uri _accountUrl = null!;
@@ -40,7 +40,7 @@ public class FlagOverrideIntegrationTests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        _azurite = new AzuriteBuilder("mcr.microsoft.com/azure-storage/azurite:3.37.0").Build();
+        _azurite = new SharedAzurite();
         await _azurite.StartAsync();
         var port = _azurite.GetMappedPublicPort(AzuriteBuilder.BlobPort);
         _accountUrl = new Uri($"http://127.0.0.1:{port}/{AzuriteBuilder.AccountName}");
@@ -53,7 +53,7 @@ public class FlagOverrideIntegrationTests : IAsyncLifetime
         // a dummy (unreachable) connection string exercises that path deterministically.
         Environment.SetEnvironmentVariable("Wa__ServiceBus__ConnectionString", "Endpoint=" + _accountUrl + ";SharedAccessKeyName=Dummy;SharedAccessKey=dummy");
 
-        _sql = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest").Build();
+        _sql = new SharedMsSql();
         await _sql.StartAsync();
         _connString = _sql.GetConnectionString();
         Environment.SetEnvironmentVariable("ConnectionStrings__WaDb", _connString);

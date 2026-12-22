@@ -47,8 +47,8 @@ public class EmailLogSenderE2ETests : IAsyncLifetime
     private readonly CapturingLoggerProvider _capture = new();
     private readonly ILoggerFactory _loggerFactory;
 
-    private AzuriteContainer _azurite = null!;
-    private MsSqlContainer _sql = null!;
+    private SharedAzurite _azurite = null!;
+    private SharedMsSql _sql = null!;
     private string _connString = null!;
     private BlobServiceClient _svc = null!;
     private TestFactory _factory = null!;
@@ -62,7 +62,7 @@ public class EmailLogSenderE2ETests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        _azurite = new AzuriteBuilder("mcr.microsoft.com/azure-storage/azurite:3.37.0").Build();
+        _azurite = new SharedAzurite();
         await _azurite.StartAsync();
         var port = _azurite.GetMappedPublicPort(AzuriteBuilder.BlobPort);
         var accountUrl = new Uri($"http://127.0.0.1:{port}/{AzuriteBuilder.AccountName}");
@@ -75,7 +75,7 @@ public class EmailLogSenderE2ETests : IAsyncLifetime
         // is built so DI picks InMemoryEventPublisher (TA-0.2 rule 7).
         Environment.SetEnvironmentVariable("Wa__ServiceBus__ConnectionString", null);
 
-        _sql = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest").Build();
+        _sql = new SharedMsSql();
         await _sql.StartAsync();
         _connString = _sql.GetConnectionString();
         Environment.SetEnvironmentVariable("ConnectionStrings__WaDb", _connString);

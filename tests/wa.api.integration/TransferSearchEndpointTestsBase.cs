@@ -24,8 +24,8 @@ public abstract class TransferSearchEndpointTestsBase(bool gateOn) : IAsyncLifet
     private const string TestSecret = "test-jwt-secret";
     private const string AdminEmail = "search-admin@x.com";
 
-    private AzuriteContainer _azurite = null!;
-    protected MsSqlContainer Sql = null!;
+    private SharedAzurite _azurite = null!;
+    protected SharedMsSql Sql = null!;
     private WebApplicationFactory<Program> _factory = null!;
     protected WaDbContext Db = null!;
     protected HttpClient Client = null!;
@@ -33,7 +33,7 @@ public abstract class TransferSearchEndpointTestsBase(bool gateOn) : IAsyncLifet
 
     public async Task InitializeAsync()
     {
-        _azurite = new AzuriteBuilder("mcr.microsoft.com/azure-storage/azurite:3.37.0").Build();
+        _azurite = new SharedAzurite();
         await _azurite.StartAsync();
         var port = _azurite.GetMappedPublicPort(AzuriteBuilder.BlobPort);
         var accountUrl = new Uri($"http://127.0.0.1:{port}/{AzuriteBuilder.AccountName}");
@@ -46,7 +46,7 @@ public abstract class TransferSearchEndpointTestsBase(bool gateOn) : IAsyncLifet
         Environment.SetEnvironmentVariable("Wa__AdminEmails", AdminEmail);
         Environment.SetEnvironmentVariable("Wa__ServiceBus__ConnectionString", "Endpoint=" + accountUrl + ";SharedAccessKeyName=Dummy;SharedAccessKey=«redacted-secret»");
 
-        Sql = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest").Build();
+        Sql = new SharedMsSql();
         await Sql.StartAsync();
         var connString = Sql.GetConnectionString();
         Environment.SetEnvironmentVariable("ConnectionStrings__WaDb", connString);

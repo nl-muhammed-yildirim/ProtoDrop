@@ -24,15 +24,15 @@ public abstract class TransferAnalyticsEndpointTestsBase(bool gateOn) : IAsyncLi
 {
     private const string TestSecret = "test-jwt-secret";
 
-    private AzuriteContainer _azurite = null!;
-    protected MsSqlContainer Sql = null!;
+    private SharedAzurite _azurite = null!;
+    protected SharedMsSql Sql = null!;
     private WebApplicationFactory<Program> _factory = null!;
     protected WaDbContext Db = null!;
     protected HttpClient Client = null!;
 
     public async Task InitializeAsync()
     {
-        _azurite = new AzuriteBuilder("mcr.microsoft.com/azure-storage/azurite:3.37.0").Build();
+        _azurite = new SharedAzurite();
         await _azurite.StartAsync();
         var port = _azurite.GetMappedPublicPort(AzuriteBuilder.BlobPort);
         var accountUrl = new Uri($"http://127.0.0.1:{port}/{AzuriteBuilder.AccountName}");
@@ -43,7 +43,7 @@ public abstract class TransferAnalyticsEndpointTestsBase(bool gateOn) : IAsyncLi
         Environment.SetEnvironmentVariable("Wa__Url__Public", "http://localhost:5173");
         Environment.SetEnvironmentVariable("Wa__ServiceBus__ConnectionString", "Endpoint=" + accountUrl + ";SharedAccessKeyName=Dummy;SharedAccessKey=dummy");
 
-        Sql = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest").Build();
+        Sql = new SharedMsSql();
         await Sql.StartAsync();
         var connString = Sql.GetConnectionString();
         Environment.SetEnvironmentVariable("ConnectionStrings__WaDb", connString);

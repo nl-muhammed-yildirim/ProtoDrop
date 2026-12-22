@@ -22,13 +22,13 @@ public class CollectionSubmissionEmailIntegrationTests : IAsyncLifetime
 {
     private const string Secret = "integration-secret-0123456789abcdef0123456789abcdef";
 
-    private MsSqlContainer _sql = null!;
+    private SharedMsSql _sql = null!;
     private DbContextOptions<WaDbContext> _options = null!;
     private WaDbContext _db = null!;
 
     public async Task InitializeAsync()
     {
-        _sql = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest").Build();
+        _sql = new SharedMsSql();
         await _sql.StartAsync();
         _options = new DbContextOptionsBuilder<WaDbContext>().UseSqlServer(_sql.GetConnectionString()).Options;
         _db = new WaDbContext(_options);

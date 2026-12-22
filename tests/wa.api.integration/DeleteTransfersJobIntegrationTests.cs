@@ -18,6 +18,7 @@ namespace wa.api.integration;
 /// </summary>
 public class DeleteTransfersJobIntegrationTests : IAsyncLifetime
 {
+    private readonly SharedMsSql _sql = new();
     private WaDbContext _db = null!;
     private string _connString = null!;
     // T-054 outbox pattern (same as SendEndpointTests): SbEventPublisher commits the DomainEvent row via its own context.
@@ -25,10 +26,8 @@ public class DeleteTransfersJobIntegrationTests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        var container = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest")
-            .Build();
-        await container.StartAsync();
-        _connString = container.GetConnectionString();
+        await _sql.StartAsync();
+        _connString = _sql.GetConnectionString();
 
         _db = new WaDbContext(new DbContextOptionsBuilder<WaDbContext>()
             .UseSqlServer(_connString)
@@ -47,7 +46,11 @@ public class DeleteTransfersJobIntegrationTests : IAsyncLifetime
             new WaDbContextFactory(new DbContextOptionsBuilder<WaDbContext>().UseSqlServer(_connString).Options), TimeProvider.System);
     }
 
-    public async Task DisposeAsync() => await _db.DisposeAsync();
+    public async Task DisposeAsync()
+    {
+        await _db.DisposeAsync();
+        await _sql.DisposeAsync();
+    }
 
     private DeleteExpiredTransfersHandler BuildHandler()
     {

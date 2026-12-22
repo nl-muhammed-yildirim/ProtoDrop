@@ -18,7 +18,7 @@ public class BillingEmailSequenceIntegrationTests : IAsyncLifetime
     private static readonly DateTime T0 = new(2026, 11, 1, 10, 0, 0, DateTimeKind.Utc);
     private const string Email = "payer@example.com";
 
-    private MsSqlContainer _sql = null!;
+    private SharedMsSql _sql = null!;
     private WaDbContext _db = null!;
     private BillingSequenceStore _store = null!;
     private InMemoryEventPublisher _events = null!;
@@ -28,7 +28,7 @@ public class BillingEmailSequenceIntegrationTests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        _sql = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest").Build();
+        _sql = new SharedMsSql();
         await _sql.StartAsync();
 
         var options = new DbContextOptionsBuilder<WaDbContext>().UseSqlServer(_sql.GetConnectionString()).Options;
