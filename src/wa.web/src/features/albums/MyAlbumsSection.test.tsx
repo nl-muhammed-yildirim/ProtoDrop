@@ -1,0 +1,72 @@
+// @vitest-environment jsdom
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { act } from 'react-dom/test-utils'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import MyAlbumsSection from './MyAlbumsSection'
+
+;(globalThis as unknown as Record<string, boolean>).IS_REACT_ACT_ENVIRONMENT = true
+
+const row = (over: Record<string, unknown> = {}) => ({ id: 'a1', linkId: 'abcd2345', title: 'Summer', itemCount: 3, sizeBytes: 2048, status: 'active', createdAt: '2026-12-01T00:00:00Z', ...over })
+
+function render(): { host: HTMLElement; cleanup: () => void } {
+  const host = document.createElement('div')
+  document.body.appendChild(host)
+  const root = createRoot(host)
+  act(() => { void root.render(createElement(MyAlbumsSection)) })
+  return { host, cleanup: () => { root.unmount(); host.remove() } }
+}
+
+async function flush(): Promise<void> {
+  for (let i = 0; i < 5; i++) await act(async () => { await Promise.resolve() })
+}
+
+afterEach(() => { vi.unstubAllGlobals() })
+
+describe('MyAlbumsSection (US-034-01)', () => {
+  it('rows show title, item count, size and status; header has the New album button', async () => {
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ items: [row(), row({ id: 'a2', title: 'Old', itemCount: 1, status: 'closed' })], nextCursor: null }), { status: 200 }))
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      expect(host.querySelector('h2#ma-heading')!.textContent).toBe('My albums')
+      const rows = host.querySelectorAll('.ma-row')
+      expect(rows).toHaveLength(2)
+      expect(rows[0].textContent).toContain('Summer')
+      expect(rows[0].textContent).toContain('3 items')
+      expect(rows[0].textContent).toContain('2.00 KB')
+      expect(rows[0].textContent).toContain('Active')
+      expect(rows[1].textContent).toContain('1 item')
+      expect(rows[1].textContent).toContain('Closed')
+      const button = host.querySelector('button.btn-secondary') as HTMLButtonElement
+      expect(button.textContent).toBe('New album')
+      await act(async () => { button.click() })
+      expect(window.location.pathname).toBe('/albums/new')
+    } finally { cleanup() }
+  })
+
+  it('empty list -> tagline only', async () => {
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ items: [], nextCursor: null }), { status: 200 }))
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      expect(host.querySelector('.ma-row')).toBeNull()
+      expect(host.textContent).toContain('Create an album.')
+    } finally { cleanup() }
+  })
+
+  it('load failure -> inline retry that reloads', async () => {
+    let ok = false
+    vi.stubGlobal('fetch', async () => (ok ? new Response(JSON.stringify({ items: [row()], nextCursor: null }), { status: 200 }) : new Response('', { status: 500 })))
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      expect(host.querySelector('.ma-error')!.textContent).toContain('Could not load your albums.')
+      ok = true
+      await act(async () => { (host.querySelector('.ma-error button') as HTMLButtonElement).click() })
+      await flush()
+      expect(host.querySelectorAll('.ma-row')).toHaveLength(1)
+    } finally { cleanup() }
+  })
+})

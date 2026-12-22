@@ -50,6 +50,8 @@ const MATRIX: Array<[string, string, boolean, RouteTitleKey]> = [
   ['/admin/erasures', '', false, 'app.title.notFound'],
   ['/admin', '', true, 'app.title.notFound'],
   ['/collections/new', '', true, 'app.title.newCollection'],
+  ['/albums/new', '', true, 'app.title.newAlbum'],
+  ['/albums/new', '', false, 'app.title.signIn'],
   ['/collections/new', '', false, 'app.title.signIn'],
   [`/collections/${COLLECTION_ID}`, '', true, 'app.title.collection'],
   [`/collections/${COLLECTION_ID}`, '', false, 'app.title.signIn'],

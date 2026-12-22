@@ -66,6 +66,8 @@ public static class TelemetryEvents
     public const string CollectionSubmitted = "collection_submitted";
     /// <summary>Event <c>collection_status_changed</c> (US-027-03, F-COL-003; US-028-03, F-COL-004): a submission's status or a collection's own status changed; server-only, carries no properties.</summary>
     public const string CollectionStatusChanged = "collection_status_changed";
+    /// <summary>Event <c>album_created</c> (US-034-01, F-ALB-001): a shared album was created; server-only, carries no properties.</summary>
+    public const string AlbumCreated = "album_created";
 
     // ---- Metrics (TA-10.2 line 818) — same pipeline, no separate metrics SDK ----
 
@@ -90,7 +92,7 @@ public static class TelemetryEvents
         DownloadStarted, DownloadCompleted, ZipGenerated, ZipFailed, EmailSent, EmailFailed, UserCreated, LoginSuccess,
         LoginFailed, AccountDeleted, PlanChanged, TranslationMissing, AdminAction, DlqCount,
         EmailTemplateFallback, TemplateRenderError, BrandingLogoMissing,
-        AdImpression, AdError, CollectionCreated, CollectionSubmitted, CollectionStatusChanged
+        AdImpression, AdError, CollectionCreated, CollectionSubmitted, CollectionStatusChanged, AlbumCreated
     ];
 
     private static readonly string[] Metrics =

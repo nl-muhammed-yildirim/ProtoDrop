@@ -1607,6 +1607,60 @@ main:has(.sl) .dz.dz-landing {
   color: var(--fg-muted);
 }
 
+/* US-034-01 (F-ALB-001): My albums rows on My Files; the section header reuses .mf-collections-*. */
+.ma-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ma-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.ma-thumb {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  background: var(--bg-subtle);
+  border-radius: var(--radius-sm);
+}
+
+.ma-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ma-title {
+  font-weight: 600;
+  color: var(--fg);
+  overflow-wrap: anywhere;
+}
+
+.ma-meta {
+  font-size: var(--fs-small);
+  color: var(--fg-muted);
+}
+
+.ma-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
 /* US-025-01 (F-COL-001): create-collection card; mirrors .pf / .au-card. */
 .cc {
   width: 100%;

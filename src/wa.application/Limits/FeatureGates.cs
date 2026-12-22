@@ -22,8 +22,11 @@ public static class FeatureGates
     /// <summary>Phase gate for collections (F-COL-001); the flag key is <c>feature.collect</c>.</summary>
     public const string Collect = "feature.collect";
 
-    /// <summary>All seven gates, in the story's order.</summary>
-    public static readonly IReadOnlyList<string> All = [Search, DataExport, EmailSettings, Ads, Scheduling, Analytics, Collect];
+    /// <summary>Phase gate for shared albums (F-ALB-001); the flag key is <c>feature.albums</c>.</summary>
+    public const string Albums = "feature.albums";
+
+    /// <summary>All eight gates, in the story's order.</summary>
+    public static readonly IReadOnlyList<string> All = [Search, DataExport, EmailSettings, Ads, Scheduling, Analytics, Collect, Albums];
 
     /// <summary>FR-044-3 / EC-044-6: a missing or unreadable gate row means the feature is off.</summary>
     public const bool DefaultWhenAbsent = false;

@@ -11,7 +11,7 @@ public class GetPlanCatalogQueryHandlerTests
 {
     private const string Limits = "{\"maxTransferSize\":5368709120,\"maxSingleFile\":5368709120,\"maxZipSize\":4294967296,\"retentionDays\":7,\"graceDays\":3,\"maxDownloads\":100,\"maxEmails\":20,\"storageQuota\":5368709120,\"activeTransfersMax\":20,\"maxLogoSize\":1048576}";
     private const string UnlimitedLimits = "{\"maxTransferSize\":5368709120,\"maxSingleFile\":5368709120,\"maxZipSize\":4294967296,\"retentionDays\":30,\"graceDays\":3,\"maxDownloads\":-1,\"maxEmails\":20,\"storageQuota\":5368709120,\"activeTransfersMax\":-1,\"maxLogoSize\":1048576}";
-    private const string Features = "{\"ads\":false,\"scheduling\":true,\"analytics\":true,\"branding\":true,\"sso_scim\":false,\"collect\":true}";
+    private const string Features = "{\"ads\":false,\"scheduling\":true,\"analytics\":true,\"branding\":true,\"sso_scim\":false,\"collect\":true,\"albums\":true}";
     private const string FreePrice = "{\"currency\":\"USD\",\"monthly\":{\"amount\":0,\"stripePriceId\":null},\"annual\":{\"amount\":0,\"stripePriceId\":null},\"perSeatMonthly\":null}";
     private const string ProPrice = "{\"currency\":\"USD\",\"monthly\":{\"amount\":900,\"stripePriceId\":\"price_x\"},\"annual\":{\"amount\":9000,\"stripePriceId\":null},\"perSeatMonthly\":null}";
     private const string BusinessPrice = "{\"currency\":\"USD\",\"monthly\":{\"amount\":2900,\"stripePriceId\":null},\"annual\":{\"amount\":29000,\"stripePriceId\":null},\"perSeatMonthly\":1900}";

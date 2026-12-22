@@ -1,0 +1,76 @@
+using wa.application.UseCases.Albums;
+using wa.domain;
+using wa.domain.Transfers;
+
+namespace wa.application.unit.Albums;
+
+/// <summary>US-034-01: My Albums keyset paging (TA-4.1.4).</summary>
+public class ListMyAlbumsHandlerTests
+{
+    private static readonly Guid Owner = Guid.NewGuid();
+
+    [Fact]
+    public async Task MoreRowsThanLimit_ReturnsLimit_AndNextCursorOfLastReturned()
+    {
+        var rows = Rows(3);
+        var store = new StubStore(rows);
+
+        var result = await new ListMyAlbumsHandler(store).Handle(new ListMyAlbumsQuery(Owner, null, 2), CancellationToken.None);
+
+        Assert.Equal(3, store.LastTake); // limit + 1
+        Assert.Equal(2, result.Items.Count);
+        Assert.Equal(rows[0].Id, result.Items[0].Id);
+        Assert.Equal(CursorCodec.Encode(rows[1].CreatedAtUtc, rows[1].Id), result.NextCursor);
+        Assert.All(result.Items, i => Assert.Equal((0, 0L), (i.ItemCount, i.SizeBytes)));
+    }
+
+    [Fact]
+    public async Task LastPage_NextCursorNull()
+    {
+        var result = await new ListMyAlbumsHandler(new StubStore(Rows(2))).Handle(new ListMyAlbumsQuery(Owner, null, 2), CancellationToken.None);
+
+        Assert.Equal(2, result.Items.Count);
+        Assert.Null(result.NextCursor);
+    }
+
+    [Fact]
+    public async Task Cursor_IsDecodedAndPassedToStore()
+    {
+        var store = new StubStore([]);
+        var at = new DateTime(2026, 12, 1, 10, 0, 0, DateTimeKind.Utc);
+        var id = Guid.NewGuid();
+
+        await new ListMyAlbumsHandler(store).Handle(new ListMyAlbumsQuery(Owner, CursorCodec.Encode(at, id), 25), CancellationToken.None);
+
+        Assert.Equal((at, id), (store.AfterUtc, store.AfterId));
+    }
+
+    [Fact]
+    public async Task MalformedCursor_Throws()
+    {
+        await Assert.ThrowsAsync<CursorFormatException>(() => new ListMyAlbumsHandler(new StubStore([])).Handle(new ListMyAlbumsQuery(Owner, "###", 25), CancellationToken.None));
+    }
+
+    private static List<Album> Rows(int n) => Enumerable.Range(0, n)
+        .Select(i => new Album { Id = Guid.NewGuid(), OwnerAppUserId = Owner, Title = $"A{i}", LinkId = "abcdefg" + i, CreatedAtUtc = new DateTime(2026, 12, 20, 0, 0, 0, DateTimeKind.Utc).AddMinutes(-i) })
+        .ToList();
+
+    private sealed class StubStore(List<Album> rows) : IAlbumStore
+    {
+        public int LastTake { get; private set; }
+        public DateTime? AfterUtc { get; private set; }
+        public Guid? AfterId { get; private set; }
+
+        public Task<List<Album>> ListByOwnerAsync(Guid ownerId, DateTime? afterUtc, Guid? afterIdExcluded, int take, CancellationToken ct)
+        {
+            LastTake = take;
+            AfterUtc = afterUtc;
+            AfterId = afterIdExcluded;
+            return Task.FromResult(rows);
+        }
+
+        public Task<bool> LinkIdExistsAsync(string linkId, CancellationToken ct) => throw new NotSupportedException();
+        public Task AddAsync(Album album, CancellationToken ct) => throw new NotSupportedException();
+        public Task<Album?> FindByLinkIdAsync(string linkId, CancellationToken ct) => throw new NotSupportedException();
+    }
+}

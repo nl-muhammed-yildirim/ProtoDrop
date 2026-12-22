@@ -9,6 +9,7 @@ import { matchAccountPath, matchAccountRoot, matchMagicLinkRedeem } from './feat
 import { matchProfilePath } from './features/profile/profileRoute'
 import { matchPlanPath } from './features/billing/planRoute'
 import { matchFilesPath } from './features/files/filesRoute'
+import { matchNewAlbumPath } from './features/albums/albumsRoute'
 import { matchCollectPath, matchCollectionDashboardPath, matchNewCollectionPath } from './features/collections/collectionsRoute'
 import { matchResendPath } from './features/sender/resendRoute'
 import { matchAdminPath, type AdminScreen } from './features/admin/adminRoute'
@@ -29,6 +30,7 @@ export const ROUTE_TITLE_KEYS = [
   'app.title.adminSuppressions',
   'app.title.adminErasures',
   'app.title.newCollection',
+  'app.title.newAlbum',
   'app.title.collection',
   'app.title.collect',
   'app.title.recipient',
@@ -58,6 +60,7 @@ export function titleKeyForRoute(pathname: string, search: string, signedIn: boo
   const adminScreen = matchAdminPath(pathname)
   if (signedIn && adminScreen !== null) return ADMIN_TITLE_KEYS[adminScreen]
   if (matchNewCollectionPath(pathname)) return signedIn ? 'app.title.newCollection' : 'app.title.signIn'
+  if (matchNewAlbumPath(pathname)) return signedIn ? 'app.title.newAlbum' : 'app.title.signIn'
   if (matchCollectionDashboardPath(pathname) !== null) return signedIn ? 'app.title.collection' : 'app.title.signIn'
   if (matchAccountPath(pathname)) return 'app.title.signIn'
   if (matchCollectPath(pathname) !== null) return 'app.title.collect'

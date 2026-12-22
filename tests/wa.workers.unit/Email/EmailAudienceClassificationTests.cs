@@ -65,6 +65,7 @@ public class EmailAudienceClassificationTests
         [EventType.CollectionEntryCreated] = Owner, // CHORE-collector-new-submission-email (FR-029-7): collector email
         [EventType.CollectionEntryStatusChanged] = Recipient, // T-029-02/03: done, accepted, declined contributor emails
         [EventType.CollectionStatusChanged] = None, // US-028-01: no email (grace/close emails are not in scope)
+        [EventType.AlbumCreated] = None, // US-034-01: no consumer yet
     };
 
     [Fact]
