@@ -835,6 +835,7 @@
   "files.albums.statusClosed": "Fechado",
   "files.albums.loadFailed": "Não foi possível carregar seus álbuns.",
   "files.albums.retry": "Tentar novamente",
+  "files.albums.sizeOfCap": "{{used}} de {{cap}}",
   "albums.create.heading": "Novo álbum",
   "albums.create.titleLabel": "Título do álbum",
   "albums.create.passwordLabel": "Senha (opcional)",
@@ -883,5 +884,6 @@
   "albums.upload.added_one": "{{count}} ficheiro adicionado",
   "albums.upload.added_other": "{{count}} ficheiros adicionados",
   "albums.upload.failed": "Algo correu mal. Tenta novamente.",
-  "albums.upload.storageFull": "Neste momento, este álbum não pode receber mais ficheiros."
+  "albums.upload.storageFull": "Neste momento, este álbum não pode receber mais ficheiros.",
+  "albums.upload.overCap": "Este álbum pode guardar no máximo {{cap}}."
 }

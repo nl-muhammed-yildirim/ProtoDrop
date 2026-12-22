@@ -17,8 +17,10 @@ import type { ContributionOutcome } from './contribution'
  * same parts as the collection page (CollectPage.tsx). After a successful send the list is empty again and the form stays usable.
  * The upload store is global, so the form empties it on mount and unmount: files staged elsewhere never leak in.
  */
-export default function AlbumUploader({ limits, onSend, children }: {
+export default function AlbumUploader({ limits, cap, onSend, children }: {
   limits: PlanLimits
+  /** The owner's page only (AC-034-4 client pre-check): the album cap and the bytes already in it; the server stays the authority. */
+  cap?: { maxSizeBytes: number; usedBytes: number } | null
   onSend: () => Promise<ContributionOutcome>
   /** Extra fields above the drop zone (the contributor's name). */
   children?: ReactNode
@@ -49,10 +51,12 @@ export default function AlbumUploader({ limits, onSend, children }: {
 
   const check = checkLimits(files, limits)
   const message = limitMessage(files, check, limits)
+  const overCap = cap != null && cap.usedBytes + overall.totalBytes > cap.maxSizeBytes
+  const shown = message ?? (overCap && cap != null ? i18n.t('albums.upload.overCap', { cap: formatBytes(cap.maxSizeBytes) }) : null) // plan message first, like the server
 
   const send = async (e: FormEvent<HTMLFormElement>): Promise<void> => {
     e.preventDefault()
-    if (sending || files.length === 0 || message !== null || useFolderDrop.getState().reading > 0) return
+    if (sending || files.length === 0 || shown !== null || useFolderDrop.getState().reading > 0) return
     setSending(true)
     setProblem(null)
     setAdded(null)
@@ -87,7 +91,7 @@ export default function AlbumUploader({ limits, onSend, children }: {
                 : i18n.t('landing.staging.totalMany', { count: files.length, total: formatBytes(overall.totalBytes) })}</p>
             </>
           )}
-          {message && <p className="sl-limit-msg" role="alert">{message}</p>}
+          {shown && <p className="sl-limit-msg" role="alert">{shown}</p>}
         </div>
       </div>
       {problem && <p className="cp-problem" role="alert">{problem}</p>}
@@ -96,7 +100,7 @@ export default function AlbumUploader({ limits, onSend, children }: {
         {sending && files.length > 0 && (
           <p className="sl-overall" role="status">{i18n.t('landing.staging.uploading', { done: formatBytes(overall.sentBytes), total: formatBytes(overall.totalBytes) })}</p>
         )}
-        <button ref={sendRef} type="submit" className="btn-primary sl-send cp-submit" disabled={sending || message !== null || files.length === 0 || reading}>
+        <button ref={sendRef} type="submit" className="btn-primary sl-send cp-submit" disabled={sending || shown !== null || files.length === 0 || reading}>
           {files.length > 0 ? i18n.t('albums.upload.sendFiles', { count: files.length }) : i18n.t('albums.upload.send')}
         </button>
       </div>

@@ -52,6 +52,19 @@ public class CreateContributionDraftHandlerTests
     }
 
     [Fact]
+    public async Task AC034_4_TwoGbCap_NineteenTenthsUsed_200Mb_RejectedNamesCap()
+    {
+        const long Gb = 1024 * Mb;
+        _w.Album.MaxSizeBytes = 2 * Gb;
+        _w.Store.Totals[_w.Album.Id] = new AlbumTotals(1, 19 * Gb / 10);
+
+        var ex = await Assert.ThrowsAsync<AlbumContributionException>(() => Draft(_w.Link, null, 200 * Mb));
+
+        Assert.Equal(AlbumContributionReason.Full, ex.Reason);
+        Assert.Contains("2 GB", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task OverCap_NamesCap_ExactlyAtCapPasses_NullCapUnlimited()
     {
         _w.Album.MaxSizeBytes = 10 * Mb;

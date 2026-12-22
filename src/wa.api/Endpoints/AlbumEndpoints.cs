@@ -86,6 +86,7 @@ internal static class AlbumEndpoints
                     title = a.Title,
                     itemCount = a.ItemCount,
                     sizeBytes = a.SizeBytes,
+                    maxSizeBytes = a.MaxSizeBytes,
                     status = AlbumStatus.WireName(a.Status),
                     createdAt = EndpointFormatting.AsUtc(a.CreatedAtUtc)
                 }),

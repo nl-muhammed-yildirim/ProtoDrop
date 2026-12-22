@@ -93,6 +93,27 @@ public class FinalizeContributionHandlerTests
     }
 
     [Fact]
+    public async Task StorageFullOnSave_ThrowsQuotaNotCap_CopiesDeleted()
+    {
+        var files = Files();
+        _w.Store.SaveOutcome = AlbumSaveOutcome.StorageFull;
+
+        await Assert.ThrowsAsync<StorageQuotaExceededException>(() => Finalize(_w.Link, null, files));
+
+        Assert.Equal(_blobs.Copied, _blobs.Deleted);
+        Assert.Empty(_w.Events.Published);
+        Assert.Empty(_telemetry.Entries);
+    }
+
+    [Fact]
+    public async Task Save_CarriesOwnerStorageQuota()
+    {
+        await Finalize(_w.Link, null, Files());
+
+        Assert.Equal(_w.Limits.Limits.StorageQuota, Assert.Single(_w.Store.Saved).StorageQuota);
+    }
+
+    [Fact]
     public async Task SizeMismatch_CopiesDeleted()
     {
         await Assert.ThrowsAsync<BlobSizeMismatchException>(() => Finalize(_w.Link, null, Files(actual: 6)));

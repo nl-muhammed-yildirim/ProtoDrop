@@ -14,11 +14,11 @@ internal static class AlbumUploadLimits
     /// <param name="transfers">Source of the owner's storage meter.</param>
     /// <param name="store">Source of the album totals.</param>
     /// <param name="ct">Token that cancels the operation.</param>
-    /// <returns>A task that completes when the files fit.</returns>
+    /// <returns>The owner's plan limits, resolved once, when the files fit.</returns>
     /// <exception cref="TransferSizeExceededException">The selection exceeds the owner's plan limits.</exception>
     /// <exception cref="StorageQuotaExceededException">The files would take the owner's storage past STORAGE_QUOTA.</exception>
     /// <exception cref="AlbumContributionException">The files would take the album past its cap.</exception>
-    internal static async Task EnsureFitsAsync(
+    internal static async Task<LimitsRecord> EnsureFitsAsync(
         Album album,
         IReadOnlyList<long> sizes,
         IOwnerPlanLimits ownerLimits,
@@ -34,8 +34,9 @@ internal static class AlbumUploadLimits
         var used = await transfers.GetActiveStorageBytesAsync(album.OwnerAppUserId, ct);
         if (used + incoming > limits.StorageQuota) throw new StorageQuotaExceededException(used, incoming, limits.StorageQuota);
 
-        if (album.MaxSizeBytes is not { } cap) return;
+        if (album.MaxSizeBytes is not { } cap) return limits;
         var totals = await store.GetTotalsAsync([album.Id], ct);
         if (totals.GetValueOrDefault(album.Id).SizeBytes + incoming > cap) throw AlbumContributionException.ForFull(cap);
+        return limits;
     }
 }

@@ -835,6 +835,7 @@
   "files.albums.statusClosed": "Closed",
   "files.albums.loadFailed": "Could not load your albums.",
   "files.albums.retry": "Try again",
+  "files.albums.sizeOfCap": "{{used}} of {{cap}}",
   "albums.create.heading": "New album",
   "albums.create.titleLabel": "Album title",
   "albums.create.passwordLabel": "Password (optional)",
@@ -883,5 +884,6 @@
   "albums.upload.added_one": "{{count}} file added",
   "albums.upload.added_other": "{{count}} files added",
   "albums.upload.failed": "Something went wrong. Try again.",
-  "albums.upload.storageFull": "This album cannot take more files right now."
+  "albums.upload.storageFull": "This album cannot take more files right now.",
+  "albums.upload.overCap": "This album can hold at most {{cap}}."
 }

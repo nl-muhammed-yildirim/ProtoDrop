@@ -27,45 +27,12 @@ public sealed class TransferStore(IDbContextFactory<WaDbContext> factory) : ITra
     /// BlobRefId(s) without changing the original's Status, so summing Transfer.TotalBytes per row double-counts.
     /// Sum BlobRef.SizeBytes over distinct blob ids instead (three bounded queries; EF folds them to one subquery).
     /// D-37: the owner's referenced collection-entry blobs are added to the same SUM (one meter).
+    /// Query body: StorageMeter.ActiveBytesAsync.
     /// </remarks>
     public async Task<long> GetActiveStorageBytesAsync(Guid ownerId, CancellationToken ct)
     {
         await using var db = await _factory.CreateDbContextAsync(ct);
-        // (a) active transfer ids for this owner — Status IN (1,3,5): a Scheduled transfer is live and holds its blobs (US-022-01, D-5).
-        var activeIds = db.Set<Transfer>()
-            .Where(t => t.OwnerAppUserId == ownerId && (t.Status == 1 || t.Status == 3 || t.Status == TransferStatus.Scheduled))
-            .Select(t => t.Id);
-
-        // (b) distinct blob ids those transfers' FileItems reference.
-        var blobIds = db.Set<FileItem>()
-            .Where(f => f.TransferId != null && activeIds.Contains(f.TransferId.Value))
-            .Select(f => f.BlobRefId)
-            .Distinct();
-
-        // (d) D-37: blobs of the owner's collection entries — every entry status; a blob counts while its BlobRef is referenced
-        // (RefCount > 0) and its FileItem row exists, so a delete frees it the same way as a transfer blob.
-        var ownerCollectionIds = db.Set<Collection>()
-            .Where(c => c.OwnerAppUserId == ownerId)
-            .Select(c => c.Id);
-        var ownerEntryIds = db.Set<CollectionEntry>()
-            .Where(e => ownerCollectionIds.Contains(e.CollectionId))
-            .Select(e => e.Id);
-        var collectionBlobIds = db.Set<FileItem>()
-            .Where(f => f.CollectionEntryId != null && ownerEntryIds.Contains(f.CollectionEntryId.Value))
-            .Select(f => f.BlobRefId);
-
-        // (e) US-036-01: blobs of the items in the owner's albums, counted like collection blobs.
-        var ownerAlbumIds = db.Set<Album>()
-            .Where(a => a.OwnerAppUserId == ownerId)
-            .Select(a => a.Id);
-        var albumBlobIds = db.Set<AlbumItem>()
-            .Where(i => ownerAlbumIds.Contains(i.AlbumId))
-            .Select(i => i.BlobRefId);
-
-        // (c) sum each physical blob once — transfer, collection and album blobs never share a BlobRef, so OR-ing the sets cannot double-count.
-        return await db.Set<BlobRef>()
-            .Where(b => blobIds.Contains(b.Id) || (b.RefCount > 0 && (collectionBlobIds.Contains(b.Id) || albumBlobIds.Contains(b.Id))))
-            .SumAsync(b => b.SizeBytes, ct);
+        return await StorageMeter.ActiveBytesAsync(db, ownerId, ct);
     }
 
     /// <inheritdoc />

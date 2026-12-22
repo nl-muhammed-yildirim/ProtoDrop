@@ -3,6 +3,7 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { useUploadEngine } from '../../core/upload/UploadEngine'
 import AlbumDetailPage from './AlbumDetailPage'
 
 ;(globalThis as unknown as Record<string, boolean>).IS_REACT_ACT_ENVIRONMENT = true
@@ -62,6 +63,16 @@ describe('AlbumDetailPage (US-036-01)', () => {
     const { host, cleanup } = await render()
     expect(host.querySelector('#al-email')).toBeNull()
     expect(host.querySelector('button.cp-submit')).not.toBeNull()
+    cleanup()
+  })
+
+  it('the owner pre-check refuses a selection over the album cap before any request (AC-034-4)', async () => {
+    vi.stubGlobal('fetch', async () => album({ maxSizeBytes: 2049 }))
+    const { host, cleanup } = await render()
+    act(() => { useUploadEngine.getState().addFiles([{ name: 'a.txt', size: 2, file: new File(['a'], 'a.txt') }]) })
+    expect(host.querySelector('.sl-limit-msg')!.textContent).toContain('can hold at most')
+    expect((host.querySelector('button.cp-submit') as HTMLButtonElement).disabled).toBe(true)
+    useUploadEngine.getState().reset()
     cleanup()
   })
 

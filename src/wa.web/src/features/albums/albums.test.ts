@@ -47,14 +47,14 @@ describe('albums client (US-034-01)', () => {
   })
 
   it('listMyAlbums returns items or error', async () => {
-    stub(() => new Response(JSON.stringify({ items: [{ id: 'i', linkId: 'l', title: 'T', itemCount: 0, sizeBytes: 0, status: 'active', createdAt: 'x' }], nextCursor: null }), { status: 200 }))
+    stub(() => new Response(JSON.stringify({ items: [{ id: 'i', linkId: 'l', title: 'T', itemCount: 0, sizeBytes: 0, maxSizeBytes: null, status: 'active', createdAt: 'x' }], nextCursor: null }), { status: 200 }))
     expect(await listMyAlbums()).toMatchObject({ kind: 'ok', items: [{ title: 'T' }] })
     stub(() => new Response('', { status: 500 }))
     expect(await listMyAlbums()).toEqual({ kind: 'error' })
   })
 
   it('listMyAlbums follows nextCursor until exhausted', async () => {
-    const row = (t: string) => ({ id: t, linkId: t, title: t, itemCount: 0, sizeBytes: 0, status: 'active', createdAt: 'x' })
+    const row = (t: string) => ({ id: t, linkId: t, title: t, itemCount: 0, sizeBytes: 0, maxSizeBytes: null, status: 'active', createdAt: 'x' })
     const urls: string[] = []
     vi.stubGlobal('fetch', async (url: string) => {
       urls.push(url)

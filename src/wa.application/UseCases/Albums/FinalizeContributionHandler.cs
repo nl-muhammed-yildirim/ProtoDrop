@@ -14,6 +14,7 @@ namespace wa.application.UseCases.Albums;
 /// US-036-01 (FR-036-1/2/5, TA-4.2 #43): re-checks the right to add and the limits, copies the staged blobs server-side into the <c>albums</c> container,
 /// stores one <see cref="AlbumItem"/> per file in one transaction (which re-checks link, album status and cap under a lock), publishes
 /// <c>album.item_added</c> per item and emits <c>album_uploaded</c>. Any content type is accepted (EC-036-1); equal names become separate items (EC-036-2).
+/// The owner quota is re-checked under the owner lock and wins over the cap (US-034-03).
 /// Item ids are new, not the draft's file ids: a repeated finalize would otherwise reuse a live blob path and its cleanup would delete it.
 /// </summary>
 /// <param name="store">Persistence port.</param>
@@ -63,7 +64,7 @@ public sealed partial class FinalizeContributionHandler(
         if (string.IsNullOrEmpty(name)) name = null;
         if (name?.Length > ContributorToken.NameMaxLength) throw AlbumValidationException.ForContributorNameTooLong();
 
-        await AlbumUploadLimits.EnsureFitsAsync(
+        var limits = await AlbumUploadLimits.EnsureFitsAsync(
             album, request.Files.Select(f => f.SizeBytes).ToList(), _ownerLimits, _transfers, _store, cancellationToken);
 
         // Blob copy FIRST. The albums container has no lifecycle rule, so any failure from the first copy up to the save deletes what was copied.
@@ -88,7 +89,7 @@ public sealed partial class FinalizeContributionHandler(
 
             stopwatch.Stop();
             var savedAt = _time.GetUtcNow().UtcDateTime;
-            outcome = await _store.SaveItemsAsync(Rows(request, access, name, itemIds, copiedPaths, savedAt), savedAt, cancellationToken);
+            outcome = await _store.SaveItemsAsync(Rows(request, access, name, itemIds, copiedPaths, savedAt, limits.StorageQuota), savedAt, cancellationToken);
         }
         catch
         {
@@ -99,6 +100,12 @@ public sealed partial class FinalizeContributionHandler(
         if (outcome != AlbumSaveOutcome.Saved)
         {
             await DeleteCopiedAsync(copiedPaths);
+            if (outcome == AlbumSaveOutcome.StorageFull)
+            {
+                var used = await _transfers.GetActiveStorageBytesAsync(album.OwnerAppUserId, cancellationToken);
+                throw new StorageQuotaExceededException(used, request.Files.Sum(f => f.SizeBytes), limits.StorageQuota);
+            }
+
             throw outcome switch
             {
                 AlbumSaveOutcome.LinkUpdated => AlbumContributionException.For(AlbumContributionReason.LinkUpdated),
@@ -132,7 +139,7 @@ public sealed partial class FinalizeContributionHandler(
     }
 
     private static AlbumItemsToSave Rows(
-        FinalizeContributionCommand request, AlbumAccess access, string? name, List<Guid> itemIds, List<string> paths, DateTime now)
+        FinalizeContributionCommand request, AlbumAccess access, string? name, List<Guid> itemIds, List<string> paths, DateTime now, long storageQuota)
     {
         var blobs = new List<BlobRef>(request.Files.Count);
         var items = new List<AlbumItem>(request.Files.Count);
@@ -154,7 +161,7 @@ public sealed partial class FinalizeContributionHandler(
             });
         }
 
-        return new AlbumItemsToSave(access.Album.Id, access.Token?.Id, name, blobs, items);
+        return new AlbumItemsToSave(access.Album.Id, access.Token?.Id, name, blobs, items, storageQuota);
     }
 
     /// <summary>Best-effort delete of blobs copied by a finalize that failed; a delete failure is logged and swallowed so the original error surfaces.</summary>

@@ -8,7 +8,7 @@ import MyAlbumsSection from './MyAlbumsSection'
 
 ;(globalThis as unknown as Record<string, boolean>).IS_REACT_ACT_ENVIRONMENT = true
 
-const row = (over: Record<string, unknown> = {}) => ({ id: 'a1', linkId: 'abcd2345', title: 'Summer', itemCount: 3, sizeBytes: 2048, status: 'active', createdAt: '2026-12-01T00:00:00Z', ...over })
+const row = (over: Record<string, unknown> = {}) => ({ id: 'a1', linkId: 'abcd2345', title: 'Summer', itemCount: 3, sizeBytes: 2048, maxSizeBytes: null, status: 'active', createdAt: '2026-12-01T00:00:00Z', ...over })
 
 function render(): { host: HTMLElement; cleanup: () => void } {
   const host = document.createElement('div')
@@ -43,6 +43,18 @@ describe('MyAlbumsSection (US-034-01)', () => {
       expect(button.textContent).toBe('New album')
       await act(async () => { button.click() })
       expect(window.location.pathname).toBe('/albums/new')
+    } finally { cleanup() }
+  })
+
+  it('a capped row shows used of cap; an uncapped row shows the size only (US-034-03)', async () => {
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ items: [row({ sizeBytes: 1024, maxSizeBytes: 2048 }), row({ id: 'a2' })], nextCursor: null }), { status: 200 }))
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      const rows = host.querySelectorAll('.ma-row')
+      expect(rows[0].querySelector('.ma-meta')!.textContent).toContain('1.00 KB of 2.00 KB')
+      expect(rows[1].querySelector('.ma-meta')!.textContent).toContain('2.00 KB')
+      expect(rows[1].querySelector('.ma-meta')!.textContent).not.toContain(' of ')
     } finally { cleanup() }
   })
 

@@ -35,7 +35,7 @@ public sealed class ListMyAlbumsHandler(IAlbumStore store, IAlbumContributionSto
         var items = page.Select(a =>
         {
             var t = totals.GetValueOrDefault(a.Id);
-            return new MyAlbumRow(a.Id, a.LinkId, a.Title, t.ItemCount, t.SizeBytes, a.Status, a.CreatedAtUtc);
+            return new MyAlbumRow(a.Id, a.LinkId, a.Title, t.ItemCount, t.SizeBytes, a.MaxSizeBytes, a.Status, a.CreatedAtUtc);
         }).ToList();
         return new ListMyAlbumsResult(items, next);
     }
