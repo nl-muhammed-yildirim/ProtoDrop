@@ -26,6 +26,7 @@ export default function AlbumPage({ linkId }: { linkId: string }): ReactElement 
   const [problem, setProblem] = useState<'wrong' | 'failed' | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const sendingRef = useRef(false)
+  const sectionRef = useRef<HTMLElement>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -37,6 +38,10 @@ export default function AlbumPage({ linkId }: { linkId: string }): ReactElement 
     })
     return () => { cancelled = true }
   }, [linkId, attempt])
+
+  useEffect(() => { // the gate is gone after unlock, so focus moves to the album, never <body>
+    if (phase.kind === 'found' && !phase.passwordRequired) sectionRef.current?.focus()
+  }, [phase])
 
   useEffect(() => { // back to the field with the text selected, ready to retype
     if (problem === null) return
@@ -70,7 +75,7 @@ export default function AlbumPage({ linkId }: { linkId: string }): ReactElement 
 
   if (!phase.passwordRequired) {
     return (
-      <section className="rp">
+      <section className="rp rp-album" ref={sectionRef} tabIndex={-1}>
         <h1 className="rp-heading">{phase.title}</h1>
       </section>
     )
@@ -78,7 +83,7 @@ export default function AlbumPage({ linkId }: { linkId: string }): ReactElement 
 
   return (
     <section className="rp rp-gate">
-      <span className="rp-icon" aria-hidden="true">
+      <span className="rp-icon rp-terminal-icon" aria-hidden="true">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
           <rect x="3" y="11" width="18" height="11" rx="2" />
           <path d="M7 11V7a5 5 0 0 1 10 0v4" />

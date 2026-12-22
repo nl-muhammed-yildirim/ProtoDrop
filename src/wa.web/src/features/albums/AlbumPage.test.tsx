@@ -73,7 +73,8 @@ describe('AlbumPage (US-034-02)', () => {
   it('right password opens the album and a remount shows no gate', async () => {
     render(<AlbumPage linkId={LINK} />)
     await typeAndOpen('right')
-    expect(await screen.findByRole('heading', { name: 'Holiday' })).toBeTruthy()
+    const heading = await screen.findByRole('heading', { name: 'Holiday' })
+    await waitFor(() => expect(document.activeElement).toBe(heading.closest('section')))
     cleanup()
     render(<AlbumPage linkId={LINK} />)
     expect(await screen.findByRole('heading', { name: 'Holiday' })).toBeTruthy()

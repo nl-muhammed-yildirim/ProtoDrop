@@ -285,7 +285,7 @@ export default function App() {
             <CollectPage linkId={collectLinkId} resubmit={isResubmit(search)} />
           ) : albumLinkId !== null ? (
             // US-034-02: guest album page with the password gate — no session needed.
-            <AlbumPage linkId={albumLinkId} />
+            <AlbumPage key={albumLinkId} linkId={albumLinkId} />
           ) : linkId !== null ? (
             <RecipientPage linkId={linkId} />
           ) : pathname === '/' ? (
