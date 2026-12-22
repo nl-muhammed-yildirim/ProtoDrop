@@ -3884,6 +3884,7 @@ html[data-theme='dark'] .cc-input[type='date'] {
   display: flex;
   flex-direction: column;
   gap: 24px;
+  padding-block: clamp(32px, 5vw, 56px) 72px;
 }
 
 .al-summary {

@@ -15,7 +15,9 @@ public class AlbumContributorTokenTests : AlbumContributionHost
     private async Task AssertLinkUpdatedAsync(HttpResponseMessage response)
     {
         Assert.Equal(HttpStatusCode.Gone, response.StatusCode);
-        Assert.Equal(Updated, (await JsonOf(response)).GetProperty("code").GetString());
+        var json = await JsonOf(response);
+        Assert.Equal(Updated, json.GetProperty("code").GetString());
+        Assert.Contains("Your contributor link has been updated", json.ToString());
     }
 
     [Fact]
