@@ -57,7 +57,7 @@ export default function MyAlbumsSection(): ReactElement {
               <div className="ma-body">
                 <span className="ma-title"><a className="al-link" href={albumDetailPath(a.id)} onClick={(e) => openAlbum(e, albumDetailPath(a.id))}>{a.title}</a></span>
                 <span className="ma-meta">
-                  {i18n.t('files.albums.itemCount', { count: a.itemCount })} · {formatBytes(a.sizeBytes)}
+                  {i18n.t('files.albums.itemCount', { count: a.itemCount })} · {a.maxSizeBytes == null ? formatBytes(a.sizeBytes) : i18n.t('files.albums.sizeOfCap', { used: formatBytes(a.sizeBytes), cap: formatBytes(a.maxSizeBytes) })}
                 </span>
               </div>
               <span className={`mf-chip ${a.status === 'active' ? 'mf-chip-green' : 'mf-chip-gray'}`}>

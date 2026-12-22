@@ -11,11 +11,11 @@ import type { ContributionOutcome } from './contribution'
 
 const LIMITS = { maxTransferSize: 100, maxSingleFile: 100, retentionDays: 0 }
 
-function render(onSend: () => Promise<ContributionOutcome>): { host: HTMLElement; cleanup: () => void } {
+function render(onSend: () => Promise<ContributionOutcome>, cap?: { maxSizeBytes: number; usedBytes: number }): { host: HTMLElement; cleanup: () => void } {
   const host = document.createElement('div')
   document.body.appendChild(host)
   const root = createRoot(host)
-  act(() => { root.render(createElement(AlbumUploader, { limits: LIMITS, onSend })) })
+  act(() => { root.render(createElement(AlbumUploader, { limits: LIMITS, cap, onSend })) })
   return { host, cleanup: () => { act(() => root.unmount()); host.remove() } }
 }
 
@@ -56,6 +56,28 @@ describe('AlbumUploader (US-036-01)', () => {
     stage(101, false)
     expect(host.querySelector('.sl-limit-msg')).not.toBeNull()
     expect(button(host).disabled).toBe(true)
+    cleanup()
+  })
+
+  it('over the album cap blocks Send and says the cap (AC-034-4)', () => {
+    const { host, cleanup } = render(async () => ({ kind: 'error' }), { maxSizeBytes: 10, usedBytes: 9 })
+    stage(2, false)
+    expect(host.querySelector('.sl-limit-msg')!.textContent).toContain('can hold at most')
+    expect(button(host).disabled).toBe(true)
+    cleanup()
+  })
+
+  it('exactly at the album cap shows no message', () => {
+    const { host, cleanup } = render(async () => ({ kind: 'error' }), { maxSizeBytes: 10, usedBytes: 9 })
+    stage(1, false)
+    expect(host.querySelector('.sl-limit-msg')).toBeNull()
+    cleanup()
+  })
+
+  it('the plan message wins over the cap message', () => {
+    const { host, cleanup } = render(async () => ({ kind: 'error' }), { maxSizeBytes: 10, usedBytes: 9 })
+    stage(101, false)
+    expect(host.querySelector('.sl-limit-msg')!.textContent).not.toContain('can hold at most')
     cleanup()
   })
 

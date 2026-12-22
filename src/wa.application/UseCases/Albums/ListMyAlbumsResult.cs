@@ -6,9 +6,10 @@ namespace wa.application.UseCases.Albums;
 /// <param name="Title">Album title.</param>
 /// <param name="ItemCount">Number of items in the album.</param>
 /// <param name="SizeBytes">Total bytes of the album's items.</param>
+/// <param name="MaxSizeBytes">The album's cap in bytes; null = the owner's plan quota (FR-034-1).</param>
 /// <param name="Status">The status byte; see <see cref="wa.domain.AlbumStatus"/>.</param>
 /// <param name="CreatedAtUtc">UTC creation instant.</param>
-public sealed record MyAlbumRow(Guid Id, string LinkId, string Title, int ItemCount, long SizeBytes, byte Status, DateTime CreatedAtUtc);
+public sealed record MyAlbumRow(Guid Id, string LinkId, string Title, int ItemCount, long SizeBytes, long? MaxSizeBytes, byte Status, DateTime CreatedAtUtc);
 
 /// <summary>A page of My Albums rows.</summary>
 /// <param name="Items">The rows, newest first.</param>

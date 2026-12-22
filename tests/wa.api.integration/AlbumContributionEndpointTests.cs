@@ -137,11 +137,14 @@ public abstract class AlbumContributionHost : IAsyncLifetime
     }
 
     protected Task<HttpResponseMessage> DraftAsync(string? token, Guid? userId, params (string Name, long Size)[] files) =>
-        SendAsync(HttpMethod.Post, $"/api/v1/albums/{Album.Id:n}/contributions/draft", userId,
+        DraftInAsync(Album.Id, token, userId, files);
+
+    protected Task<HttpResponseMessage> DraftInAsync(Guid albumId, string? token, Guid? userId, params (string Name, long Size)[] files) =>
+        SendAsync(HttpMethod.Post, $"/api/v1/albums/{albumId:n}/contributions/draft", userId,
             JsonSerializer.Serialize(new { contributorToken = token, files = files.Select(f => new { name = f.Name, sizeBytes = f.Size, contentType = "text/plain" }) }));
 
     protected Task<HttpResponseMessage> FinalizeAsync(Draft draft, string? token, Guid? userId, string? name = null, string? key = null) =>
-        SendAsync(HttpMethod.Post, $"/api/v1/albums/{Album.Id:n}/contributions/draft/{draft.Id}/finalize", userId,
+        SendAsync(HttpMethod.Post, $"/api/v1/albums/{draft.AlbumId ?? Album.Id:n}/contributions/draft/{draft.Id}/finalize", userId,
             JsonSerializer.Serialize(new
             {
                 contributorToken = token,
@@ -150,12 +153,16 @@ public abstract class AlbumContributionHost : IAsyncLifetime
             }),
             key);
 
-    protected sealed record Draft(string Id, List<(string FileId, string Name, long Size)> Files);
+    protected sealed record Draft(string Id, List<(string FileId, string Name, long Size)> Files, Guid? AlbumId = null);
 
     /// <summary>Drafts and stages the files; the draft must succeed.</summary>
-    protected async Task<Draft> StagedAsync(string? token, Guid? userId, params (string Name, byte[] Bytes)[] files)
+    protected Task<Draft> StagedAsync(string? token, Guid? userId, params (string Name, byte[] Bytes)[] files) =>
+        StagedInAsync(Album.Id, token, userId, files);
+
+    /// <summary>Drafts and stages the files in the given album; the draft must succeed.</summary>
+    protected async Task<Draft> StagedInAsync(Guid albumId, string? token, Guid? userId, params (string Name, byte[] Bytes)[] files)
     {
-        using var response = await DraftAsync(token, userId, files.Select(f => (f.Name, (long)f.Bytes.Length)).ToArray());
+        using var response = await DraftInAsync(albumId, token, userId, files.Select(f => (f.Name, (long)f.Bytes.Length)).ToArray());
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var body = await JsonOf(response);
         var draftId = body.GetProperty("draftId").GetString()!;
@@ -170,11 +177,27 @@ public abstract class AlbumContributionHost : IAsyncLifetime
             staged.Add((fileId, files[i].Name, files[i].Bytes.Length));
         }
 
-        return new Draft(draftId, staged);
+        return new Draft(draftId, staged, albumId);
     }
 
     protected async Task<HttpResponseMessage> UploadAsync(string? token, Guid? userId, string? name = null, params (string Name, byte[] Bytes)[] files) =>
         await FinalizeAsync(await StagedAsync(token, userId, files), token, userId, name);
+
+    /// <summary>Adds one item of the given size to the album (a blob the owner meter counts).</summary>
+    protected async Task SeedItemAsync(Guid albumId, long sizeBytes)
+    {
+        var blob = new BlobRef { Id = Guid.NewGuid(), BlobPath = $"albums/seed-{Guid.NewGuid():n}", SizeBytes = sizeBytes, RefCount = 1, CreatedAtUtc = DateTime.UtcNow };
+        Db.Set<BlobRef>().Add(blob);
+        Db.Set<AlbumItem>().Add(new AlbumItem { Id = Guid.NewGuid(), AlbumId = albumId, BlobRefId = blob.Id, OriginalName = "seed", SizeBytes = sizeBytes, CreatedAtUtc = DateTime.UtcNow });
+        await Db.SaveChangesAsync();
+    }
+
+    /// <summary>The pro plan's STORAGE_QUOTA in bytes.</summary>
+    protected async Task<long> ProQuotaAsync()
+    {
+        var limitsJson = await Db.Set<Plan>().Where(p => p.Code == "pro").Select(p => p.LimitsJson).FirstAsync();
+        return JsonDocument.Parse(limitsJson).RootElement.GetProperty("storageQuota").GetInt64();
+    }
 
     protected Task<List<AlbumItem>> ItemsAsync() => Db.Set<AlbumItem>().AsNoTracking().OrderBy(i => i.SortOrder).ToListAsync();
 
@@ -310,17 +333,68 @@ public class AlbumContributionEndpointTests : AlbumContributionHost
     }
 
     [Fact]
+    public async Task AC034_4_CappedAlbumNearlyFull_DraftRefused_NamesCap_NoBlobs()
+    {
+        await StartAsync();
+        var token = await InviteAsync();
+        await SetAlbumAsync(AlbumStatus.Active, 2L << 30);
+        await SeedItemAsync(Album.Id, (2L << 30) / 20 * 19);
+
+        using var response = await DraftAsync(token, null, ("big.bin", 200L * 1024 * 1024));
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.Contains("TRANSFER_SIZE_EXCEEDED", body);
+        Assert.Contains("2 GB", body);
+        Assert.Equal(0, await AlbumBlobCountAsync());
+        Assert.Single(await ItemsAsync());
+    }
+
+    [Fact]
+    public async Task QuotaFilledAfterDraft_Finalize507_NotCap()
+    {
+        await StartAsync();
+        await SetAlbumAsync(AlbumStatus.Active, 10);
+        var draft = await StagedAsync(null, OwnerId, ("a.bin", new byte[6]));
+        await SeedItemAsync(Album.Id, 6); // the cap is passed too
+        var other = await SeedAlbumAsync("qrst2345");
+        await SeedItemAsync(other.Id, await ProQuotaAsync());
+
+        using var response = await FinalizeAsync(draft, null, OwnerId);
+
+        Assert.Equal((HttpStatusCode)507, response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.Contains("STORAGE_QUOTA_EXCEEDED", body);
+        Assert.DoesNotContain("can hold at most", body);
+        Assert.Equal(0, await AlbumBlobCountAsync());
+        Assert.Equal(2, (await ItemsAsync()).Count);
+    }
+
+    [Fact]
+    public async Task ParallelFinalizes_TwoAlbumsOneOwner_CannotExceedQuota()
+    {
+        await StartAsync();
+        var b = await SeedAlbumAsync("uvwx2345");
+        var c = await SeedAlbumAsync("qrst2345");
+        await SeedItemAsync(c.Id, await ProQuotaAsync() - 6);
+        var first = await StagedAsync(null, OwnerId, ("a.bin", new byte[6]));
+        var second = await StagedInAsync(b.Id, null, OwnerId, ("b.bin", new byte[6]));
+
+        var responses = await Task.WhenAll(FinalizeAsync(first, null, OwnerId), FinalizeAsync(second, null, OwnerId));
+
+        Assert.Equal([HttpStatusCode.Created, (HttpStatusCode)507], responses.Select(r => r.StatusCode).Order());
+        Assert.Equal(2, (await ItemsAsync()).Count);
+        Assert.Equal(1, await AlbumBlobCountAsync());
+    }
+
+    [Fact]
     public async Task PlanQuotaUsedUp_507_ContributorSeesNoNumbers()
     {
         await StartAsync();
         var token = await InviteAsync();
-        var limitsJson = await Db.Set<Plan>().Where(p => p.Code == "pro").Select(p => p.LimitsJson).FirstAsync();
-        var quota = JsonDocument.Parse(limitsJson).RootElement.GetProperty("storageQuota").GetInt64();
+        var quota = await ProQuotaAsync();
         var other = await SeedAlbumAsync("wxyz2345");
-        var blob = new BlobRef { Id = Guid.NewGuid(), BlobPath = "albums/seed", SizeBytes = quota, RefCount = 1, CreatedAtUtc = DateTime.UtcNow };
-        Db.Set<BlobRef>().Add(blob);
-        Db.Set<AlbumItem>().Add(new AlbumItem { Id = Guid.NewGuid(), AlbumId = other.Id, BlobRefId = blob.Id, OriginalName = "seed", SizeBytes = quota, CreatedAtUtc = DateTime.UtcNow });
-        await Db.SaveChangesAsync();
+        await SeedItemAsync(other.Id, quota);
 
         using var response = await DraftAsync(token, null, ("a.bin", 1));
 

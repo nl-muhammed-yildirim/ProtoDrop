@@ -31,7 +31,7 @@ public interface IAlbumContributionStore
     Task<AlbumInviteOutcome> IssueTokenAsync(ContributorToken token, DateTime nowUtc, CancellationToken ct);
 
     /// <summary>
-    /// Stores blobs and items in one transaction under a lock on the album row, after re-checking the link, the album status (contributor only) and the cap.
+    /// Stores blobs and items in one transaction under a lock on the album row and then on the owner row. The checks run in order: link, album status (contributor only), owner quota, then cap.
     /// Assigns each item its sort order and updates the link's contributor name.
     /// </summary>
     /// <param name="items">What to store.</param>
@@ -74,6 +74,9 @@ public enum AlbumSaveOutcome
     /// <summary>The album is closed to contributors.</summary>
     Closed,
 
+    /// <summary>The items would take the owner's storage past STORAGE_QUOTA; checked before the cap (the plan error wins, US-034-03).</summary>
+    StorageFull,
+
     /// <summary>The items would take the album past its size cap.</summary>
     Full
 }
@@ -84,4 +87,5 @@ public enum AlbumSaveOutcome
 /// <param name="ContributorName">Name to keep on the link; null clears it.</param>
 /// <param name="Blobs">One ref-counted blob per item.</param>
 /// <param name="Items">The items, each pointing at one of <paramref name="Blobs"/>.</param>
-public sealed record AlbumItemsToSave(Guid AlbumId, Guid? ContributorTokenId, string? ContributorName, IReadOnlyList<BlobRef> Blobs, IReadOnlyList<AlbumItem> Items);
+/// <param name="StorageQuota">The owner's plan STORAGE_QUOTA in bytes (TA-3.4), re-checked in the transaction.</param>
+public sealed record AlbumItemsToSave(Guid AlbumId, Guid? ContributorTokenId, string? ContributorName, IReadOnlyList<BlobRef> Blobs, IReadOnlyList<AlbumItem> Items, long StorageQuota);

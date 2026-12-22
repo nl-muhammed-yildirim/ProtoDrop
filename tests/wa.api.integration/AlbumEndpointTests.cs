@@ -253,6 +253,7 @@ public class AlbumEndpointTests : IAsyncLifetime
         Assert.Equal(["Beta", "Alpha"], items.EnumerateArray().Select(i => i.GetProperty("title").GetString()!).ToArray());
         Assert.Equal(0, items[0].GetProperty("itemCount").GetInt32());
         Assert.Equal(0, items[0].GetProperty("sizeBytes").GetInt64());
+        Assert.Equal(JsonValueKind.Null, items[0].GetProperty("maxSizeBytes").ValueKind);
         Assert.Equal(JsonValueKind.Null, body.GetProperty("nextCursor").ValueKind);
 
         using var page1 = await _client.SendAsync(Req(HttpMethod.Get, "/api/v1/albums?limit=1", _proUserId));

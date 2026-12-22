@@ -835,6 +835,7 @@
   "files.albums.statusClosed": "Kapalı",
   "files.albums.loadFailed": "Albümlerin yüklenemedi.",
   "files.albums.retry": "Yeniden dene",
+  "files.albums.sizeOfCap": "{{used}} / {{cap}}",
   "albums.create.heading": "Yeni albüm",
   "albums.create.titleLabel": "Albüm başlığı",
   "albums.create.passwordLabel": "Parola (isteğe bağlı)",
@@ -883,5 +884,6 @@
   "albums.upload.added_one": "{{count}} dosya eklendi",
   "albums.upload.added_other": "{{count}} dosya eklendi",
   "albums.upload.failed": "Bir şeyler ters gitti. Tekrar dene.",
-  "albums.upload.storageFull": "Bu albüm şu anda daha fazla dosya alamıyor."
+  "albums.upload.storageFull": "Bu albüm şu anda daha fazla dosya alamıyor.",
+  "albums.upload.overCap": "Bu albüm en fazla {{cap}} alabilir."
 }

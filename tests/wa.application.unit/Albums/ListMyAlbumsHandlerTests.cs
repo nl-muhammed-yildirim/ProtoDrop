@@ -38,6 +38,17 @@ public class ListMyAlbumsHandlerTests
     }
 
     [Fact]
+    public async Task MaxSizeBytes_CarriedOnRow()
+    {
+        var rows = Rows(2);
+        rows[0].MaxSizeBytes = 2048;
+
+        var result = await new ListMyAlbumsHandler(new StubStore(rows), new StubContributionStore()).Handle(new ListMyAlbumsQuery(Owner, null, 25), CancellationToken.None);
+
+        Assert.Equal((2048L, (long?)null), (result.Items[0].MaxSizeBytes, result.Items[1].MaxSizeBytes));
+    }
+
+    [Fact]
     public async Task LastPage_NextCursorNull()
     {
         var result = await new ListMyAlbumsHandler(new StubStore(Rows(2)), new StubContributionStore()).Handle(new ListMyAlbumsQuery(Owner, null, 2), CancellationToken.None);

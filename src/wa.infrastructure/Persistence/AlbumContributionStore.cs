@@ -76,8 +76,13 @@ public sealed class AlbumContributionStore(IDbContextFactory<WaDbContext> factor
             token.Name = items.ContributorName;
         }
 
+        await LockOwnerAsync(db, album.OwnerAppUserId, ct);
+        var incoming = items.Items.Sum(i => i.SizeBytes);
+        if (await StorageMeter.ActiveBytesAsync(db, album.OwnerAppUserId, ct) + incoming > items.StorageQuota)
+            return AlbumSaveOutcome.StorageFull;
+
         var current = db.Set<AlbumItem>().Where(i => i.AlbumId == items.AlbumId);
-        if (album.MaxSizeBytes is { } cap && await current.SumAsync(i => i.SizeBytes, ct) + items.Items.Sum(i => i.SizeBytes) > cap)
+        if (album.MaxSizeBytes is { } cap && await current.SumAsync(i => i.SizeBytes, ct) + incoming > cap)
             return AlbumSaveOutcome.Full;
 
         var next = (await current.MaxAsync(i => (int?)i.SortOrder, ct) ?? -1) + 1;
@@ -91,10 +96,19 @@ public sealed class AlbumContributionStore(IDbContextFactory<WaDbContext> factor
         return AlbumSaveOutcome.Saved;
     }
 
-    // The album row under UPDLOCK serialises invites and finalizes of one album, so the link, status and cap checks hold until commit.
+    // The album row under UPDLOCK serialises invites and finalizes of one album, so the link, status and cap checks hold until commit; the quota check is held by the owner lock.
     private static Task<Album?> LockAlbumAsync(WaDbContext db, Guid albumId, CancellationToken ct) =>
         db.Set<Album>()
             .FromSqlRaw("SELECT * FROM [Album] WITH (UPDLOCK, ROWLOCK) WHERE [Id] = {0}", albumId)
             .AsNoTracking()
+            .FirstOrDefaultAsync(ct);
+
+    // US-034-03: the owner row under UPDLOCK serialises album finalizes across the owner's albums, so the quota re-check holds until commit.
+    // Always taken after the album lock (Album -> AppUser); no other transaction locks Album after AppUser.
+    private static Task<Guid> LockOwnerAsync(WaDbContext db, Guid ownerId, CancellationToken ct) =>
+        db.Set<AppUser>()
+            .FromSqlRaw("SELECT * FROM [AppUser] WITH (UPDLOCK, ROWLOCK) WHERE [Id] = {0}", ownerId)
+            .AsNoTracking()
+            .Select(u => u.Id)
             .FirstOrDefaultAsync(ct);
 }

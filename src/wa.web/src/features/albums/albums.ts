@@ -34,6 +34,7 @@ export interface AlbumRow {
   title: string
   itemCount: number
   sizeBytes: number
+  maxSizeBytes: number | null
   status: string
   createdAt: string
 }

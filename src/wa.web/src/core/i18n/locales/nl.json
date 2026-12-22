@@ -835,6 +835,7 @@
   "files.albums.statusClosed": "Gesloten",
   "files.albums.loadFailed": "Je albums konden niet worden geladen.",
   "files.albums.retry": "Opnieuw proberen",
+  "files.albums.sizeOfCap": "{{used}} van {{cap}}",
   "albums.create.heading": "Nieuw album",
   "albums.create.titleLabel": "Albumtitel",
   "albums.create.passwordLabel": "Wachtwoord (optioneel)",
@@ -883,5 +884,6 @@
   "albums.upload.added_one": "{{count}} bestand toegevoegd",
   "albums.upload.added_other": "{{count}} bestanden toegevoegd",
   "albums.upload.failed": "Er ging iets mis. Probeer het opnieuw.",
-  "albums.upload.storageFull": "Dit album kan nu geen bestanden meer ontvangen."
+  "albums.upload.storageFull": "Dit album kan nu geen bestanden meer ontvangen.",
+  "albums.upload.overCap": "Dit album kan maximaal {{cap}} bevatten."
 }
