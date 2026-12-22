@@ -17,7 +17,7 @@ using wa.infrastructure.Persistence;
 namespace wa.api.integration;
 
 /// <summary>
-/// US-034-01 (AC-034-1..4, EC-034-4): POST/GET /api/v1/albums and the public album read over a real host.
+/// US-034-01 (AC-034-1, AC-034-3, FR-034-1, EC-034-4): POST/GET /api/v1/albums and the public album read over a real host.
 /// Fresh Azurite + SQL 2022 per fact (cold FlagsCache); the host starts after the feature.albums gate row is set.
 /// </summary>
 public class AlbumEndpointTests : IAsyncLifetime
@@ -111,7 +111,7 @@ public class AlbumEndpointTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Pro_Creates_NoExpiry_PasswordHashed_PublicGetAnswers200_EventRecorded() // AC-034-1, AC-034-3
+    public async Task Pro_Creates_NoExpiry_PasswordHashed_PublicGetAnswers200_EventRecorded() // AC-034-1, FR-034-1
     {
         await StartAsync(gateOn: true);
 
@@ -145,7 +145,7 @@ public class AlbumEndpointTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Free_Forbidden_NoRow() // AC-034-2
+    public async Task Free_Forbidden_NoRow() // AC-034-3
     {
         await StartAsync(gateOn: true);
 
@@ -159,7 +159,7 @@ public class AlbumEndpointTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task MaxSize_AboveQuota_Validation_AtQuota_Created() // AC-034-4
+    public async Task MaxSize_AboveQuota_Validation_AtQuota_Created() // FR-034-1
     {
         await StartAsync(gateOn: true);
         var quota = await StorageQuotaAsync("pro");
@@ -177,7 +177,7 @@ public class AlbumEndpointTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task TitleTooLong_Validation_NoRow() // EC-034-4
+    public async Task TitleTooLong_Validation_NoRow() // FR-034-1
     {
         await StartAsync(gateOn: true);
 
@@ -188,6 +188,22 @@ public class AlbumEndpointTests : IAsyncLifetime
         Assert.Equal("VALIDATION", body.GetProperty("code").GetString());
         Assert.Equal("title", body.GetProperty("errors")[0].GetProperty("field").GetString());
         Assert.Equal(0, await RowCountAsync());
+    }
+
+    [Fact]
+    public async Task SameTitleTwice_BothCreated_DistinctLinkIds() // EC-034-4
+    {
+        await StartAsync(gateOn: true);
+
+        using var a = await _client!.SendAsync(Post(_proUserId, "{\"title\":\"Client proofs\"}"));
+        using var b = await _client.SendAsync(Post(_proUserId, "{\"title\":\"Client proofs\"}"));
+
+        Assert.Equal(HttpStatusCode.Created, a.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, b.StatusCode);
+        var linkA = (await JsonOf(a)).GetProperty("linkId").GetString();
+        var linkB = (await JsonOf(b)).GetProperty("linkId").GetString();
+        Assert.NotEqual(linkA, linkB);
+        Assert.Equal(2, await RowCountAsync());
     }
 
     [Fact]

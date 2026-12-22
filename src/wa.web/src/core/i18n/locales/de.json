@@ -839,6 +839,7 @@
   "albums.create.maxSizeHint": "Bis zu {{quota}} in deinem Tarif.",
   "albums.create.maxSizeInvalid": "Gib eine Größe über 0 ein.",
   "albums.create.maxSizeTooLarge": "Höchstens {{quota}}, der Speicher deines Tarifs.",
+  "albums.create.maxSizeRejected": "Diese Größe ist nicht erlaubt.",
   "albums.create.submit": "Album erstellen",
   "albums.create.titleRequired": "Titel hinzufügen.",
   "albums.create.titleTooLong": "Höchstens {{max}} Zeichen.",

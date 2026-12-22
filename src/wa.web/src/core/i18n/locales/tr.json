@@ -839,6 +839,7 @@
   "albums.create.maxSizeHint": "Planında en fazla {{quota}}.",
   "albums.create.maxSizeInvalid": "0'dan büyük bir boyut gir.",
   "albums.create.maxSizeTooLarge": "En fazla {{quota}} kullan, bu planının depolama alanıdır.",
+  "albums.create.maxSizeRejected": "Bu boyuta izin verilmiyor.",
   "albums.create.submit": "Albüm oluştur",
   "albums.create.titleRequired": "Bir başlık ekle.",
   "albums.create.titleTooLong": "En fazla {{max}} karakter kullan.",

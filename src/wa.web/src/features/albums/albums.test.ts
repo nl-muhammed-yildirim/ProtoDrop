@@ -53,6 +53,19 @@ describe('albums client (US-034-01)', () => {
     expect(await listMyAlbums()).toEqual({ kind: 'error' })
   })
 
+  it('listMyAlbums follows nextCursor until exhausted', async () => {
+    const row = (t: string) => ({ id: t, linkId: t, title: t, itemCount: 0, sizeBytes: 0, status: 'active', createdAt: 'x' })
+    const urls: string[] = []
+    vi.stubGlobal('fetch', async (url: string) => {
+      urls.push(url)
+      return url.includes('cursor=c1')
+        ? new Response(JSON.stringify({ items: [row('B')], nextCursor: null }), { status: 200 })
+        : new Response(JSON.stringify({ items: [row('A')], nextCursor: 'c1' }), { status: 200 })
+    })
+    expect(await listMyAlbums()).toMatchObject({ kind: 'ok', items: [{ title: 'A' }, { title: 'B' }] })
+    expect(urls).toHaveLength(2)
+  })
+
   it('albumUrl is origin + /album/ + linkId', () => {
     expect(albumUrl('abcd2345')).toBe(`${window.location.origin}/album/abcd2345`)
   })

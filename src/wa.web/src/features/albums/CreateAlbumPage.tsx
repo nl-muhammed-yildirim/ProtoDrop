@@ -102,7 +102,12 @@ export default function CreateAlbumPage(): ReactElement | null {
     } else if (outcome.kind === 'invalid' && outcome.field === 'title') {
       setFieldError({ field: 'title', message: i18n.t('albums.create.titleTooLong', { max: ALBUM_TITLE_MAX }) })
     } else if (outcome.kind === 'invalid' && outcome.field === 'maxSizeBytes') {
-      setFieldError({ field: 'maxSize', message: i18n.t('albums.create.maxSizeInvalid') })
+      setFieldError({
+        field: 'maxSize',
+        message: allowedBytes !== null
+          ? i18n.t('albums.create.maxSizeTooLarge', { quota: formatBytes(allowedBytes) })
+          : i18n.t('albums.create.maxSizeRejected'),
+      })
     } else {
       setFormError(i18n.t('albums.create.failed'))
     }

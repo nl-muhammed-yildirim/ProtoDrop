@@ -839,6 +839,7 @@
   "albums.create.maxSizeHint": "Tot {{quota}} met je abonnement.",
   "albums.create.maxSizeInvalid": "Voer een grootte boven 0 in.",
   "albums.create.maxSizeTooLarge": "Gebruik hooguit {{quota}}, de opslag van je abonnement.",
+  "albums.create.maxSizeRejected": "Deze grootte is niet toegestaan.",
   "albums.create.submit": "Album maken",
   "albums.create.titleRequired": "Voeg een titel toe.",
   "albums.create.titleTooLong": "Gebruik hooguit {{max}} tekens.",

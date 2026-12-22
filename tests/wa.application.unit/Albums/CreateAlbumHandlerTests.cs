@@ -10,7 +10,7 @@ using wa.domain.ValueObjects;
 
 namespace wa.application.unit.Albums;
 
-/// <summary>US-034-01: AC-034-1 (create + event + telemetry), AC-034-2 (Free blocked), AC-034-3 (password hashed), AC-034-4 (size cap vs plan), EC-034-4 (title).</summary>
+/// <summary>US-034-01: AC-034-1 (create + event + telemetry), AC-034-3 (Free blocked), FR-034-1 (password hashed, max size vs plan, title bounds), EC-034-4 (same title twice).</summary>
 public class CreateAlbumHandlerTests
 {
     private const long Quota = 5_000;
@@ -49,7 +49,7 @@ public class CreateAlbumHandlerTests
     }
 
     [Fact]
-    public async Task Free_ThrowsForbidden_NothingStoredOrPublished() // AC-034-2
+    public async Task Free_ThrowsForbidden_NothingStoredOrPublished() // AC-034-3
     {
         var f = new Fixture(albums: false);
 
@@ -63,13 +63,13 @@ public class CreateAlbumHandlerTests
     }
 
     [Fact]
-    public async Task Free_WithEmptyTitle_StillForbidden() // plan check before validation
+    public async Task Free_WithEmptyTitle_StillForbidden() // AC-034-3, plan check before validation
     {
         await Assert.ThrowsAsync<AlbumForbiddenException>(() => Run(new Fixture(albums: false), ""));
     }
 
     [Fact]
-    public async Task Password_StoredHashed_VerifiesWithAlbumIdKey() // AC-034-3
+    public async Task Password_StoredHashed_VerifiesWithAlbumIdKey() // FR-034-1
     {
         var f = new Fixture(albums: true);
 
@@ -83,7 +83,7 @@ public class CreateAlbumHandlerTests
     }
 
     [Fact]
-    public async Task EmptyPassword_StoresNoHash() // AC-034-3
+    public async Task EmptyPassword_StoresNoHash() // FR-034-1
     {
         var f = new Fixture(albums: true);
 
@@ -94,7 +94,7 @@ public class CreateAlbumHandlerTests
     }
 
     [Fact]
-    public async Task MaxSize_Null_StoredNull_MeansPlanQuota() // AC-034-4 default
+    public async Task MaxSize_Null_StoredNull_MeansPlanQuota() // FR-034-1 default
     {
         var f = new Fixture(albums: true);
 
@@ -107,7 +107,7 @@ public class CreateAlbumHandlerTests
     [Theory]
     [InlineData(1L)]
     [InlineData(Quota)]
-    public async Task MaxSize_WithinPlan_Accepted(long max) // AC-034-4
+    public async Task MaxSize_WithinPlan_Accepted(long max) // FR-034-1
     {
         var f = new Fixture(albums: true);
 
@@ -121,7 +121,7 @@ public class CreateAlbumHandlerTests
     [InlineData(Quota + 1)]
     [InlineData(0L)]
     [InlineData(-5L)]
-    public async Task MaxSize_OutOfRange_IsValidationOnMaxSizeBytes(long max) // AC-034-4
+    public async Task MaxSize_OutOfRange_IsValidationOnMaxSizeBytes(long max) // FR-034-1
     {
         var f = new Fixture(albums: true);
 
@@ -136,7 +136,7 @@ public class CreateAlbumHandlerTests
     [InlineData(null)]
     [InlineData("")]
     [InlineData("\r\n ")]
-    public async Task Title_Empty_IsValidationOnTitle(string? title) // EC-034-4
+    public async Task Title_Empty_IsValidationOnTitle(string? title) // FR-034-1
     {
         var f = new Fixture(albums: true);
 
@@ -147,7 +147,7 @@ public class CreateAlbumHandlerTests
     }
 
     [Fact]
-    public async Task Title_AtMax_Accepted_AboveMax_Rejected() // EC-034-4
+    public async Task Title_AtMax_Accepted_AboveMax_Rejected() // FR-034-1
     {
         var f = new Fixture(albums: true);
         await Run(f, "  " + new string('a', Album.TitleMaxLength) + "  ");
@@ -155,6 +155,20 @@ public class CreateAlbumHandlerTests
 
         var ex = await Assert.ThrowsAsync<AlbumValidationException>(() => Run(new Fixture(albums: true), new string('a', Album.TitleMaxLength + 1)));
         Assert.Equal("title", ex.Field);
+    }
+
+    [Fact]
+    public async Task SameTitleTwice_BothCreated_DistinctLinkIds() // EC-034-4
+    {
+        var f = new Fixture(albums: true);
+
+        var first = await Run(f, "Client proofs");
+        var second = await Run(f, "Client proofs");
+
+        Assert.Equal(2, f.Store.Added.Count);
+        Assert.NotEqual(first.LinkId, second.LinkId);
+        Assert.NotEqual(first.AlbumId, second.AlbumId);
+        Assert.All(f.Store.Added, a => Assert.Equal("Client proofs", a.Title));
     }
 
     [Fact]

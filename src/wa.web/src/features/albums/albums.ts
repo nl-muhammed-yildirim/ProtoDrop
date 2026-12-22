@@ -77,13 +77,21 @@ export async function createAlbum(title: string, password: string | null, maxSiz
   }
 }
 
-/** GET /albums (first page, newest first). */
+/** GET /albums, newest first; follows nextCursor until exhausted (bounded). */
 export async function listMyAlbums(): Promise<ListAlbumsOutcome> {
   try {
-    const res = await fetch(ALBUMS_URL, { credentials: 'include', headers: { traceparent: getTraceParent() } })
-    if (!res.ok) return { kind: 'error' }
-    const dto = (await res.json()) as { items?: AlbumRow[] }
-    return { kind: 'ok', items: Array.isArray(dto.items) ? dto.items : [] }
+    const items: AlbumRow[] = []
+    let cursor: string | null = null
+    for (let page = 0; page < 100; page++) {
+      const url: string = cursor === null ? ALBUMS_URL : `${ALBUMS_URL}?cursor=${encodeURIComponent(cursor)}`
+      const res = await fetch(url, { credentials: 'include', headers: { traceparent: getTraceParent() } })
+      if (!res.ok) return { kind: 'error' }
+      const dto = (await res.json()) as { items?: AlbumRow[]; nextCursor?: string | null }
+      if (Array.isArray(dto.items)) items.push(...dto.items)
+      if (typeof dto.nextCursor !== 'string' || dto.nextCursor === '') break
+      cursor = dto.nextCursor
+    }
+    return { kind: 'ok', items }
   } catch {
     return { kind: 'error' }
   }

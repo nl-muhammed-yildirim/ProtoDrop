@@ -182,6 +182,29 @@ describe('CreateAlbumPage (US-034-01)', () => {
     } finally { c.cleanup() }
   })
 
+  it('server 400 on maxSizeBytes -> plan-quota message when plan known, neutral when not', async () => {
+    const bad = (): Response => new Response(JSON.stringify({ errors: [{ field: 'maxSizeBytes' }] }), { status: 400 })
+    stubFetch({ allowedBytes: 2 * 1024 ** 3, post: bad })
+    const a = render()
+    try {
+      await flush()
+      setValue(a.host.querySelector('#ca-title') as HTMLInputElement, 'T')
+      setValue(a.host.querySelector('#ca-max-size') as HTMLInputElement, '1')
+      await submit(a.host)
+      expect(a.host.querySelector('#ca-max-size-error')!.textContent).toContain('2.00 GB')
+    } finally { a.cleanup() }
+
+    stubFetch({ albums: 'fail', post: bad })
+    const b = render()
+    try {
+      await flush()
+      setValue(b.host.querySelector('#ca-title') as HTMLInputElement, 'T')
+      setValue(b.host.querySelector('#ca-max-size') as HTMLInputElement, '1')
+      await submit(b.host)
+      expect(b.host.querySelector('#ca-max-size-error')!.textContent).toBe('That size is not allowed.')
+    } finally { b.cleanup() }
+  })
+
   it('password toggle switches the input type', async () => {
     stubFetch({})
     const { host, cleanup } = render()

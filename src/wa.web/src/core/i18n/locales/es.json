@@ -839,6 +839,7 @@
   "albums.create.maxSizeHint": "Hasta {{quota}} en tu plan.",
   "albums.create.maxSizeInvalid": "Introduce un tamaño mayor que 0.",
   "albums.create.maxSizeTooLarge": "Usa como máximo {{quota}}, el almacenamiento de tu plan.",
+  "albums.create.maxSizeRejected": "Ese tamaño no está permitido.",
   "albums.create.submit": "Crear álbum",
   "albums.create.titleRequired": "Añade un título.",
   "albums.create.titleTooLong": "Usa como máximo {{max}} caracteres.",

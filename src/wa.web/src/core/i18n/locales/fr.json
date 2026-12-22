@@ -839,6 +839,7 @@
   "albums.create.maxSizeHint": "Jusqu'à {{quota}} avec votre offre.",
   "albums.create.maxSizeInvalid": "Saisissez une taille supérieure à 0.",
   "albums.create.maxSizeTooLarge": "Utilisez au plus {{quota}}, le stockage de votre offre.",
+  "albums.create.maxSizeRejected": "Cette taille n'est pas autorisée.",
   "albums.create.submit": "Créer l'album",
   "albums.create.titleRequired": "Ajoutez un titre.",
   "albums.create.titleTooLong": "Utilisez au plus {{max}} caractères.",

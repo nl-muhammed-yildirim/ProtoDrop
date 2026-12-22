@@ -839,6 +839,7 @@
   "albums.create.maxSizeHint": "Fino a {{quota}} con il tuo piano.",
   "albums.create.maxSizeInvalid": "Inserisci una dimensione maggiore di 0.",
   "albums.create.maxSizeTooLarge": "Usa al massimo {{quota}}, lo spazio del tuo piano.",
+  "albums.create.maxSizeRejected": "Questa dimensione non è consentita.",
   "albums.create.submit": "Crea album",
   "albums.create.titleRequired": "Aggiungi un titolo.",
   "albums.create.titleTooLong": "Usa al massimo {{max}} caratteri.",
