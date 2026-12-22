@@ -26,6 +26,7 @@ public sealed class TransferStore(IDbContextFactory<WaDbContext> factory) : ITra
     /// T-010-04 (US-010-03 / AC-010-1): count UNIQUE BlobRefs — a re-send adds FileItem rows pointing at the same
     /// BlobRefId(s) without changing the original's Status, so summing Transfer.TotalBytes per row double-counts.
     /// Sum BlobRef.SizeBytes over distinct blob ids instead (three bounded queries; EF folds them to one subquery).
+    /// D-37: the owner's referenced collection-entry blobs are added to the same SUM (one meter).
     /// </remarks>
     public async Task<long> GetActiveStorageBytesAsync(Guid ownerId, CancellationToken ct)
     {
@@ -41,9 +42,21 @@ public sealed class TransferStore(IDbContextFactory<WaDbContext> factory) : ITra
             .Select(f => f.BlobRefId)
             .Distinct();
 
-        // (c) sum each physical blob once.
+        // (d) D-37: blobs of the owner's collection entries — every entry status; a blob counts while its BlobRef is referenced
+        // (RefCount > 0) and its FileItem row exists, so a delete frees it the same way as a transfer blob.
+        var ownerCollectionIds = db.Set<Collection>()
+            .Where(c => c.OwnerAppUserId == ownerId)
+            .Select(c => c.Id);
+        var ownerEntryIds = db.Set<CollectionEntry>()
+            .Where(e => ownerCollectionIds.Contains(e.CollectionId))
+            .Select(e => e.Id);
+        var collectionBlobIds = db.Set<FileItem>()
+            .Where(f => f.CollectionEntryId != null && ownerEntryIds.Contains(f.CollectionEntryId.Value))
+            .Select(f => f.BlobRefId);
+
+        // (c) sum each physical blob once — transfer and collection blobs never share a BlobRef, so OR-ing the two sets cannot double-count.
         return await db.Set<BlobRef>()
-            .Where(b => blobIds.Contains(b.Id))
+            .Where(b => blobIds.Contains(b.Id) || (b.RefCount > 0 && collectionBlobIds.Contains(b.Id)))
             .SumAsync(b => b.SizeBytes, ct);
     }
 

@@ -416,6 +416,21 @@ describe('CollectPage submission (US-026-01)', () => {
     } finally { cleanup() }
   })
 
+  it('507 STORAGE_QUOTA_EXCEEDED on finalize -> storage line, form stays (D-37)', async () => {
+    stubFetch({ ...submitHandlers(), finalize: () => new Response(JSON.stringify({ code: 'STORAGE_QUOTA_EXCEEDED', status: 507 }), { status: 507 }) })
+    fakeUploadDone()
+    const { host, cleanup } = render('abcd2345')
+    try {
+      await flush()
+      act(() => { useUploadEngine.getState().addFiles([{ name: 'a.txt', size: 3 }]) })
+      typeInto(host.querySelector('#cp-name') as HTMLInputElement, 'Bo')
+      await act(async () => { (host.querySelector('.cp-submit') as HTMLButtonElement).click() })
+      await flush()
+      expect(host.querySelector('.cp-problem')!.textContent).toBe("This collection can't take more files right now. Let the person who asked for them know.")
+      expect(host.querySelector('form')).not.toBeNull()
+    } finally { cleanup() }
+  })
+
   it('500 on finalize -> generic retry line', async () => {
     stubFetch({ ...submitHandlers(), finalize: () => new Response(JSON.stringify({ code: 'INTERNAL', status: 500 }), { status: 500 }) })
     fakeUploadDone()

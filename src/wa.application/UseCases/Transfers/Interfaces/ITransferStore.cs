@@ -21,10 +21,10 @@ public interface ITransferStore
     /// <param name="ct">Token that cancels the operation.</param>
     Task SaveFinalizeAsync(Transfer transfer, IReadOnlyList<BlobRef> blobRefs, IReadOnlyList<FileItem> fileItems, IdempotencyKey idempotencyKey, CancellationToken ct);
 
-    /// <summary>SUM(TotalBytes) WHERE OwnerAppUserId=@ownerId AND Status IN (1,3). Returns 0 when no rows.</summary>
+    /// <summary>Bytes held by the user: unique BlobRefs of active transfers (Status IN (1,3,5)) plus BlobRefs of the user's collection entries that are still referenced (RefCount > 0) (D-37). Returns 0 when none.</summary>
     /// <param name="ownerId">The user whose storage is summed.</param>
     /// <param name="ct">Token that cancels the operation.</param>
-    /// <returns>The total bytes held by the user's active transfers; zero when there are none.</returns>
+    /// <returns>The total bytes held by the user's active transfers and collection entries; zero when there are none.</returns>
     Task<long> GetActiveStorageBytesAsync(Guid ownerId, CancellationToken ct);
 
     /// <summary>COUNT(*) WHERE OwnerAppUserId=@ownerId AND Status IN (1,3).</summary>

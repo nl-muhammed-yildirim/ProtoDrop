@@ -544,6 +544,7 @@
   "collect.guest.noAccount": "Aucun compte nécessaire.",
   "collect.guest.closed": "Cette collection est fermée.",
   "collect.guest.full": "Cette collection est complète et n’accepte plus de fichiers.",
+  "collect.guest.storageFull": "Cette collection ne peut pas recevoir d’autres fichiers pour le moment. Prévenez la personne qui les a demandés.",
   "collect.guest.pastDue": "Cette collection est en retard — vous pouvez encore envoyer jusqu’au {{date}}.",
   "collect.guest.sendFailed": "Une erreur s'est produite. Réessayez.",
   "collect.confirm.title": "Vos fichiers sont bien reçus.",

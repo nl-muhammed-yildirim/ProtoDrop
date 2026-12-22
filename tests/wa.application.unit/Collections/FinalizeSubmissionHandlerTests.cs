@@ -119,7 +119,7 @@ public class FinalizeSubmissionHandlerTests
     [Fact]
     public async Task TwoSubmissions_EachAtOwnerLimit_BothAccepted_FR026_4()
     {
-        var f = new Fixture(new LimitsRecord { MaxTransferSize = 5, MaxSingleFile = 5 });
+        var f = new Fixture(new LimitsRecord { MaxTransferSize = 5, MaxSingleFile = 5, StorageQuota = 1_000_000 });
         var d1 = Guid.NewGuid();
         var d2 = Guid.NewGuid();
         var a = F("a.bin", 5);
@@ -250,7 +250,7 @@ public class FinalizeSubmissionHandlerTests
     [Fact]
     public async Task TotalOverOwnerLimit_Throws_NothingCopied()
     {
-        var f = new Fixture(new LimitsRecord { MaxTransferSize = 5, MaxSingleFile = 5 });
+        var f = new Fixture(new LimitsRecord { MaxTransferSize = 5, MaxSingleFile = 5, StorageQuota = 1_000_000 });
         var draft = Guid.NewGuid();
         var a = F("a.txt", 3);
         var b = F("b.txt", 3);
@@ -601,6 +601,38 @@ public class FinalizeSubmissionHandlerTests
         Assert.Empty(f.Store.Entries);
     }
 
+    [Fact]
+    public async Task OverOwnerStorageQuota_Throws_NothingCopied_NoEntry_D37()
+    {
+        var f = new Fixture(new LimitsRecord { MaxTransferSize = 1000, MaxSingleFile = 1000, StorageQuota = 10 });
+        f.Transfers.Bytes = 8;
+        var draft = Guid.NewGuid();
+        var a = F("a.txt", 3);
+        f.Blobs.Seed(draft, a, 3);
+
+        await Assert.ThrowsAsync<StorageQuotaExceededException>(() => f.Run(draft, null, null, a));
+
+        Assert.Empty(f.Blobs.Copies);
+        Assert.Empty(f.Store.Entries);
+        Assert.Empty(f.Events.Published);
+        Assert.Equal(f.Collection.OwnerAppUserId, f.Transfers.LastOwner); // the owner's meter, not a guest's
+    }
+
+    [Fact]
+    public async Task ExactlyAtOwnerStorageQuota_Accepted_D37()
+    {
+        var f = new Fixture(new LimitsRecord { MaxTransferSize = 1000, MaxSingleFile = 1000, StorageQuota = 10 });
+        f.Transfers.Bytes = 7;
+        var draft = Guid.NewGuid();
+        var a = F("a.txt", 3);
+        f.Blobs.Seed(draft, a, 3);
+
+        var r = await f.Run(draft, null, null, a);
+
+        Assert.NotNull(r);
+        Assert.Single(f.Store.Entries);
+    }
+
     private static FinalizeFile F(string name, long size) => new() { FileId = Guid.NewGuid(), Name = name, SizeBytes = size };
 
     private sealed class Fixture
@@ -609,17 +641,19 @@ public class FinalizeSubmissionHandlerTests
         {
             Collection = new Collection { Id = Guid.NewGuid(), OwnerAppUserId = Guid.NewGuid(), Title = "T", LinkId = Link, RequireFiles = true };
             Store = new StubStore { Target = new SubmissionTarget(Collection, "Ana") };
+            Transfers = new StubTransferStore();
             Blobs = new StubBlobStore();
             Events = new RecordingPublisher();
             Logger = new RecordingLogger();
             Handler = new FinalizeSubmissionHandler(
-                Store, new StubOwnerLimits(limits ?? new LimitsRecord { MaxTransferSize = 1000, MaxSingleFile = 1000 }), Blobs, Events,
+                Store, new StubOwnerLimits(limits ?? new LimitsRecord { MaxTransferSize = 1000, MaxSingleFile = 1000, StorageQuota = 1_000_000 }), Transfers, Blobs, Events,
                 new WaTelemetryReporter(Logger, System.Text.Encoding.UTF8.GetBytes("unit-test-key")), new ManualTimeProvider(Now),
                 Microsoft.Extensions.Logging.Abstractions.NullLogger<FinalizeSubmissionHandler>.Instance);
         }
 
         public Collection Collection { get; }
         public StubStore Store { get; }
+        public StubTransferStore Transfers { get; }
         public StubBlobStore Blobs { get; }
         public RecordingPublisher Events { get; }
         public RecordingLogger Logger { get; }
@@ -657,6 +691,25 @@ public class FinalizeSubmissionHandlerTests
             FileItems.AddRange(fileItems);
             return Task.FromResult(true);
         }
+    }
+
+    private sealed class StubTransferStore : ITransferStore
+    {
+        public long Bytes { get; set; }
+        public Guid? LastOwner { get; private set; }
+
+        public Task<long> GetActiveStorageBytesAsync(Guid ownerId, CancellationToken ct)
+        {
+            LastOwner = ownerId;
+            return Task.FromResult(Bytes);
+        }
+
+        public Task<bool> TransferExistsByLinkIdAsync(string linkId, CancellationToken ct) => throw new NotSupportedException();
+        public Task SaveFinalizeAsync(Transfer transfer, IReadOnlyList<BlobRef> blobRefs, IReadOnlyList<FileItem> fileItems, IdempotencyKey idempotencyKey, CancellationToken ct) => throw new NotSupportedException();
+        public Task<int> GetActiveTransferCountAsync(Guid ownerId, CancellationToken ct) => throw new NotSupportedException();
+        public Task<(List<MyTransferRow> Items, string? NextCursor)> ListByOwnerAsync(Guid ownerId, DateTime? afterUtc, Guid? afterIdExcluded, int limit, IReadOnlyCollection<byte>? statuses, CancellationToken ct) => throw new NotSupportedException();
+        public Task<GetMyTransferResult?> GetByOwnerAsync(Guid ownerId, Guid id, CancellationToken ct) => throw new NotSupportedException();
+        public Task<MarkDeleteResult?> MarkDeletedAsync(Guid id, Guid ownerId, DateTime deletedAtUtc, CancellationToken ct) => throw new NotSupportedException();
     }
 
     private sealed class StubOwnerLimits(LimitsRecord limits) : IOwnerPlanLimits

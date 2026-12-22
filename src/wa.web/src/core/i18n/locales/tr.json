@@ -544,6 +544,7 @@
   "collect.guest.noAccount": "Hesap gerekmez.",
   "collect.guest.closed": "Bu koleksiyon kapalı.",
   "collect.guest.full": "Bu koleksiyon dolu, daha fazla dosya kabul etmiyor.",
+  "collect.guest.storageFull": "Bu koleksiyon şu anda daha fazla dosya alamıyor. Dosyaları isteyen kişiye haber ver.",
   "collect.guest.pastDue": "Bu koleksiyonun süresi geçti — {{date}} tarihine kadar hâlâ gönderim yapılabilir.",
   "collect.guest.sendFailed": "Bir şeyler ters gitti. Tekrar dene.",
   "collect.confirm.title": "Dosyaların ulaştı.",

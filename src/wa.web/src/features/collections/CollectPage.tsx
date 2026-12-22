@@ -166,6 +166,7 @@ export default function CollectPage({ linkId, resubmit = false }: { linkId: stri
       else if (outcome.kind === 'notFound') setPhase({ kind: 'notFound' })
       else if (outcome.kind === 'closed') setProblem(i18n.t('collect.guest.closed'))
       else if (outcome.kind === 'full') setPhase((p) => (p.kind === 'found' ? { ...p, full: true } : p)) // D-37: swap the page to the full view
+      else if (outcome.kind === 'storageFull') setProblem(i18n.t('collect.guest.storageFull')) // D-37: the form stays; the owner can free space
       else if (outcome.kind === 'tooLarge') setProblem(outcome.details ?? i18n.t('collect.guest.sendFailed')) // AC-026-3: the server names the limit
       else if (outcome.kind !== 'uploadIncomplete') setProblem(i18n.t('collect.guest.sendFailed')) // an incomplete upload already shows its failed rows with Retry
     } finally {
