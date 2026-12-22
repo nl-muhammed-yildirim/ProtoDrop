@@ -1,20 +1,27 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import AlbumGrid from './AlbumGrid'
+import * as albumItemUrl from './albumItemUrl'
 import * as publicAlbum from './publicAlbum'
 import type { AlbumGridItem, AlbumItemsOutcome } from './publicAlbum'
 
 vi.mock('./publicAlbum', () => ({ fetchAlbumItems: vi.fn() }))
+vi.mock('./albumItemUrl', () => ({ fetchAlbumItemUrl: vi.fn() }))
 
 const item = (id: string, over: Partial<AlbumGridItem> = {}): AlbumGridItem => ({
   id, name: `${id}.png`, contentType: 'image/png', sizeBytes: 1, isCover: false, thumbUrl: `https://blob.example/${id}`, ...over,
 })
 const page = (items: AlbumGridItem[], nextCursor: string | null = null): AlbumItemsOutcome => ({ kind: 'page', items, nextCursor })
 const fetchItems = vi.mocked(publicAlbum.fetchAlbumItems)
+const fetchUrl = vi.mocked(albumItemUrl.fetchAlbumItemUrl)
 
-beforeEach(() => fetchItems.mockReset())
+beforeEach(() => {
+  fetchItems.mockReset()
+  fetchUrl.mockReset()
+  fetchUrl.mockImplementation((_link, id) => Promise.resolve({ kind: 'url', url: `https://blob.example/full/${id}`, expiresAt: Date.now() + 1_800_000 }))
+})
 afterEach(cleanup)
 
 describe('AlbumGrid (US-036-02)', () => {
@@ -75,5 +82,36 @@ describe('AlbumGrid (US-036-02)', () => {
     const onGated = vi.fn()
     render(<AlbumGrid linkId="abcd2345" onGated={onGated} />)
     await waitFor(() => expect(onGated).toHaveBeenCalledTimes(1))
+  })
+
+  it('right arrow on the last item wraps to the first (AC-036-3 AC1)', async () => {
+    fetchItems.mockResolvedValue(page([item('a'), item('b'), item('c')]))
+    render(<AlbumGrid linkId="abcd2345" onGated={() => undefined} />)
+    fireEvent.click((await screen.findAllByRole('button', { name: 'c.png' }))[0])
+    const dialog = await screen.findByRole('dialog')
+    await waitFor(() => expect(within(dialog).getByRole('img').getAttribute('src')).toBe('https://blob.example/full/c'))
+    fireEvent.keyDown(window, { key: 'ArrowRight' })
+    await waitFor(() => expect(within(screen.getByRole('dialog')).getByRole('img').getAttribute('src')).toBe('https://blob.example/full/a'))
+    fireEvent.keyDown(window, { key: 'ArrowLeft' })
+    await waitFor(() => expect(within(screen.getByRole('dialog')).getByRole('img').getAttribute('src')).toBe('https://blob.example/full/c'))
+  })
+
+  it('Escape closes and focus returns to the opened tile (AC2)', async () => {
+    fetchItems.mockResolvedValue(page([item('a'), item('b')]))
+    render(<AlbumGrid linkId="abcd2345" onGated={() => undefined} />)
+    const tile = (await screen.findAllByRole('button', { name: 'b.png' }))[0]
+    fireEvent.click(tile)
+    await screen.findByRole('dialog')
+    fireEvent.keyDown(window, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(document.activeElement).toBe(tile)
+  })
+
+  it('a tile without a thumbnail still opens the full image (EC-037-1)', async () => {
+    fetchItems.mockResolvedValue(page([item('a', { thumbUrl: null })]))
+    render(<AlbumGrid linkId="abcd2345" onGated={() => undefined} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'a.png' }))
+    const dialog = await screen.findByRole('dialog')
+    await waitFor(() => expect(within(dialog).getByRole('img').getAttribute('src')).toBe('https://blob.example/full/a'))
   })
 })

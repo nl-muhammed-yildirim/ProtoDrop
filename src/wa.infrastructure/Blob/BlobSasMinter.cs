@@ -21,6 +21,7 @@ namespace wa.infrastructure.Blob;
 /// <item>recipient zip — permissions <c>r</c>, 30 min</item>
 /// <item>data export zip (<c>exports</c> container) — permissions <c>r</c>, 24 h</item>
 /// <item>org logo (<c>avatars</c> container) — permissions <c>r</c>, 30 min, inline</item>
+/// <item>album item original (<c>albums</c> container) — permissions <c>r</c>, 30 min, attachment filename</item>
 /// </list>
 /// The frozen <c>Azure.Storage.Blobs</c> 12.29.2 <see cref="BlobSasBuilder"/>
 /// stamps its internal build date into the string-to-sign, so we take the SDK's
@@ -179,6 +180,19 @@ public sealed class BlobSasMinter
             expiresOn: _now().Add(RecipientTtl),
             startsOn: null,
             respContentDisposition: AlbumThumbContentDisposition);
+
+    /// <summary>US-036-03 (TA-3.6 album-item row): <c>albums</c> container, permissions <c>r</c>, 30 min, no start bound, signed attachment Content-Disposition.</summary>
+    /// <param name="albumId">The album that holds the item.</param>
+    /// <param name="itemId">The album item.</param>
+    /// <param name="respContentDisposition">Value signed into <c>rscd</c> (attachment with the escaped original name).</param>
+    /// <returns>An absolute read-only SAS URL for the original file, valid for <see cref="RecipientTtl"/>.</returns>
+    public Uri MintAlbumFile(Guid albumId, Guid itemId, string respContentDisposition)
+        => Mint(
+            BlobPaths.AlbumFile(albumId, itemId),
+            permissions: "r",
+            expiresOn: _now().Add(RecipientTtl),
+            startsOn: null,
+            respContentDisposition: respContentDisposition);
 
     private Uri Mint(
         string path, string permissions, DateTimeOffset expiresOn, DateTimeOffset? startsOn, string? respContentDisposition)

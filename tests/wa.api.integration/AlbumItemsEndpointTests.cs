@@ -119,6 +119,56 @@ public sealed class AlbumItemsEndpointTests : AlbumContributionHost
         Assert.Equal(JsonValueKind.Null, (await JsonOf(response)).GetProperty("items")[0].GetProperty("thumbUrl").ValueKind);
     }
 
+    private string ItemUrlUrl(string linkId, string itemId) => $"/api/v1/public/albums/{linkId}/items/{itemId}/download-url";
+
+    [Fact]
+    public async Task ItemUrl_Image_200_AttachmentSasOnTheItemFile()
+    {
+        await SeedItemsAsync(1);
+        await StartAsync();
+        var item = await Db.Set<AlbumItem>().AsNoTracking().FirstAsync(i => i.AlbumId == Album.Id);
+
+        using var response = await SendAsync(HttpMethod.Get, ItemUrlUrl(Album.LinkId, item.Id.ToString("n")));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await JsonOf(response);
+        Assert.Equal(["expiresAt", "url"], body.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal));
+        var url = new Uri(body.GetProperty("url").GetString()!);
+        Assert.EndsWith($"/albums/{Album.Id:n}/files/{item.Id:n}", url.AbsolutePath, StringComparison.Ordinal);
+        var query = System.Web.HttpUtility.ParseQueryString(url.Query);
+        Assert.Equal("r", query["sp"]);
+        Assert.Equal("attachment;filename*=UTF-8''p1.png", query["rscd"]);
+    }
+
+    [Fact]
+    public async Task ItemUrl_UnknownOrMalformedItem_404()
+    {
+        await SeedItemsAsync(1);
+        await StartAsync();
+        var item = await Db.Set<AlbumItem>().AsNoTracking().FirstAsync(i => i.AlbumId == Album.Id);
+
+        using var random = await SendAsync(HttpMethod.Get, ItemUrlUrl(Album.LinkId, Guid.NewGuid().ToString("n")));
+        using var bad = await SendAsync(HttpMethod.Get, ItemUrlUrl(Album.LinkId, "bad"));
+        using var unknownLink = await SendAsync(HttpMethod.Get, ItemUrlUrl("zzzzzzzz", item.Id.ToString("n")));
+
+        Assert.Equal(HttpStatusCode.NotFound, random.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, bad.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, unknownLink.StatusCode);
+    }
+
+    [Fact]
+    public async Task ItemUrl_PasswordAlbum_NoToken_401()
+    {
+        await Db.Set<Album>().Where(a => a.Id == Album.Id).ExecuteUpdateAsync(s => s.SetProperty(a => a.PasswordHash, "hash"));
+        await SeedItemsAsync(1);
+        await StartAsync();
+        var item = await Db.Set<AlbumItem>().AsNoTracking().FirstAsync(i => i.AlbumId == Album.Id);
+
+        using var response = await SendAsync(HttpMethod.Get, ItemUrlUrl(Album.LinkId, item.Id.ToString("n")));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
     private async Task<(JsonElement Draft, string DraftId, string FileId, string ThumbId)> DraftWithThumbAsync(byte[] original, byte[]? thumb)
     {
         using var response = await DraftAsync(null, OwnerId, ("a.png", original.Length));
