@@ -240,11 +240,23 @@ public static class WorkerServices
             sp.GetRequiredService<ILogger<SendCollectionStatusEmailHandler>>(),
             Path.Combine(AppContext.BaseDirectory, "Emails", "templates"), sp.GetRequiredService<TimeProvider>()));
 
+        // CHORE-collector-new-submission-email (FR-029-7): collector email on collection.entry.created — owner audience, takes the gate (TA-6.7 #7).
+        services.AddSingleton<SendCollectionSubmissionEmailHandler>(sp => new SendCollectionSubmissionEmailHandler(
+            sp.GetRequiredService<ICollectionEmailStore>(),
+            sp.GetRequiredService<IEmailStore>(),
+            sp.GetRequiredService<OwnerNotificationGate>(),
+            sp.GetRequiredService<IEmailSender>(),
+            sp.GetRequiredService<IEventPublisher>(),
+            sp.GetRequiredService<IConfiguration>(),
+            sp.GetRequiredService<wa.application.Telemetry.WaTelemetryReporter>(),
+            sp.GetRequiredService<ILogger<SendCollectionSubmissionEmailHandler>>(),
+            Path.Combine(AppContext.BaseDirectory, "Emails", "templates"), sp.GetRequiredService<TimeProvider>()));
+
         // CHORE-local-email: both email triggers (f-email Service Bus, f-email-handoff HTTP) share this one dispatch path.
         services.AddSingleton<IEmailEnvelopeDispatcher>(sp => new EmailEnvelopeDispatcher(
             sp.GetRequiredService<SendNotificationEmailsHandler>(), sp.GetRequiredService<SendMagicLinkEmailHandler>(),
             sp.GetRequiredService<SendForgotPasswordEmailHandler>(), sp.GetRequiredService<SendBillingEmailHandler>(),
-            sp.GetRequiredService<SendCollectionStatusEmailHandler>(),
+            sp.GetRequiredService<SendCollectionStatusEmailHandler>(), sp.GetRequiredService<SendCollectionSubmissionEmailHandler>(),
             sp.GetRequiredService<ILogger<EmailEnvelopeDispatcher>>()));
 
         return services;

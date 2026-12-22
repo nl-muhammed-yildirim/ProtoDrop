@@ -19,7 +19,7 @@ public class EmailAudienceClassificationTests
     private const string Recipient = "recipient"; // governed by per-sender EmailSuppression (F-TRF-006), never the sender's setting
     private const string Auth = "auth";
     private const string Billing = "billing";     // money emails must arrive
-    private const string Owner = "owner";         // must call OwnerNotificationGate.MaySendAsync (FR-046-3); none exist yet
+    private const string Owner = "owner";         // must call OwnerNotificationGate.MaySendAsync (FR-046-3)
     private const string None = "none";
 
     private static readonly Dictionary<Type, string> Handlers = new()
@@ -29,6 +29,7 @@ public class EmailAudienceClassificationTests
         [typeof(SendForgotPasswordEmailHandler)] = Auth,
         [typeof(SendBillingEmailHandler)] = Billing,
         [typeof(SendCollectionStatusEmailHandler)] = Recipient,
+        [typeof(SendCollectionSubmissionEmailHandler)] = Owner,
     };
 
     private static readonly Dictionary<string, string> TemplateFolders = new()
@@ -41,6 +42,7 @@ public class EmailAudienceClassificationTests
         ["collection-accepted"] = Recipient,
         ["collection-declined"] = Recipient,
         ["collection-done"] = Recipient,
+        ["collection-new-submission"] = Owner,
     };
 
     // Tripwire: EmailEnvelopeDispatcher.DispatchAsync's switch is private — this table forces a decision per new EventType member.
@@ -60,7 +62,7 @@ public class EmailAudienceClassificationTests
         [EventType.MagicLinkRequested] = Auth,
         [EventType.BillingEmailRequested] = Billing,
         [EventType.CollectionCreated] = None,
-        [EventType.CollectionEntryCreated] = None, // US-026-01: the collector email ships with T-046 (F-COL-005)
+        [EventType.CollectionEntryCreated] = Owner, // CHORE-collector-new-submission-email (FR-029-7): collector email
         [EventType.CollectionEntryStatusChanged] = Recipient, // T-029-02/03: done, accepted, declined contributor emails
         [EventType.CollectionStatusChanged] = None, // US-028-01: no email (grace/close emails are not in scope)
     };
@@ -124,6 +126,6 @@ public class EmailAudienceClassificationTests
     public void EveryEventType_IsClassified()
     {
         Assert.Equal(Enum.GetValues<EventType>().OrderBy(e => e), EventTypes.Keys.OrderBy(e => e));
-        Assert.DoesNotContain(Owner, EventTypes.Values); // US-046-02: no owner-notification email kind exists yet
+        Assert.Equal([EventType.CollectionEntryCreated], EventTypes.Where(kv => kv.Value == Owner).Select(kv => kv.Key)); // the collector new-submission email is the only owner kind
     }
 }
