@@ -481,6 +481,14 @@ describe('CHORE-collection-resend: Send after an unfinished or disturbed send', 
     expect(entries).toEqual([{ draft: 'd2', email: null, files: ['a:aaa'] }])
   })
 
+  it('507 STORAGE_QUOTA_EXCEEDED on finalize -> storageFull, and the draft is kept: the next Send finalizes it again (D-37)', async () => {
+    onFinalize = (n) => (n === 1 ? json(507, { code: 'STORAGE_QUOTA_EXCEEDED', status: 507, details: 'This collection cannot take more files right now.' }) : undefined)
+    add('a')
+    expect(await send()).toEqual({ kind: 'storageFull' })
+    expect(await send()).toEqual(submitted)
+    expect(entries).toEqual([{ draft: 'd1', email: null, files: ['a:aaa'] }])
+  })
+
   it('guard: every Send after a finished one is a new entry (AC-026-2)', async () => {
     expect([await send(), await send()]).toEqual([submitted, submitted])
     expect(entries.map((e) => e.draft)).toEqual(['d1', 'd2'])

@@ -19,11 +19,13 @@ namespace wa.application.UseCases.Collections;
 /// still stores the entry, as <see cref="CollectionEntryStatus.Declined"/> (EC-026-2). Every call creates a new entry (AC-026-2); replay safety
 /// comes from the API's idempotency middleware.
 /// D-37: a collection that holds <see cref="Collection.MaxEntries"/> entries refuses the finalize with <see cref="CollectionFullException"/> (early check, then again under a lock at save); copied blobs are deleted.
+/// D-37: the owner's STORAGE_QUOTA is checked on the shared meter before any blob is copied.
 /// US-026-02 (FR-026-1/4, EC-026-1/5): a required name or email that is missing, and any email that is not a valid address, is refused before a blob moves.
 /// A name that is not given is stored as null (shown as "Anonymous" at render); an entry without an email publishes <c>senderEmail: null</c>, so no contributor email is sent.
 /// </summary>
 /// <param name="store">Persistence port for submissions.</param>
 /// <param name="ownerLimits">Resolves the collection owner's plan limits.</param>
+/// <param name="transfers">Source of the owner's storage meter (transfers and collection files, D-37).</param>
 /// <param name="blobStore">Blob store used to copy staged blobs into the entry.</param>
 /// <param name="events">Publishes the <c>collection.entry.created</c> event.</param>
 /// <param name="telemetry">Closed-set telemetry exit.</param>
@@ -32,6 +34,7 @@ namespace wa.application.UseCases.Collections;
 public sealed partial class FinalizeSubmissionHandler(
     ISubmissionStore store,
     IOwnerPlanLimits ownerLimits,
+    ITransferStore transfers,
     IBlobStore blobStore,
     IEventPublisher events,
     WaTelemetryReporter telemetry,
@@ -40,6 +43,7 @@ public sealed partial class FinalizeSubmissionHandler(
 {
     private readonly ISubmissionStore _store = store;
     private readonly IOwnerPlanLimits _ownerLimits = ownerLimits;
+    private readonly ITransferStore _transfers = transfers;
     private readonly IBlobStore _blobStore = blobStore;
     private readonly IEventPublisher _events = events;
     private readonly WaTelemetryReporter _telemetry = telemetry;
@@ -49,6 +53,7 @@ public sealed partial class FinalizeSubmissionHandler(
     /// <inheritdoc />
     /// <exception cref="CollectionValidationException">The collection requires files and none were sent, a required sender field is missing, a sender field is too long, or the email is not a valid address.</exception>
     /// <exception cref="TransferSizeExceededException">The declared files exceed the owner's plan limits.</exception>
+    /// <exception cref="StorageQuotaExceededException">The files would take the owner's storage past STORAGE_QUOTA (D-37).</exception>
     /// <exception cref="BlobSizeMismatchException">A staged blob does not have its declared size.</exception>
     public async Task<FinalizeSubmissionResult?> Handle(FinalizeSubmissionCommand request, CancellationToken cancellationToken)
     {
@@ -79,6 +84,11 @@ public sealed partial class FinalizeSubmissionHandler(
         var entryId = Guid.NewGuid();
         var totalBytes = request.Files.Sum(f => f.SizeBytes);
         var totalRetries = request.Files.Sum(f => f.Retries);
+
+        // D-37: collection files count toward the owner's STORAGE_QUOTA, on the same meter as transfers (strict: exactly at quota passes). Before any blob moves.
+        var usedBytes = await _transfers.GetActiveStorageBytesAsync(collection.OwnerAppUserId, cancellationToken);
+        if (usedBytes + totalBytes > limits.StorageQuota)
+            throw new StorageQuotaExceededException(usedBytes, totalBytes, limits.StorageQuota);
 
         // Blob copy FIRST (before any DB writes): staging -> collections. A missing blob fails the finalize with no DB side effects.
         // The collections container has no lifecycle rule, so copies of a failed finalize would stay forever: any failure from the first

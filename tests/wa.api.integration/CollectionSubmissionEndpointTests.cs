@@ -507,12 +507,110 @@ public class CollectionSubmissionEndpointTests : IAsyncLifetime
     private static HttpRequestMessage OwnerGet(Guid userId, string path)
     {
         var request = new HttpRequestMessage(HttpMethod.Get, path);
+        AddOwnerCookie(request, userId);
+        return request;
+    }
+
+    private static void AddOwnerCookie(HttpRequestMessage request, Guid userId)
+    {
         var exp = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 300;
         using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(TestSecret));
         var unsigned = $"{userId:N}|{exp}";
         var sig = Convert.ToBase64String(hmac.ComputeHash(Encoding.UTF8.GetBytes(unsigned)));
         request.Headers.Add("Cookie", $"wa.session={Convert.ToBase64String(Encoding.UTF8.GetBytes($"{unsigned}|{sig}"))}");
-        return request;
+    }
+
+    /// <summary>D-37: the owner's storage meter as GET /api/v1/billing/plan reports it.</summary>
+    private async Task<(long Used, long Allowed)> PlanStorageAsync()
+    {
+        using var response = await _client!.SendAsync(OwnerGet(_collection.OwnerAppUserId, "/api/v1/billing/plan"));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var storage = (await JsonOf(response)).GetProperty("storage");
+        return (storage.GetProperty("usedBytes").GetInt64(), storage.GetProperty("allowedBytes").GetInt64());
+    }
+
+    /// <summary>D-37: one stored entry holding <paramref name="bytes"/> on the owner's meter (rows only, no physical blob); returns the entry id.</summary>
+    private async Task<Guid> SeedStoredBytesAsync(long bytes)
+    {
+        var entryId = Guid.NewGuid();
+        var fileId = Guid.NewGuid();
+        var blobId = Guid.NewGuid();
+        _db.Set<CollectionEntry>().Add(new CollectionEntry { Id = entryId, CollectionId = _collection.Id, SizeBytes = bytes, FileCount = 1, Status = CollectionEntryStatus.Received, CreatedAtUtc = DateTime.UtcNow });
+        _db.Set<BlobRef>().Add(new BlobRef { Id = blobId, BlobPath = BlobPaths.CollectionEntryFile(_collection.Id, entryId, fileId), SizeBytes = bytes, RefCount = 1, CreatedAtUtc = DateTime.UtcNow });
+        _db.Set<FileItem>().Add(new FileItem { Id = fileId, CollectionEntryId = entryId, TransferId = null, BlobRefId = blobId, OriginalName = "seed.bin", SizeBytes = bytes, SortOrder = 0 });
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+        return entryId;
+    }
+
+    [Fact]
+    public async Task Usage_IncludesCollectionBytes_FreedWhenFilesReleased_D37()
+    {
+        await StartAsync();
+        using var first = await SubmitAsync("Bo", null, [1, 2, 3]);
+        using var second = await SubmitAsync("Bo", null, [4, 5]);
+        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, second.StatusCode);
+        var entry1 = Guid.Parse((await JsonOf(first)).GetProperty("entryId").GetString()!);
+        var entry2 = Guid.Parse((await JsonOf(second)).GetProperty("entryId").GetString()!);
+        Assert.Equal(5, (await PlanStorageAsync()).Used);
+
+        // the owner/admin delete idiom: the BlobRefs drop to RefCount 0
+        var entry1Blobs = _db.Set<FileItem>().Where(f => f.CollectionEntryId == entry1).Select(f => f.BlobRefId);
+        await _db.Set<BlobRef>().Where(b => entry1Blobs.Contains(b.Id))
+            .ExecuteUpdateAsync(s => s.SetProperty(b => b.RefCount, 0).SetProperty(b => b.PhysicallyDeletedAtUtc, DateTime.UtcNow.AddHours(24)));
+        Assert.Equal(2, (await PlanStorageAsync()).Used);
+
+        // the expiry idiom: the FileItem rows are deleted
+        await _db.Set<FileItem>().Where(f => f.CollectionEntryId == entry2).ExecuteDeleteAsync();
+        Assert.Equal(0, (await PlanStorageAsync()).Used);
+    }
+
+    [Fact]
+    public async Task GuestFinalize_OverOwnerQuota_507_NoUsageNumbers_NoEntry_D37()
+    {
+        await StartAsync();
+        var allowed = (await PlanStorageAsync()).Allowed;
+        await SeedStoredBytesAsync(allowed - 1);
+
+        using var over = await SubmitAsync("Bo", null, [1, 2]);
+
+        Assert.Equal(HttpStatusCode.InsufficientStorage, over.StatusCode);
+        var raw = await over.Content.ReadAsStringAsync();
+        var body = JsonDocument.Parse(raw).RootElement;
+        Assert.Equal("STORAGE_QUOTA_EXCEEDED", body.GetProperty("code").GetString());
+        Assert.Equal(507, body.GetProperty("status").GetInt32());
+        Assert.Equal("This collection cannot take more files right now.", body.GetProperty("details").GetString());
+        Assert.DoesNotContain("GB", raw);
+        Assert.DoesNotContain(allowed.ToString(), raw);
+        Assert.Equal(1, await EntryCountAsync()); // only the seeded one
+        var blobs = new List<string>();
+        await foreach (var b in _svc.GetBlobContainerClient(BlobPaths.CollectionsContainer).GetBlobsAsync()) blobs.Add(b.Name);
+        Assert.Empty(blobs);
+
+        using var exact = await SubmitAsync("Bo", null, [1]); // exactly at the quota
+        Assert.Equal(HttpStatusCode.Created, exact.StatusCode);
+        Assert.Equal(2, await EntryCountAsync());
+    }
+
+    [Fact]
+    public async Task OwnerTransferFinalize_SeesCollectionBytes_507_D37()
+    {
+        await StartAsync();
+        await SeedStoredBytesAsync((await PlanStorageAsync()).Allowed);
+        var payload = JsonSerializer.Serialize(new { files = new[] { new { fileId = Guid.NewGuid(), name = "x.txt", sizeBytes = 1L, contentType = "text/plain", retries = 0 } } });
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/transfers/draft/{Guid.NewGuid():N}/finalize")
+        {
+            Content = new StringContent(payload, Encoding.UTF8, "application/json")
+        };
+        request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("N"));
+        AddOwnerCookie(request, _collection.OwnerAppUserId);
+
+        using var response = await _client!.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.InsufficientStorage, response.StatusCode);
+        Assert.Equal("STORAGE_QUOTA_EXCEEDED", (await JsonOf(response)).GetProperty("code").GetString());
+        Assert.Equal(0, await _db.Set<Transfer>().AsNoTracking().CountAsync());
     }
 
     [Fact]

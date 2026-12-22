@@ -544,6 +544,7 @@
   "collect.guest.noAccount": "No account needed.",
   "collect.guest.closed": "This collection is closed.",
   "collect.guest.full": "This collection is full and takes no more files.",
+  "collect.guest.storageFull": "This collection can't take more files right now. Let the person who asked for them know.",
   "collect.guest.pastDue": "This collection is past due — you can still submit until {{date}}.",
   "collect.guest.sendFailed": "Something went wrong. Try again.",
   "collect.confirm.title": "Your files are in.",

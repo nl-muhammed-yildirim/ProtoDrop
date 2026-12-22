@@ -230,6 +230,7 @@ internal static class CollectionEndpoints
                 }, statusCode: 201);
             }
             catch (TransferSizeExceededException ex) { throw new BusinessException(ProblemCodes.TransferSizeExceeded, ex.Message); }
+            catch (StorageQuotaExceededException) { throw new BusinessException(ProblemCodes.StorageQuotaExceeded, "This collection cannot take more files right now."); } // D-37: fixed text — the owner's usage numbers never reach the contributor
             catch (CollectionFullException ex) { throw new BusinessException(ProblemCodes.CollectionFull, ex.Message, ex); }
             catch (BlobSizeMismatchException ex) { throw new BusinessException(ProblemCodes.Validation, ex.Message, ex); }
             catch (CollectionValidationException ex)
