@@ -390,6 +390,8 @@ public sealed partial class SendCollectionStatusEmailHandlerTests : IDisposable
             return Task.FromResult(Context);
         }
 
+        public Task<CollectionSubmissionEmailContext?> GetSubmissionAsync(Guid collectionId, Guid entryId, CancellationToken ct) => throw new NotSupportedException();
+
         public Task<bool> WasNotifiedAsync(string markerKey, CancellationToken ct) =>
             Task.FromResult(Marked.Contains(markerKey));
 

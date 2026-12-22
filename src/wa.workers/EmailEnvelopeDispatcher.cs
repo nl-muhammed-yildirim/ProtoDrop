@@ -18,12 +18,14 @@ namespace wa.workers;
 /// IEmailEventHandler? (shared interface in wa.application), which also fixes the pre-existing CS8506 build defect.
 /// US-019-04 (FR-019-7): BillingEmailRequested → SendBillingEmailHandler (billing_payment_failed, steps 1..3).
 /// T-029-02 (F-COL-005): CollectionEntryStatusChanged → SendCollectionStatusEmailHandler (contributor status emails).
+/// CHORE-collector-new-submission-email (FR-029-7): CollectionEntryCreated → SendCollectionSubmissionEmailHandler (collector email, owner audience).
 /// </summary>
 /// <param name="notificationHandler">Handler for <c>transfer.created</c> recipient notifications.</param>
 /// <param name="magicLinkHandler">Handler for sign-in link emails.</param>
 /// <param name="forgotPasswordHandler">Handler for password-reset emails.</param>
 /// <param name="billingHandler">Handler for billing emails.</param>
 /// <param name="collectionStatusHandler">Handler for contributor emails on collection entry status changes.</param>
+/// <param name="collectionSubmissionHandler">Handler for the collector email on a new collection entry.</param>
 /// <param name="logger">Logger for the correlation scope and dispatch failures (never logs addresses).</param>
 public sealed partial class EmailEnvelopeDispatcher(
     SendNotificationEmailsHandler notificationHandler,
@@ -31,6 +33,7 @@ public sealed partial class EmailEnvelopeDispatcher(
     SendForgotPasswordEmailHandler forgotPasswordHandler,
     SendBillingEmailHandler billingHandler,
     SendCollectionStatusEmailHandler collectionStatusHandler,
+    SendCollectionSubmissionEmailHandler collectionSubmissionHandler,
     ILogger<EmailEnvelopeDispatcher> logger) : IEmailEnvelopeDispatcher
 {
     /// <summary>MaxDeliveryCount for the core/email subscription (TA-5.1) — broker-side; passed to the handler as a plain int so wa.application stays SB-free.</summary>
@@ -41,6 +44,7 @@ public sealed partial class EmailEnvelopeDispatcher(
     private readonly SendForgotPasswordEmailHandler _forgotPasswordHandler = forgotPasswordHandler;
     private readonly SendBillingEmailHandler _billingHandler = billingHandler;
     private readonly SendCollectionStatusEmailHandler _collectionStatusHandler = collectionStatusHandler;
+    private readonly SendCollectionSubmissionEmailHandler _collectionSubmissionHandler = collectionSubmissionHandler;
     private readonly ILogger<EmailEnvelopeDispatcher> _logger = logger;
 
     /// <inheritdoc />
@@ -66,6 +70,7 @@ public sealed partial class EmailEnvelopeDispatcher(
             EventType.MagicLinkRequested => IsForgotPasswordPayload(envelope) ? _forgotPasswordHandler : _magicLinkHandler,
             EventType.BillingEmailRequested => _billingHandler,
             EventType.CollectionEntryStatusChanged => _collectionStatusHandler,
+            EventType.CollectionEntryCreated => _collectionSubmissionHandler,
             _ => null
         };
 

@@ -1,0 +1,13 @@
+Hi,
+
+There is a new submission to {{CollectionTitle}}{{#Name}} from {{ContributorName}}{{/Name}}.
+
+You can see the files on the collection page.
+
+Open {{CollectionTitle}}:
+{{CtaUrl}}
+{{#Unsubscribe}}
+
+Unsubscribe:
+{{UnsubscribeUrl}}
+{{/Unsubscribe}}

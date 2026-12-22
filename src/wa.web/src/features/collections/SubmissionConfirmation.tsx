@@ -5,8 +5,8 @@ import i18n from '../../core/i18n/init'
 
 /**
  * US-026-01 (F-COL-002, FR-026-5), US-068-04: the card a contributor sees after a submission. It says the files (or, when none were sent, the
- * submission) were delivered, with the collector's name when there is one (D-34). It never says the collector was notified: no such email exists
- * yet (owner decision 2026-12-14). Focus moves to the heading so a keyboard or screen-reader user lands on the result.
+ * submission) were delivered, with the collector's name when there is one (D-34). It never says the collector was notified: the collector email
+ * (FR-029-7) is sent later by f-email and may be muted or suppressed, so only delivery is certain (owner decision 2026-12-14). Focus moves to the heading so a keyboard or screen-reader user lands on the result.
  */
 export default function SubmissionConfirmation({ collectorName, withFiles, onSendAnother, onDone }: {
   collectorName: string | null

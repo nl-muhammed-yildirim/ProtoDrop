@@ -6,7 +6,7 @@ using wa.domain;
 namespace wa.infrastructure.Persistence;
 
 /// <summary>
-/// F-COL-005: <see cref="ICollectionEmailStore"/> over <see cref="WaDbContext"/>. The per-transition (see CollectionStatusEmails.NotifiedJobKey) "already emailed" marker is a JobRun row
+/// F-COL-005: <see cref="ICollectionEmailStore"/> over <see cref="WaDbContext"/>; also feeds the collector new-submission email (FR-029-7). The per-transition (see CollectionStatusEmails.NotifiedJobKey) "already emailed" marker is a JobRun row
 /// (the billing email-step precedent), so no schema change is needed. Registered as a singleton; opens a fresh context per call.
 /// </summary>
 /// <param name="factory">Factory that creates a short-lived database context per call.</param>
@@ -31,6 +31,21 @@ public sealed class CollectionEmailStore(IDbContextFactory<WaDbContext> factory)
             join u in db.Set<AppUser>().AsNoTracking() on c.OwnerAppUserId equals u.Id
             where e.Id == entryId && e.CollectionId == collectionId
             select new CollectionEntryEmailContext(e.Id, e.SenderEmail, e.Status, c.Title, c.LinkId, u.Email))
+            .FirstOrDefaultAsync(ct);
+    }
+
+    /// <inheritdoc />
+    public async Task<CollectionSubmissionEmailContext?> GetSubmissionAsync(Guid collectionId, Guid entryId, CancellationToken ct)
+    {
+        await using var db = await _factory.CreateDbContextAsync(ct);
+
+        // Same rule as GetAsync: no DeletedAtUtc predicate.
+        return await (
+            from e in db.Set<CollectionEntry>().AsNoTracking()
+            join c in db.Set<Collection>().AsNoTracking() on e.CollectionId equals c.Id
+            join u in db.Set<AppUser>().AsNoTracking() on c.OwnerAppUserId equals u.Id
+            where e.Id == entryId && e.CollectionId == collectionId
+            select new CollectionSubmissionEmailContext(e.Id, e.SenderName, c.Title, c.OwnerAppUserId, u.Email))
             .FirstOrDefaultAsync(ct);
     }
 

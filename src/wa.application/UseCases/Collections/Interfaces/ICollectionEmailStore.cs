@@ -10,6 +10,13 @@ public interface ICollectionEmailStore
     /// <returns>The context; null when the entry is not in that collection or the owner row is missing.</returns>
     Task<CollectionEntryEmailContext?> GetAsync(Guid collectionId, Guid entryId, CancellationToken ct);
 
+    /// <summary>Loads what the collector "new submission" email needs (FR-029-7).</summary>
+    /// <param name="collectionId">Collection the entry must belong to.</param>
+    /// <param name="entryId">The entry.</param>
+    /// <param name="ct">Token that cancels the operation.</param>
+    /// <returns>The context; null when the entry is not in that collection or the owner row is missing.</returns>
+    Task<CollectionSubmissionEmailContext?> GetSubmissionAsync(Guid collectionId, Guid entryId, CancellationToken ct);
+
     /// <summary>Checks whether the email behind the marker key was already sent.</summary>
     /// <param name="markerKey">The key from <see cref="CollectionStatusEmails.NotifiedJobKey"/>.</param>
     /// <param name="ct">Token that cancels the operation.</param>
