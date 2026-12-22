@@ -20,4 +20,11 @@ public interface IAlbumItemStore
     /// <param name="ct">Token that cancels the operation.</param>
     /// <returns>Up to <paramref name="take"/> items.</returns>
     Task<List<AlbumItem>> ListAsync(Guid albumId, Guid? excludeItemId, int? afterSortOrder, int take, CancellationToken ct);
+
+    /// <summary>Finds one item of an album by id (US-036-03).</summary>
+    /// <param name="albumId">The album the item must belong to.</param>
+    /// <param name="itemId">The item id.</param>
+    /// <param name="ct">Token that cancels the operation.</param>
+    /// <returns>The item, or null when it does not exist or belongs to another album.</returns>
+    Task<AlbumItem?> FindAsync(Guid albumId, Guid itemId, CancellationToken ct);
 }

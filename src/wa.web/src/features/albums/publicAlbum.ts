@@ -40,7 +40,7 @@ export function albumTokenKey(linkId: string): string {
 }
 
 // Storage can be blocked by the browser; the page then re-prompts instead of failing.
-function readToken(linkId: string): string | null {
+export function readToken(linkId: string): string | null {
   try {
     return window.sessionStorage.getItem(albumTokenKey(linkId)) || null
   } catch {
@@ -57,7 +57,7 @@ function writeToken(linkId: string, token: string | null): void {
   }
 }
 
-async function errorOutcome(res: Response): Promise<{ kind: 'error'; correlationId?: string }> {
+export async function errorOutcome(res: Response): Promise<{ kind: 'error'; correlationId?: string }> {
   const problem = parseProblem(await res.json().catch(() => null))
   return { kind: 'error', correlationId: problem?.correlationId }
 }

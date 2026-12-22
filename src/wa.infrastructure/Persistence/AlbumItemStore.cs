@@ -39,4 +39,12 @@ public sealed class AlbumItemStore(IDbContextFactory<WaDbContext> factory) : IAl
             .Take(take)
             .ToListAsync(ct);
     }
+
+    /// <inheritdoc />
+    public async Task<AlbumItem?> FindAsync(Guid albumId, Guid itemId, CancellationToken ct)
+    {
+        await using var db = await _factory.CreateDbContextAsync(ct);
+        return await db.Set<AlbumItem>().AsNoTracking()
+            .FirstOrDefaultAsync(i => i.AlbumId == albumId && i.Id == itemId, ct);
+    }
 }

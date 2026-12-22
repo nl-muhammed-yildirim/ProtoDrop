@@ -142,11 +142,25 @@ internal sealed class StubItemStore(List<AlbumItem> items) : IAlbumItemStore
         return Task.FromResult(items.Where(i => i.AlbumId == albumId && i.Id != excludeItemId && (afterSortOrder is null || i.SortOrder > afterSortOrder))
             .OrderBy(i => i.SortOrder).Take(take).ToList());
     }
+
+    public Task<AlbumItem?> FindAsync(Guid albumId, Guid itemId, CancellationToken ct)
+    {
+        Calls++;
+        return Task.FromResult(items.FirstOrDefault(i => i.AlbumId == albumId && i.Id == itemId));
+    }
 }
 
 internal sealed class StubAlbumSasMinter : IAlbumSasMinter
 {
+    public string? LastDisposition { get; private set; }
+
     public Uri MintAlbumThumb(Guid albumId, Guid itemId) => new($"https://blob.test/albums/{albumId:N}/thumbs/{itemId:N}?sig=x");
+
+    public Uri MintAlbumFile(Guid albumId, Guid itemId, string respContentDisposition)
+    {
+        LastDisposition = respContentDisposition;
+        return new($"https://blob.test/albums/{albumId:N}/files/{itemId:N}?sig=x");
+    }
 }
 
 internal sealed class AlbumEvents : IEventPublisher

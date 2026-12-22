@@ -49,4 +49,11 @@ public sealed class DraftBlobSasMinter : IBlobSasMinter, IExportSasMinter, IOrgL
     /// <param name="itemId">The album item.</param>
     /// <returns>An absolute read-only inline SAS URL for the thumbnail, valid for 30 minutes.</returns>
     public Uri MintAlbumThumb(Guid albumId, Guid itemId) => _inner.MintAlbumThumb(albumId, itemId);
+
+    /// <summary>US-036-03: 30-minute attachment read SAS on one album item original (albums container).</summary>
+    /// <param name="albumId">The album that holds the item.</param>
+    /// <param name="itemId">The album item.</param>
+    /// <param name="respContentDisposition">Value signed into the SAS <c>rscd</c>.</param>
+    /// <returns>An absolute read-only SAS URL for the original, valid for 30 minutes.</returns>
+    public Uri MintAlbumFile(Guid albumId, Guid itemId, string respContentDisposition) => _inner.MintAlbumFile(albumId, itemId, respContentDisposition);
 }

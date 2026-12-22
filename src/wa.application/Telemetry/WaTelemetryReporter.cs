@@ -87,6 +87,12 @@ public sealed class WaTelemetryReporter(ILogger<WaTelemetryReporter> logger, byt
     public void AlbumUnlockFailed(Guid albumId) =>
         _logger.LogInformation("album_unlock_failed {albumId}", albumId.ToString("n"));
 
+    /// <summary>Emit album_item_viewed (US-036-03): an album item was opened; the internal album row id and whether the item is a video (neither is PII).</summary>
+    /// <param name="albumId">Row id of the album.</param>
+    /// <param name="isVideo">True when the item's stored content type is video.</param>
+    public void AlbumItemViewed(Guid albumId, bool isVideo) =>
+        _logger.LogInformation("album_item_viewed {albumId} {isVideo}", albumId.ToString("n"), isVideo);
+
     // ---- TA-9.4 PII slots — "the reporter's property slots are where those transforms live" ----
 
     /// <summary>TA-9.4: file name → SHA-256 (deterministic). Call this before putting a file name into an event property.</summary>

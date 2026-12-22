@@ -2,13 +2,15 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactElement } from 'react'
 
 import i18n from '../../core/i18n/init'
+import AlbumLightbox from './AlbumLightbox'
 import { fetchAlbumItems } from './publicAlbum'
 import type { AlbumGridItem } from './publicAlbum'
 
 /**
  * US-036-02 (F-ALB-003): the guest grid of an album: the cover first with a "Cover" chip, then upload order, 3/2/1 columns.
  * An image or video shows the thumbnail the uploader's browser made; any other type, and a thumbnail that fails to load, shows a file
- * icon and the name. Pages come from the cursor; "Show more" appends the next one.
+ * icon and the name. Pages come from the cursor; "Show more" appends the next one. A tile opens the lightbox (US-036-03); closing it puts
+ * focus back on that tile.
  */
 export default function AlbumGrid({ linkId, onGated }: { linkId: string; onGated: () => void }): ReactElement | null {
   const [items, setItems] = useState<AlbumGridItem[] | null>(null)
@@ -17,6 +19,8 @@ export default function AlbumGrid({ linkId, onGated }: { linkId: string; onGated
   const [loading, setLoading] = useState(false)
   const generation = useRef(0)
   const loadingRef = useRef(false)
+  const [openIndex, setOpenIndex] = useState<number | null>(null)
+  const openerRef = useRef<HTMLButtonElement | null>(null)
 
   const load = useCallback((after: string | null) => {
     if (loadingRef.current) return
@@ -48,6 +52,19 @@ export default function AlbumGrid({ linkId, onGated }: { linkId: string; onGated
     return () => { generation.current += 1 }
   }, [linkId])
 
+  // Focus goes back to the opened tile after the lightbox unmounts (Safari does not focus a clicked button, so the trap's own restore is not enough).
+  useEffect(() => {
+    if (openIndex === null && openerRef.current?.isConnected) {
+      openerRef.current.focus()
+      openerRef.current = null
+    }
+  }, [openIndex])
+
+  const open = useCallback((el: HTMLButtonElement, index: number) => {
+    openerRef.current = el
+    setOpenIndex(index)
+  }, [])
+
   if (items === null) {
     return failed ? <Retry onRetry={() => load(null)} /> : <p role="status">{i18n.t('albums.page.loading')}</p>
   }
@@ -56,7 +73,7 @@ export default function AlbumGrid({ linkId, onGated }: { linkId: string; onGated
   return (
     <>
       <ul className="al-grid">
-        {items.map((item) => <Tile key={item.id} item={item} />)}
+        {items.map((item, index) => <Tile key={item.id} item={item} index={index} onOpen={open} />)}
       </ul>
       {(cursor !== null || failed) && (
         <div className="al-grid-more">
@@ -65,6 +82,9 @@ export default function AlbumGrid({ linkId, onGated }: { linkId: string; onGated
             {i18n.t(failed ? 'albums.grid.retry' : 'albums.grid.more')}
           </button>
         </div>
+      )}
+      {openIndex !== null && items[openIndex] && (
+        <AlbumLightbox linkId={linkId} items={items} index={openIndex} onIndexChange={setOpenIndex} onClose={() => setOpenIndex(null)} onGated={onGated} />
       )}
     </>
   )
@@ -79,22 +99,24 @@ function Retry({ onRetry }: { onRetry: () => void }): ReactElement {
   )
 }
 
-function Tile({ item }: { item: AlbumGridItem }): ReactElement {
+function Tile({ item, index, onOpen }: { item: AlbumGridItem; index: number; onOpen: (el: HTMLButtonElement, index: number) => void }): ReactElement {
   const [broken, setBroken] = useState(false)
   const showImage = item.thumbUrl !== null && !broken
   return (
     <li className="al-tile">
-      {showImage ? (
-        <img className="al-tile-img" src={item.thumbUrl ?? undefined} alt={item.name} loading="lazy" onError={() => setBroken(true)} />
-      ) : (
-        <div className="al-tile-file">
-          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-            <path d="M14 2v6h6" />
-          </svg>
-          <span className="al-tile-name">{item.name}</span>
-        </div>
-      )}
+      <button type="button" className="al-tile-btn" onClick={(e) => onOpen(e.currentTarget, index)}>
+        {showImage ? (
+          <img className="al-tile-img" src={item.thumbUrl ?? undefined} alt={item.name} loading="lazy" onError={() => setBroken(true)} />
+        ) : (
+          <div className="al-tile-file">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+              <path d="M14 2v6h6" />
+            </svg>
+            <span className="al-tile-name">{item.name}</span>
+          </div>
+        )}
+      </button>
       {item.isCover && <span className="mf-chip mf-chip-gray al-cover-chip">{i18n.t('albums.grid.cover')}</span>}
     </li>
   )
