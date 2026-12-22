@@ -22,6 +22,7 @@ namespace wa.application.UseCases.Albums;
 /// <param name="ownerLimits">Resolves the owner's plan limits.</param>
 /// <param name="transfers">Source of the owner's storage meter.</param>
 /// <param name="blobStore">Blob store used to copy staged blobs into the album.</param>
+/// <param name="thumbWriter">Writer that stores a checked thumbnail with its sniffed Content-Type (US-036-02).</param>
 /// <param name="events">Publishes the <c>album.item_added</c> events.</param>
 /// <param name="telemetry">Closed-set telemetry exit.</param>
 /// <param name="time">Clock source.</param>
@@ -32,6 +33,7 @@ public sealed partial class FinalizeContributionHandler(
     IOwnerPlanLimits ownerLimits,
     ITransferStore transfers,
     IBlobStore blobStore,
+    IBlobContentWriter thumbWriter,
     IEventPublisher events,
     WaTelemetryReporter telemetry,
     TimeProvider time,
@@ -42,6 +44,7 @@ public sealed partial class FinalizeContributionHandler(
     private readonly IOwnerPlanLimits _ownerLimits = ownerLimits;
     private readonly ITransferStore _transfers = transfers;
     private readonly IBlobStore _blobStore = blobStore;
+    private readonly IBlobContentWriter _thumbWriter = thumbWriter;
     private readonly IEventPublisher _events = events;
     private readonly WaTelemetryReporter _telemetry = telemetry;
     private readonly TimeProvider _time = time;
@@ -70,6 +73,7 @@ public sealed partial class FinalizeContributionHandler(
         // Blob copy FIRST. The albums container has no lifecycle rule, so any failure from the first copy up to the save deletes what was copied.
         var stopwatch = Stopwatch.StartNew();
         var copiedPaths = new List<string>();
+        var thumbPaths = new List<string>(); // thumbnails are not BlobRefs (no cap or quota effect, D-39); kept apart so Rows never sees them
         var itemIds = new List<Guid>(request.Files.Count);
         AlbumSaveOutcome outcome;
         try
@@ -85,6 +89,14 @@ public sealed partial class FinalizeContributionHandler(
                 var actualSize = await _blobStore.GetSizeAsync(path, cancellationToken);
                 if (actualSize != file.SizeBytes)
                     throw new BlobSizeMismatchException(file.Name, file.SizeBytes, actualSize);
+
+                if (request.Thumbs is not null && request.Thumbs.TryGetValue(file.FileId, out var thumbFileId))
+                {
+                    var thumbPath = BlobPaths.AlbumThumb(album.Id, itemId);
+                    thumbPaths.Add(thumbPath); // tracked before the write, so a later failure deletes it
+                    await AlbumThumbnails.TryStoreAsync(
+                        _blobStore, _thumbWriter, BlobPaths.StagingFile(request.DraftId, thumbFileId), thumbPath, album.Id, _logger, cancellationToken);
+                }
             }
 
             stopwatch.Stop();
@@ -93,13 +105,13 @@ public sealed partial class FinalizeContributionHandler(
         }
         catch
         {
-            await DeleteCopiedAsync(copiedPaths);
+            await DeleteCopiedAsync(copiedPaths.Concat(thumbPaths).ToList());
             throw;
         }
 
         if (outcome != AlbumSaveOutcome.Saved)
         {
-            await DeleteCopiedAsync(copiedPaths);
+            await DeleteCopiedAsync(copiedPaths.Concat(thumbPaths).ToList());
             if (outcome == AlbumSaveOutcome.StorageFull)
             {
                 var used = await _transfers.GetActiveStorageBytesAsync(album.OwnerAppUserId, cancellationToken);

@@ -8,4 +8,4 @@ namespace wa.application.UseCases.Albums;
 /// <param name="ContributorToken">The link token; null or empty when the owner uploads.</param>
 /// <param name="UserId">The session user; null when anonymous.</param>
 /// <param name="Files">The selected files.</param>
-public sealed record CreateContributionDraftCommand(Guid AlbumId, string? ContributorToken, Guid? UserId, IReadOnlyList<CreateDraftFile> Files) : IRequest<CreateDraftResult>;
+public sealed record CreateContributionDraftCommand(Guid AlbumId, string? ContributorToken, Guid? UserId, IReadOnlyList<CreateDraftFile> Files) : IRequest<ContributionDraftResult>;

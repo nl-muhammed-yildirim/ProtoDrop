@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { albumTokenKey, fetchPublicAlbum, unlockAlbum } from './publicAlbum'
+import { albumTokenKey, fetchAlbumItems, fetchPublicAlbum, unlockAlbum } from './publicAlbum'
 
 const LINK = 'abcd2345'
 
@@ -60,5 +60,35 @@ describe('unlockAlbum (US-034-02)', () => {
   it.each([[401, 'wrongPassword'], [404, 'notFound']] as const)('maps %i to %s', async (status, kind) => {
     fetchMock.mockResolvedValue(reply(status, {}))
     expect(await unlockAlbum(LINK, 'pw')).toEqual({ kind })
+  })
+})
+
+describe('fetchAlbumItems (US-036-02)', () => {
+  const dto = { items: [{ id: 'i1', name: 'a.png', contentType: 'image/png', sizeBytes: 5, isCover: true, thumbUrl: 'https://blob.example/t1' }, { id: 'i2', name: 'b.pdf', contentType: 'application/pdf', sizeBytes: 9, isCover: false, thumbUrl: null }], nextCursor: 'c2' }
+
+  it('maps a page and sends the stored token and the cursor', async () => {
+    window.sessionStorage.setItem(albumTokenKey(LINK), 'tok')
+    fetchMock.mockResolvedValue(reply(200, dto))
+    const out = await fetchAlbumItems(LINK, 'c1')
+    expect(out).toEqual({ kind: 'page', nextCursor: 'c2', items: [expect.objectContaining({ id: 'i1', isCover: true, thumbUrl: 'https://blob.example/t1' }), expect.objectContaining({ id: 'i2', thumbUrl: null })] })
+    expect(String(fetchMock.mock.calls[0][0])).toContain(`/public/albums/${LINK}/items?t=tok&cursor=c1`)
+  })
+
+  it('has no query without a token or cursor, and a last page has no cursor', async () => {
+    fetchMock.mockResolvedValue(reply(200, { items: [], nextCursor: null }))
+    expect(await fetchAlbumItems(LINK)).toEqual({ kind: 'page', items: [], nextCursor: null })
+    expect(String(fetchMock.mock.calls[0][0])).toMatch(/\/items$/)
+  })
+
+  it.each([[401, 'gated'], [404, 'notFound'], [500, 'error']] as const)('maps %i to %s', async (status, kind) => {
+    fetchMock.mockResolvedValue(reply(status, {}))
+    expect((await fetchAlbumItems(LINK)).kind).toBe(kind)
+  })
+
+  it('a body without items, or a network failure, is an error', async () => {
+    fetchMock.mockResolvedValueOnce(reply(200, { title: 'x' }))
+    expect((await fetchAlbumItems(LINK)).kind).toBe('error')
+    fetchMock.mockRejectedValueOnce(new Error('offline'))
+    expect((await fetchAlbumItems(LINK)).kind).toBe('error')
   })
 })

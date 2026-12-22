@@ -3,6 +3,9 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import AlbumPage from './AlbumPage'
+import * as publicAlbum from './publicAlbum'
+
+vi.mock('./publicAlbum', async (orig) => ({ ...(await orig<typeof import('./publicAlbum')>()), fetchAlbumItems: vi.fn() }))
 
 const LINK = 'abcd2345'
 
@@ -25,6 +28,7 @@ function passwordAlbum(input: RequestInfo | URL, init?: RequestInit): Promise<Re
 const posts = () => fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST').length
 
 beforeEach(() => {
+  vi.mocked(publicAlbum.fetchAlbumItems).mockResolvedValue({ kind: 'page', items: [], nextCursor: null })
   window.sessionStorage.clear()
   fetchMock.mockReset()
   fetchMock.mockImplementation(passwordAlbum)
@@ -104,5 +108,16 @@ describe('AlbumPage (US-034-02)', () => {
     fireEvent.submit(form)
     expect(await screen.findByRole('heading', { name: 'Holiday' })).toBeTruthy()
     expect(posts()).toBe(1)
+  })
+
+  it('shows the grid under the title once the album is open (US-036-02)', async () => {
+    fetchMock.mockImplementation((input) => Promise.resolve(reply(200, { title: 'Holiday', status: 'active', passwordRequired: false, input: String(input) })))
+    vi.mocked(publicAlbum.fetchAlbumItems).mockResolvedValue({
+      kind: 'page', nextCursor: null, items: [{ id: 'i1', name: 'a.png', contentType: 'image/png', sizeBytes: 1, isCover: true, thumbUrl: 'https://blob.example/i1' }],
+    })
+    render(<AlbumPage linkId={LINK} />)
+    expect(await screen.findByRole('heading', { name: 'Holiday' })).toBeTruthy()
+    expect(await screen.findByRole('img')).toBeTruthy()
+    expect(screen.getByText('Cover')).toBeTruthy()
   })
 })

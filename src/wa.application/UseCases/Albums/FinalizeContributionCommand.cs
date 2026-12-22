@@ -10,7 +10,9 @@ namespace wa.application.UseCases.Albums;
 /// <param name="UserId">The session user; null when anonymous.</param>
 /// <param name="ContributorName">Name as typed; null or blank when not given; ignored for the owner.</param>
 /// <param name="Files">The staged files with their declared sizes.</param>
-public sealed record FinalizeContributionCommand(Guid AlbumId, Guid DraftId, string? ContributorToken, Guid? UserId, string? ContributorName, IReadOnlyList<FinalizeFile> Files)
+/// <param name="Thumbs">Optional map of a file id to the draft file id of its client-made thumbnail (US-036-02, D-39); the server checks size and type and skips a bad one.</param>
+public sealed record FinalizeContributionCommand(
+    Guid AlbumId, Guid DraftId, string? ContributorToken, Guid? UserId, string? ContributorName, IReadOnlyList<FinalizeFile> Files, IReadOnlyDictionary<Guid, Guid>? Thumbs = null)
     : IRequest<FinalizeContributionResult>;
 
 /// <summary>The stored items.</summary>

@@ -2,7 +2,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { useUploadEngine } from '../../core/upload/UploadEngine'
+import * as thumbnails from './albumThumbnail'
 import { inviteContributor, loadContributeState, loadMyAlbum, resetPendingContribution, sendContribution } from './contribution'
+
+// The real function by default (jsdom makes no thumbnail); the thumbnail facts replace it once.
+vi.mock('./albumThumbnail', async (orig) => {
+  const actual = await orig<typeof import('./albumThumbnail')>()
+  return { ...actual, uploadThumbnails: vi.fn(actual.uploadThumbnails) }
+})
 
 const TOKEN = 't'.repeat(64)
 const realStart = useUploadEngine.getState().start
@@ -105,5 +112,29 @@ describe('sendContribution (US-036-01)', () => {
     refuse = false
     expect((await sendContribution({ albumId: 'al1', token: TOKEN }, { name: 'Ann' })).kind).toBe('added')
     expect(calls.filter((c) => c.url.endsWith('/draft'))).toHaveLength(1)
+  })
+
+  it('names the thumbnail of a row in the finalize body, and replays a byte-identical body (US-036-02, EC-002-1)', async () => {
+    stageOne()
+    const upload = vi.mocked(thumbnails.uploadThumbnails)
+    upload.mockClear()
+    upload.mockImplementationOnce(async () => ({ f1: 'th1' }))
+    let uncertain = true
+    const calls = stub((url) => (url.endsWith('/draft') ? draft() : uncertain ? new Response('', { status: 502 }) : json(201, { items: [{ id: 'i1' }] })))
+    expect((await sendContribution({ albumId: 'al1', token: TOKEN }, { name: 'Ann' })).kind).toBe('error')
+    uncertain = false
+    expect((await sendContribution({ albumId: 'al1', token: TOKEN }, { name: 'Ann' })).kind).toBe('added')
+    const finalizes = calls.filter((c) => c.url.endsWith('/finalize'))
+    expect(finalizes).toHaveLength(2)
+    expect(JSON.parse(String(finalizes[0].init.body)).files[0].thumbFileId).toBe('th1')
+    expect(finalizes[1].init.body).toBe(finalizes[0].init.body)
+    expect(upload).toHaveBeenCalledTimes(1) // the thumbnails of a draft are made once
+  })
+
+  it('a row without a thumbnail has no thumbFileId (D-39)', async () => {
+    stageOne()
+    const calls = stub((url) => (url.endsWith('/draft') ? draft() : json(201, { items: [{ id: 'i1' }] })))
+    await sendContribution({ albumId: 'al1', token: null }, { name: '' })
+    expect(JSON.parse(String(calls[1].init.body)).files[0]).not.toHaveProperty('thumbFileId')
   })
 })

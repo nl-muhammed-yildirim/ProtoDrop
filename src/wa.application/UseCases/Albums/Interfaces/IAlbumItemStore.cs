@@ -1,0 +1,23 @@
+using wa.domain;
+
+namespace wa.application.UseCases.Albums;
+
+/// <summary>Read port for the items of an album (US-036-02). Implemented in wa.infrastructure.Persistence.</summary>
+public interface IAlbumItemStore
+{
+    /// <summary>Finds the cover item: the item whose blob reference is the album's cover, else the item with the lowest sort order.</summary>
+    /// <param name="albumId">The album.</param>
+    /// <param name="coverBlobRefId">The album's <c>CoverBlobRefId</c>; null when none is set.</param>
+    /// <param name="ct">Token that cancels the operation.</param>
+    /// <returns>The cover item, or null when the album has no items.</returns>
+    Task<AlbumItem?> FindCoverAsync(Guid albumId, Guid? coverBlobRefId, CancellationToken ct);
+
+    /// <summary>Reads items in upload order (<c>SortOrder</c> ascending).</summary>
+    /// <param name="albumId">The album.</param>
+    /// <param name="excludeItemId">An item to leave out (the cover); null to keep all.</param>
+    /// <param name="afterSortOrder">SortOrder of the last item of the previous page; null for the first page.</param>
+    /// <param name="take">Number of rows to read (page size plus one, for next-page detection).</param>
+    /// <param name="ct">Token that cancels the operation.</param>
+    /// <returns>Up to <paramref name="take"/> items.</returns>
+    Task<List<AlbumItem>> ListAsync(Guid albumId, Guid? excludeItemId, int? afterSortOrder, int take, CancellationToken ct);
+}
