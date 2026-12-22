@@ -23,13 +23,13 @@ public class EmailBrandingIntegrationTests : IAsyncLifetime
 {
     private const string FromAddress = "no-reply@protodrop.com";
 
-    private MsSqlContainer _sql = null!;
+    private SharedMsSql _sql = null!;
     private DbContextOptions<WaDbContext> _options = null!;
     private WaDbContext _db = null!;
 
     public async Task InitializeAsync()
     {
-        _sql = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest").Build();
+        _sql = new SharedMsSql();
         await _sql.StartAsync();
         _options = new DbContextOptionsBuilder<WaDbContext>().UseSqlServer(_sql.GetConnectionString()).Options;
         _db = new WaDbContext(_options);

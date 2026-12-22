@@ -19,15 +19,15 @@ public class SignupEndpointTests : IAsyncLifetime
 {
     private const string AdminEmail = "admin-victim@example.com";
 
-    private AzuriteContainer _azurite = null!;
-    private MsSqlContainer _sql = null!;
+    private SharedAzurite _azurite = null!;
+    private SharedMsSql _sql = null!;
     private WaDbContext _db = null!;
     private HttpClient _client = null!;
 
     public async Task InitializeAsync()
     {
         // Program.cs builds eagerly from top-level statements — ConfigureAppConfiguration in the factory lands too late; env vars are always visible (HealthFailureTests' comment).
-        _azurite = new AzuriteBuilder("mcr.microsoft.com/azure-storage/azurite:3.37.0").Build();
+        _azurite = new SharedAzurite();
         await _azurite.StartAsync();
         var port = _azurite.GetMappedPublicPort(AzuriteBuilder.BlobPort);
         // Account name as first path segment — the form Azurite with an IP host expects (same shape as the §5.2 local profile URL).
@@ -40,7 +40,7 @@ public class SignupEndpointTests : IAsyncLifetime
         Environment.SetEnvironmentVariable("Wa__AdminEmails", AdminEmail); // the admin-hijack facts below sign up with a configured admin address
 
         // Fresh SQL + migrations: seeds the free plan row (TA-3.4) and creates dbo.AppUser (T-052).
-        _sql = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest").Build();
+        _sql = new SharedMsSql();
         await _sql.StartAsync();
         var connString = _sql.GetConnectionString();
         Environment.SetEnvironmentVariable("ConnectionStrings__WaDb", connString);

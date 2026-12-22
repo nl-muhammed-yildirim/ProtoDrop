@@ -12,13 +12,13 @@ namespace wa.api.integration;
 /// </summary>
 public class DeleteTransferPurgesAnalyticsTests : IAsyncLifetime
 {
-    private MsSqlContainer _container = null!;
+    private SharedMsSql _container = null!;
     private string _connString = null!;
     private WaDbContext _db = null!;
 
     public async Task InitializeAsync()
     {
-        _container = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest").Build();
+        _container = new SharedMsSql();
         await _container.StartAsync();
         _connString = _container.GetConnectionString();
         _db = NewDb();

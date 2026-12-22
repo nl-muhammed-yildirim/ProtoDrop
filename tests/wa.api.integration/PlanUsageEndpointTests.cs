@@ -21,15 +21,15 @@ public class PlanUsageEndpointTests : IAsyncLifetime
     private const string TestSecret = "test-jwt-secret";
     private const string Path = "/api/v1/billing/plan";
 
-    private AzuriteContainer _azurite = null!;
-    private MsSqlContainer _sql = null!;
+    private SharedAzurite _azurite = null!;
+    private SharedMsSql _sql = null!;
     private WaDbContext _db = null!;
     private WebApplicationFactory<Program> _factory = null!;
     private HttpClient _client = null!;
 
     public async Task InitializeAsync()
     {
-        _azurite = new AzuriteBuilder("mcr.microsoft.com/azure-storage/azurite:3.37.0").Build();
+        _azurite = new SharedAzurite();
         await _azurite.StartAsync();
         var port = _azurite.GetMappedPublicPort(AzuriteBuilder.BlobPort);
         var accountUrl = new Uri($"http://127.0.0.1:{port}/{AzuriteBuilder.AccountName}");
@@ -39,7 +39,7 @@ public class PlanUsageEndpointTests : IAsyncLifetime
         Environment.SetEnvironmentVariable("Wa__Jwt__Secret", TestSecret);
         Environment.SetEnvironmentVariable("Wa__Url__Public", "http://localhost:5173");
 
-        _sql = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest").Build();
+        _sql = new SharedMsSql();
         await _sql.StartAsync();
         var connString = _sql.GetConnectionString();
         Environment.SetEnvironmentVariable("ConnectionStrings__WaDb", connString);

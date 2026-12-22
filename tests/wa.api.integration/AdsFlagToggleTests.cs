@@ -28,8 +28,8 @@ public class AdsFlagToggleTests : IAsyncLifetime
     private const string AdminEmail = "ads-flag-admin@x.com";
     private const string FlagUrl = "/api/v1/admin/flags/" + FeatureGates.Ads;
 
-    private AzuriteContainer _azurite = null!;
-    private MsSqlContainer _sql = null!;
+    private SharedAzurite _azurite = null!;
+    private SharedMsSql _sql = null!;
     private WaDbContext _db = null!;
     private TestFactory? _factory;
     private HttpClient? _client;
@@ -39,7 +39,7 @@ public class AdsFlagToggleTests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        _azurite = new AzuriteBuilder("mcr.microsoft.com/azure-storage/azurite:3.37.0").Build();
+        _azurite = new SharedAzurite();
         await _azurite.StartAsync();
         var port = _azurite.GetMappedPublicPort(AzuriteBuilder.BlobPort);
         var accountUrl = new Uri($"http://127.0.0.1:{port}/{AzuriteBuilder.AccountName}");
@@ -51,7 +51,7 @@ public class AdsFlagToggleTests : IAsyncLifetime
         // Role derives per request from Wa:AdminEmails — must be set before the host builds.
         Environment.SetEnvironmentVariable("Wa__AdminEmails", AdminEmail);
 
-        _sql = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest").Build();
+        _sql = new SharedMsSql();
         await _sql.StartAsync();
         var connString = _sql.GetConnectionString();
         Environment.SetEnvironmentVariable("ConnectionStrings__WaDb", connString);

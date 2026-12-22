@@ -27,8 +27,8 @@ public class ResendSendDetachTests : IAsyncLifetime
     private const string CookieName = "wa.session";
     private const string JwtSecret = "test-jwt-secret";
 
-    private AzuriteContainer _azurite = null!;
-    private MsSqlContainer _sql = null!;
+    private SharedAzurite _azurite = null!;
+    private SharedMsSql _sql = null!;
     private WaDbContext _db = null!;
     private string _connString = null!;
     private BlobServiceClient _svc = null!;
@@ -37,7 +37,7 @@ public class ResendSendDetachTests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        _azurite = new AzuriteBuilder("mcr.microsoft.com/azure-storage/azurite:3.37.0").Build();
+        _azurite = new SharedAzurite();
         await _azurite.StartAsync();
         var port = _azurite.GetMappedPublicPort(AzuriteBuilder.BlobPort);
         var accountUrl = new Uri($"http://127.0.0.1:{port}/{AzuriteBuilder.AccountName}");
@@ -49,7 +49,7 @@ public class ResendSendDetachTests : IAsyncLifetime
         // TA-4.1.7 / EC-054-1: the outbox row commits via SbEventPublisher's own context BEFORE broker publish; a dummy connection string is deterministic.
         Environment.SetEnvironmentVariable("Wa__ServiceBus__ConnectionString", "Endpoint=" + accountUrl + ";SharedAccessKeyName=Dummy;SharedAccessKey=dummy");
 
-        _sql = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest").Build();
+        _sql = new SharedMsSql();
         await _sql.StartAsync();
         _connString = _sql.GetConnectionString();
         Environment.SetEnvironmentVariable("ConnectionStrings__WaDb", _connString);

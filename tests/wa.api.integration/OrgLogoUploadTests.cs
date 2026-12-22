@@ -26,8 +26,8 @@ public class OrgLogoUploadTests : IAsyncLifetime
     private const string TestSecret = "test-jwt-secret";
     private static readonly byte[] PngHead = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 
-    private AzuriteContainer _azurite = null!;
-    private MsSqlContainer _sql = null!;
+    private SharedAzurite _azurite = null!;
+    private SharedMsSql _sql = null!;
     private WaDbContext _db = null!;
     private HttpClient _client = null!;
     private WebApplicationFactory<Program> _factory = null!;
@@ -35,7 +35,7 @@ public class OrgLogoUploadTests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        _azurite = new AzuriteBuilder("mcr.microsoft.com/azure-storage/azurite:3.37.0").Build();
+        _azurite = new SharedAzurite();
         await _azurite.StartAsync();
         var port = _azurite.GetMappedPublicPort(AzuriteBuilder.BlobPort);
         var accountUrl = new Uri($"http://127.0.0.1:{port}/{AzuriteBuilder.AccountName}");
@@ -45,7 +45,7 @@ public class OrgLogoUploadTests : IAsyncLifetime
         Environment.SetEnvironmentVariable("Wa__Jwt__Secret", TestSecret);
         Environment.SetEnvironmentVariable("Wa__Url__Public", "http://localhost:5173");
 
-        _sql = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest").Build();
+        _sql = new SharedMsSql();
         await _sql.StartAsync();
         var connString = _sql.GetConnectionString();
         Environment.SetEnvironmentVariable("ConnectionStrings__WaDb", connString);

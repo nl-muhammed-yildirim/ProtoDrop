@@ -15,22 +15,25 @@ namespace wa.api.integration.Events;
 /// </summary>
 public class OutboxRetryTests : IAsyncLifetime
 {
+    private readonly SharedMsSql _sql = new();
     private WaDbContext _db = null!;
 
     public async Task InitializeAsync()
     {
-        var container = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest")
-            .Build();
-        await container.StartAsync();
+        await _sql.StartAsync();
 
-        // master is the SQL Server's default DB — migrations create the schema there; nothing else to drop.
+        // SharedMsSql gives this fact an empty database on the shared server; migrations create the schema (and seeds) there, DisposeAsync drops it.
         _db = new WaDbContext(new DbContextOptionsBuilder<WaDbContext>()
-            .UseSqlServer(container.GetConnectionString())
+            .UseSqlServer(_sql.GetConnectionString())
             .Options);
         await _db.Database.MigrateAsync();
     }
 
-    public async Task DisposeAsync() => await _db.DisposeAsync();
+    public async Task DisposeAsync()
+    {
+        await _db.DisposeAsync();
+        await _sql.DisposeAsync();
+    }
 
     // ---- Idempotent retry: same eventId twice → one stored message, no double side effect (MessageId dedup) ----
 

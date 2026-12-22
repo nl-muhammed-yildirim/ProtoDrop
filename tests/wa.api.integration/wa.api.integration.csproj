@@ -8,9 +8,10 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- T-003-06 (CI gate): xUnit runner config — must live in the output dir. Each test class boots its own Azurite +
-         SQL 2022 per TA-14.3 and points PROCESS-GLOBAL env vars (Wa__Blob__, ConnectionStrings__) at them, so parallel
-         collection execution stomps those across classes; run single-threaded.
+    <!-- T-003-06 (CI gate): xUnit runner config — must live in the output dir. Every fact gets its own database and an empty
+         blob account on ONE shared SQL 2022 + Azurite per test process (SharedContainers.cs, CHORE-nightly-container-stability)
+         and points PROCESS-GLOBAL env vars (Wa__Blob__, ConnectionStrings__) at them, so parallel collection execution
+         stomps those across classes; run single-threaded.
     -->
     <Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
     <!-- T-006-05: the E2E test renders the real f-email templates; link them (no ProjectReference to wa.workers: Program clash). -->

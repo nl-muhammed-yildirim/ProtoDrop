@@ -17,7 +17,7 @@ namespace wa.api.integration.Blob;
 /// </summary>
 public class SasRoundTripTests : IAsyncLifetime
 {
-    private AzuriteContainer _container = null!;
+    private SharedAzurite _container = null!;
     private Uri _accountUrl = null!;
     private BlobServiceClient _svc = null!;
 
@@ -25,7 +25,7 @@ public class SasRoundTripTests : IAsyncLifetime
     {
         // The builder pins the account/key pair as constants — the same values the §5.2 local profile uses (TA-14.3).
         // Azurite ≥ 3.37.0 supports the frozen Azure.Storage.Blobs 12.29.2 default service version (2026-06-06) — verified against v3.37.0 release notes.
-        _container = new AzuriteBuilder("mcr.microsoft.com/azure-storage/azurite:3.37.0").Build();
+        _container = new SharedAzurite();
         await _container.StartAsync();
 
         var port = _container.GetMappedPublicPort(AzuriteBuilder.BlobPort);
