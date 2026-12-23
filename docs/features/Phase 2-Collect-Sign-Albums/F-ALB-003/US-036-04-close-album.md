@@ -49,7 +49,7 @@ Then they can upload
 
 - `Album.Status TINYINT (0 Active, 1 Closed)` (F-ALB-001 DDL); `PATCH /api/v1/albums/{id}` (status) — owner auth only.
 - Event `album.status_changed { albumId, from, to }` (TA-5.3 extension).
-- Contributor token check at draft creation: token valid AND album `Active` (the two conditions, one 409 state screen).
+- Contributor token check at draft creation: token valid AND album `Active` (the two conditions, one 403 FORBIDDEN state screen).
 
 ## Links
 

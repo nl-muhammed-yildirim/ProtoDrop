@@ -59,6 +59,7 @@ Typography/shape: `--fs-display 40px`, `--fs-h1 28px`, `--fs-body 16px`, `--fs-s
 | | `/api/v1/public/transfers/{linkId}/unlock` | POST |
 | | `/api/v1/public/transfers/{linkId}/files/{fileId}/download-url` | GET |
 | | `/api/v1/public/transfers/{linkId}/download-all-url` | GET |
+| Albums | `/api/v1/albums/{id}` (owner, `feature.albums` gate; body `{ status }` active\|closed; US-036-04) | PATCH |
 | Public (album) | `/api/v1/public/albums/{linkId}` | GET |
 | | `/api/v1/public/albums/{linkId}/unlock` | POST |
 | Collections | `/api/v1/collections` (Pro+, `feature.collect` gate) | POST |
