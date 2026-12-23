@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
+using wa.application.Limits;
 using wa.application.Ports;
 using wa.application.Telemetry;
 using wa.application.unit.Telemetry;
@@ -14,12 +15,14 @@ namespace wa.application.unit.Albums;
 public sealed class SendAlbumShareEmailHandlerTests : IDisposable
 {
     private const string Owner = "ana@example.com";
+    private static readonly Guid OwnerId = Guid.NewGuid();
     private readonly string _root = Path.Combine(Path.GetTempPath(), "wa-album-share-tpl-" + Guid.NewGuid().ToString("n"));
     private readonly AlbumWorld _w = new();
     private readonly ShareStore _store = new();
     private readonly Markers _markers = new();
     private readonly Suppressions _suppressions = new();
     private readonly Mail _mail = new();
+    private readonly BrandingStore _branding = new();
     private string? _secret = System.Text.Encoding.UTF8.GetString(AlbumWorld.Key);
 
     public SendAlbumShareEmailHandlerTests()
@@ -28,7 +31,7 @@ public sealed class SendAlbumShareEmailHandlerTests : IDisposable
         Directory.CreateDirectory(dir);
         File.WriteAllText(Path.Combine(dir, "en.html"), "<p>{{AlbumTitle}} from {{OwnerName}}</p><a href=\"{{CtaUrl}}\">Open</a><a href=\"{{UnsubscribeUrl}}\">Unsubscribe</a>");
         File.WriteAllText(Path.Combine(dir, "en.txt"), "{{AlbumTitle}} From {{OwnerName}} {{CtaUrl}} {{UnsubscribeUrl}}");
-        _store.Context = new("Summer", "abcd2345", Owner, "Ana");
+        _store.Context = new("Summer", "abcd2345", Owner, "Ana", OwnerId);
     }
 
     public void Dispose()
@@ -45,7 +48,7 @@ public sealed class SendAlbumShareEmailHandlerTests : IDisposable
         }).Build();
         var handler = new SendAlbumShareEmailHandler(
             _store, _markers, _suppressions, _mail, _w.Events, config, new WaTelemetryReporter(new CapturingLogger<WaTelemetryReporter>(), [1, 2, 3]),
-            NullLogger<SendAlbumShareEmailHandler>.Instance, _root, _w.Time);
+            NullLogger<SendAlbumShareEmailHandler>.Instance, _branding, new Features(), _root, _w.Time);
         return handler.HandleAsync(same ?? Envelope(payload ?? new { albumId = _w.Album.Id, emails = emails ?? ["maria@example.com", "bo@example.com"] }), attempt, 5, CancellationToken.None);
     }
 
@@ -151,12 +154,112 @@ public sealed class SendAlbumShareEmailHandlerTests : IDisposable
     }
 
     [Fact]
+    public async Task US035_03_AC1_ProOwnerWithOrg_FromLineShowsOrg_SubjectUnchanged()
+    {
+        _branding.Row = new("pro", "Studio Nova", null);
+
+        await Handle();
+
+        Assert.Equal(2, _mail.Sent.Count);
+        Assert.All(_mail.Sent, m =>
+        {
+            Assert.Contains("From Studio Nova \u2014 Ana", m.TextBody, StringComparison.Ordinal);
+            Assert.Contains("Studio Nova", m.HtmlBody, StringComparison.Ordinal);
+            Assert.Equal("You're invited to Summer", m.Subject);
+            Assert.Contains("https://protodrop.com/album/abcd2345", m.TextBody, StringComparison.Ordinal);
+        });
+        Assert.Equal(OwnerId, _branding.Asked);
+    }
+
+    [Fact]
+    public async Task US035_03_AC2_ProOwnerWithoutOrg_PersonalNameOnly()
+    {
+        _branding.Row = new("pro", null, null);
+
+        await Handle();
+
+        Assert.All(_mail.Sent, m =>
+        {
+            Assert.Contains("From Ana", m.TextBody, StringComparison.Ordinal);
+            Assert.DoesNotContain("\u2014", m.TextBody, StringComparison.Ordinal);
+        });
+    }
+
+    [Fact]
+    public async Task FreeOwnerWithOrg_PlatformDefaultLine()
+    {
+        _branding.Row = new("free", "Studio Nova", null);
+
+        await Handle();
+
+        Assert.All(_mail.Sent, m =>
+        {
+            Assert.DoesNotContain("Studio Nova", m.TextBody, StringComparison.Ordinal);
+            Assert.DoesNotContain("Studio Nova", m.HtmlBody, StringComparison.Ordinal);
+            Assert.Contains("From Ana", m.TextBody, StringComparison.Ordinal);
+        });
+    }
+
+    [Fact]
+    public async Task ProOwnerLogoOnly_NoOrgInLine()
+    {
+        _branding.Row = new("pro", null, "logos/x.png");
+
+        await Handle();
+
+        Assert.All(_mail.Sent, m =>
+        {
+            Assert.Contains("From Ana", m.TextBody, StringComparison.Ordinal);
+            Assert.DoesNotContain("\u2014", m.TextBody, StringComparison.Ordinal);
+        });
+    }
+
+    [Fact]
+    public async Task ProOwnerWithOrg_BlankDisplayName_OrgAndLocalPart()
+    {
+        _store.Context = _store.Context! with { OwnerDisplayName = "  " };
+        _branding.Row = new("pro", "Studio Nova", null);
+
+        await Handle();
+
+        Assert.Contains("From Studio Nova \u2014 ana", _mail.Sent[0].TextBody, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task OrgNameCannotInjectPlaceholder_AndIsEncoded()
+    {
+        _branding.Row = new("pro", "{{AlbumTitle}}<b>", null);
+
+        await Handle();
+
+        Assert.Contains("{{AlbumTitle}}&lt;b&gt;", _mail.Sent[0].HtmlBody, StringComparison.Ordinal);
+        Assert.DoesNotContain("<b>", _mail.Sent[0].HtmlBody, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task BrandingChangedBetweenInvites_LaterInviteUsesNew()
+    {
+        _branding.Row = new("pro", "Old Co", null);
+        await Handle();
+        _branding.Row = new("pro", "New Co", null);
+        await Handle();
+
+        Assert.Equal(4, _mail.Sent.Count);
+        Assert.All(_mail.Sent.Take(2), m => Assert.Contains("Old Co", m.TextBody, StringComparison.Ordinal));
+        Assert.All(_mail.Sent.Skip(2), m =>
+        {
+            Assert.Contains("New Co", m.TextBody, StringComparison.Ordinal);
+            Assert.DoesNotContain("Old Co", m.TextBody, StringComparison.Ordinal);
+        });
+    }
+
+    [Fact]
     public async Task MissingAlbum_OrBadPayload_SendsNothing()
     {
         _store.Context = null;
         await Handle();
 
-        _store.Context = new("Summer", "abcd2345", Owner, "Ana");
+        _store.Context = new("Summer", "abcd2345", Owner, "Ana", OwnerId);
         await Handle(new { albumId = _w.Album.Id });
         await Handle(new { albumId = _w.Album.Id, emails = Array.Empty<string>() });
 
@@ -169,6 +272,24 @@ public sealed class SendAlbumShareEmailHandlerTests : IDisposable
         _secret = null;
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => Handle());
+    }
+
+    private sealed class BrandingStore : ISenderBrandingStore
+    {
+        public SenderBrandingRow? Row { get; set; }
+        public Guid? Asked { get; private set; }
+
+        public Task<SenderBrandingRow?> GetAsync(Guid ownerAppUserId, CancellationToken ct)
+        {
+            Asked = ownerAppUserId;
+            return Task.FromResult(Row);
+        }
+    }
+
+    private sealed class Features : IFeaturesProvider
+    {
+        public Task<PlanFeatures> Resolve(string? planCode, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new PlanFeatures { Branding = planCode is "pro" or "business" });
     }
 
     private sealed class ShareStore : IAlbumShareEmailStore

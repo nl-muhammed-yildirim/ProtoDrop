@@ -277,6 +277,7 @@ public static class WorkerServices
             sp.GetRequiredService<IConfiguration>(),
             sp.GetRequiredService<wa.application.Telemetry.WaTelemetryReporter>(),
             sp.GetRequiredService<ILogger<SendAlbumShareEmailHandler>>(),
+            sp.GetRequiredService<ISenderBrandingStore>(), sp.GetRequiredService<IFeaturesProvider>(),
             Path.Combine(AppContext.BaseDirectory, "Emails", "templates"), sp.GetRequiredService<TimeProvider>()));
 
         // CHORE-local-email: both email triggers (f-email Service Bus, f-email-handoff HTTP) share this one dispatch path.
