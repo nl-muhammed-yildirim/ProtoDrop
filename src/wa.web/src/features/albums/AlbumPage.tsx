@@ -80,6 +80,7 @@ export default function AlbumPage({ linkId }: { linkId: string }): ReactElement 
     return (
       <section className="rp rp-album" ref={sectionRef} tabIndex={-1}>
         <h1 className="rp-heading">{phase.title}</h1>
+        {phase.status === 'closed' && <p className="rp-sub">{i18n.t('albums.page.closed')}</p>}
         <Suspense fallback={null}>
           <AlbumGrid key={attempt} linkId={linkId} onGated={() => setAttempt((n) => n + 1)} />
         </Suspense>

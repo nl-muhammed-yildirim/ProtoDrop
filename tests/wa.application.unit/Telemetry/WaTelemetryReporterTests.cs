@@ -111,7 +111,7 @@ public class WaTelemetryReporterTests
 
         // Closed-set gate: storage_bytes_active stays a metric (same pipeline), not an event.
         Assert.False(TelemetryEvents.IsEvent(TelemetryEvents.StorageBytesActive));
-        Assert.Equal(40, TelemetryEvents.AllNames().Count); // closed-set count — matches wa.domain.unit ConstMembers pin (33 events + 7 metrics)
+        Assert.Equal(41, TelemetryEvents.AllNames().Count); // closed-set count — matches wa.domain.unit ConstMembers pin (34 events + 7 metrics)
     }
 
     [Fact]

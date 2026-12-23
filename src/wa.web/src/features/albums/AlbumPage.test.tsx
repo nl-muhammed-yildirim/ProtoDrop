@@ -46,6 +46,14 @@ async function typeAndOpen(password: string): Promise<void> {
 }
 
 describe('AlbumPage (US-034-02)', () => {
+  it('a closed public album still shows, with a closed note (EC-035-2)', async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(reply(200, { title: 'Holiday', status: 'closed', passwordRequired: false })))
+    render(<AlbumPage linkId={LINK} />)
+    expect(await screen.findByText('This album is closed.')).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Holiday' })).toBeTruthy()
+    await waitFor(() => expect(publicAlbum.fetchAlbumItems).toHaveBeenCalled())
+  })
+
   it('shows only the gate for a password album (AC-034-2)', async () => {
     render(<AlbumPage linkId={LINK} />)
     expect(await screen.findByRole('heading', { name: 'This album is password-protected.' })).toBeTruthy()

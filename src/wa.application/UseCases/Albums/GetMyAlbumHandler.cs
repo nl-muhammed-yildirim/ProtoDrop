@@ -18,6 +18,6 @@ public sealed class GetMyAlbumHandler(IAlbumContributionStore store, IOwnerPlanL
         var album = await AlbumContributionAccess.OwnedAsync(_store, request.AlbumId, request.OwnerId, cancellationToken);
         var totals = (await _store.GetTotalsAsync([album.Id], cancellationToken)).GetValueOrDefault(album.Id);
         var limits = await _ownerLimits.ForOwnerAsync(album.OwnerAppUserId, cancellationToken);
-        return new GetMyAlbumResult(album.Id, album.LinkId, album.Title, album.Status, totals.ItemCount, totals.SizeBytes, album.MaxSizeBytes, limits.MaxTransferSize, limits.MaxSingleFile);
+        return new GetMyAlbumResult(album.Id, album.LinkId, album.Title, album.Status, totals.ItemCount, totals.SizeBytes, album.MaxSizeBytes, limits.MaxTransferSize, limits.MaxSingleFile, limits.MaxEmails);
     }
 }

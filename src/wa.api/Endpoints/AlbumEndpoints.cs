@@ -19,6 +19,10 @@ internal sealed record CreateAlbumRequest(string? Title, string? Password, long?
 /// <param name="Email">Address of the person to invite.</param>
 internal sealed record InviteContributorRequest(string? Email);
 
+/// <summary>Body of POST /api/v1/albums/{id}/invite (US-035-01).</summary>
+/// <param name="Emails">The typed addresses; each item may hold several, separated by commas, semicolons or whitespace.</param>
+internal sealed record InviteToAlbumRequest(List<string?>? Emails);
+
 /// <summary>Body of PATCH /api/v1/albums/{id} (US-036-04).</summary>
 /// <param name="Status">The new status: <c>active</c> or <c>closed</c>.</param>
 internal sealed record SetAlbumStatusRequest(string? Status);
@@ -33,6 +37,7 @@ internal sealed record ContributionDraftRequest(string? ContributorToken, List<C
 /// US-036-01 (F-ALB-003): the owner's album detail and contributor invite, the contribute page state, and the contribution draft and finalize (TA-4.2 #42/#43), which take a
 /// contributor link token from the body or the owner's session.
 /// US-036-04: the owner's status change (close / re-open).
+/// US-035-01 (F-ALB-002): the owner's invite by email (TA-4.2 #41).
 /// All sit behind the <c>feature.albums</c> phase gate (404 FEATURE_DISABLED while it is off).
 /// </summary>
 internal static class AlbumEndpoints
@@ -187,6 +192,18 @@ internal static class AlbumEndpoints
             });
         }).RequireFeature(FeatureGates.Albums);
 
+        // US-035-01 (TA-4.2 #41, FR-035-1): POST /api/v1/albums/{id}/invite — owner only; body { emails[] } -> 202 { id, invited }. Open or closed album (closed = no new uploads).
+        endpoints.MapPost("/api/v1/albums/{id}/invite", async (string id, InviteToAlbumRequest? req, HttpContext ctx, ISender sender, CancellationToken ct) =>
+        {
+            if (SessionUser(ctx) is not { } userId) return Unauthenticated();
+            var albumId = AlbumIdOf(id);
+            return await Guard(async () =>
+            {
+                var r = await sender.Send(new InviteToAlbumCommand(userId, albumId, req?.Emails ?? []), ct);
+                return Results.Json(new { id = r.AlbumId.ToString("n"), invited = r.Invited }, statusCode: 202);
+            });
+        }).RequireFeature(FeatureGates.Albums);
+
         // US-036-01: GET /api/v1/albums/{id} — the owner's album detail. The guid constraint keeps it apart from the 8-char link id routes.
         endpoints.MapGet("/api/v1/albums/{id:guid}", async (Guid id, HttpContext ctx, ISender sender, CancellationToken ct) =>
         {
@@ -203,7 +220,7 @@ internal static class AlbumEndpoints
                     itemCount = r.ItemCount,
                     sizeBytes = r.SizeBytes,
                     maxSizeBytes = r.MaxSizeBytes,
-                    limits = new { maxTransferSize = r.MaxTransferSize, maxSingleFile = r.MaxSingleFile }
+                    limits = new { maxTransferSize = r.MaxTransferSize, maxSingleFile = r.MaxSingleFile, maxEmails = r.MaxEmails }
                 }, statusCode: 200);
             });
         }).RequireFeature(FeatureGates.Albums);

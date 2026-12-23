@@ -14,18 +14,18 @@
 `ACTIVE_TRANSFERS_EXCEEDED`, `FLAG_INVALID`, `FLAG_UNKNOWN`, `FEATURE_DISABLED`, `EXPORT_IN_FLIGHT`,
 `LOGO_TOO_LARGE`, `LOGO_TYPE_INVALID`, `SCHEDULE_OUT_OF_WINDOW`, `Q_TOO_LONG`, `INTERNAL`.
 
-### Telemetry (`src/wa.domain/Telemetry/TelemetryEvents.cs`) — **31 events + 7 metrics = 38 names** (TA-10.2, "names are code")
+### Telemetry (`src/wa.domain/Telemetry/TelemetryEvents.cs`) — **34 events + 7 metrics = 41 names** (TA-10.2, "names are code")
 Events: `upload_started`, `upload_completed`, `upload_failed`, `transfer_page_viewed`,
 `transfer_not_found`, `password_correct`, `password_wrong`, `download_started`,
 `download_completed`, `zip_generated`, `zip_failed`, `email_sent`, `email_failed`,
 `user_created`, `login_success`, `login_failed`, `account_deleted`, `plan_changed`,
 `translation_missing`, `admin_action`, `dlq_count`, `email.template_fallback`, `template_render_error`,
-`branding_logo_missing`, `ad_impression`, `ad_error` (client-only, F-PRF-004), `collection_created` (server-only, property-free, US-025-01), `collection_submitted` (server-only; sizeBytes, durationMs, retries; US-026-01), `collection_status_changed` (server-only, property-free; submission status US-027-03, collection status US-028-03), `album_created` (server-only, property-free, US-034-01), `album_unlock_failed` (server-only; albumId, US-034-02).
+`branding_logo_missing`, `ad_impression`, `ad_error` (client-only, F-PRF-004), `collection_created` (server-only, property-free, US-025-01), `collection_submitted` (server-only; sizeBytes, durationMs, retries; US-026-01), `collection_status_changed` (server-only, property-free; submission status US-027-03, collection status US-028-03), `album_created` (server-only, property-free, US-034-01), `album_unlock_failed` (server-only; albumId, US-034-02), `album_uploaded` (server-emitted; sizeBytes, durationMs, retries, US-036-01), `album_item_viewed` (server-emitted; albumId, isVideo, US-036-03), `album_shared` (server-only, property-free, US-035-01).
 Metrics: `upload.success_rate`, `link_to_download_seconds`, `expiry_job_lag_seconds`,
 `email_failures_1h`, `active_transfers`, `storage_bytes_active`, `api.requests{status}`.
 
-### Event types (`src/wa.domain/EventType.cs`) — **17 members** (TA-5.3 wire names)
-transfer.created, transfer.expired, transfer.deleted, email.sent, email.failed, download.completed, zip.generated, user.created, account.deleted, plan.changed, admin.action, auth.magic_link_requested, billing.email_requested, collection.created, collection.entry.created (US-026-01), collection.entry.status_changed (US-027-03), collection.status_changed (US-028-01). Unbackticked on purpose: verify_plan.py checks backticked dotted names against TelemetryEvents.
+### Event types (`src/wa.domain/EventType.cs`) — **22 members** (TA-5.3 wire names)
+transfer.created, transfer.expired, transfer.deleted, email.sent, email.failed, download.completed, zip.generated, user.created, account.deleted, plan.changed, admin.action, auth.magic_link_requested, billing.email_requested, collection.created, collection.entry.created (US-026-01), collection.entry.status_changed (US-027-03), collection.status_changed (US-028-01), album.created (US-034-01), album.contributor_invited and album.item_added (US-036-01), album.status_changed (US-036-04), album.invited (US-035-01). Unbackticked on purpose: verify_plan.py checks backticked dotted names against TelemetryEvents.
 
 ### PII closed list (`src/wa.domain/Privacy/ErasureScope.cs`) — **17 columns** (T-069; +2 `CollectionEntry.SenderName/SenderEmail`, US-026-01)
 `ErasureScope.AllColumns` = every `[Pii]` column (3 AccountSoftDelete, 2 TransferHardDelete, 12 Retained); `[NotPii]` only on `DownloadEvent.IpHash` and `Plan.Name`. Tests in `tests/wa.application.unit/Privacy/` pin the count and the two-way sync. Event payload keys allowed to carry a raw address (R8, `scripts/check-telemetry-pii.mjs`): **5** — `emails`, `senderEmail`, `email`, `to`, `actor`.
@@ -39,7 +39,7 @@ Colors: `--bg #FFFFFF`, `--bg-subtle #F5F6F8`, `--bg-elevated #FFFFFF`, `--fg #1
 Typography/shape: `--fs-display 40px`, `--fs-h1 28px`, `--fs-body 16px`, `--fs-small 14px`,
 `--fs-tiny 12px`, `--radius-sm 6px`, `--radius-md 10px`, `--radius-lg 16px`.
 
-## 2. API surface (`src/wa.api/Endpoints/*Endpoints.cs`, mapped from `Program.cs` since CHORE-code-style-2; DI in `ApiServices.cs`) — **56 route+method mappings** (55 always-on + 1 Development-only; recounted from `Map*` calls 2026-12-12 — the earlier 45 had drifted and the table lacked `GET /features`, `GET /transfers/{id}/analytics`, `GET`+`POST /auth/me/export`, `GET /admin/erasures`. History: end of Phase 0 = 36; +3 F-BIL-002: checkout, portal, Stripe webhook; +1 F-BIL-003 US-020-03: `GET /billing/plan`; 39 always-on + 1 Development-only; +3 F-PRF-001 US-021-04: `GET/PUT/DELETE /auth/me/logo` = 42 always-on + 1 Development-only; +2 F-COL-001 US-025-01: `POST /collections`, `GET /public/collections/{linkId}`; +2 F-COL-002 US-026-01: submission draft + finalize; +1 F-UXR-007 US-066-01: `GET /plans` (anonymous, TA-4.2 #34); +1 F-COL-004 US-028-03: `POST /collections/{id}/reopen`)
+## 2. API surface (`src/wa.api/Endpoints/*Endpoints.cs`, mapped from `Program.cs` since CHORE-code-style-2; DI in `ApiServices.cs`) — **57 route+method mappings** (56 always-on + 1 Development-only; recounted from `Map*` calls 2026-12-12 — the earlier 45 had drifted and the table lacked `GET /features`, `GET /transfers/{id}/analytics`, `GET`+`POST /auth/me/export`, `GET /admin/erasures`. History: end of Phase 0 = 36; +3 F-BIL-002: checkout, portal, Stripe webhook; +1 F-BIL-003 US-020-03: `GET /billing/plan`; 39 always-on + 1 Development-only; +3 F-PRF-001 US-021-04: `GET/PUT/DELETE /auth/me/logo` = 42 always-on + 1 Development-only; +2 F-COL-001 US-025-01: `POST /collections`, `GET /public/collections/{linkId}`; +2 F-COL-002 US-026-01: submission draft + finalize; +1 F-UXR-007 US-066-01: `GET /plans` (anonymous, TA-4.2 #34); +1 F-COL-004 US-028-03: `POST /collections/{id}/reopen`)
 
 | Area | Route | Method |
 |---|---|---|
@@ -60,6 +60,7 @@ Typography/shape: `--fs-display 40px`, `--fs-h1 28px`, `--fs-body 16px`, `--fs-s
 | | `/api/v1/public/transfers/{linkId}/files/{fileId}/download-url` | GET |
 | | `/api/v1/public/transfers/{linkId}/download-all-url` | GET |
 | Albums | `/api/v1/albums/{id}` (owner, `feature.albums` gate; body `{ status }` active\|closed; US-036-04) | PATCH |
+| Albums | `/api/v1/albums/{id}/invite` (owner, `feature.albums` gate; body `{ emails[] }`; US-035-01) | POST |
 | Public (album) | `/api/v1/public/albums/{linkId}` | GET |
 | | `/api/v1/public/albums/{linkId}/unlock` | POST |
 | Collections | `/api/v1/collections` (Pro+, `feature.collect` gate) | POST |
@@ -91,7 +92,7 @@ Typography/shape: `--fs-display 40px`, `--fs-h1 28px`, `--fs-body 16px`, `--fs-s
   `IAuthTokenStore` — `FindByHashAsync(sha256Hex)`, `CreateAsync(AuthToken)`, `MarkRedeemedAsync` (first redeem wins).
 - **Magic-link token:** stored as SHA-256 hex (64 chars), single-use via `RedeemedAtUtc`.
 - **`/auth/me` profile fields (F-XCT-003 US-046-01):** `PATCH` body is additive — `emailNotifications` (bool?, absent = unchanged; 404 FEATURE_DISABLED when `feature.emailSettings` off); `GET` returns the effective value via `AppUser.EmailNotificationsOn(bool?) => stored ?? true`. Column: `AppUser.EmailNotificationsEnabled BIT NULL` (no default constraint).
-- **f-email audience (F-XCT-003 US-046-02):** handlers = `SendNotificationEmailsHandler` (recipient), `SendMagicLinkEmailHandler` + `SendForgotPasswordEmailHandler` (auth), `SendBillingEmailHandler` (billing), `SendCollectionStatusEmailHandler` (recipient, T-029-02/03; template folders `collection-done`, `collection-accepted`, `collection-declined`); none takes `OwnerNotificationGate` (it has no production caller yet). Closed lists pinned in `tests/wa.workers.unit/Email/EmailAudienceClassificationTests.cs` (handlers, EmailEnvelopeDispatcher ctor (CHORE-local-email: shared by the SB trigger `EmailFunction` and the HTTP trigger `f-email-handoff`), template folders, EventType). Window: one in-flight message (EC-046-1).
+- **f-email audience (F-XCT-003 US-046-02):** handlers = `SendNotificationEmailsHandler` (recipient), `SendMagicLinkEmailHandler` + `SendForgotPasswordEmailHandler` (auth), `SendBillingEmailHandler` (billing), `SendCollectionStatusEmailHandler` (recipient, T-029-02/03; template folders `collection-done`, `collection-accepted`, `collection-declined`), `SendAlbumShareEmailHandler` (recipient, US-035-01; template folder `album-invite`); none takes `OwnerNotificationGate` (it has no production caller yet). Closed lists pinned in `tests/wa.workers.unit/Email/EmailAudienceClassificationTests.cs` (handlers, EmailEnvelopeDispatcher ctor (CHORE-local-email: shared by the SB trigger `EmailFunction` and the HTTP trigger `f-email-handoff`), template folders, EventType). Window: one in-flight message (EC-046-1).
 
 ## 4. Storage keys & client constants
 

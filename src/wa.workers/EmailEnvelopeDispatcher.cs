@@ -21,6 +21,7 @@ namespace wa.workers;
 /// T-029-02 (F-COL-005): CollectionEntryStatusChanged → SendCollectionStatusEmailHandler (contributor status emails).
 /// CHORE-collector-new-submission-email (FR-029-7): CollectionEntryCreated → SendCollectionSubmissionEmailHandler (collector email, owner audience).
 /// US-036-01: AlbumContributorInvited → SendAlbumContributorInviteEmailHandler (contributor link, recipient audience).
+/// US-035-01: AlbumInvited → SendAlbumShareEmailHandler (album invite, recipient audience).
 /// </summary>
 /// <param name="notificationHandler">Handler for <c>transfer.created</c> recipient notifications.</param>
 /// <param name="magicLinkHandler">Handler for sign-in link emails.</param>
@@ -29,6 +30,7 @@ namespace wa.workers;
 /// <param name="collectionStatusHandler">Handler for contributor emails on collection entry status changes.</param>
 /// <param name="collectionSubmissionHandler">Handler for the collector email on a new collection entry.</param>
 /// <param name="albumInviteHandler">Handler for the album contributor invite email.</param>
+/// <param name="albumShareHandler">Handler for the album invite email (US-035-01).</param>
 /// <param name="logger">Logger for the correlation scope and dispatch failures (never logs addresses).</param>
 public sealed partial class EmailEnvelopeDispatcher(
     SendNotificationEmailsHandler notificationHandler,
@@ -38,6 +40,7 @@ public sealed partial class EmailEnvelopeDispatcher(
     SendCollectionStatusEmailHandler collectionStatusHandler,
     SendCollectionSubmissionEmailHandler collectionSubmissionHandler,
     SendAlbumContributorInviteEmailHandler albumInviteHandler,
+    SendAlbumShareEmailHandler albumShareHandler,
     ILogger<EmailEnvelopeDispatcher> logger) : IEmailEnvelopeDispatcher
 {
     /// <summary>MaxDeliveryCount for the core/email subscription (TA-5.1) — broker-side; passed to the handler as a plain int so wa.application stays SB-free.</summary>
@@ -50,6 +53,7 @@ public sealed partial class EmailEnvelopeDispatcher(
     private readonly SendCollectionStatusEmailHandler _collectionStatusHandler = collectionStatusHandler;
     private readonly SendCollectionSubmissionEmailHandler _collectionSubmissionHandler = collectionSubmissionHandler;
     private readonly SendAlbumContributorInviteEmailHandler _albumInviteHandler = albumInviteHandler;
+    private readonly SendAlbumShareEmailHandler _albumShareHandler = albumShareHandler;
     private readonly ILogger<EmailEnvelopeDispatcher> _logger = logger;
 
     /// <inheritdoc />
@@ -77,6 +81,7 @@ public sealed partial class EmailEnvelopeDispatcher(
             EventType.CollectionEntryStatusChanged => _collectionStatusHandler,
             EventType.CollectionEntryCreated => _collectionSubmissionHandler,
             EventType.AlbumContributorInvited => _albumInviteHandler,
+            EventType.AlbumInvited => _albumShareHandler, // US-035-01: album invite, recipient audience
             _ => null
         };
 

@@ -5,6 +5,7 @@ import i18n from '../../core/i18n/init'
 import { formatBytes } from '../../core/upload/formatBytes'
 import { ConfirmDialog } from '../../core/ui/ConfirmDialog'
 import ErrorScreen from '../errors/ErrorScreen'
+import AlbumShareSection from './AlbumShareSection'
 import AlbumUploader from './AlbumUploader'
 import { inviteContributor, loadMyAlbum, sendContribution, setAlbumStatus } from './contribution'
 import type { ContributionOutcome, MyAlbumOutcome } from './contribution'
@@ -20,6 +21,7 @@ function navigate(path: string): void {
  * US-036-01 (F-ALB-003): the owner's album page at /albums/{id}: status, counts, the add-contributor form (hidden while the
  * album is closed; a new link turns off the earlier one) and the owner's own upload (allowed also while closed).
  * US-036-04: Close album (confirm) / Re-open in the summary card.
+ * US-035-01: the Share section (link + invite by email) for active and closed albums.
  */
 export default function AlbumDetailPage({ id }: { id: string }): ReactElement {
   const [phase, setPhase] = useState<Phase>({ kind: 'loading' })
@@ -155,6 +157,7 @@ export default function AlbumDetailPage({ id }: { id: string }): ReactElement {
         {toggleProblem && <p className="cp-problem" role="alert">{toggleProblem}</p>}
         <p className="al-added" role="status">{statusNote}</p>
       </div>
+      <AlbumShareSection albumId={id} linkId={album.linkId} maxEmails={album.maxEmails} onNotFound={() => setPhase({ kind: 'notFound' })} />
       {confirmClose && (
         <ConfirmDialog titleId="al-close-title" title={i18n.t('albums.detail.closeTitle')} error={statusError}
           cancelLabel={i18n.t('albums.detail.cancel')} confirmLabel={i18n.t('albums.detail.close')} busyLabel={i18n.t('albums.detail.closing')}

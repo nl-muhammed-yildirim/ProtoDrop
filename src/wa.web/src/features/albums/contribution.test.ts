@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { useUploadEngine } from '../../core/upload/UploadEngine'
 import * as thumbnails from './albumThumbnail'
-import { inviteContributor, loadContributeState, loadMyAlbum, resetPendingContribution, sendContribution, setAlbumStatus } from './contribution'
+import { inviteContributor, inviteToAlbum, loadContributeState, loadMyAlbum, resetPendingContribution, sendContribution, setAlbumStatus } from './contribution'
 
 // The real function by default (jsdom makes no thumbnail); the thumbnail facts replace it once.
 vi.mock('./albumThumbnail', async (orig) => {
@@ -67,6 +67,45 @@ describe('contribution reads (US-036-01)', () => {
   it.each([[201, 'invited'], [400, 'invalidEmail'], [403, 'closed'], [404, 'notFound'], [500, 'error']] as const)('invite %i -> %s', async (status, kind) => {
     stub(() => json(status, {}))
     expect((await inviteContributor('al1', 'a@example.com')).kind).toBe(kind)
+  })
+})
+
+describe('inviteToAlbum (US-035-01)', () => {
+  it.each([[202, 'invited'], [400, 'invalid'], [404, 'notFound'], [500, 'error']] as const)('invite %i -> %s', async (status, kind) => {
+    stub(() => json(status, { invited: 2 }))
+    expect((await inviteToAlbum('al1', ['a@x.com', 'b@x.com'])).kind).toBe(kind)
+  })
+
+  it('a 400 on the emails field about too many addresses is tooMany with the server limit', async () => {
+    stub(() => json(400, { code: 'VALIDATION', errors: [{ field: 'emails', message: 'You can invite at most 20 people at once.' }] }))
+    expect(await inviteToAlbum('al1', ['a@x.com'])).toEqual({ kind: 'tooMany', max: 20 })
+  })
+
+  it('a 400 on the emails field about a bad address stays invalid', async () => {
+    stub(() => json(400, { code: 'VALIDATION', errors: [{ field: 'emails', message: 'Enter full email addresses, separated by commas.' }] }))
+    expect((await inviteToAlbum('al1', ['a@x.com'])).kind).toBe('invalid')
+  })
+
+  it('posts the list with the session and reads the accepted count', async () => {
+    const calls = stub(() => json(202, { id: 'al1', invited: 2 }))
+    expect(await inviteToAlbum('al1', ['a@x.com', 'b@x.com'])).toEqual({ kind: 'invited', count: 2 })
+    expect(calls[0].url.endsWith('/albums/al1/invite')).toBe(true)
+    expect(calls[0].init.method).toBe('POST')
+    expect(calls[0].init.credentials).toBe('include')
+    expect(calls[0].init.body).toBe('{"emails":["a@x.com","b@x.com"]}')
+  })
+
+  it('a thrown fetch is an error', async () => {
+    vi.stubGlobal('fetch', async () => { throw new Error('offline') })
+    expect((await inviteToAlbum('al1', ['a@x.com'])).kind).toBe('error')
+  })
+
+  it('loadMyAlbum reads limits.maxEmails, null when absent', async () => {
+    const dto = { id: 'al1', linkId: 'abcd2345', title: 'S', status: 'active', itemCount: 0, sizeBytes: 0, maxSizeBytes: null }
+    stub(() => json(200, { ...dto, limits: { maxEmails: 20 } }))
+    expect(await loadMyAlbum('al1')).toMatchObject({ kind: 'found', album: { maxEmails: 20 } })
+    stub(() => json(200, { ...dto, limits: {} }))
+    expect(await loadMyAlbum('al1')).toMatchObject({ kind: 'found', album: { maxEmails: null } })
   })
 })
 
