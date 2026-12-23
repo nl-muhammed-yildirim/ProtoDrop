@@ -45,6 +45,10 @@ export default function AlbumShareSection({ albumId, linkId, maxEmails, onNotFou
       setValue('')
       setSent(outcome.count)
     }
+    else if (outcome.kind === 'tooMany') {
+      const max = outcome.max ?? maxEmails
+      setError(max === null ? i18n.t('albums.share.emailInvalid') : i18n.t('albums.share.tooMany', { max }))
+    }
     else if (outcome.kind === 'invalid') setError(i18n.t('albums.share.emailInvalid'))
     else if (outcome.kind === 'notFound') onNotFound()
     else setProblem(i18n.t('albums.share.inviteFailed'))

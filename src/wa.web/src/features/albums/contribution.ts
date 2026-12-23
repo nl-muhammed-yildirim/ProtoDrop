@@ -130,7 +130,7 @@ export async function inviteContributor(albumId: string, email: string): Promise
   }
 }
 
-export type AlbumInviteOutcome = { kind: 'invited'; count: number } | { kind: 'invalid' } | { kind: 'notFound' } | { kind: 'error' }
+export type AlbumInviteOutcome = { kind: 'invited'; count: number } | { kind: 'invalid' } | { kind: 'tooMany'; max: number | null } | { kind: 'notFound' } | { kind: 'error' }
 
 /** US-035-01: POST /albums/{id}/invite { emails } with the session; 202 carries the number of addresses accepted. */
 export async function inviteToAlbum(albumId: string, emails: string[]): Promise<AlbumInviteOutcome> {
@@ -145,12 +145,21 @@ export async function inviteToAlbum(albumId: string, emails: string[]): Promise<
       const body = (await res.json().catch(() => null)) as { invited?: unknown } | null
       return { kind: 'invited', count: typeof body?.invited === 'number' ? body.invited : emails.length }
     }
-    if (res.status === 400) return { kind: 'invalid' }
+    if (res.status === 400) return inviteTooMany(await res.json().catch(() => null)) ?? { kind: 'invalid' }
     if (res.status === 404) return { kind: 'notFound' }
     return { kind: 'error' }
   } catch {
     return { kind: 'error' }
   }
+}
+
+/** EC-035-4: the API has no distinct code for it; the 400 is `errors[0] = { field: 'emails', message: 'You can invite at most N people at once.' }`. */
+function inviteTooMany(body: unknown): { kind: 'tooMany'; max: number | null } | null {
+  const errors = (body as { errors?: unknown } | null)?.errors
+  const first = Array.isArray(errors) ? (errors[0] as { field?: unknown; message?: unknown } | undefined) : undefined
+  if (first?.field !== 'emails' || typeof first.message !== 'string') return null
+  const match = /at most (\d+) people/.exec(first.message)
+  return match ? { kind: 'tooMany', max: Number(match[1]) } : null
 }
 
 export type AlbumStatusOutcome = { kind: 'ok'; status: string } | { kind: 'notFound' } | { kind: 'error' }

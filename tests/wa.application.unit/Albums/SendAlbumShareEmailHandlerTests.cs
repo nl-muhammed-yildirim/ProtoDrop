@@ -79,6 +79,14 @@ public sealed class SendAlbumShareEmailHandlerTests : IDisposable
     }
 
     [Fact]
+    public async Task OwnersOwnAddress_IsSent()
+    {
+        await Handle(emails: [Owner]);
+
+        Assert.Equal(Owner, Assert.Single(_mail.Sent).To);
+    }
+
+    [Fact]
     public async Task Suppressed_Skipped_KeyIsOwnerEmail()
     {
         _suppressions.Suppressed.Add("bo@example.com");

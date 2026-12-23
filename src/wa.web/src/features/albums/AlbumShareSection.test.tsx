@@ -67,6 +67,14 @@ describe('AlbumShareSection (US-035-01)', () => {
     cleanup()
   })
 
+  it('a too-many 400 from the server shows the too-many copy', async () => {
+    vi.stubGlobal('fetch', async () => json(400, { code: 'VALIDATION', errors: [{ field: 'emails', message: 'You can invite at most 5 people at once.' }] }))
+    const { host, cleanup } = await render(null)
+    await submit(host, 'a@x.com')
+    expect(host.querySelector('#al-share-error')!.textContent).toBe('You can invite up to 5 people at once.')
+    cleanup()
+  })
+
   it('a 500 says the invites could not be sent', async () => {
     vi.stubGlobal('fetch', async () => json(500, {}))
     const { host, cleanup } = await render()

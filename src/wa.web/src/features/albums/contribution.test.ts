@@ -76,6 +76,16 @@ describe('inviteToAlbum (US-035-01)', () => {
     expect((await inviteToAlbum('al1', ['a@x.com', 'b@x.com'])).kind).toBe(kind)
   })
 
+  it('a 400 on the emails field about too many addresses is tooMany with the server limit', async () => {
+    stub(() => json(400, { code: 'VALIDATION', errors: [{ field: 'emails', message: 'You can invite at most 20 people at once.' }] }))
+    expect(await inviteToAlbum('al1', ['a@x.com'])).toEqual({ kind: 'tooMany', max: 20 })
+  })
+
+  it('a 400 on the emails field about a bad address stays invalid', async () => {
+    stub(() => json(400, { code: 'VALIDATION', errors: [{ field: 'emails', message: 'Enter full email addresses, separated by commas.' }] }))
+    expect((await inviteToAlbum('al1', ['a@x.com'])).kind).toBe('invalid')
+  })
+
   it('posts the list with the session and reads the accepted count', async () => {
     const calls = stub(() => json(202, { id: 'al1', invited: 2 }))
     expect(await inviteToAlbum('al1', ['a@x.com', 'b@x.com'])).toEqual({ kind: 'invited', count: 2 })
