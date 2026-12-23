@@ -127,6 +127,26 @@ export async function inviteContributor(albumId: string, email: string): Promise
   }
 }
 
+export type AlbumStatusOutcome = { kind: 'ok'; status: string } | { kind: 'notFound' } | { kind: 'error' }
+
+/** US-036-04: PATCH /albums/{id} { status } with the session; 200 carries the stored status (same status = no-op). */
+export async function setAlbumStatus(albumId: string, status: 'active' | 'closed'): Promise<AlbumStatusOutcome> {
+  try {
+    const res = await fetch(`${API_BASE}/albums/${albumId}`, {
+      method: 'PATCH',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json', traceparent: getTraceParent() },
+      body: JSON.stringify({ status }),
+    })
+    if (res.status === 404) return { kind: 'notFound' }
+    if (!res.ok) return { kind: 'error' }
+    const dto = (await res.json()) as { status?: unknown }
+    return { kind: 'ok', status: typeof dto.status === 'string' ? dto.status : status }
+  } catch {
+    return { kind: 'error' }
+  }
+}
+
 const contributionsPath = (scope: ContributionScope): string => `${API_BASE}/albums/${scope.albumId}/contributions/draft`
 
 function failureOutcome(res: Response, body: unknown): ContributionOutcome {

@@ -20,6 +20,7 @@ internal sealed class StubContributionStore : IAlbumContributionStore
     public AlbumInviteOutcome InviteOutcome { get; set; } = AlbumInviteOutcome.Issued;
     public AlbumSaveOutcome SaveOutcome { get; set; } = AlbumSaveOutcome.Saved;
     public bool ThrowOnSave { get; set; }
+    public List<(Guid AlbumId, byte Status)> StatusWrites { get; } = [];
 
     public Task<Album?> FindAlbumAsync(Guid albumId, CancellationToken ct) => Task.FromResult(Albums.FirstOrDefault(a => a.Id == albumId));
 
@@ -39,6 +40,19 @@ internal sealed class StubContributionStore : IAlbumContributionStore
         if (ThrowOnSave) throw new InvalidOperationException("save failed");
         if (SaveOutcome == AlbumSaveOutcome.Saved) Saved.Add(items);
         return Task.FromResult(SaveOutcome);
+    }
+
+    public Task<byte?> SetStatusAsync(Guid albumId, Guid ownerId, byte status, CancellationToken ct)
+    {
+        var a = Albums.FirstOrDefault(x => x.Id == albumId);
+        if (a is null || a.OwnerAppUserId != ownerId) return Task.FromResult<byte?>(null);
+        var prev = a.Status;
+        if (prev != status)
+        {
+            a.Status = status;
+            StatusWrites.Add((albumId, status));
+        }
+        return Task.FromResult<byte?>(prev);
     }
 }
 

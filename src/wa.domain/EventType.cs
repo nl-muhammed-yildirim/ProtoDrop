@@ -11,6 +11,7 @@ namespace wa.domain;
 /// The 16th (CollectionEntryStatusChanged) added for US-027-03 (F-COL-003).
 /// The 17th (CollectionStatusChanged) added for US-028-01 (F-COL-004).
 /// The 18th (AlbumCreated) added for US-034-01 (F-ALB-001).
+/// The 19th–20th (AlbumContributorInvited, AlbumItemAdded) for US-036-01; the 21st (AlbumStatusChanged) for US-036-04.
 /// </summary>
 [JsonConverter(typeof(EventTypeConverter))]
 public enum EventType
@@ -111,5 +112,11 @@ public enum EventType
     /// US-036-01 (F-ALB-003): a file was added to an album; the wire name is <c>album.item_added</c>. 20th member.
     /// </summary>
     [JsonPropertyName("album.item_added")]
-    AlbumItemAdded
+    AlbumItemAdded,
+
+    /// <summary>
+    /// US-036-04 (F-ALB-003, FR-036-6): an owner closed or re-opened an album; the wire name is <c>album.status_changed</c>. 21st member.
+    /// </summary>
+    [JsonPropertyName("album.status_changed")]
+    AlbumStatusChanged
 }

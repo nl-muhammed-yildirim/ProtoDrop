@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { useUploadEngine } from '../../core/upload/UploadEngine'
 import * as thumbnails from './albumThumbnail'
-import { inviteContributor, loadContributeState, loadMyAlbum, resetPendingContribution, sendContribution } from './contribution'
+import { inviteContributor, loadContributeState, loadMyAlbum, resetPendingContribution, sendContribution, setAlbumStatus } from './contribution'
 
 // The real function by default (jsdom makes no thumbnail); the thumbnail facts replace it once.
 vi.mock('./albumThumbnail', async (orig) => {
@@ -67,6 +67,24 @@ describe('contribution reads (US-036-01)', () => {
   it.each([[201, 'invited'], [400, 'invalidEmail'], [403, 'closed'], [404, 'notFound'], [500, 'error']] as const)('invite %i -> %s', async (status, kind) => {
     stub(() => json(status, {}))
     expect((await inviteContributor('al1', 'a@example.com')).kind).toBe(kind)
+  })
+})
+
+describe('setAlbumStatus (US-036-04)', () => {
+  it('the status change sends PATCH with the session and maps 200, 404 and errors (US-036-04)', async () => {
+    const calls = stub(() => json(200, { id: 'al1', status: 'closed' }))
+    expect(await setAlbumStatus('al1', 'closed')).toEqual({ kind: 'ok', status: 'closed' })
+    expect(calls[0].url.endsWith('/albums/al1')).toBe(true)
+    expect(calls[0].init.method).toBe('PATCH')
+    expect(calls[0].init.credentials).toBe('include')
+    expect(calls[0].init.body).toBe('{"status":"closed"}')
+
+    stub(() => json(404, {}))
+    expect(await setAlbumStatus('al1', 'closed')).toEqual({ kind: 'notFound' })
+    stub(() => json(500, {}))
+    expect(await setAlbumStatus('al1', 'active')).toEqual({ kind: 'error' })
+    vi.stubGlobal('fetch', async () => { throw new Error('offline') })
+    expect(await setAlbumStatus('al1', 'active')).toEqual({ kind: 'error' })
   })
 })
 

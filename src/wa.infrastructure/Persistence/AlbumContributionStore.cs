@@ -96,6 +96,19 @@ public sealed class AlbumContributionStore(IDbContextFactory<WaDbContext> factor
         return AlbumSaveOutcome.Saved;
     }
 
+    /// <inheritdoc />
+    public async Task<byte?> SetStatusAsync(Guid albumId, Guid ownerId, byte status, CancellationToken ct)
+    {
+        await using var db = await _factory.CreateDbContextAsync(ct);
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var album = await LockAlbumAsync(db, albumId, ct);
+        if (album is null || album.OwnerAppUserId != ownerId) return null;
+        if (album.Status != status)
+            await db.Set<Album>().Where(a => a.Id == albumId).ExecuteUpdateAsync(s => s.SetProperty(a => a.Status, status), ct);
+        await tx.CommitAsync(ct);
+        return album.Status;
+    }
+
     // The album row under UPDLOCK serialises invites and finalizes of one album, so the link, status and cap checks hold until commit; the quota check is held by the owner lock.
     private static Task<Album?> LockAlbumAsync(WaDbContext db, Guid albumId, CancellationToken ct) =>
         db.Set<Album>()

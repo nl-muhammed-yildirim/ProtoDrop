@@ -817,7 +817,7 @@ src/wa.web/src/
 
 ### TA-8.4 Performance budgets
 
-- `index.html` + JS < 300 KB gz; TTI < 1 s on 4G for `/` and `/t/{linkId}`.
+- `index.html` + JS < 305 KB gz (raised from 300 KB, owner decision 2026-12-23, T-036-04); TTI < 1 s on 4G for `/` and `/t/{linkId}`.
 - No images on landing (logo = inline SVG). Fonts: system stack + one webfont (self-hosted, `font-display: swap`).
 
 ### TA-8.5 i18n rules
