@@ -3895,9 +3895,15 @@ html[data-theme='dark'] .cc-input[type='date'] {
   margin: 0;
 }
 
-.al-added {
+.al-added,
+.al-persistent {
   margin: 0;
   color: var(--fg-muted);
+}
+
+/* US-035-02 (FR-035-2): the persistence sentence under the album link — read, not hovered. */
+.al-persistent {
+  font-size: var(--fs-small);
 }
 
 /* US-036-02: the album grid. 3 columns, 2 up to 1024 px, 1 up to 640 px; square tiles, tokens only. */

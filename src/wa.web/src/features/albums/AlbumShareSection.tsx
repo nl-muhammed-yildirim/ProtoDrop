@@ -10,6 +10,7 @@ import { inviteToAlbum } from './contribution'
 /**
  * US-035-01 (F-ALB-002): the owner's Share section — the public link with a Copy button, and a comma-separated email field.
  * The owner's own address is allowed (EC-035-1). More addresses than MAX_EMAILS is refused here before any request (EC-035-4).
+ * US-035-02 (FR-035-2): the sentence under the link states that it doesn't expire.
  */
 export default function AlbumShareSection({ albumId, linkId, maxEmails, onNotFound }: {
   albumId: string
@@ -58,6 +59,7 @@ export default function AlbumShareSection({ albumId, linkId, maxEmails, onNotFou
     <section className="cp-form al-share" aria-labelledby="al-share-title">
       <h2 id="al-share-title" className="mf-collections-heading">{i18n.t('albums.share.heading')}</h2>
       <CollectLinkField url={albumUrl(linkId)} />
+      <p className="al-persistent" id="al-share-persistent">{i18n.t('albums.share.persistent')}</p>
       <form noValidate onSubmit={(e) => void submit(e)}>
         <div className="cp-field">
           <label className="pf-label" htmlFor="al-share-emails">{i18n.t('albums.share.emailLabel')}</label>

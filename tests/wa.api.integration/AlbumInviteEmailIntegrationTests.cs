@@ -40,7 +40,7 @@ public class AlbumInviteEmailIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task AC035_1_TwoInvites_BothSent_WorkingLink_RedeliveryNoop()
+    public async Task AC035_1_AC035_3_TwoInvites_BothSent_WorkingLink_StatesNoExpiry_RedeliveryNoop()
     {
         var albumId = await SeedAsync();
         var envelope = Envelope(albumId, "ana@example.com", "bo@example.com");
@@ -56,6 +56,8 @@ public class AlbumInviteEmailIntegrationTests : IAsyncLifetime
             Assert.Contains("/album/abcd2345", m.TextBody);
             Assert.DoesNotContain("{{", m.HtmlBody);
             Assert.DoesNotContain("{{", m.TextBody);
+            Assert.Contains("This link doesn't expire.", m.HtmlBody, StringComparison.Ordinal);
+            Assert.Contains("This link doesn't expire.", m.TextBody, StringComparison.Ordinal);
         });
     }
 

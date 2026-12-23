@@ -34,6 +34,17 @@ describe('AlbumShareSection (US-035-01)', () => {
     cleanup()
   })
 
+  it('states under the copy field that the link does not expire (AC-035-3)', async () => {
+    const { host, cleanup } = await render()
+    const note = host.querySelector('#al-share-persistent')!
+    expect(note.textContent).toBe("This link doesn't expire.")
+    expect(note.tagName).toBe('P')
+    expect(note.classList.contains('al-persistent')).toBe(true)
+    expect(host.querySelector('.ls-url')!.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(note.compareDocumentPosition(host.querySelector('form')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    cleanup()
+  })
+
   it('two addresses with a duplicate send one request and say how many (AC-035-1)', async () => {
     const fetchMock = vi.fn(async () => json(202, { id: 'al1', invited: 2 }))
     vi.stubGlobal('fetch', fetchMock)
