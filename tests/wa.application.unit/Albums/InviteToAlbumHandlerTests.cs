@@ -63,6 +63,17 @@ public class InviteToAlbumHandlerTests
         Assert.Single(_w.Events.Published);
     }
 
+    [Fact]
+    public async Task OverLimit_MessageIsPinned_WebParsesTheMax()
+    {
+        var max = _w.Limits.Limits.MaxEmails;
+
+        var ex = await Assert.ThrowsAsync<AlbumValidationException>(() => Invite(["a@x.com,b@x.com,c@x.com,d@x.com"]));
+
+        Assert.Equal("emails", ex.Field);
+        Assert.Equal($"You can invite at most {max} people at once.", ex.Message);
+    }
+
     [Theory]
     [InlineData]
     [InlineData("  ")]
