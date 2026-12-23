@@ -19,6 +19,10 @@ internal sealed record CreateAlbumRequest(string? Title, string? Password, long?
 /// <param name="Email">Address of the person to invite.</param>
 internal sealed record InviteContributorRequest(string? Email);
 
+/// <summary>Body of PATCH /api/v1/albums/{id} (US-036-04).</summary>
+/// <param name="Status">The new status: <c>active</c> or <c>closed</c>.</param>
+internal sealed record SetAlbumStatusRequest(string? Status);
+
 /// <summary>Body of POST /api/v1/albums/{id}/contributions/draft (TA-4.2 #42).</summary>
 /// <param name="ContributorToken">The contributor link token; absent when the owner uploads.</param>
 /// <param name="Files">The selected files.</param>
@@ -28,6 +32,7 @@ internal sealed record ContributionDraftRequest(string? ContributorToken, List<C
 /// US-034-01 (F-ALB-001): the album routes — create (TA-4.2 #39, session user, Pro+), My Albums list (TA-4.2 #40) and the anonymous public read and password unlock.
 /// US-036-01 (F-ALB-003): the owner's album detail and contributor invite, the contribute page state, and the contribution draft and finalize (TA-4.2 #42/#43), which take a
 /// contributor link token from the body or the owner's session.
+/// US-036-04: the owner's status change (close / re-open).
 /// All sit behind the <c>feature.albums</c> phase gate (404 FEATURE_DISABLED while it is off).
 /// </summary>
 internal static class AlbumEndpoints
@@ -200,6 +205,19 @@ internal static class AlbumEndpoints
                     maxSizeBytes = r.MaxSizeBytes,
                     limits = new { maxTransferSize = r.MaxTransferSize, maxSingleFile = r.MaxSingleFile }
                 }, statusCode: 200);
+            });
+        }).RequireFeature(FeatureGates.Albums);
+
+        // US-036-04 (FR-036-6, AC-036-4): PATCH /api/v1/albums/{id} — owner only; body { status: "active" | "closed" } -> 200 { id, status }.
+        // Same status = 200 no-op without an event; unknown/foreign/malformed id = 404; links are not revoked, so a re-open brings them back.
+        endpoints.MapPatch("/api/v1/albums/{id}", async (string id, SetAlbumStatusRequest? req, HttpContext ctx, ISender sender, CancellationToken ct) =>
+        {
+            if (SessionUser(ctx) is not { } userId) return Unauthenticated();
+            var albumId = AlbumIdOf(id);
+            return await Guard(async () =>
+            {
+                var r = await sender.Send(new SetAlbumStatusCommand(userId, albumId, req?.Status), ct);
+                return Results.Json(new { id = r.AlbumId.ToString("n"), status = AlbumStatus.WireName(r.Status) }, statusCode: 200);
             });
         }).RequireFeature(FeatureGates.Albums);
 

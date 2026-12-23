@@ -71,6 +71,7 @@ public class EmailAudienceClassificationTests
         [EventType.AlbumCreated] = None, // US-034-01: no consumer yet
         [EventType.AlbumContributorInvited] = Recipient, // US-036-01: contributor invite email
         [EventType.AlbumItemAdded] = None, // US-036-01: no email
+        [EventType.AlbumStatusChanged] = None, // US-036-04: no email (close notification is Phase 3)
     };
 
     [Fact]

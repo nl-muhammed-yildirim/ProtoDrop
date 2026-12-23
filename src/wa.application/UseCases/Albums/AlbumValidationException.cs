@@ -37,4 +37,8 @@ public sealed class AlbumValidationException : Exception
     /// <summary>The contributor name is longer than <see cref="ContributorToken.NameMaxLength"/> (FR-036-5).</summary>
     /// <returns>A new exception for the <c>contributorName</c> field.</returns>
     public static AlbumValidationException ForContributorNameTooLong() => new("contributorName", $"Name must be at most {ContributorToken.NameMaxLength} characters.");
+
+    /// <summary>The requested status is not <c>active</c> or <c>closed</c> (US-036-04).</summary>
+    /// <returns>A new exception for the <c>status</c> field.</returns>
+    public static AlbumValidationException ForStatusInvalid() => new("status", "Status must be active or closed.");
 }

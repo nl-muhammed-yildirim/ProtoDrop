@@ -39,6 +39,14 @@ public interface IAlbumContributionStore
     /// <param name="ct">Token that cancels the operation.</param>
     /// <returns><see cref="AlbumSaveOutcome.Saved"/> when stored; every other outcome has rolled back.</returns>
     Task<AlbumSaveOutcome> SaveItemsAsync(AlbumItemsToSave items, DateTime nowUtc, CancellationToken ct);
+
+    /// <summary>US-036-04: sets the album status in one transaction under a lock on the album row; writes only when it changes.</summary>
+    /// <param name="albumId">The album.</param>
+    /// <param name="ownerId">The session user; another user's album answers like an unknown one.</param>
+    /// <param name="status">The new <see cref="AlbumStatus"/> byte.</param>
+    /// <param name="ct">Token that cancels the operation.</param>
+    /// <returns>The status before the call, or null when the album is unknown or not the user's (nothing written).</returns>
+    Task<byte?> SetStatusAsync(Guid albumId, Guid ownerId, byte status, CancellationToken ct);
 }
 
 /// <summary>Number and size of the items of one album.</summary>
