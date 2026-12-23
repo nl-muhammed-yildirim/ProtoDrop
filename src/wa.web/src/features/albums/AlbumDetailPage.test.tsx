@@ -10,7 +10,7 @@ import AlbumDetailPage from './AlbumDetailPage'
 
 const json = (status: number, body: unknown): Response => new Response(JSON.stringify(body), { status })
 const album = (over: Record<string, unknown> = {}): Response =>
-  json(200, { id: 'al1', linkId: 'abcd2345', title: 'Summer', status: 'active', itemCount: 2, sizeBytes: 2048, maxSizeBytes: null, limits: { maxTransferSize: 100, maxSingleFile: 100 }, ...over })
+  json(200, { id: 'al1', linkId: 'abcd2345', title: 'Summer', status: 'active', itemCount: 2, sizeBytes: 2048, maxSizeBytes: null, limits: { maxTransferSize: 100, maxSingleFile: 100, maxEmails: 20 }, ...over })
 
 async function render(): Promise<{ host: HTMLElement; cleanup: () => void }> {
   const host = document.createElement('div')
@@ -89,6 +89,16 @@ describe('AlbumDetailPage (US-036-01)', () => {
     expect((host.querySelector('button.cp-submit') as HTMLButtonElement).disabled).toBe(true)
     useUploadEngine.getState().reset()
     cleanup()
+  })
+
+  it('the Share section shows for an active album and also for a closed one (US-035-01, EC-035-2)', async () => {
+    for (const status of ['active', 'closed']) {
+      vi.stubGlobal('fetch', async () => album({ status }))
+      const { host, cleanup } = await render()
+      expect(host.querySelector('#al-share-title')!.textContent).toBe('Share')
+      expect(host.querySelector('#al-share-emails')).not.toBeNull()
+      cleanup()
+    }
   })
 
   it('an unknown album is the not-found screen', async () => {

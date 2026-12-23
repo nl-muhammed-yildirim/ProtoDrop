@@ -132,7 +132,7 @@ public class EmailTriggersTests
     [Fact]
     public async Task Dispatcher_UnroutedEventType_AndNullEnvelope_CompleteWithoutHandlers()
     {
-        var dispatcher = new EmailEnvelopeDispatcher(null!, null!, null!, null!, null!, null!, null!, NullLogger<EmailEnvelopeDispatcher>.Instance);
+        var dispatcher = new EmailEnvelopeDispatcher(null!, null!, null!, null!, null!, null!, null!, null!, NullLogger<EmailEnvelopeDispatcher>.Instance);
         var emailSent = JsonSerializer.Serialize(new EventEnvelope
         {
             EventId = Guid.NewGuid(),
@@ -158,7 +158,7 @@ public class EmailTriggersTests
         var store = new RecordingInviteStore();
         var handler = new SendAlbumContributorInviteEmailHandler(
             store, null!, null!, null!, null!, null!, null!, NullLogger<SendAlbumContributorInviteEmailHandler>.Instance, root, TimeProvider.System);
-        var dispatcher = new EmailEnvelopeDispatcher(null!, null!, null!, null!, null!, null!, handler, NullLogger<EmailEnvelopeDispatcher>.Instance);
+        var dispatcher = new EmailEnvelopeDispatcher(null!, null!, null!, null!, null!, null!, handler, null!, NullLogger<EmailEnvelopeDispatcher>.Instance);
         var tokenId = Guid.NewGuid();
 
         await dispatcher.DispatchAsync(JsonSerializer.Serialize(new EventEnvelope
@@ -175,7 +175,46 @@ public class EmailTriggersTests
         Assert.Equal(tokenId, store.Asked);
     }
 
+    [Fact]
+    public async Task Dispatcher_AlbumInvited_ReachesTheShareHandler()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "wa-album-share-route-" + Guid.NewGuid().ToString("n"));
+        var dir = Path.Combine(root, SendAlbumShareEmailHandler.Folder);
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "en.html"), "x");
+        File.WriteAllText(Path.Combine(dir, "en.txt"), "x");
+        var store = new RecordingShareStore();
+        var handler = new SendAlbumShareEmailHandler(
+            store, null!, null!, null!, null!, null!, null!, NullLogger<SendAlbumShareEmailHandler>.Instance, root, TimeProvider.System);
+        var dispatcher = new EmailEnvelopeDispatcher(null!, null!, null!, null!, null!, null!, null!, handler, NullLogger<EmailEnvelopeDispatcher>.Instance);
+        var albumId = Guid.NewGuid();
+
+        await dispatcher.DispatchAsync(JsonSerializer.Serialize(new EventEnvelope
+        {
+            EventId = Guid.NewGuid(),
+            Type = EventType.AlbumInvited,
+            OccurredAtUtc = new DateTime(2026, 12, 23, 10, 0, 0, DateTimeKind.Utc),
+            CorrelationId = Guid.NewGuid(),
+            PartitionKey = "p",
+            Payload = new { albumId, emails = new[] { "maria@example.com" } }
+        }), 1, CancellationToken.None);
+
+        Directory.Delete(root, true);
+        Assert.Equal(albumId, store.Asked);
+    }
+
     // ---- Hand stubs (no Moq) ----
+
+    private sealed class RecordingShareStore : IAlbumShareEmailStore
+    {
+        public Guid Asked { get; private set; }
+
+        public Task<AlbumShareEmailContext?> GetAsync(Guid albumId, CancellationToken ct)
+        {
+            Asked = albumId;
+            return Task.FromResult<AlbumShareEmailContext?>(null);
+        }
+    }
 
     private sealed class RecordingInviteStore : IAlbumInviteEmailStore
     {

@@ -1,0 +1,11 @@
+You're invited to {{AlbumTitle}}
+
+From {{OwnerName}}
+
+No account is needed.
+
+Open the album:
+{{CtaUrl}}
+
+Unsubscribe:
+{{UnsubscribeUrl}}

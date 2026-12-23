@@ -17,4 +17,5 @@ public sealed record GetMyAlbumQuery(Guid OwnerId, Guid AlbumId) : IRequest<GetM
 /// <param name="MaxSizeBytes">The album's cap; null when only the plan quota applies.</param>
 /// <param name="MaxTransferSize">The owner's plan limit for one upload.</param>
 /// <param name="MaxSingleFile">The owner's plan limit for one file.</param>
-public sealed record GetMyAlbumResult(Guid Id, string LinkId, string Title, byte Status, int ItemCount, long SizeBytes, long? MaxSizeBytes, long MaxTransferSize, long MaxSingleFile);
+/// <param name="MaxEmails">The owner's plan limit for addresses per invite send (MAX_EMAILS).</param>
+public sealed record GetMyAlbumResult(Guid Id, string LinkId, string Title, byte Status, int ItemCount, long SizeBytes, long? MaxSizeBytes, long MaxTransferSize, long MaxSingleFile, int MaxEmails);

@@ -162,6 +162,17 @@ public class WorkerServicesTests
     }
 
     [Fact]
+    public void SendAlbumShareEmailHandler_Resolves() // US-035-01: the real album-invite templates are copied and load
+    {
+        var settings = BaseSettings();
+        settings["Wa:Email:Sender"] = "log";
+        settings["DOTNET_ENVIRONMENT"] = "Development";
+        using var sp = Build(InMemory(settings));
+
+        Assert.NotNull(sp.GetRequiredService<wa.application.UseCases.Albums.SendAlbumShareEmailHandler>());
+    }
+
+    [Fact]
     public void EmailEnvelopeDispatcher_Resolves() // CHORE-local-email: both email triggers share one composed dispatcher
     {
         var settings = BaseSettings();

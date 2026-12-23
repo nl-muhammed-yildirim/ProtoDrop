@@ -41,4 +41,17 @@ public sealed class AlbumValidationException : Exception
     /// <summary>The requested status is not <c>active</c> or <c>closed</c> (US-036-04).</summary>
     /// <returns>A new exception for the <c>status</c> field.</returns>
     public static AlbumValidationException ForStatusInvalid() => new("status", "Status must be active or closed.");
+
+    /// <summary>The invite list is empty after normalization (US-035-01).</summary>
+    /// <returns>A new exception for the <c>emails</c> field.</returns>
+    public static AlbumValidationException ForEmailsRequired() => new("emails", "Add at least one email address.");
+
+    /// <summary>An address in the invite list is not a bare email address (US-035-01).</summary>
+    /// <returns>A new exception for the <c>emails</c> field.</returns>
+    public static AlbumValidationException ForEmailsInvalid() => new("emails", "Enter full email addresses, separated by commas.");
+
+    /// <summary>The invite list is longer than the owner's MAX_EMAILS (EC-035-4).</summary>
+    /// <param name="max">The owner's plan limit.</param>
+    /// <returns>A new exception for the <c>emails</c> field.</returns>
+    public static AlbumValidationException ForTooManyEmails(int max) => new("emails", $"You can invite at most {max} people at once.");
 }

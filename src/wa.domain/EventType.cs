@@ -118,5 +118,11 @@ public enum EventType
     /// US-036-04 (F-ALB-003, FR-036-6): an owner closed or re-opened an album; the wire name is <c>album.status_changed</c>. 21st member.
     /// </summary>
     [JsonPropertyName("album.status_changed")]
-    AlbumStatusChanged
+    AlbumStatusChanged,
+
+    /// <summary>
+    /// US-035-01 (F-ALB-002): an owner invited people to an album by email; the wire name is <c>album.invited</c>. 22nd (AlbumInvited) for US-035-01.
+    /// </summary>
+    [JsonPropertyName("album.invited")]
+    AlbumInvited
 }

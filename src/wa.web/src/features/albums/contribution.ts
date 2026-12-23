@@ -33,6 +33,8 @@ export interface MyAlbum {
   sizeBytes: number
   maxSizeBytes: number | null
   limits: PlanLimits
+  /** US-035-01: MAX_EMAILS, the most addresses one invite may carry; null when the server sent none. */
+  maxEmails: number | null
 }
 
 export type MyAlbumOutcome =
@@ -102,8 +104,9 @@ export async function loadMyAlbum(id: string): Promise<MyAlbumOutcome> {
     const res = await fetch(`${API_BASE}/albums/${id}`, { credentials: 'include', headers: { traceparent: getTraceParent() } })
     if (res.status === 404) return { kind: 'notFound' }
     if (!res.ok) return await errorOutcome(res)
-    const dto = (await res.json()) as Omit<MyAlbum, 'limits'> & { limits?: unknown }
-    return { kind: 'found', album: { ...dto, limits: readLimits(dto.limits) } }
+    const dto = (await res.json()) as Omit<MyAlbum, 'limits' | 'maxEmails'> & { limits?: unknown }
+    const maxEmails = (dto.limits as { maxEmails?: unknown } | undefined)?.maxEmails
+    return { kind: 'found', album: { ...dto, limits: readLimits(dto.limits), maxEmails: typeof maxEmails === 'number' && Number.isInteger(maxEmails) && maxEmails > 0 ? maxEmails : null } }
   } catch {
     return { kind: 'error' }
   }
@@ -120,6 +123,29 @@ export async function inviteContributor(albumId: string, email: string): Promise
     if (res.ok) return { kind: 'invited' }
     if (res.status === 400) return { kind: 'invalidEmail' }
     if (res.status === 403) return { kind: 'closed' }
+    if (res.status === 404) return { kind: 'notFound' }
+    return { kind: 'error' }
+  } catch {
+    return { kind: 'error' }
+  }
+}
+
+export type AlbumInviteOutcome = { kind: 'invited'; count: number } | { kind: 'invalid' } | { kind: 'notFound' } | { kind: 'error' }
+
+/** US-035-01: POST /albums/{id}/invite { emails } with the session; 202 carries the number of addresses accepted. */
+export async function inviteToAlbum(albumId: string, emails: string[]): Promise<AlbumInviteOutcome> {
+  try {
+    const res = await fetch(`${API_BASE}/albums/${albumId}/invite`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json', traceparent: getTraceParent() },
+      body: JSON.stringify({ emails }),
+    })
+    if (res.status === 202) {
+      const body = (await res.json().catch(() => null)) as { invited?: unknown } | null
+      return { kind: 'invited', count: typeof body?.invited === 'number' ? body.invited : emails.length }
+    }
+    if (res.status === 400) return { kind: 'invalid' }
     if (res.status === 404) return { kind: 'notFound' }
     return { kind: 'error' }
   } catch {

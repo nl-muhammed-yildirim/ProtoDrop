@@ -14,10 +14,12 @@ public class GetMyAlbumHandlerTests
     public async Task Owner_GetsCountsAndLimits()
     {
         _w.Store.Totals[_w.Album.Id] = new AlbumTotals(3, 1234);
+        _w.Limits.Limits.MaxEmails = 7;
 
         var r = await Get(_w.Album.OwnerAppUserId);
 
         Assert.Equal((3, 1234L, _w.Limits.Limits.MaxSingleFile), (r.ItemCount, r.SizeBytes, r.MaxSingleFile));
+        Assert.Equal(7, r.MaxEmails);
         Assert.Equal("abcd2345", r.LinkId);
     }
 
