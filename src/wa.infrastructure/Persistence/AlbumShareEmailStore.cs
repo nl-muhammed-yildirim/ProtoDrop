@@ -18,7 +18,7 @@ public sealed class AlbumShareEmailStore(IDbContextFactory<WaDbContext> factory)
             from a in db.Set<Album>().AsNoTracking()
             join u in db.Set<AppUser>().AsNoTracking() on a.OwnerAppUserId equals u.Id
             where a.Id == albumId
-            select new AlbumShareEmailContext(a.Title, a.LinkId, u.Email, u.DisplayName))
+            select new AlbumShareEmailContext(a.Title, a.LinkId, u.Email, u.DisplayName, a.OwnerAppUserId))
             .FirstOrDefaultAsync(ct);
     }
 }

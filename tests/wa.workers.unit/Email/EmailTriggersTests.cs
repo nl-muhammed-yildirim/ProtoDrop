@@ -185,7 +185,7 @@ public class EmailTriggersTests
         File.WriteAllText(Path.Combine(dir, "en.txt"), "x");
         var store = new RecordingShareStore();
         var handler = new SendAlbumShareEmailHandler(
-            store, null!, null!, null!, null!, null!, null!, NullLogger<SendAlbumShareEmailHandler>.Instance, root, TimeProvider.System);
+            store, null!, null!, null!, null!, null!, null!, NullLogger<SendAlbumShareEmailHandler>.Instance, null!, null!, root, TimeProvider.System);
         var dispatcher = new EmailEnvelopeDispatcher(null!, null!, null!, null!, null!, null!, null!, handler, NullLogger<EmailEnvelopeDispatcher>.Instance);
         var albumId = Guid.NewGuid();
 

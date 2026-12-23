@@ -4,9 +4,11 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Testcontainers.MsSql;
+using wa.application.Limits;
 using wa.application.Ports;
 using wa.application.Telemetry;
 using wa.application.UseCases.Albums;
+using wa.application.UseCases.Transfers;
 using wa.domain;
 using wa.infrastructure.Persistence;
 
@@ -31,6 +33,10 @@ public class AlbumInviteEmailIntegrationTests : IAsyncLifetime
         _options = new DbContextOptionsBuilder<WaDbContext>().UseSqlServer(_sql.GetConnectionString()).Options;
         _db = new WaDbContext(_options);
         await _db.Database.MigrateAsync();
+        var flag = await _db.Set<FeatureFlag>().SingleAsync(f => f.Key == "feature.branding");
+        flag.Value = "true";
+        flag.UpdatedAtUtc = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
     }
 
     public async Task DisposeAsync()
@@ -74,10 +80,37 @@ public class AlbumInviteEmailIntegrationTests : IAsyncLifetime
         Assert.Equal(["cy@example.com", "ana@example.com"], _sender.Sent.Select(m => m.To));
     }
 
-    private async Task<Guid> SeedAsync()
+    [Fact]
+    public async Task US035_03_AC1_ProOwnerWithOrg_FromLineShowsOrg()
     {
-        var planId = await _db.Set<Plan>().Where(p => p.Code == "pro").Select(p => p.Id).FirstAsync();
-        var owner = new AppUser { Id = Guid.NewGuid(), Email = "album-owner@example.com", DisplayName = "Ana", PlanId = planId, Theme = "system", CreatedAtUtc = DateTime.UtcNow };
+        var albumId = await SeedAsync("pro", "Studio Nova");
+
+        await Handler().HandleAsync(Envelope(albumId, "bo@example.com"), 1, 5, CancellationToken.None);
+
+        var m = Assert.Single(_sender.Sent);
+        Assert.Contains("From Studio Nova \u2014 Ana", m.TextBody, StringComparison.Ordinal);
+        Assert.Contains("Studio Nova", m.HtmlBody, StringComparison.Ordinal);
+        Assert.Equal("You're invited to Summer", m.Subject);
+        Assert.Equal("no-reply@protodrop.com", m.From);
+    }
+
+    [Fact]
+    public async Task US035_03_FreeOwnerWithOrg_NoOrgInEmail()
+    {
+        var albumId = await SeedAsync("free", "Studio Nova");
+
+        await Handler().HandleAsync(Envelope(albumId, "bo@example.com"), 1, 5, CancellationToken.None);
+
+        var m = Assert.Single(_sender.Sent);
+        Assert.DoesNotContain("Studio Nova", m.TextBody, StringComparison.Ordinal);
+        Assert.DoesNotContain("Studio Nova", m.HtmlBody, StringComparison.Ordinal);
+        Assert.Contains("From Ana", m.TextBody, StringComparison.Ordinal);
+    }
+
+    private async Task<Guid> SeedAsync(string planCode = "pro", string? orgName = null)
+    {
+        var planId = await _db.Set<Plan>().Where(p => p.Code == planCode).Select(p => p.Id).FirstAsync();
+        var owner = new AppUser { Id = Guid.NewGuid(), Email = "album-owner@example.com", DisplayName = "Ana", OrgName = orgName, PlanId = planId, Theme = "system", CreatedAtUtc = DateTime.UtcNow };
         var album = new Album { Id = Guid.NewGuid(), OwnerAppUserId = owner.Id, Title = "Summer", LinkId = "abcd2345", CreatedAtUtc = DateTime.UtcNow };
         _db.Set<AppUser>().Add(owner);
         _db.Set<Album>().Add(album);
@@ -116,6 +149,10 @@ public class AlbumInviteEmailIntegrationTests : IAsyncLifetime
             config,
             new WaTelemetryReporter(NullLogger<WaTelemetryReporter>.Instance, Encoding.UTF8.GetBytes("test-key")),
             NullLogger<SendAlbumShareEmailHandler>.Instance,
+            new SenderBrandingStore(factory),
+            new FeaturesProvider(
+                new PlansCache(new PlansStore(factory), TimeSpan.Zero, () => DateTimeOffset.UtcNow),
+                new FlagsCache(new FlagsStore(factory), TimeSpan.Zero, () => DateTimeOffset.UtcNow)),
             Path.Combine(AppContext.BaseDirectory, "Emails", "templates"),
             TimeProvider.System);
     }

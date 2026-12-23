@@ -15,4 +15,5 @@ public interface IAlbumShareEmailStore
 /// <param name="LinkId">The album's public link ID.</param>
 /// <param name="OwnerEmail">The owner's address; the suppression key and the unsubscribe token subject; PII (TA-9.4).</param>
 /// <param name="OwnerDisplayName">The owner's display name; may be empty; PII (TA-9.4).</param>
-public sealed record AlbumShareEmailContext(string AlbumTitle, string LinkId, string OwnerEmail, string OwnerDisplayName);
+/// <param name="OwnerAppUserId">The owner's user id; the key for the sender-branding read (US-035-03).</param>
+public sealed record AlbumShareEmailContext(string AlbumTitle, string LinkId, string OwnerEmail, string OwnerDisplayName, Guid OwnerAppUserId);

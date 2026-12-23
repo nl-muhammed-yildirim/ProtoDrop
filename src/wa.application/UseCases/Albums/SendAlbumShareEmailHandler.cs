@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using wa.application.Limits;
 using wa.application.Ports;
 using wa.application.Telemetry;
 using wa.application.UseCases.Auth;
@@ -20,6 +21,7 @@ namespace wa.application.UseCases.Albums;
 /// Audience: recipient — no <c>OwnerNotificationGate</c>; an address suppressed for the owner is skipped and every email carries an unsubscribe link.
 /// Dedup is a durable JobRun marker per address (see <see cref="NotifiedJobKey"/>) written after a successful send, so a redelivery skips what was sent.
 /// One failing address does not block the others; the first failure is rethrown after the loop so the broker retries.
+/// US-035-03: the From line is the US-021-02 sender line (org name for Pro owners with org branding, the owner name otherwise).
 /// Logs carry ids and the address index only — never the address, the title or the owner name (TA-9.4).
 /// </summary>
 public sealed partial class SendAlbumShareEmailHandler : IEmailEventHandler
@@ -38,6 +40,8 @@ public sealed partial class SendAlbumShareEmailHandler : IEmailEventHandler
     private readonly IConfiguration _config;
     private readonly WaTelemetryReporter _telemetry;
     private readonly ILogger<SendAlbumShareEmailHandler> _logger;
+    private readonly ISenderBrandingStore _branding;
+    private readonly IFeaturesProvider _features;
     private readonly TimeProvider _timeProvider;
     private readonly (string Html, string Txt) _templates;
 
@@ -50,6 +54,8 @@ public sealed partial class SendAlbumShareEmailHandler : IEmailEventHandler
     /// <param name="config">Configuration source for the public site URL, sender address and signing secret.</param>
     /// <param name="telemetry">Reporter for the email and dead-letter telemetry events.</param>
     /// <param name="logger">Logger for diagnostics (ids only).</param>
+    /// <param name="branding">Reads the owner's org name and plan (F-PRF-001).</param>
+    /// <param name="features">Provider of the plan's feature toggles (Branding gate).</param>
     /// <param name="templateRoot">Directory that holds the per-kind template folders.</param>
     /// <param name="timeProvider">Clock source; <see cref="TimeProvider.System"/> in production.</param>
     /// <exception cref="InvalidOperationException">The template is missing.</exception>
@@ -62,6 +68,8 @@ public sealed partial class SendAlbumShareEmailHandler : IEmailEventHandler
         IConfiguration config,
         WaTelemetryReporter telemetry,
         ILogger<SendAlbumShareEmailHandler> logger,
+        ISenderBrandingStore branding,
+        IFeaturesProvider features,
         string templateRoot,
         TimeProvider timeProvider)
     {
@@ -73,6 +81,8 @@ public sealed partial class SendAlbumShareEmailHandler : IEmailEventHandler
         _config = config;
         _telemetry = telemetry;
         _logger = logger;
+        _branding = branding;
+        _features = features;
         _timeProvider = timeProvider;
         _templates = LoadTemplates(templateRoot);
     }
@@ -124,6 +134,9 @@ public sealed partial class SendAlbumShareEmailHandler : IEmailEventHandler
         var suppressed = await _suppressions.GetSuppressedAddressesAsync(emails, context.OwnerEmail, ct);
         var ownerName = context.OwnerDisplayName.Trim();
         if (ownerName.Length == 0) ownerName = context.OwnerEmail.Split('@')[0];
+        // US-035-03 (FR-035-3, US-021-02 D-1): org resolved once at send time; the email is the snapshot. Never logged (TA-9.4).
+        var orgName = await SenderBranding.ResolveOrgNameAsync(_branding, _features, context.OwnerAppUserId, ct);
+        var senderLine = SenderBranding.ComposeEmailSenderLine(ownerName, orgName);
 
         var publicOrigin = _config["Wa:Url:Public"] ?? "http://localhost:5173";
         var ctaUrl = $"{publicOrigin}/album/{context.LinkId}";
@@ -140,8 +153,8 @@ public sealed partial class SendAlbumShareEmailHandler : IEmailEventHandler
             if (await _markers.WasNotifiedAsync(markerKey, ct)) continue; // TA-5.2: one email per address per send
 
             var unsubscribeUrl = $"{publicOrigin}/unsubscribe/{UnsubscribeToken.Create(to, context.OwnerEmail, key)}";
-            var htmlBody = Render(_templates.Html, context.AlbumTitle, ownerName, ctaUrl, unsubscribeUrl, WebUtility.HtmlEncode);
-            var textBody = Render(_templates.Txt, context.AlbumTitle, ownerName, ctaUrl, unsubscribeUrl, s => s);
+            var htmlBody = Render(_templates.Html, context.AlbumTitle, senderLine, ctaUrl, unsubscribeUrl, WebUtility.HtmlEncode);
+            var textBody = Render(_templates.Txt, context.AlbumTitle, senderLine, ctaUrl, unsubscribeUrl, s => s);
 
             try
             {
