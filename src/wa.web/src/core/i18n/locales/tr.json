@@ -906,6 +906,7 @@
   "albums.share.invited_one": "{{count}} kişiye davet gönderildi.",
   "albums.share.invited_other": "{{count}} kişiye davet gönderildi.",
   "albums.share.inviteFailed": "Davetler gönderilemedi. Tekrar dene.",
+  "albums.share.persistent": "Bu bağlantının süresi dolmaz.",
   "albums.upload.dropTitle": "Dosyalarını buraya bırak",
   "albums.upload.send": "Gönder",
   "albums.upload.sendFiles_one": "{{count}} dosya gönder",

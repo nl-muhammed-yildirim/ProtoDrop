@@ -4,6 +4,8 @@ From {{OwnerName}}
 
 No account is needed.
 
+This link doesn't expire.
+
 Open the album:
 {{CtaUrl}}
 

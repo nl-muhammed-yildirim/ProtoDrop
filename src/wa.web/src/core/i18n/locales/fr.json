@@ -906,6 +906,7 @@
   "albums.share.invited_one": "Invitation envoyée à {{count}} personne.",
   "albums.share.invited_other": "Invitations envoyées à {{count}} personnes.",
   "albums.share.inviteFailed": "Les invitations n’ont pas pu être envoyées. Réessaie.",
+  "albums.share.persistent": "Ce lien n’expire pas.",
   "albums.upload.dropTitle": "Dépose tes fichiers ici",
   "albums.upload.send": "Envoyer",
   "albums.upload.sendFiles_one": "Envoyer {{count}} fichier",

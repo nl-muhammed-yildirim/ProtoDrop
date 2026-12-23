@@ -906,6 +906,7 @@
   "albums.share.invited_one": "Uitnodiging verstuurd naar {{count}} persoon.",
   "albums.share.invited_other": "Uitnodigingen verstuurd naar {{count}} mensen.",
   "albums.share.inviteFailed": "De uitnodigingen konden niet worden verstuurd. Probeer het opnieuw.",
+  "albums.share.persistent": "Deze link verloopt niet.",
   "albums.upload.dropTitle": "Zet je bestanden hier neer",
   "albums.upload.send": "Versturen",
   "albums.upload.sendFiles_one": "{{count}} bestand versturen",
