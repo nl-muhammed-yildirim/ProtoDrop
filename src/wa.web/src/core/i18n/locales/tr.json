@@ -864,6 +864,7 @@
   "albums.lightbox.prev": "Önceki",
   "albums.lightbox.next": "Sonraki",
   "albums.lightbox.loadFailed": "Bu dosya yüklenemedi.",
+  "albums.lightbox.downloaded": "İndirildi",
   "albums.unlock.heading": "Bu albüm şifre korumalı.",
   "albums.unlock.passwordLabel": "Şifre",
   "albums.unlock.showPasswordAria": "Şifreyi göster",

@@ -78,6 +78,8 @@ public static class TelemetryEvents
     public const string AlbumShared = "album_shared";
     /// <summary>Event <c>album_opened</c> (US-037-01, F-ALB-004): a guest opened an album that is not gated; server-emitted with albumId and isMobile.</summary>
     public const string AlbumOpened = "album_opened";
+    /// <summary>Event <c>album_download</c> (US-037-03, F-ALB-004): a guest tapped Download on an album item; server-emitted with albumId and platform (ios, android or other).</summary>
+    public const string AlbumDownload = "album_download";
 
     // ---- Metrics (TA-10.2 line 818) — same pipeline, no separate metrics SDK ----
 
@@ -102,7 +104,7 @@ public static class TelemetryEvents
         DownloadStarted, DownloadCompleted, ZipGenerated, ZipFailed, EmailSent, EmailFailed, UserCreated, LoginSuccess,
         LoginFailed, AccountDeleted, PlanChanged, TranslationMissing, AdminAction, DlqCount,
         EmailTemplateFallback, TemplateRenderError, BrandingLogoMissing,
-        AdImpression, AdError, CollectionCreated, CollectionSubmitted, CollectionStatusChanged, AlbumCreated, AlbumUnlockFailed, AlbumUploaded, AlbumItemViewed, AlbumShared, AlbumOpened
+        AdImpression, AdError, CollectionCreated, CollectionSubmitted, CollectionStatusChanged, AlbumCreated, AlbumUnlockFailed, AlbumUploaded, AlbumItemViewed, AlbumShared, AlbumOpened, AlbumDownload
     ];
 
     private static readonly string[] Metrics =
@@ -110,7 +112,7 @@ public static class TelemetryEvents
         UploadSuccessRate, LinkToDownloadSeconds, ExpiryJobLagSeconds, EmailFailures1h, ActiveTransfers, StorageBytesActive, ApiRequestsByStatus
     ];
 
-    /// <summary>Every closed-set name — events then metrics (42 total). Used by the T-056-04 exit-check test to assert a 1:1 map against the TA-10.2 literals.</summary>
+    /// <summary>Every closed-set name — events then metrics (43 total). Used by the T-056-04 exit-check test to assert a 1:1 map against the TA-10.2 literals.</summary>
     /// <returns>All event names followed by all metric names, as a new array.</returns>
     public static IReadOnlyList<string> AllNames() => Events.Concat(Metrics).ToArray();
 

@@ -141,6 +141,23 @@ public sealed class AlbumItemsEndpointTests : AlbumContributionHost
     }
 
     [Fact]
+    public async Task ItemUrl_DownloadTap_WithPlatform_200_SameAttachmentSas()
+    {
+        await SeedItemsAsync(1);
+        await StartAsync();
+        var item = await Db.Set<AlbumItem>().AsNoTracking().FirstAsync(i => i.AlbumId == Album.Id);
+
+        using var response = await SendAsync(HttpMethod.Get, ItemUrlUrl(Album.LinkId, item.Id.ToString("n")) + "?platform=ios");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await JsonOf(response);
+        Assert.Equal(["expiresAt", "url"], body.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal));
+        var query = System.Web.HttpUtility.ParseQueryString(new Uri(body.GetProperty("url").GetString()!).Query);
+        Assert.Equal("r", query["sp"]);
+        Assert.Equal("attachment;filename*=UTF-8''p1.png", query["rscd"]);
+    }
+
+    [Fact]
     public async Task ItemUrl_UnknownOrMalformedItem_404()
     {
         await SeedItemsAsync(1);

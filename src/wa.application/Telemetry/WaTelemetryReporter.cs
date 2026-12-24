@@ -99,6 +99,12 @@ public sealed class WaTelemetryReporter(ILogger<WaTelemetryReporter> logger, byt
     public void AlbumOpened(Guid albumId, bool isMobile) =>
         _logger.LogInformation("album_opened {albumId} {isMobile}", albumId.ToString("n"), isMobile);
 
+    /// <summary>Emit album_download (US-037-03): a guest tapped Download; the internal album row id and the coarse platform ios, android or other (neither is PII).</summary>
+    /// <param name="albumId">Row id of the album.</param>
+    /// <param name="platform">The normalized platform: ios, android or other.</param>
+    public void AlbumDownload(Guid albumId, string platform) =>
+        _logger.LogInformation("album_download {albumId} {platform}", albumId.ToString("n"), platform);
+
     // ---- TA-9.4 PII slots — "the reporter's property slots are where those transforms live" ----
 
     /// <summary>TA-9.4: file name → SHA-256 (deterministic). Call this before putting a file name into an event property.</summary>

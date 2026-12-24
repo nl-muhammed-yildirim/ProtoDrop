@@ -23,7 +23,7 @@ function Harness({ items, onGated = () => undefined, onClose = () => undefined, 
 
 beforeEach(() => {
   fetchUrl.mockReset()
-  fetchUrl.mockImplementation((_link, id) => Promise.resolve({ kind: 'url', url: `https://blob.example/full/${id}`, expiresAt: Date.now() + 1_800_000 }))
+  fetchUrl.mockImplementation((_link, id, _token, platform) => Promise.resolve({ kind: 'url', url: platform ? `https://blob.example/dl/${id}` : `https://blob.example/full/${id}`, expiresAt: Date.now() + 1_800_000 }))
 })
 afterEach(cleanup)
 
@@ -198,5 +198,97 @@ describe('AlbumLightbox gestures (US-037-02)', () => {
     expect(onClose).not.toHaveBeenCalled()
     swipe(dialog, [100, 400], [100, 200])
     expect(onClose).toHaveBeenCalledTimes(1)
+  })
+})
+
+/** jsdom cannot navigate: capture window.location.href through a getter/setter (CollectionDashboardPage.test.tsx idiom). */
+function captureNavigation(): { hrefs: string[]; restore: () => void } {
+  const hrefs: string[] = []
+  const realLocation = window.location as unknown
+  const fake: Record<string, unknown> = {}
+  Object.defineProperty(fake, 'href', { configurable: true, get: () => '', set: (v: string) => { hrefs.push(v) } })
+  const real = window.location as unknown as Location
+  Object.defineProperty(fake, 'origin', { configurable: true, get: () => real.origin })
+  Object.defineProperty(fake, 'pathname', { configurable: true, get: () => real.pathname })
+  Object.defineProperty(window, 'location', { configurable: true, get: () => fake })
+  return { hrefs, restore: () => { Object.defineProperty(window, 'location', { configurable: true, value: realLocation }) } }
+}
+
+describe('AlbumLightbox download (US-037-03)', () => {
+  it('Download mints a fresh URL with the platform and the browser takes it (AC-037-3/4)', async () => {
+    const navigation = captureNavigation()
+    try {
+      render(<Harness items={[item('a')]} />)
+      await screen.findByRole('img')
+      fireEvent.click(screen.getByRole('link', { name: 'Download' }))
+      await waitFor(() => expect(navigation.hrefs).toEqual(['https://blob.example/dl/a']))
+      expect(fetchUrl).toHaveBeenLastCalledWith('abcd2345', 'a', undefined, 'other')
+      expect(fetchUrl).toHaveBeenCalledTimes(2)
+    } finally {
+      navigation.restore()
+    }
+  })
+
+  it('after a download the button reads Downloaded for a moment, then Download', async () => {
+    const navigation = captureNavigation()
+    try {
+      render(<Harness items={[item('a')]} />)
+      await screen.findByRole('img')
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      await act(async () => { fireEvent.click(screen.getByRole('link', { name: 'Download' })) })
+      expect(screen.getByRole('link', { name: 'Downloaded' }).className).toContain('al-lb-download-done')
+      act(() => { vi.advanceTimersByTime(2000) })
+      expect(screen.getByRole('link', { name: 'Download' })).toBeTruthy()
+    } finally {
+      vi.useRealTimers()
+      navigation.restore()
+    }
+  })
+
+  it('a failed mint shows the alert, the button stays Download and a second tap retries', async () => {
+    const navigation = captureNavigation()
+    try {
+      render(<Harness items={[item('a')]} />)
+      await screen.findByRole('img')
+      fetchUrl.mockResolvedValueOnce({ kind: 'error' })
+      fireEvent.click(screen.getByRole('link', { name: 'Download' }))
+      expect((await screen.findByRole('alert')).textContent).toBe('Could not load this file.')
+      expect(navigation.hrefs).toEqual([])
+      fireEvent.click(screen.getByRole('link', { name: 'Download' }))
+      await waitFor(() => expect(navigation.hrefs).toEqual(['https://blob.example/dl/a']))
+    } finally {
+      navigation.restore()
+    }
+  })
+
+  it('a gated reply on Download asks the page to gate again', async () => {
+    const navigation = captureNavigation()
+    try {
+      const onGated = vi.fn()
+      render(<Harness items={[item('a')]} onGated={onGated} />)
+      await screen.findByRole('img')
+      fetchUrl.mockResolvedValueOnce({ kind: 'gated' })
+      fireEvent.click(screen.getByRole('link', { name: 'Download' }))
+      await waitFor(() => expect(onGated).toHaveBeenCalledTimes(1))
+      expect(navigation.hrefs).toEqual([])
+    } finally {
+      navigation.restore()
+    }
+  })
+
+  it('a video and a PDF download the same way (alt flows)', async () => {
+    const navigation = captureNavigation()
+    try {
+      render(<Harness items={[item('v', { name: 'v.mp4', contentType: 'video/mp4' }), item('p', { name: 'p.pdf', contentType: 'application/pdf' })]} />)
+      await screen.findByRole('link', { name: 'Download' })
+      fireEvent.click(screen.getByRole('link', { name: 'Download' }))
+      await waitFor(() => expect(navigation.hrefs).toEqual(['https://blob.example/dl/v']))
+      fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+      await waitFor(() => expect(screen.getByRole('dialog').getAttribute('aria-label')).toBe('p.pdf'))
+      fireEvent.click(await screen.findByRole('link', { name: 'Download' }))
+      await waitFor(() => expect(navigation.hrefs).toEqual(['https://blob.example/dl/v', 'https://blob.example/dl/p']))
+    } finally {
+      navigation.restore()
+    }
   })
 })
