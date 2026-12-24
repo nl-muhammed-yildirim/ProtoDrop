@@ -128,4 +128,19 @@ describe('AlbumPage (US-034-02)', () => {
     expect(await screen.findByRole('img')).toBeTruthy()
     expect(screen.getByText('Cover')).toBeTruthy()
   })
+
+  it('the open album has the title bar with the heading and the closed note (FR-037-4)', async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(reply(200, { title: 'Holiday', status: 'closed', passwordRequired: false })))
+    const { container } = render(<AlbumPage linkId={LINK} />)
+    await screen.findByText('This album is closed.')
+    expect(container.querySelector('header.al-bar h1')?.textContent).toBe('Holiday')
+    expect(container.querySelector('header.al-bar .rp-sub')).not.toBeNull()
+  })
+
+  it('pull-to-refresh is off while the album page is mounted (FR-037-4)', () => {
+    const { unmount } = render(<AlbumPage linkId={LINK} />)
+    expect(document.documentElement.classList.contains('al-no-pull')).toBe(true)
+    unmount()
+    expect(document.documentElement.classList.contains('al-no-pull')).toBe(false)
+  })
 })

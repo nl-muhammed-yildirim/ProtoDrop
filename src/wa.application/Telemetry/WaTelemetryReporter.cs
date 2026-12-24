@@ -93,6 +93,12 @@ public sealed class WaTelemetryReporter(ILogger<WaTelemetryReporter> logger, byt
     public void AlbumItemViewed(Guid albumId, bool isVideo) =>
         _logger.LogInformation("album_item_viewed {albumId} {isVideo}", albumId.ToString("n"), isVideo);
 
+    /// <summary>Emit album_opened (US-037-01): a guest opened an album that is not gated; the internal album row id and whether the client reported a phone viewport (neither is PII).</summary>
+    /// <param name="albumId">Row id of the album.</param>
+    /// <param name="isMobile">True when the client sent the phone-viewport flag.</param>
+    public void AlbumOpened(Guid albumId, bool isMobile) =>
+        _logger.LogInformation("album_opened {albumId} {isMobile}", albumId.ToString("n"), isMobile);
+
     // ---- TA-9.4 PII slots — "the reporter's property slots are where those transforms live" ----
 
     /// <summary>TA-9.4: file name → SHA-256 (deterministic). Call this before putting a file name into an event property.</summary>

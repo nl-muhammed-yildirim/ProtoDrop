@@ -3,13 +3,14 @@ import type { ReactElement } from 'react'
 
 import i18n from '../../core/i18n/init'
 import AlbumLightbox from './AlbumLightbox'
+import { isHorizontalSwipe } from './albumSwipe'
 import { fetchAlbumItems } from './publicAlbum'
 import type { AlbumGridItem } from './publicAlbum'
 
 /**
  * US-036-02 (F-ALB-003): the guest grid of an album: the cover first with a "Cover" chip, then upload order, 3/2/1 columns.
  * An image or video shows the thumbnail the uploader's browser made; any other type, and a thumbnail that fails to load, shows a file
- * icon and the name. Pages come from the cursor; "Show more" appends the next one. A tile opens the lightbox (US-036-03); closing it puts
+ * icon and the name. Pages come from the cursor; "Show more" appends the next one. A tap or a sideways swipe on a tile opens the lightbox (US-036-03, US-037-01); closing it puts
  * focus back on that tile.
  */
 export default function AlbumGrid({ linkId, onGated }: { linkId: string; onGated: () => void }): ReactElement | null {
@@ -102,11 +103,26 @@ function Retry({ onRetry }: { onRetry: () => void }): ReactElement {
 function Tile({ item, index, onOpen }: { item: AlbumGridItem; index: number; onOpen: (el: HTMLButtonElement, index: number) => void }): ReactElement {
   const [broken, setBroken] = useState(false)
   const showImage = item.thumbUrl !== null && !broken
+  const start = useRef<{ x: number; y: number } | null>(null)
   return (
     <li className="al-tile">
-      <button type="button" className="al-tile-btn" onClick={(e) => onOpen(e.currentTarget, index)}>
+      <button
+        type="button"
+        className="al-tile-btn"
+        onClick={(e) => onOpen(e.currentTarget, index)}
+        onTouchStart={(e) => {
+          const t = e.touches[0] as Touch | undefined
+          start.current = t === undefined ? null : { x: t.clientX, y: t.clientY }
+        }}
+        onTouchEnd={(e) => {
+          const s = start.current
+          const end = e.changedTouches[0] as Touch | undefined
+          start.current = null
+          if (s !== null && end !== undefined && isHorizontalSwipe(end.clientX - s.x, end.clientY - s.y)) onOpen(e.currentTarget, index)
+        }}
+      >
         {showImage ? (
-          <img className="al-tile-img" src={item.thumbUrl ?? undefined} alt={item.name} loading="lazy" onError={() => setBroken(true)} />
+          <img className="al-tile-img" src={item.thumbUrl ?? undefined} alt={item.name} loading="lazy" decoding="async" onError={() => setBroken(true)} />
         ) : (
           <div className="al-tile-file">
             <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

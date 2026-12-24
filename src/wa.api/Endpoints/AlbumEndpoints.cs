@@ -104,10 +104,10 @@ internal static class AlbumEndpoints
             }, statusCode: 200);
         }).RequireFeature(FeatureGates.Albums);
 
-        // GET /api/v1/public/albums/{linkId}?t= — anonymous; malformed and unknown links share one 404 (AC-034-1: no expiry). A password album answers gated, title null, until ?t= carries its unlock token (US-034-02).
+        // GET /api/v1/public/albums/{linkId}?t= — anonymous; malformed and unknown links share one 404 (AC-034-1: no expiry). A password album answers gated, title null, until ?t= carries its unlock token (US-034-02). ?m=1 marks a phone viewport for album_opened (US-037-01).
         endpoints.MapGet("/api/v1/public/albums/{linkId}", async (string linkId, HttpRequest request, ISender sender, CancellationToken ct) =>
         {
-            var r = await sender.Send(new GetPublicAlbumQuery(linkId, request.Query["t"].FirstOrDefault()), ct);
+            var r = await sender.Send(new GetPublicAlbumQuery(linkId, request.Query["t"].FirstOrDefault(), request.Query["m"].FirstOrDefault() == "1"), ct);
             if (r is null) throw new BusinessException(ProblemCodes.NotFound, ProblemCodes.TitleOf(ProblemCodes.NotFound));
             return Results.Json(new { title = r.Title, status = AlbumStatus.WireName(r.Status), passwordRequired = r.PasswordRequired }, statusCode: 200);
         }).RequireFeature(FeatureGates.Albums);

@@ -14,7 +14,7 @@
 
 ## Happy path
 
-1. Open `{origin}/album/{linkId}` on a phone → sticky title bar (album title + (owner) a "New" upload button), then the single-column grid.
+1. Open `{origin}/album/{linkId}` on a phone → sticky title bar (album title), then the single-column grid. (Decision B, 2026-12-24: no upload button on the guest page; the owner uploads from the owner page.)
 2. Tiles use 300 px thumbnail blobs (generated on upload, D-23) — the grid renders within the TA-8.4 budget; scroll is smooth, touch targets ≥ 44×44 px (F-TRF-017-4).
 3. Swipe up on a tile (or tap) → the full-bleed lightbox (US-037-02).
 4. No hover states (touch); keyboard focus rings preserved (F-TRF-016-1); no pull-to-refresh (avoids infinite-scroll ambiguity, FR-037-4).
@@ -22,7 +22,7 @@
 ## Alternative flows
 
 - **Thumbnail missing** (generation failed, EC-037-1): the tile shows the file icon + name — graceful; the full image still loads in the lightbox.
-- **Owner on a phone**: the same grid + the "New" button (F-TRF-017 upload path — F-ALB-003/FR-037-4, no separate upload UI).
+- **Owner on a phone** (superseded, Decision B 2026-12-24): the guest page shows the same grid with no "New" button; the owner uploads from the owner page (EC-037-4).
 
 ## Acceptance criteria
 
