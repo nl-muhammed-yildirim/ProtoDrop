@@ -141,10 +141,10 @@ internal static class AlbumEndpoints
         }).RequireFeature(FeatureGates.Albums);
 
         // GET /api/v1/public/albums/{linkId}/items/{itemId}/download-url?t= (US-036-03, TA-4.2#6 pattern) — anonymous, under the /api/v1/public/* WAF rate rule (TA-9.5).
-        // One 30-minute attachment read SAS on the original; the lightbox shows it via <img>/<video> and links it as Download. Unknown item = unknown link (TA-9.6).
+        // One 30-minute attachment read SAS on the original; the lightbox shows it via <img>/<video> and links it as Download. Unknown item = unknown link (TA-9.6). `?platform=` marks a Download tap (album_download, US-037-03).
         endpoints.MapGet("/api/v1/public/albums/{linkId}/items/{itemId}/download-url", async (string linkId, string itemId, HttpRequest request, ISender sender, CancellationToken ct) =>
         {
-            var r = await sender.Send(new GetAlbumItemUrlQuery(linkId, itemId, request.Query["t"].FirstOrDefault()), ct);
+            var r = await sender.Send(new GetAlbumItemUrlQuery(linkId, itemId, request.Query["t"].FirstOrDefault(), request.Query["platform"].FirstOrDefault()), ct);
             if (r is null) throw NotFound();
             if (r.Gated) return Unauthenticated();
             return Results.Json(new { url = r.Url!.ToString(), expiresAt = r.ExpiresAt!.Value }, statusCode: 200);

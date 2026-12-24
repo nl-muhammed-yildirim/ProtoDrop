@@ -1,6 +1,7 @@
 import { API_BASE } from '../../core/config/apiBase'
 import { AZURITE_LOOPBACK_ORIGIN, toBrowserBlobUrl } from '../../core/blob/azuriteSas'
 import { getTraceParent } from '../../core/traceparent'
+import type { DownloadPlatform } from './albumDownload'
 import { errorOutcome, readToken } from './publicAlbum'
 
 /**
@@ -16,11 +17,14 @@ export type AlbumItemUrlOutcome =
 
 /**
  * A 30-minute attachment SAS: the same URL shows the media in `img`/`video` and saves the file when followed. `gated` = the unlock token is
- * missing or expired (401). Re-signed for local Azurite only; a production SAS is used as it is.
+ * missing or expired (401). `platform` marks a Download tap (US-037-03). Re-signed for local Azurite only; a production SAS is used as it is.
  */
-export async function fetchAlbumItemUrl(linkId: string, itemId: string, token: string | null = readToken(linkId)): Promise<AlbumItemUrlOutcome> {
+export async function fetchAlbumItemUrl(linkId: string, itemId: string, token: string | null = readToken(linkId), platform: DownloadPlatform | null = null): Promise<AlbumItemUrlOutcome> {
   try {
-    const query = token === null ? '' : `?t=${encodeURIComponent(token)}`
+    const parts: string[] = []
+    if (token !== null) parts.push(`t=${encodeURIComponent(token)}`)
+    if (platform !== null) parts.push(`platform=${platform}`) // a Download tap, for album_download (US-037-03)
+    const query = parts.length === 0 ? '' : `?${parts.join('&')}`
     const res = await fetch(`${API_BASE}/public/albums/${linkId}/items/${itemId}/download-url${query}`, { headers: { traceparent: getTraceParent() } })
     if (res.status === 401) return { kind: 'gated' }
     if (res.status === 404) return { kind: 'notFound' }

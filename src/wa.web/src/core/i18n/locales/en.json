@@ -864,6 +864,7 @@
   "albums.lightbox.prev": "Previous",
   "albums.lightbox.next": "Next",
   "albums.lightbox.loadFailed": "Could not load this file.",
+  "albums.lightbox.downloaded": "Downloaded",
   "albums.unlock.heading": "This album is password-protected.",
   "albums.unlock.passwordLabel": "Password",
   "albums.unlock.showPasswordAria": "Show password",

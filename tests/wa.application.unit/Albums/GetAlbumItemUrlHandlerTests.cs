@@ -130,6 +130,35 @@ public class GetAlbumItemUrlHandlerTests
         Assert.Equal([$"album_item_viewed {_album.Id:n} True", $"album_item_viewed {_album.Id:n} False"], _logger.Entries);
     }
 
+    [Fact]
+    public async Task Download_EmitsAlbumDownloadWithNormalizedPlatform_NotItemViewed()
+    {
+        var item = Add("image/png", "a.png");
+        var (handler, _) = Make();
+        var id = item.Id.ToString("n");
+
+        var r = await handler.Handle(new(_album.LinkId, id, null, "iOS"), CancellationToken.None);
+        await handler.Handle(new(_album.LinkId, id, null, "android"), CancellationToken.None);
+        await handler.Handle(new(_album.LinkId, id, null, "Windows"), CancellationToken.None);
+
+        Assert.Equal([$"album_download {_album.Id:n} ios", $"album_download {_album.Id:n} android", $"album_download {_album.Id:n} other"], _logger.Entries);
+        Assert.StartsWith("attachment;", _minter.LastDisposition);
+        Assert.Equal(Now.AddMinutes(30), r!.ExpiresAt);
+    }
+
+    [Fact]
+    public async Task PasswordAlbum_NoToken_DownloadTap_Gated_NoTelemetry()
+    {
+        _album.PasswordHash = "hash";
+        var item = Add();
+        var (handler, _) = Make();
+
+        var r = await handler.Handle(new(_album.LinkId, item.Id.ToString("n"), null, "ios"), CancellationToken.None);
+
+        Assert.True(r!.Gated);
+        Assert.Empty(_logger.Entries);
+    }
+
     private sealed class Recorder : ILogger<WaTelemetryReporter>
     {
         public List<string> Entries { get; } = [];

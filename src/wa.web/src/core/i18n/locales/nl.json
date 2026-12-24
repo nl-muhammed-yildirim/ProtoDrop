@@ -864,6 +864,7 @@
   "albums.lightbox.prev": "Vorige",
   "albums.lightbox.next": "Volgende",
   "albums.lightbox.loadFailed": "Dit bestand kon niet worden geladen.",
+  "albums.lightbox.downloaded": "Gedownload",
   "albums.unlock.heading": "Dit album is beveiligd met een wachtwoord.",
   "albums.unlock.passwordLabel": "Wachtwoord",
   "albums.unlock.showPasswordAria": "Wachtwoord tonen",

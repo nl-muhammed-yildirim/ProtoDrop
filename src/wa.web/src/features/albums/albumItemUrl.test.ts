@@ -29,6 +29,14 @@ describe('fetchAlbumItemUrl (US-036-03)', () => {
     const called = String(fetchMock.mock.calls[0][0])
     expect(called).toContain(`/public/albums/${LINK}/items/i1/download-url`)
     expect(called).not.toContain('?t=')
+    expect(called).not.toContain('platform=')
+  })
+
+  it('a Download tap sends the platform after the token', async () => {
+    window.sessionStorage.setItem(albumTokenKey(LINK), 'tok')
+    fetchMock.mockResolvedValue(reply(200, { url: 'https://blob.example/x', expiresAt }))
+    await fetchAlbumItemUrl(LINK, 'i1', undefined, 'ios')
+    expect(String(fetchMock.mock.calls[0][0])).toContain('/download-url?t=tok&platform=ios')
   })
 
   it('sends the stored token as ?t=', async () => {

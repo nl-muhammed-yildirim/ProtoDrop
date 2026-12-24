@@ -4087,6 +4087,17 @@ html.al-no-pull body {
   justify-content: center;
 }
 
+/* US-037-03: the short "Downloaded" state, one line in the small size. */
+.al-lb .al-lb-download-done {
+  font-size: var(--fs-small);
+}
+
+.al-lb-download-error {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--fg-muted);
+}
+
 @media (max-width: 1024px) {
   .al-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));

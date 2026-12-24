@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import type { ReactElement, TouchEvent as ReactTouchEvent } from 'react'
+import type { MouseEvent as ReactMouseEvent, ReactElement, TouchEvent as ReactTouchEvent } from 'react'
 
 import { formatBytes } from '../../core/upload/formatBytes'
 import i18n from '../../core/i18n/init'
 import { useFocusTrap } from '../../core/ui/useFocusTrap'
+import { downloadPlatform } from './albumDownload'
 import { fetchAlbumItemUrl } from './albumItemUrl'
 import { swipeAction } from './albumSwipe'
 import type { AlbumGridItem } from './publicAlbum'
@@ -17,11 +18,12 @@ interface CachedUrl { url: string; expiresAt: number }
 type View = { id: string; status: 'loading' | 'failed' } | { id: string; status: 'ready'; url: string }
 
 const REFRESH_MARGIN_MS = 60_000
+const DOWNLOADED_MS = 2_000 // US-037-03: how long the button reads "Downloaded"
 
 /**
  * US-036-03 (F-ALB-003, FR-036-4): full-bleed view of one album item over the grid. An image shows as `img`, a video inline with controls,
- * anything else as a file card. The original comes from a short-lived read URL minted on demand (cached until a minute before it ends); the
- * same URL, an attachment SAS, is the Download link. Prev/next wrap around the loaded items; Escape closes (focus trap).
+ * anything else as a file card. The original comes from a short-lived read URL minted on demand (cached until a minute before it ends); Download
+ * mints a fresh attachment SAS and lets the browser save the file (US-037-03: Files on iOS, Downloads on Android). Prev/next wrap around the loaded items; Escape closes (focus trap).
  * On a phone a swipe left/right shows the next/previous item and a swipe up closes; pinch-zoom stays native on the media (US-037-02).
  */
 export default function AlbumLightbox({ linkId, items, index, onIndexChange, onClose, onGated }: {
@@ -39,6 +41,7 @@ export default function AlbumLightbox({ linkId, items, index, onIndexChange, onC
   onGatedRef.current = onGated
   const [view, setView] = useState<View>({ id: '', status: 'loading' })
   const [brokenId, setBrokenId] = useState<string | null>(null)
+  const [download, setDownload] = useState<{ id: string; state: 'busy' | 'done' | 'failed' } | null>(null)
 
   const item = items[index]
   const count = items.length
@@ -78,6 +81,12 @@ export default function AlbumLightbox({ linkId, items, index, onIndexChange, onC
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [index, count, onIndexChange])
 
+  useEffect(() => {
+    if (download?.state !== 'done') return undefined
+    const timer = setTimeout(() => setDownload(null), DOWNLOADED_MS)
+    return () => clearTimeout(timer)
+  }, [download])
+
   const current = view.id === item.id ? view : { id: item.id, status: 'loading' as const }
   const url = current.status === 'ready' ? current.url : null
   const isImage = item.contentType.toLowerCase().startsWith('image/') && brokenId !== item.id
@@ -98,6 +107,26 @@ export default function AlbumLightbox({ linkId, items, index, onIndexChange, onC
     if (action === 'dismiss') onClose()
     else if (action !== null && count > 1) onIndexChange(wrapIndex(index + (action === 'next' ? 1 : -1), count))
   }
+
+  const onDownload = (e: ReactMouseEvent<HTMLAnchorElement>): void => {
+    e.preventDefault() // a fresh 30-minute SAS per tap: a lightbox left open past the view URL's expiry still downloads (US-037-03)
+    if (download?.state === 'busy') return
+    const id = item.id
+    setDownload({ id, state: 'busy' })
+    void fetchAlbumItemUrl(linkId, id, undefined, downloadPlatform()).then((outcome) => {
+      if (outcome.kind === 'url') {
+        window.location.href = outcome.url // attachment SAS: iOS Safari saves to Files, Android to Downloads; the page stays (FR-037-3)
+        setDownload({ id, state: 'done' })
+      } else if (outcome.kind === 'gated') {
+        setDownload(null)
+        onGatedRef.current()
+      } else {
+        setDownload({ id, state: 'failed' }) // the button stays Download: the next tap is the retry
+      }
+    })
+  }
+  const done = download?.id === item.id && download.state === 'done'
+  const failed = download?.id === item.id && download.state === 'failed'
 
   return (
     <div ref={dialogRef} className="al-lb" role="dialog" aria-modal="true" aria-label={item.name} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
@@ -122,7 +151,12 @@ export default function AlbumLightbox({ linkId, items, index, onIndexChange, onC
       <div className="al-lb-caption">
         <span className="al-lb-name">{item.name}</span>
         <span className="al-lb-size">{formatBytes(item.sizeBytes)}</span>
-        {url !== null && <a className="btn-secondary al-lb-download" href={url}>{i18n.t('recipient.active.downloadButton')}</a>}
+        {url !== null && (
+          <a className={done ? 'btn-secondary al-lb-download al-lb-download-done' : 'btn-secondary al-lb-download'} href={url} onClick={onDownload}>
+            {done ? i18n.t('albums.lightbox.downloaded') : i18n.t('recipient.active.downloadButton')}
+          </a>
+        )}
+        {failed && <p role="alert" className="al-lb-download-error">{i18n.t('albums.lightbox.loadFailed')}</p>}
       </div>
     </div>
   )
