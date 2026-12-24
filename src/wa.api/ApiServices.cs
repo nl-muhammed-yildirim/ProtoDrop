@@ -67,6 +67,7 @@ public static class ApiServices
         // US-025-01 (F-COL-001): collection persistence port.
         services.AddSingleton<wa.application.UseCases.Collections.ICollectionStore>(sp => new wa.infrastructure.Persistence.CollectionStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
         services.AddSingleton<wa.application.UseCases.Albums.IAlbumStore>(sp => new wa.infrastructure.Persistence.AlbumStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
+        services.AddSingleton<wa.application.UseCases.Documents.IDocumentStore>(sp => new wa.infrastructure.Persistence.DocumentStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
         services.AddSingleton<wa.application.UseCases.Albums.IAlbumItemStore>(sp => new wa.infrastructure.Persistence.AlbumItemStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
         services.AddSingleton<wa.application.UseCases.Albums.IAlbumContributionStore>(sp => new wa.infrastructure.Persistence.AlbumContributionStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
         // US-036-01: contributor link tokens — the same Wa:Jwt:Secret bytes as the unlock tokens.

@@ -1,0 +1,304 @@
+using System.Net;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Testcontainers.Azurite;
+using Testcontainers.MsSql;
+using Azure.Storage;
+using Azure.Storage.Blobs;
+using wa.application.Blob;
+using wa.application.Limits;
+using wa.application.Ports;
+using wa.domain;
+using wa.infrastructure.Persistence;
+
+namespace wa.api.integration;
+
+/// <summary>
+/// US-030-01 (F-SGN-001, D-40): the draft, create and tracking routes for documents over a real host.
+/// Fresh Azurite + SQL 2022 per fact (cold FlagsCache); the host starts after the feature.sign gate row is set.
+/// </summary>
+public class DocumentEndpointTests : IAsyncLifetime
+{
+    private const string TestSecret = "test-jwt-secret";
+
+    private SharedAzurite _azurite = null!;
+    private SharedMsSql _sql = null!;
+    private WaDbContext _db = null!;
+    private TestFactory? _factory;
+    private HttpClient? _client;
+    private Guid _proUserId;
+    private Guid _freeUserId;
+
+    public async Task InitializeAsync()
+    {
+        _azurite = new SharedAzurite();
+        await _azurite.StartAsync();
+        var port = _azurite.GetMappedPublicPort(AzuriteBuilder.BlobPort);
+        Environment.SetEnvironmentVariable("Wa__Blob__AccountUrl", new Uri($"http://127.0.0.1:{port}/{AzuriteBuilder.AccountName}").ToString());
+        Environment.SetEnvironmentVariable("Wa__Blob__AccountKey", AzuriteBuilder.AccountKey);
+        Environment.SetEnvironmentVariable("Wa__Jwt__Secret", TestSecret);
+        Environment.SetEnvironmentVariable("Wa__Url__Public", "http://localhost:5173");
+
+        _sql = new SharedMsSql();
+        await _sql.StartAsync();
+        var connString = _sql.GetConnectionString();
+        Environment.SetEnvironmentVariable("ConnectionStrings__WaDb", connString);
+
+        _db = new WaDbContext(new DbContextOptionsBuilder<WaDbContext>().UseSqlServer(connString).Options);
+        await _db.Database.MigrateAsync();
+
+        _proUserId = await SeedUserAsync("pro", "doc-pro@x.com");
+        _freeUserId = await SeedUserAsync(Plan.DefaultCode, "doc-free@x.com");
+    }
+
+    public async Task DisposeAsync()
+    {
+        _client?.Dispose();
+        if (_factory is not null) await _factory.DisposeAsync();
+        await _db.DisposeAsync();
+        await _sql.DisposeAsync();
+        await _azurite.DisposeAsync();
+    }
+
+    private BlobServiceClient Blobs() =>
+        new(new Uri($"http://127.0.0.1:{_azurite.GetMappedPublicPort(AzuriteBuilder.BlobPort)}/{AzuriteBuilder.AccountName}"),
+            new StorageSharedKeyCredential(AzuriteBuilder.AccountName, AzuriteBuilder.AccountKey));
+
+    private async Task<Guid> SeedUserAsync(string planCode, string email)
+    {
+        var planId = await _db.Set<Plan>().Where(p => p.Code == planCode).Select(p => p.Id).FirstAsync();
+        var id = Guid.NewGuid();
+        _db.Set<AppUser>().Add(new AppUser { Id = id, Email = email, DisplayName = "Doc User", PlanId = planId, Theme = "system", CreatedAtUtc = DateTime.UtcNow });
+        await _db.SaveChangesAsync();
+        return id;
+    }
+
+    /// <summary>Starts the host AFTER the gate row is set (the FlagsCache is cold per fact).</summary>
+    private async Task StartAsync(bool gateOn)
+    {
+        var flag = await _db.Set<FeatureFlag>().FirstAsync(f => f.Key == FeatureGates.Sign);
+        flag.Value = gateOn ? "true" : "false";
+        await _db.SaveChangesAsync();
+        await Blobs().GetBlobContainerClient(BlobPaths.StagingContainer).CreateIfNotExistsAsync();
+        await Blobs().GetBlobContainerClient(BlobPaths.DocumentsContainer).CreateIfNotExistsAsync();
+        _factory = new TestFactory();
+        _client = _factory.CreateClient();
+    }
+
+    private HttpRequestMessage Req(HttpMethod method, string url, Guid? userId, string? body = null, string? idempotencyKey = null)
+    {
+        var request = new HttpRequestMessage(method, url);
+        if (body is not null) request.Content = new StringContent(body, Encoding.UTF8, "application/json");
+        if (idempotencyKey is not null) request.Headers.Add("Idempotency-Key", idempotencyKey);
+        if (userId is { } id)
+        {
+            // Forged wa.session cookie, same idiom as AlbumEndpointTests.Req.
+            var exp = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 300;
+            using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(TestSecret));
+            var unsigned = $"{id:N}|{exp}";
+            var sig = Convert.ToBase64String(hmac.ComputeHash(Encoding.UTF8.GetBytes(unsigned)));
+            request.Headers.Add("Cookie", $"wa.session={Convert.ToBase64String(Encoding.UTF8.GetBytes($"{unsigned}|{sig}"))}");
+        }
+        return request;
+    }
+
+    private static async Task<JsonElement> JsonOf(HttpResponseMessage r) => JsonDocument.Parse(await r.Content.ReadAsStringAsync()).RootElement.Clone();
+
+    private static readonly byte[] Pdf = Encoding.ASCII.GetBytes("%PDF-1.7\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n");
+
+    private sealed record Staged(string DraftId, string FileId, long Size);
+
+    /// <summary>Drafts one file and stages the bytes straight into the staging container (the SAS upload is the browser's job).</summary>
+    private async Task<Staged> StageAsync(Guid userId, byte[] bytes, string name = "contract.pdf")
+    {
+        using var draft = await _client!.SendAsync(Req(HttpMethod.Post, "/api/v1/documents/draft", userId,
+            JsonSerializer.Serialize(new { files = new[] { new { name, sizeBytes = bytes.Length, contentType = "application/pdf" } } })));
+        Assert.Equal(HttpStatusCode.Created, draft.StatusCode);
+        var body = await JsonOf(draft);
+        var draftId = body.GetProperty("draftId").GetString()!;
+        var fileId = body.GetProperty("files")[0].GetProperty("fileId").GetString()!;
+        Assert.StartsWith("http", body.GetProperty("files")[0].GetProperty("uploadUrl").GetString());
+        var path = BlobPaths.StagingFile(Guid.Parse(draftId), Guid.Parse(fileId));
+        var cut = path.IndexOf('/');
+        using var ms = new MemoryStream(bytes);
+        await Blobs().GetBlobContainerClient(path[..cut]).GetBlobClient(path[(cut + 1)..]).UploadAsync(ms, true, default);
+        return new Staged(draftId, fileId, bytes.Length);
+    }
+
+    private HttpRequestMessage Create(Guid? userId, Staged s, string title, string[] signers, string? key = null, string name = "contract.pdf") =>
+        Req(HttpMethod.Post, "/api/v1/documents", userId, JsonSerializer.Serialize(new
+        {
+            draftId = s.DraftId,
+            files = new[] { new { fileId = s.FileId, name, sizeBytes = s.Size, contentType = "application/pdf", retries = 0 } },
+            title,
+            signers
+        }), key);
+
+    [Fact]
+    public async Task Pro_Creates_Document_SignersInOrder_BlobCopied_EventPublished_AndTrackingReads() // FR-030-1, D-40
+    {
+        await StartAsync(gateOn: true);
+        var staged = await StageAsync(_proUserId, Pdf);
+
+        using var created = await _client!.SendAsync(Create(_proUserId, staged, "NDA 2026", ["First@Example.com", "second@example.com"]));
+
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var body = await JsonOf(created);
+        var linkId = body.GetProperty("linkId").GetString()!;
+        Assert.Equal(8, linkId.Length);
+        Assert.Equal("sending", body.GetProperty("status").GetString());
+        Assert.Equal(2, body.GetProperty("signerCount").GetInt32());
+
+        var doc = await _db.Set<Document>().AsNoTracking().SingleAsync();
+        Assert.Equal(_proUserId, doc.OwnerAppUserId);
+        Assert.Equal(DocumentStatus.Sending, doc.Status);
+        var recipients = await _db.Set<DocumentRecipient>().AsNoTracking().Where(r => r.DocumentId == doc.Id).OrderBy(r => r.Order).ToListAsync();
+        Assert.Equal(["first@example.com", "second@example.com"], recipients.Select(r => r.Address).ToArray());
+        Assert.Equal([1, 2], recipients.Select(r => r.Order).ToArray());
+        Assert.All(recipients, r => Assert.Equal(DocumentRecipientStatus.Pending, r.Status));
+
+        var source = await _db.Set<BlobRef>().AsNoTracking().SingleAsync(b => b.Id == doc.SourceBlobRefId);
+        Assert.Equal(BlobPaths.DocumentSource(doc.Id), source.BlobPath);
+        Assert.Equal(Pdf.Length, source.SizeBytes);
+        var copied = Blobs().GetBlobContainerClient(BlobPaths.DocumentsContainer).GetBlobClient($"{doc.Id:n}/source.pdf");
+        Assert.True((await copied.ExistsAsync()).Value);
+
+        var envelope = Assert.Single(_factory!.Publisher.Published);
+        Assert.Equal(EventType.DocumentCreated, envelope.Type);
+
+        using var tracking = await _client.SendAsync(Req(HttpMethod.Get, $"/api/v1/sign/{linkId}", _proUserId));
+        Assert.Equal(HttpStatusCode.OK, tracking.StatusCode);
+        var t = await JsonOf(tracking);
+        Assert.Equal("NDA 2026", t.GetProperty("title").GetString());
+        Assert.Equal(2, t.GetProperty("signers").GetArrayLength());
+        Assert.Equal("pending", t.GetProperty("signers")[0].GetProperty("status").GetString());
+        Assert.Equal("first@example.com", t.GetProperty("signers")[0].GetProperty("email").GetString());
+
+        using var foreign = await _client.SendAsync(Req(HttpMethod.Get, $"/api/v1/sign/{linkId}", _freeUserId));
+        Assert.Equal("FORBIDDEN", (await JsonOf(foreign)).GetProperty("code").GetString()); // plan gate first
+    }
+
+    [Fact]
+    public async Task Free_Draft_Answers403_Forbidden() // D-40
+    {
+        await StartAsync(gateOn: true);
+
+        using var r = await _client!.SendAsync(Req(HttpMethod.Post, "/api/v1/documents/draft", _freeUserId,
+            "{\"files\":[{\"name\":\"a.pdf\",\"sizeBytes\":10,\"contentType\":\"application/pdf\"}]}"));
+
+        Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode);
+        Assert.Equal("FORBIDDEN", (await JsonOf(r)).GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task NotAPdf_Answers400_AndNothingPersisted() // D-40: PDF only
+    {
+        await StartAsync(gateOn: true);
+        var staged = await StageAsync(_proUserId, Encoding.ASCII.GetBytes("this is plain text, not a pdf"));
+
+        using var r = await _client!.SendAsync(Create(_proUserId, staged, "Fake", ["a@example.com"]));
+
+        Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
+        Assert.Equal("VALIDATION", (await JsonOf(r)).GetProperty("code").GetString());
+        Assert.Equal(0, await _db.Set<Document>().AsNoTracking().CountAsync());
+    }
+
+    [Fact]
+    public async Task NoSigners_Answers400() // FR-030-1
+    {
+        await StartAsync(gateOn: true);
+        var staged = await StageAsync(_proUserId, Pdf);
+
+        using var r = await _client!.SendAsync(Create(_proUserId, staged, "No signers", []));
+
+        Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
+        Assert.Equal("VALIDATION", (await JsonOf(r)).GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task SameIdempotencyKey_Replays_OneDocument()
+    {
+        await StartAsync(gateOn: true);
+        var staged = await StageAsync(_proUserId, Pdf);
+
+        using var first = await _client!.SendAsync(Create(_proUserId, staged, "Once", ["a@example.com"], key: "doc-key-1"));
+        using var second = await _client.SendAsync(Create(_proUserId, staged, "Once", ["a@example.com"], key: "doc-key-1"));
+
+        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, second.StatusCode);
+        Assert.Equal((await JsonOf(first)).GetProperty("id").GetString(), (await JsonOf(second)).GetProperty("id").GetString());
+        Assert.Equal(1, await _db.Set<Document>().AsNoTracking().CountAsync());
+    }
+
+    [Fact]
+    public async Task NoSession_Answers401()
+    {
+        await StartAsync(gateOn: true);
+
+        using var r = await _client!.SendAsync(Req(HttpMethod.Post, "/api/v1/documents/draft", null, "{\"files\":[]}"));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, r.StatusCode);
+        Assert.Equal("UNAUTHENTICATED", (await JsonOf(r)).GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task GateOff_AllRoutes_Answer404_FeatureDisabled()
+    {
+        await StartAsync(gateOn: false);
+
+        foreach (var request in new[]
+        {
+            Req(HttpMethod.Post, "/api/v1/documents/draft", _proUserId, "{\"files\":[]}"),
+            Req(HttpMethod.Post, "/api/v1/documents", _proUserId, "{}"),
+            Req(HttpMethod.Get, "/api/v1/sign/abcd1234", _proUserId)
+        })
+        {
+            using var r = await _client!.SendAsync(request);
+            Assert.Equal(HttpStatusCode.NotFound, r.StatusCode);
+            Assert.Equal("FEATURE_DISABLED", (await JsonOf(r)).GetProperty("code").GetString());
+        }
+    }
+
+    [Fact]
+    public async Task Tracking_UnknownOrMalformedLink_Answers404()
+    {
+        await StartAsync(gateOn: true);
+
+        using var malformed = await _client!.SendAsync(Req(HttpMethod.Get, "/api/v1/sign/not-a-link", _proUserId));
+        using var unknown = await _client.SendAsync(Req(HttpMethod.Get, "/api/v1/sign/abcd2345", _proUserId));
+
+        Assert.Equal("NOT_FOUND", (await JsonOf(malformed)).GetProperty("code").GetString());
+        Assert.Equal("NOT_FOUND", (await JsonOf(unknown)).GetProperty("code").GetString());
+    }
+
+    private sealed class TestFactory : WebApplicationFactory<Program>
+    {
+        public RecordingPublisher Publisher { get; } = new();
+
+        protected override void ConfigureWebHost(IWebHostBuilder builder)
+        {
+            builder.ConfigureServices(services =>
+            {
+                services.RemoveAll<IEventPublisher>();
+                services.AddSingleton<IEventPublisher>(Publisher);
+            });
+        }
+    }
+
+    private sealed class RecordingPublisher : IEventPublisher
+    {
+        public List<EventEnvelope> Published { get; } = [];
+
+        public Task<DomainEventRecord> PublishAsync(EventEnvelope envelope, CancellationToken cancellationToken)
+        {
+            lock (Published) Published.Add(envelope);
+            return Task.FromResult(new DomainEventRecord { EventId = envelope.EventId, IsPublished = true });
+        }
+    }
+}

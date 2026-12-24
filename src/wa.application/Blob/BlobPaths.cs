@@ -25,6 +25,17 @@ public static class BlobPaths
     /// <summary>Albums container name (US-036-01, TA-3.5 albums row); no lifecycle rule.</summary>
     public const string AlbumsContainer = "albums";
 
+    /// <summary>Documents container name (US-030-01, TA-3.5 documents row); no lifecycle rule.</summary>
+    public const string DocumentsContainer = "documents";
+
+    /// <summary>
+    /// TA-3.5 documents row (US-030-01): the PDF sent for signature, copied from staging by the server-side blob copy on create. Lifetime: with the document (no lifecycle rule).
+    /// </summary>
+    /// <param name="documentId">The document that owns the file.</param>
+    /// <returns>The blob path <c>documents/{documentId}/source.pdf</c> (GUID in compact "N" form).</returns>
+    public static string DocumentSource(Guid documentId)
+        => $"{DocumentsContainer}/{documentId:N}/source.pdf";
+
     /// <summary>
     /// TA-3.5 albums row (US-036-01): a file copied from staging into an album by the server-side blob copy on contribution finalize. Lifetime: with the album (no lifecycle rule).
     /// </summary>

@@ -1,0 +1,133 @@
+using System.Text.Json;
+using MediatR;
+using wa.application.Limits;
+using wa.application.UseCases.Documents;
+using wa.application.UseCases.Transfers;
+using wa.domain;
+using wa.domain.Errors;
+using wa.api.Middleware;
+
+namespace wa.api.Endpoints;
+
+/// <summary>Body of POST /api/v1/documents/draft (US-030-01).</summary>
+/// <param name="Files">The selected file; exactly one PDF.</param>
+internal sealed record CreateDocumentDraftRequest(List<CreateDraftFile>? Files);
+
+/// <summary>
+/// US-030-01 (F-SGN-001): the send-for-signature routes — the stateless upload draft, create (the document and its ordered signers), and the sender's tracking read.
+/// All sit behind the <c>feature.sign</c> phase gate (404 FEATURE_DISABLED while it is off) and need a session; the Pro-plan gate (403 FORBIDDEN) runs in the handlers (D-40).
+/// </summary>
+internal static class DocumentEndpoints
+{
+    /// <summary>Maps the document routes.</summary>
+    /// <param name="endpoints">The endpoint route builder.</param>
+    /// <returns>The same <paramref name="endpoints"/>, so calls can be chained.</returns>
+    public static IEndpointRouteBuilder MapDocumentEndpoints(this IEndpointRouteBuilder endpoints)
+    {
+        // POST /api/v1/documents/draft — signed-in owner; stateless like the transfer draft; mints one staging upload SAS.
+        endpoints.MapPost("/api/v1/documents/draft", async (CreateDocumentDraftRequest? req, HttpContext ctx, ISender sender, CancellationToken ct) =>
+        {
+            if (ctx.Items[SessionMiddleware.SessionUserIdKey] is not Guid userId) return Unauthenticated();
+            return await Guard(async () =>
+            {
+                var r = await sender.Send(new CreateDocumentDraftCommand(userId, req?.Files ?? []), ct);
+                return Results.Json(new
+                {
+                    draftId = r.DraftId.ToString("n"),
+                    expiresInSec = r.ExpiresInSec,
+                    files = r.Files.Select(f => new { fileId = f.FileId.ToString("n"), uploadUrl = f.UploadUrl.ToString() })
+                }, statusCode: 201);
+            });
+        }).RequireFeature(FeatureGates.Sign);
+
+        // POST /api/v1/documents — creates the document and its signers, then emails the first signer through the document.created event. Idempotent through the Idempotency-Key middleware.
+        endpoints.MapPost("/api/v1/documents", async (HttpContext ctx, ISender sender, CancellationToken ct) =>
+        {
+            if (ctx.Items[SessionMiddleware.SessionUserIdKey] is not Guid userId) return Unauthenticated();
+
+            using var ms = new MemoryStream();
+            await ctx.Request.Body.CopyToAsync(ms, CancellationToken.None);
+            var command = RequestJson.Parse(ms, root => // unreadable body -> 400 VALIDATION (TA-4.1.3)
+                new CreateDocumentCommand(
+                    userId,
+                    Guid.Parse(root.GetProperty("draftId").GetString()!),
+                    RequestJson.FinalizeFiles(root),
+                    OptionalString(root, "title"),
+                    SignersOf(root)));
+
+            return await Guard(async () =>
+            {
+                var r = await sender.Send(command, ct);
+                return Results.Json(new
+                {
+                    id = r.Id.ToString("n"),
+                    linkId = r.LinkId,
+                    title = r.Title,
+                    status = DocumentStatus.WireName(r.Status),
+                    signerCount = r.SignerCount,
+                    createdAt = EndpointFormatting.AsUtc(r.CreatedAtUtc)
+                }, statusCode: 201);
+            });
+        }).RequireFeature(FeatureGates.Sign);
+
+        // GET /api/v1/sign/{linkId} — the sender's tracking read; a malformed, unknown or foreign link answers 404.
+        endpoints.MapGet("/api/v1/sign/{linkId}", async (string linkId, HttpContext ctx, ISender sender, CancellationToken ct) =>
+        {
+            if (ctx.Items[SessionMiddleware.SessionUserIdKey] is not Guid userId) return Unauthenticated();
+            return await Guard(async () =>
+            {
+                var r = await sender.Send(new GetDocumentTrackingQuery(userId, linkId), ct)
+                    ?? throw new BusinessException(ProblemCodes.NotFound, ProblemCodes.TitleOf(ProblemCodes.NotFound));
+                return Results.Json(new
+                {
+                    id = r.Id.ToString("n"),
+                    linkId = r.LinkId,
+                    title = r.Title,
+                    status = DocumentStatus.WireName(r.Status),
+                    createdAt = EndpointFormatting.AsUtc(r.CreatedAtUtc),
+                    signers = r.Signers.Select(s => new
+                    {
+                        order = s.Order,
+                        email = s.Email,
+                        status = DocumentRecipientStatus.WireName(s.Status),
+                        signedAt = s.SignedAtUtc is { } at ? EndpointFormatting.AsUtc(at) : (DateTime?)null
+                    })
+                }, statusCode: 200);
+            });
+        }).RequireFeature(FeatureGates.Sign);
+
+        return endpoints;
+    }
+
+    private static IResult Unauthenticated() =>
+        Results.Json(ProblemWriter.Build(401, ProblemCodes.Unauthenticated, ProblemCodes.TitleOf(ProblemCodes.Unauthenticated)), statusCode: 401);
+
+    private static string? OptionalString(JsonElement root, string name) =>
+        root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+
+    /// <summary>Reads <c>signers</c>, an array of address strings in signing order. A missing or non-array value reads as empty, which the handler refuses.</summary>
+    private static List<string?> SignersOf(JsonElement root)
+    {
+        var signers = new List<string?>();
+        if (!root.TryGetProperty("signers", out var array) || array.ValueKind != JsonValueKind.Array) return signers;
+        foreach (var e in array.EnumerateArray())
+            signers.Add(e.ValueKind == JsonValueKind.String ? e.GetString() : null);
+        return signers;
+    }
+
+    /// <summary>Runs a document use case and maps its refusals to problem codes.</summary>
+    private static async Task<IResult> Guard(Func<Task<IResult>> run)
+    {
+        try
+        {
+            return await run();
+        }
+        catch (DocumentForbiddenException ex) { throw new BusinessException(ProblemCodes.Forbidden, ex.Message, ex); }
+        catch (DocumentValidationException ex)
+        {
+            throw new BusinessException(ProblemCodes.Validation, ex.Message, ex) { Errors = [new ProblemFieldError(ex.Field, ex.Message)] };
+        }
+        catch (TransferSizeExceededException ex) { throw new BusinessException(ProblemCodes.TransferSizeExceeded, ex.Message); }
+        catch (BlobSizeMismatchException ex) { throw new BusinessException(ProblemCodes.Validation, ex.Message, ex); }
+    }
+}

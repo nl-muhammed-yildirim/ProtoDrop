@@ -4,7 +4,7 @@ import { API_BASE } from '../config/apiBase'
 import { getTraceParent } from '../traceparent'
 
 /**
- * US-044-02 (FR-044-7, AC-044-2): client side of the phase gates. GET /api/v1/features (anonymous) returns the eight
+ * US-044-02 (FR-044-7, AC-044-2): client side of the phase gates. GET /api/v1/features (anonymous) returns the nine
  * gate booleans keyed by full flag key; only a literal `true` turns a gate on. Fail closed: every gate is off until
  * the read confirms it, and a failed read keeps them off (a later mount retries). The API endpoint filter stays the
  * authority — this only decides whether an entry point is rendered at all (absent, never disabled).
@@ -22,6 +22,7 @@ export const FEATURE_GATE_KEYS = [
   'feature.analytics',
   'feature.collect',
   'feature.albums',
+  'feature.sign',
 ] as const
 
 export type FeatureGateKey = (typeof FEATURE_GATE_KEYS)[number]

@@ -11,9 +11,9 @@ public class FeaturesProviderTests
     private static readonly TimeSpan Ttl = TimeSpan.FromSeconds(30);
 
     // Part-2 seeds, verbatim from PlanConfiguration.
-    private const string FreeFeaturesJson = """{"ads":false,"scheduling":false,"analytics":false,"branding":false,"sso_scim":false,"collect":false,"albums":false}""";
-    private const string ProFeaturesJson = """{"ads":false,"scheduling":true,"analytics":true,"branding":true,"sso_scim":false,"collect":true,"albums":true}""";
-    private const string BusinessFeaturesJson = """{"ads":false,"scheduling":true,"analytics":true,"branding":true,"sso_scim":true,"collect":true,"albums":true}""";
+    private const string FreeFeaturesJson = """{"ads":false,"scheduling":false,"analytics":false,"branding":false,"sso_scim":false,"collect":false,"albums":false,"sign":false}""";
+    private const string ProFeaturesJson = """{"ads":false,"scheduling":true,"analytics":true,"branding":true,"sso_scim":false,"collect":true,"albums":true,"sign":true}""";
+    private const string BusinessFeaturesJson = """{"ads":false,"scheduling":true,"analytics":true,"branding":true,"sso_scim":true,"collect":true,"albums":true,"sign":true}""";
 
     [Fact]
     public async Task Resolve_GatesOn_ReturnsPlanRowValues_PerPlan()
@@ -21,8 +21,8 @@ public class FeaturesProviderTests
         var provider = CreateProvider(AllGates("true"));
 
         AssertFeatures(await provider.Resolve("free"), ads: false, scheduling: false, analytics: false, branding: false, ssoScim: false, collect: false);
-        AssertFeatures(await provider.Resolve("pro"), ads: false, scheduling: true, analytics: true, branding: true, ssoScim: false, collect: true, albums: true);
-        AssertFeatures(await provider.Resolve("business"), ads: false, scheduling: true, analytics: true, branding: true, ssoScim: true, collect: true, albums: true);
+        AssertFeatures(await provider.Resolve("pro"), ads: false, scheduling: true, analytics: true, branding: true, ssoScim: false, collect: true, albums: true, sign: true);
+        AssertFeatures(await provider.Resolve("business"), ads: false, scheduling: true, analytics: true, branding: true, ssoScim: true, collect: true, albums: true, sign: true);
     }
 
     [Fact]
@@ -31,8 +31,8 @@ public class FeaturesProviderTests
         var rows = AllGates("true").Where(r => r.Key != "feature.scheduling").Append(Flag("feature.scheduling", "false")).ToList();
         var provider = CreateProvider(rows);
 
-        AssertFeatures(await provider.Resolve("pro"), ads: false, scheduling: false, analytics: true, branding: true, ssoScim: false, collect: true, albums: true);
-        AssertFeatures(await provider.Resolve("business"), ads: false, scheduling: false, analytics: true, branding: true, ssoScim: true, collect: true, albums: true);
+        AssertFeatures(await provider.Resolve("pro"), ads: false, scheduling: false, analytics: true, branding: true, ssoScim: false, collect: true, albums: true, sign: true);
+        AssertFeatures(await provider.Resolve("business"), ads: false, scheduling: false, analytics: true, branding: true, ssoScim: true, collect: true, albums: true, sign: true);
     }
 
     [Fact]
@@ -57,7 +57,7 @@ public class FeaturesProviderTests
     {
         var provider = CreateProvider(Array.Empty<FeatureFlag>());
 
-        AssertFeatures(await provider.Resolve("business"), ads: false, scheduling: true, analytics: true, branding: true, ssoScim: true, collect: true, albums: true);
+        AssertFeatures(await provider.Resolve("business"), ads: false, scheduling: true, analytics: true, branding: true, ssoScim: true, collect: true, albums: true, sign: true);
     }
 
     [Fact]
@@ -66,7 +66,7 @@ public class FeaturesProviderTests
         var rows = AllGates("true").Where(r => r.Key != "feature.analytics").Append(Flag("feature.analytics", "yes")).ToList();
         var provider = CreateProvider(rows);
 
-        AssertFeatures(await provider.Resolve("pro"), ads: false, scheduling: true, analytics: false, branding: true, ssoScim: false, collect: true, albums: true);
+        AssertFeatures(await provider.Resolve("pro"), ads: false, scheduling: true, analytics: false, branding: true, ssoScim: false, collect: true, albums: true, sign: true);
     }
 
     [Fact]
@@ -141,16 +141,16 @@ public class FeaturesProviderTests
     }
 
     [Fact]
-    public void GlobalGateKeys_AreTheSevenTa132Names()
+    public void GlobalGateKeys_AreTheEightTa132Names()
     {
         Assert.Equal(
-            new[] { "feature.ads", "feature.albums", "feature.analytics", "feature.branding", "feature.collect", "feature.scheduling", "feature.ssoScim" },
+            new[] { "feature.ads", "feature.albums", "feature.analytics", "feature.branding", "feature.collect", "feature.scheduling", "feature.sign", "feature.ssoScim" },
             FeaturesProvider.GlobalGateKeys.OrderBy(k => k, StringComparer.Ordinal).ToArray());
     }
 
     // ── builders ──────────────────────────────────────────────────────────────
 
-    private static void AssertFeatures(PlanFeatures f, bool ads, bool scheduling, bool analytics, bool branding, bool ssoScim, bool collect = false, bool albums = false)
+    private static void AssertFeatures(PlanFeatures f, bool ads, bool scheduling, bool analytics, bool branding, bool ssoScim, bool collect = false, bool albums = false, bool sign = false)
     {
         Assert.Equal(ads, f.Ads);
         Assert.Equal(scheduling, f.Scheduling);
@@ -159,6 +159,7 @@ public class FeaturesProviderTests
         Assert.Equal(ssoScim, f.SsoScim);
         Assert.Equal(collect, f.Collect);
         Assert.Equal(albums, f.Albums);
+        Assert.Equal(sign, f.Sign);
     }
 
     private static List<FeatureFlag> AllGates(string value) =>

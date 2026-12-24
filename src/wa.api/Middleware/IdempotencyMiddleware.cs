@@ -19,6 +19,7 @@ namespace wa.api.Middleware;
 ///   POST /api/v1/transfers/{id}/send
 ///   POST /api/v1/public/collections/{linkId}/submissions/draft/{draftId}/finalize
 ///   POST /api/v1/albums/{id}/contributions/draft/{draftId}/finalize
+///   POST /api/v1/documents (exact path)
 ///
 /// Pipeline position: after IpRateLimiting, before SessionMiddleware, the request log and GlobalErrorMiddleware — on replay the
 /// cached response is written directly (bypassing all three); on miss the full pipeline runs and
@@ -153,7 +154,7 @@ public sealed partial class IdempotencyMiddleware(
         }
     }
 
-    /// <summary>Matches the four idempotency-protected POST paths (TA-4.1.5).</summary>
+    /// <summary>Matches the five idempotency-protected POST paths (TA-4.1.5).</summary>
     private static bool IsProtectedPath(string path)
     {
         // POST /api/v1/transfers/draft/{draftId}/finalize
@@ -174,6 +175,10 @@ public sealed partial class IdempotencyMiddleware(
         if (path.StartsWith("/api/v1/albums/", StringComparison.Ordinal)
             && path.Contains("/contributions/draft/", StringComparison.Ordinal)
             && path.EndsWith("/finalize", StringComparison.Ordinal))
+            return true;
+
+        // POST /api/v1/documents (US-030-01) — an exact path: the draft route under it is not protected.
+        if (string.Equals(path, "/api/v1/documents", StringComparison.Ordinal))
             return true;
 
         return false;

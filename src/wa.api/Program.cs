@@ -47,6 +47,7 @@ app.MapBillingEndpoints(builder.Configuration);
 app.MapFeatureEndpoints();
 app.MapCollectionEndpoints();
 app.MapAlbumEndpoints();
+app.MapDocumentEndpoints();
 app.Run();
 
 /// <summary>Empty partial class so WebApplicationFactory&lt;Program&gt; can resolve the entry point.</summary>

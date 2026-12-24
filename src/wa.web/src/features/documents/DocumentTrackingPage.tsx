@@ -1,0 +1,57 @@
+import { useEffect, useState } from 'react'
+import type { ReactElement } from 'react'
+
+import i18n from '../../core/i18n/init'
+import ErrorScreen from '../errors/ErrorScreen'
+import { FILES_PATH } from '../files/filesRoute'
+import { loadDocumentTracking } from './documents'
+import type { DocumentTracking } from './documents'
+
+type State = { kind: 'loading' } | { kind: 'found'; document: DocumentTracking } | { kind: 'notFound' } | { kind: 'error' }
+
+function navigate(path: string): void {
+  window.history.pushState('', '', path)
+  window.dispatchEvent(new PopStateEvent('popstate'))
+}
+
+const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1)
+const DOCUMENT_STATUSES = ['draft', 'sending', 'signed', 'completed', 'voided']
+const SIGNER_STATUSES = ['pending', 'signed', 'declined']
+
+/**
+ * US-030-01 (F-SGN-001): the sender's tracking page at /sign/{linkId}: the title, the document status and each signer in order with
+ * their status. An unknown or foreign link reads as not found. App keys this page by link id, so a link change remounts it.
+ */
+export default function DocumentTrackingPage({ linkId }: { linkId: string }): ReactElement | null {
+  const [state, setState] = useState<State>({ kind: 'loading' })
+
+  useEffect(() => {
+    let cancelled = false
+    void loadDocumentTracking(linkId).then((out) => { if (!cancelled) setState(out.kind === 'found' ? { kind: 'found', document: out.document } : out) })
+    return () => { cancelled = true }
+  }, [linkId])
+
+  if (state.kind === 'loading') return null
+  if (state.kind === 'notFound') return <ErrorScreen titleKey="notFoundTitle" actionLabelKey="goHome" onAction={() => navigate('/')} />
+  if (state.kind === 'error') return <ErrorScreen titleKey="somethingWrongTitle" actionLabelKey="goHome" onAction={() => navigate('/')} />
+
+  const { document: doc } = state
+  const docStatus = DOCUMENT_STATUSES.includes(doc.status) ? i18n.t(`documents.track.status${cap(doc.status)}`) : doc.status
+  return (
+    <div className="cc">
+      <div className="cc-card">
+        <h1 className="cc-heading">{doc.title}</h1>
+        <p className="cc-helper">{i18n.t('documents.track.statusLine', { status: docStatus })}</p>
+        <ol className="cd-tracking">
+          {doc.signers.map((s) => (
+            <li key={s.order} className="cd-tracking-row">
+              <span className="cd-tracking-email">{s.email}</span>{' '}
+              <span className="cd-tracking-status">{SIGNER_STATUSES.includes(s.status) ? i18n.t(`documents.track.signer${cap(s.status)}`) : s.status}</span>
+            </li>
+          ))}
+        </ol>
+        <button type="button" className="btn-quiet" onClick={() => navigate(FILES_PATH)}>{i18n.t('documents.sent.backToFiles')}</button>
+      </div>
+    </div>
+  )
+}

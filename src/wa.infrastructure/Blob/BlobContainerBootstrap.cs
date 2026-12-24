@@ -40,7 +40,7 @@ public sealed partial class BlobContainerBootstrap(BlobServiceClient serviceClie
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         // Ensure both TA-3.5 containers exist (idempotent).
-        foreach (var name in new[] { BlobPaths.StagingContainer, BlobPaths.TransfersContainer, BlobPaths.ExportsContainer, BlobPaths.AvatarsContainer, BlobPaths.CollectionsContainer, BlobPaths.AlbumsContainer })
+        foreach (var name in new[] { BlobPaths.StagingContainer, BlobPaths.TransfersContainer, BlobPaths.ExportsContainer, BlobPaths.AvatarsContainer, BlobPaths.CollectionsContainer, BlobPaths.AlbumsContainer, BlobPaths.DocumentsContainer })
         {
             try
             {
