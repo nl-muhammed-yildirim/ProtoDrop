@@ -34,7 +34,7 @@ export default function AlbumPage({ linkId }: { linkId: string }): ReactElement 
   const sectionRef = useRef<HTMLElement>(null)
 
   useEffect(() => { // US-037-01: start the grid chunk now (not after the album reply) and turn pull-to-refresh off for this page
-    void loadGrid()
+    void loadGrid().catch(() => undefined)
     document.documentElement.classList.add('al-no-pull')
     return () => document.documentElement.classList.remove('al-no-pull')
   }, [])

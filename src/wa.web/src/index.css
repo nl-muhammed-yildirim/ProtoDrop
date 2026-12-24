@@ -3985,7 +3985,7 @@ html[data-theme='dark'] .cc-input[type='date'] {
   color: inherit;
   font: inherit;
   cursor: pointer;
-  touch-action: pan-y; /* US-037-01: vertical scroll stays native, a sideways swipe reaches the handler */
+  touch-action: pan-y pinch-zoom; /* US-037-01: vertical scroll stays native, a sideways swipe reaches the handler, pinch-zoom stays enabled */
 }
 
 .al-tile-btn:focus-visible {
