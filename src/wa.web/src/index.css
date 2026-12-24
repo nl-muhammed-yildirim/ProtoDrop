@@ -4111,9 +4111,15 @@ html.al-no-pull body {
     scroll-margin-top: 96px; /* a focused tile is not hidden under the bar (WCAG 2.4.11) */
   }
 
-  /* US-037-02 (FR-037-2): full-bleed on the opaque page background; the backdrop owns the gestures (no native pan, nothing scrolls behind). */
+  /* US-037-02 (FR-037-2): full-bleed on the opaque page background; no native pan behind the dialog, pinch-zoom stays allowed (EC-037-3). */
   .al-lb {
     background: var(--bg);
+    touch-action: pinch-zoom;
+  }
+
+  /* Pinch is confined to the image area: the top row and the caption take no gestures. */
+  .al-lb-top,
+  .al-lb-caption {
     touch-action: none;
   }
 
