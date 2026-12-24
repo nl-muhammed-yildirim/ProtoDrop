@@ -133,6 +133,21 @@ describe('AlbumGrid (US-036-02)', () => {
     expect(dialog.getAttribute('aria-label')).toBe('b.png')
   })
 
+  it('a swipe up in the lightbox closes it and the grid is where I left it (US-037-02)', async () => {
+    fetchItems.mockResolvedValue(page([item('a'), item('b'), item('c')]))
+    render(<AlbumGrid linkId="abcd2345" onGated={() => undefined} />)
+    const tile = (await screen.findAllByRole('button', { name: 'b.png' }))[0]
+    const focusSpy = vi.spyOn(tile, 'focus')
+    fireEvent.click(tile)
+    const dialog = await screen.findByRole('dialog')
+    swipe(dialog, [100, 400], [105, 200])
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(document.activeElement).toBe(tile)
+    expect(focusSpy).toHaveBeenCalledWith({ preventScroll: true })
+    expect(screen.getAllByRole('listitem')).toHaveLength(3)
+    expect(fetchItems).toHaveBeenCalledTimes(1)
+  })
+
   it('a vertical swipe on a tile does not open the lightbox (scroll)', async () => {
     fetchItems.mockResolvedValue(page([item('a')]))
     render(<AlbumGrid linkId="abcd2345" onGated={() => undefined} />)

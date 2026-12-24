@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, createEvent, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { useState } from 'react'
 import type { ReactElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -16,9 +16,9 @@ const item = (id: string, over: Partial<AlbumGridItem> = {}): AlbumGridItem => (
 })
 const fetchUrl = vi.mocked(albumItemUrl.fetchAlbumItemUrl)
 
-function Harness({ items, onGated = () => undefined, start = 0 }: { items: AlbumGridItem[]; onGated?: () => void; start?: number }): ReactElement {
+function Harness({ items, onGated = () => undefined, onClose = () => undefined, start = 0 }: { items: AlbumGridItem[]; onGated?: () => void; onClose?: () => void; start?: number }): ReactElement {
   const [index, setIndex] = useState(start)
-  return <AlbumLightbox linkId="abcd2345" items={items} index={index} onIndexChange={setIndex} onClose={() => undefined} onGated={onGated} />
+  return <AlbumLightbox linkId="abcd2345" items={items} index={index} onIndexChange={setIndex} onClose={onClose} onGated={onGated} />
 }
 
 beforeEach(() => {
@@ -26,6 +26,18 @@ beforeEach(() => {
   fetchUrl.mockImplementation((_link, id) => Promise.resolve({ kind: 'url', url: `https://blob.example/full/${id}`, expiresAt: Date.now() + 1_800_000 }))
 })
 afterEach(cleanup)
+
+type Pt = [number, number]
+function touch(el: Element, type: 'touchStart' | 'touchEnd', prop: 'touches' | 'changedTouches', pts: Pt[]): void {
+  const ev = createEvent[type](el)
+  Object.defineProperty(ev, prop, { value: pts.map(([clientX, clientY]) => ({ clientX, clientY })) })
+  fireEvent(el, ev)
+}
+function swipe(el: Element, from: Pt, to: Pt): void {
+  touch(el, 'touchStart', 'touches', [from])
+  touch(el, 'touchEnd', 'changedTouches', [to])
+}
+const label = (): string | null => screen.getByRole('dialog').getAttribute('aria-label')
 
 describe('wrapIndex (F-ALB-004: 1..N circular)', () => {
   it('wraps both ends', () => {
@@ -116,5 +128,75 @@ describe('AlbumLightbox (US-036-03)', () => {
     expect(screen.getByRole('dialog').getAttribute('aria-label')).toBe('v.mp4')
     act(() => { fireEvent.keyDown(window, { key: 'ArrowRight' }) })
     expect(screen.getByRole('dialog').getAttribute('aria-label')).toBe('b.png')
+  })
+})
+
+describe('AlbumLightbox gestures (US-037-02)', () => {
+  it('a swipe left shows the next item, and from the last the first (AC-037-2)', async () => {
+    render(<Harness items={[item('a'), item('b')]} />)
+    swipe(await screen.findByRole('img'), [300, 200], [150, 210])
+    expect(label()).toBe('b.png')
+    swipe(screen.getByRole('dialog'), [300, 200], [150, 210])
+    expect(label()).toBe('a.png')
+  })
+
+  it('a swipe right shows the previous item, from the first the last', async () => {
+    render(<Harness items={[item('a'), item('b'), item('c')]} />)
+    await screen.findByRole('img')
+    swipe(screen.getByRole('dialog'), [100, 200], [250, 190])
+    expect(label()).toBe('c.png')
+  })
+
+  it('a swipe up closes the lightbox', async () => {
+    const onClose = vi.fn()
+    render(<Harness items={[item('a'), item('b')]} onClose={onClose} />)
+    await screen.findByRole('img')
+    swipe(screen.getByRole('dialog'), [100, 400], [105, 200])
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('a swipe down, a short move or a two-finger pinch does nothing (EC-037-3)', async () => {
+    const onClose = vi.fn()
+    render(<Harness items={[item('a'), item('b')]} onClose={onClose} />)
+    await screen.findByRole('img')
+    const dialog = screen.getByRole('dialog')
+    swipe(dialog, [100, 200], [100, 400])
+    swipe(dialog, [100, 200], [60, 200])
+    touch(dialog, 'touchStart', 'touches', [[100, 200]])
+    touch(dialog, 'touchStart', 'touches', [[100, 200], [200, 200]])
+    touch(dialog, 'touchEnd', 'changedTouches', [[0, 200]])
+    expect(label()).toBe('a.png')
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('no swipe while the page is pinch-zoomed (EC-037-3)', async () => {
+    Object.defineProperty(window, 'visualViewport', { value: { scale: 2 }, configurable: true })
+    try {
+      render(<Harness items={[item('a'), item('b')]} />)
+      await screen.findByRole('img')
+      swipe(screen.getByRole('dialog'), [300, 200], [150, 200])
+      expect(label()).toBe('a.png')
+    } finally {
+      delete (window as { visualViewport?: unknown }).visualViewport
+    }
+  })
+
+  it('a swipe that starts on the video does not navigate', async () => {
+    const { container } = render(<Harness items={[item('v', { contentType: 'video/mp4', name: 'v.mp4' }), item('b')]} />)
+    await waitFor(() => expect(container.querySelector('video')).not.toBeNull())
+    swipe(container.querySelector('video')!, [300, 200], [150, 200])
+    expect(label()).toBe('v.mp4')
+  })
+
+  it('a single item: a sideways swipe does nothing, a swipe up still closes', async () => {
+    const onClose = vi.fn()
+    render(<Harness items={[item('a')]} onClose={onClose} />)
+    await screen.findByRole('img')
+    const dialog = screen.getByRole('dialog')
+    swipe(dialog, [300, 200], [150, 200])
+    expect(label()).toBe('a.png')
+    expect(onClose).not.toHaveBeenCalled()
+    swipe(dialog, [100, 400], [100, 200])
+    expect(onClose).toHaveBeenCalledTimes(1)
   })
 })

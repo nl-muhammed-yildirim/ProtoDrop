@@ -4110,6 +4110,51 @@ html.al-no-pull body {
   .al-tile {
     scroll-margin-top: 96px; /* a focused tile is not hidden under the bar (WCAG 2.4.11) */
   }
+
+  /* US-037-02 (FR-037-2): full-bleed on the opaque page background; the backdrop owns the gestures (no native pan, nothing scrolls behind). */
+  .al-lb {
+    background: var(--bg);
+    touch-action: none;
+  }
+
+  .al-lb-stage {
+    padding: 0;
+  }
+
+  /* EC-037-3: the media box is its own scroll container, so native pinch-zoom works on the photo only. */
+  .al-lb-media {
+    overflow: auto;
+    overscroll-behavior: contain;
+    touch-action: manipulation;
+  }
+
+  /* F-ALB-004 UI notes: prev/next join Close in the top row; Download is the only control near the image. */
+  .al-lb-prev,
+  .al-lb-next {
+    position: absolute;
+    top: 8px;
+  }
+
+  .al-lb-prev {
+    left: 8px;
+  }
+
+  .al-lb-next {
+    left: 60px;
+  }
+
+  .al-lb-caption {
+    position: relative;
+  }
+
+  /* FR-037-2: Download always visible, overlaid bottom-right above the caption, elevated surface at 0.8 alpha. */
+  .al-lb .al-lb-download {
+    position: absolute;
+    right: 16px;
+    bottom: calc(100% + 12px);
+    min-width: 44px;
+    background: color-mix(in srgb, var(--bg-elevated) 80%, transparent);
+  }
 }
 
 /* T-061-03-01 shared controls (US-061-03, FR-061-3): mockup pd.css .b/.f/.in/.chip mapped to tokens.css.
