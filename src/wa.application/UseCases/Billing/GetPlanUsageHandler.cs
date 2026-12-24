@@ -47,6 +47,7 @@ public sealed class GetPlanUsageHandler : IRequestHandler<GetPlanUsageQuery, Pla
             plan.Features.Collect,    // US-025-01 (D-23): lets the SPA show the Collect gate before the user types
             RetentionDays: plan.Limits.RetentionDays,   // US-062-01: drop zone close date
             CollectorName: collectorName,   // US-068-01 (D-34)
-            Albums: plan.Features.Albums);   // US-034-01 (D-38): lets the SPA show the Albums gate before the user types
+            Albums: plan.Features.Albums,
+            Sign: plan.Features.Sign);   // US-030-01 (D-40): lets the SPA show the Sign gate before the user types
     }
 }

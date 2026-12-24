@@ -1,0 +1,129 @@
+import { API_BASE } from '../../core/config/apiBase'
+import { getTraceParent } from '../../core/traceparent'
+import type { PlanLimits } from '../../core/upload/planLimits'
+import { createDraftSender } from '../landing/draftSubmission'
+import { buildFinalizePayload } from '../landing/finalize'
+
+/**
+ * US-030-01 (F-SGN-001): client for sending a document for signature. The server stays the authority for the plan gate,
+ * the PDF check and the signer rules; the client pre-checks only what it can show early.
+ */
+
+/** The document title cap. Mirrors Document.TitleMaxLength in wa.domain/Document.cs (documents.test.ts reads that file). */
+export const DOCUMENT_TITLE_MAX = 80
+
+export interface DocumentsPlan {
+  /** From features.sign; null when the read failed (the page then shows the form and lets the server decide). */
+  entitled: boolean | null
+  limits: PlanLimits | null
+}
+
+export interface CreatedDocument {
+  id: string
+  linkId: string
+  title: string
+  signerCount: number
+}
+
+export type CreateDocumentOutcome =
+  | { kind: 'created'; document: CreatedDocument }
+  | { kind: 'proRequired' }
+  | { kind: 'invalid'; field: 'title' | 'file' | 'signers' | null; message?: string }
+  | { kind: 'tooLarge'; details?: string }
+  | { kind: 'uploadIncomplete' }
+  | { kind: 'error' }
+
+export interface DocumentFields {
+  title: string
+  /** Email addresses in signing order. */
+  signers: string[]
+}
+
+export interface TrackedSigner {
+  order: number
+  email: string
+  status: string
+  signedAt: string | null
+}
+
+export interface DocumentTracking {
+  id: string
+  linkId: string
+  title: string
+  status: string
+  createdAt: string
+  signers: TrackedSigner[]
+}
+
+export type DocumentTrackingOutcome = { kind: 'found'; document: DocumentTracking } | { kind: 'notFound' } | { kind: 'error' }
+
+/** GET /billing/plan: whether the plan has Sign, and the size limits. */
+export async function fetchSignPlan(): Promise<DocumentsPlan> {
+  const failed: DocumentsPlan = { entitled: null, limits: null }
+  try {
+    const res = await fetch(`${API_BASE}/billing/plan`, { credentials: 'include', headers: { traceparent: getTraceParent() } })
+    if (!res.ok) return failed
+    const dto = (await res.json()) as { features?: { sign?: unknown }; limits?: { maxTransferSize?: unknown; maxSingleFile?: unknown } }
+    const size = (v: unknown): number => (typeof v === 'number' && v > 0 ? v : Number.MAX_SAFE_INTEGER)
+    return {
+      entitled: dto.features?.sign === true,
+      limits: { maxTransferSize: size(dto.limits?.maxTransferSize), maxSingleFile: size(dto.limits?.maxSingleFile), retentionDays: 0 },
+    }
+  } catch {
+    return failed
+  }
+}
+
+function failureOutcome(res: Response, body: unknown): CreateDocumentOutcome {
+  if (res.status === 403) return { kind: 'proRequired' }
+  if (res.status === 413 || res.status === 422) return { kind: 'tooLarge', details: (body as { details?: unknown } | null)?.details as string | undefined }
+  if (res.status === 400) {
+    const first = ((body as { errors?: unknown } | null)?.errors as { field?: unknown; message?: unknown }[] | undefined)?.[0]
+    const field = first?.field === 'title' || first?.field === 'file' || first?.field === 'signers' ? first.field : null
+    return { kind: 'invalid', field, message: typeof first?.message === 'string' ? first.message : undefined }
+  }
+  return { kind: 'error' }
+}
+
+const sender = createDraftSender<null, DocumentFields, CreateDocumentOutcome>({
+  scopeKey: () => 'document',
+  draftUrl: () => `${API_BASE}/documents/draft`,
+  finalizeUrl: () => `${API_BASE}/documents`,
+  credentials: () => 'include',
+  // The create route takes the draft id in its body. The shared sender hands finalizeBody only what afterUpload returned, so that is how it arrives.
+  afterUpload: async (_rows, minted) => ({ draftId: (minted as { draftId: string }).draftId }),
+  finalizeBody: (minted, fields, _scope, extra) => ({
+    draftId: (extra as { draftId: string }).draftId,
+    ...buildFinalizePayload(minted),
+    title: fields.title,
+    signers: fields.signers,
+  }),
+  idempotencyKey: (draftId) => `document-${draftId}`,
+  success: (body) => {
+    const dto = body as { id: string; linkId: string; title: string; signerCount: number }
+    return { kind: 'created', document: { id: dto.id, linkId: dto.linkId, title: dto.title, signerCount: dto.signerCount } }
+  },
+  failure: failureOutcome,
+  // A 400 or 403 copied no blob: the draft stays so a corrected Send reuses the upload.
+  keepDraft: (res) => res.status === 400 || res.status === 403 || res.status === 409 || res.status === 429,
+  incomplete: { kind: 'uploadIncomplete' },
+  error: { kind: 'error' },
+})
+
+/** Forgets the kept draft and cuts off a Send in progress (page mount/unmount). */
+export const resetPendingDocument = sender.reset
+
+/** Uploads the staged PDF and creates the document (see createDraftSender); resolves with an outcome and never rejects. */
+export const sendDocument = (fields: DocumentFields): Promise<CreateDocumentOutcome> => sender.send(null, fields)
+
+/** GET /sign/{linkId}: the sender's tracking read. */
+export async function loadDocumentTracking(linkId: string): Promise<DocumentTrackingOutcome> {
+  try {
+    const res = await fetch(`${API_BASE}/sign/${linkId}`, { credentials: 'include', headers: { traceparent: getTraceParent() } })
+    if (res.status === 404) return { kind: 'notFound' }
+    if (!res.ok) return { kind: 'error' }
+    return { kind: 'found', document: (await res.json()) as DocumentTracking }
+  } catch {
+    return { kind: 'error' }
+  }
+}

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using wa.application.UseCases.Albums;
+using wa.application.UseCases.Documents;
 using wa.application.UseCases.Auth;
 using wa.application.UseCases.Billing;
 using wa.application.UseCases.Collections;
@@ -22,6 +23,7 @@ namespace wa.workers;
 /// CHORE-collector-new-submission-email (FR-029-7): CollectionEntryCreated → SendCollectionSubmissionEmailHandler (collector email, owner audience).
 /// US-036-01: AlbumContributorInvited → SendAlbumContributorInviteEmailHandler (contributor link, recipient audience).
 /// US-035-01: AlbumInvited → SendAlbumShareEmailHandler (album invite, recipient audience).
+/// US-030-01: DocumentCreated → SendDocumentSignerEmailHandler (signing request to the first signer, recipient audience).
 /// </summary>
 /// <param name="notificationHandler">Handler for <c>transfer.created</c> recipient notifications.</param>
 /// <param name="magicLinkHandler">Handler for sign-in link emails.</param>
@@ -31,6 +33,7 @@ namespace wa.workers;
 /// <param name="collectionSubmissionHandler">Handler for the collector email on a new collection entry.</param>
 /// <param name="albumInviteHandler">Handler for the album contributor invite email.</param>
 /// <param name="albumShareHandler">Handler for the album invite email (US-035-01).</param>
+/// <param name="documentSignerHandler">Handler for the signing request email (US-030-01).</param>
 /// <param name="logger">Logger for the correlation scope and dispatch failures (never logs addresses).</param>
 public sealed partial class EmailEnvelopeDispatcher(
     SendNotificationEmailsHandler notificationHandler,
@@ -41,6 +44,7 @@ public sealed partial class EmailEnvelopeDispatcher(
     SendCollectionSubmissionEmailHandler collectionSubmissionHandler,
     SendAlbumContributorInviteEmailHandler albumInviteHandler,
     SendAlbumShareEmailHandler albumShareHandler,
+    SendDocumentSignerEmailHandler documentSignerHandler,
     ILogger<EmailEnvelopeDispatcher> logger) : IEmailEnvelopeDispatcher
 {
     /// <summary>MaxDeliveryCount for the core/email subscription (TA-5.1) — broker-side; passed to the handler as a plain int so wa.application stays SB-free.</summary>
@@ -54,6 +58,7 @@ public sealed partial class EmailEnvelopeDispatcher(
     private readonly SendCollectionSubmissionEmailHandler _collectionSubmissionHandler = collectionSubmissionHandler;
     private readonly SendAlbumContributorInviteEmailHandler _albumInviteHandler = albumInviteHandler;
     private readonly SendAlbumShareEmailHandler _albumShareHandler = albumShareHandler;
+    private readonly SendDocumentSignerEmailHandler _documentSignerHandler = documentSignerHandler;
     private readonly ILogger<EmailEnvelopeDispatcher> _logger = logger;
 
     /// <inheritdoc />
@@ -82,6 +87,7 @@ public sealed partial class EmailEnvelopeDispatcher(
             EventType.CollectionEntryCreated => _collectionSubmissionHandler,
             EventType.AlbumContributorInvited => _albumInviteHandler,
             EventType.AlbumInvited => _albumShareHandler, // US-035-01: album invite, recipient audience
+            EventType.DocumentCreated => _documentSignerHandler, // US-030-01: signing request to the first signer, recipient audience
             _ => null
         };
 

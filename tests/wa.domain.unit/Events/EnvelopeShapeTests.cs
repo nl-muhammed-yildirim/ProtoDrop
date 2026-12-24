@@ -43,11 +43,12 @@ public class EnvelopeShapeTests
             (EventType.AlbumContributorInvited, "album.contributor_invited"),
             (EventType.AlbumItemAdded, "album.item_added"),
             (EventType.AlbumStatusChanged, "album.status_changed"),
-            (EventType.AlbumInvited, "album.invited")
+            (EventType.AlbumInvited, "album.invited"),
+            (EventType.DocumentCreated, "document.created")
         };
 
-        // The closed TA-5.3 list is exactly the 22 members of the closed list — 12th (MagicLinkRequested) added for T-008-04 (D-6), 13th (BillingEmailRequested) for US-019-04 (FR-019-7), 14th (CollectionCreated) for US-025-01, 15th (CollectionEntryCreated) for US-026-01, 16th (CollectionEntryStatusChanged) for US-027-03, 17th (CollectionStatusChanged) for US-028-01, 18th (AlbumCreated) for US-034-01, 19th (AlbumContributorInvited) and 20th (AlbumItemAdded) for US-036-01, 21st (AlbumStatusChanged) for US-036-04, 22nd (AlbumInvited) for US-035-01.
-        Assert.Equal(22, ta53Types.Length);
+        // The closed TA-5.3 list is exactly the 23 members of the closed list — 12th (MagicLinkRequested) added for T-008-04 (D-6), 13th (BillingEmailRequested) for US-019-04 (FR-019-7), 14th (CollectionCreated) for US-025-01, 15th (CollectionEntryCreated) for US-026-01, 16th (CollectionEntryStatusChanged) for US-027-03, 17th (CollectionStatusChanged) for US-028-01, 18th (AlbumCreated) for US-034-01, 19th (AlbumContributorInvited) and 20th (AlbumItemAdded) for US-036-01, 21st (AlbumStatusChanged) for US-036-04, 22nd (AlbumInvited) for US-035-01, 23rd (DocumentCreated) for US-030-01.
+        Assert.Equal(23, ta53Types.Length);
         Assert.Equal(ta53Types.Select(t => t.Type), Enum.GetValues<EventType>());
 
         foreach (var (type, wireName) in ta53Types)

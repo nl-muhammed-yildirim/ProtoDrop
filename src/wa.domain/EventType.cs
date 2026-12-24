@@ -12,6 +12,7 @@ namespace wa.domain;
 /// The 17th (CollectionStatusChanged) added for US-028-01 (F-COL-004).
 /// The 18th (AlbumCreated) added for US-034-01 (F-ALB-001).
 /// The 19th–20th (AlbumContributorInvited, AlbumItemAdded) for US-036-01; the 21st (AlbumStatusChanged) for US-036-04.
+/// The 23rd (DocumentCreated) added for US-030-01 (F-SGN-001).
 /// </summary>
 [JsonConverter(typeof(EventTypeConverter))]
 public enum EventType
@@ -124,5 +125,11 @@ public enum EventType
     /// US-035-01 (F-ALB-002): an owner invited people to an album by email; the wire name is <c>album.invited</c>. 22nd (AlbumInvited) for US-035-01.
     /// </summary>
     [JsonPropertyName("album.invited")]
-    AlbumInvited
+    AlbumInvited,
+
+    /// <summary>
+    /// US-030-01 (F-SGN-001): an owner sent a document for signature; the wire name is <c>document.created</c>. 23rd member.
+    /// </summary>
+    [JsonPropertyName("document.created")]
+    DocumentCreated
 }

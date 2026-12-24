@@ -1,0 +1,41 @@
+using wa.application.Limits;
+using wa.application.UseCases.Documents;
+using wa.domain;
+
+namespace wa.application.unit.Documents;
+
+/// <summary>Hand-rolled stubs for the US-030-01 handler tests.</summary>
+internal sealed class StubDocumentStore(params bool[] existsAnswers) : IDocumentStore
+{
+    private int _next;
+    public List<(Document Document, BlobRef Blob, IReadOnlyList<DocumentRecipient> Recipients)> Added { get; } = [];
+    public int ExistsCalls { get; private set; }
+    public bool ThrowOnAdd { get; set; }
+    public DocumentWithRecipients? Found { get; set; }
+
+    public Task<bool> LinkIdExistsAsync(string linkId, CancellationToken ct)
+    {
+        ExistsCalls++;
+        var answer = _next < existsAnswers.Length && existsAnswers[_next];
+        _next++;
+        return Task.FromResult(answer);
+    }
+
+    public Task AddAsync(Document document, BlobRef blobRef, IReadOnlyList<DocumentRecipient> recipients, CancellationToken ct)
+    {
+        if (ThrowOnAdd) throw new InvalidOperationException("save failed");
+        Added.Add((document, blobRef, recipients));
+        return Task.CompletedTask;
+    }
+
+    public Task<DocumentWithRecipients?> FindByLinkIdAsync(string linkId, CancellationToken ct) =>
+        Task.FromResult(Found is not null && Found.Document.LinkId == linkId ? Found : null);
+}
+
+internal sealed class StubSignPlan(bool sign, LimitsRecord? limits = null) : IPlanContextAccessor
+{
+    public Task<PlanContext> GetAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult(new PlanContext(sign ? "pro" : "free", limits ?? DefaultLimits(), new PlanFeatures { Sign = sign }));
+
+    public static LimitsRecord DefaultLimits() => new() { MaxTransferSize = 10_000, MaxSingleFile = 10_000, MaxEmails = 3, StorageQuota = 1L << 40 };
+}
