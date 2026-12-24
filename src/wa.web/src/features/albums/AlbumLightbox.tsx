@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import type { ReactElement } from 'react'
+import type { ReactElement, TouchEvent as ReactTouchEvent } from 'react'
 
 import { formatBytes } from '../../core/upload/formatBytes'
 import i18n from '../../core/i18n/init'
 import { useFocusTrap } from '../../core/ui/useFocusTrap'
 import { fetchAlbumItemUrl } from './albumItemUrl'
+import { swipeAction } from './albumSwipe'
 import type { AlbumGridItem } from './publicAlbum'
 
 /** Index in 0..n-1 that wraps around at both ends (last + 1 = first, first - 1 = last). */
@@ -21,6 +22,7 @@ const REFRESH_MARGIN_MS = 60_000
  * US-036-03 (F-ALB-003, FR-036-4): full-bleed view of one album item over the grid. An image shows as `img`, a video inline with controls,
  * anything else as a file card. The original comes from a short-lived read URL minted on demand (cached until a minute before it ends); the
  * same URL, an attachment SAS, is the Download link. Prev/next wrap around the loaded items; Escape closes (focus trap).
+ * On a phone a swipe left/right shows the next/previous item and a swipe up closes; pinch-zoom stays native on the media (US-037-02).
  */
 export default function AlbumLightbox({ linkId, items, index, onIndexChange, onClose, onGated }: {
   linkId: string
@@ -31,6 +33,7 @@ export default function AlbumLightbox({ linkId, items, index, onIndexChange, onC
   onGated: () => void
 }): ReactElement {
   const dialogRef = useRef<HTMLDivElement>(null)
+  const touchStart = useRef<{ x: number; y: number } | null>(null)
   const cache = useRef(new Map<string, CachedUrl>())
   const onGatedRef = useRef(onGated)
   onGatedRef.current = onGated
@@ -80,14 +83,30 @@ export default function AlbumLightbox({ linkId, items, index, onIndexChange, onC
   const isImage = item.contentType.toLowerCase().startsWith('image/') && brokenId !== item.id
   const isVideo = item.contentType.toLowerCase().startsWith('video/')
 
+  const onTouchStart = (e: ReactTouchEvent<HTMLDivElement>): void => {
+    const t = e.touches[0] as Touch | undefined
+    const zoomed = (window.visualViewport?.scale ?? 1) > 1 // pinch-zoomed: a one-finger move pans the photo (EC-037-3)
+    const onVideo = e.target instanceof Element && e.target.closest('video') !== null // the controls scrub sideways
+    touchStart.current = e.touches.length !== 1 || t === undefined || zoomed || onVideo ? null : { x: t.clientX, y: t.clientY }
+  }
+  const onTouchEnd = (e: ReactTouchEvent<HTMLDivElement>): void => {
+    const s = touchStart.current
+    const end = e.changedTouches[0] as Touch | undefined
+    touchStart.current = null
+    if (s === null || end === undefined) return
+    const action = swipeAction(end.clientX - s.x, end.clientY - s.y)
+    if (action === 'dismiss') onClose()
+    else if (action !== null && count > 1) onIndexChange(wrapIndex(index + (action === 'next' ? 1 : -1), count))
+  }
+
   return (
-    <div ref={dialogRef} className="al-lb" role="dialog" aria-modal="true" aria-label={item.name}>
+    <div ref={dialogRef} className="al-lb" role="dialog" aria-modal="true" aria-label={item.name} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
       <div className="al-lb-top">
         <button type="button" className="al-lb-btn" aria-label={i18n.t('albums.lightbox.close')} onClick={onClose}>×</button>
       </div>
       <div className="al-lb-stage">
         {count > 1 && (
-          <button type="button" className="al-lb-btn" aria-label={i18n.t('albums.lightbox.prev')} onClick={() => onIndexChange(wrapIndex(index - 1, count))}>‹</button>
+          <button type="button" className="al-lb-btn al-lb-prev" aria-label={i18n.t('albums.lightbox.prev')} onClick={() => onIndexChange(wrapIndex(index - 1, count))}>‹</button>
         )}
         <div className="al-lb-media">
           {current.status === 'loading' && <p role="status">{i18n.t('collect.guest.loading')}</p>}
@@ -97,7 +116,7 @@ export default function AlbumLightbox({ linkId, items, index, onIndexChange, onC
           {url !== null && !isImage && !isVideo && <FileCard item={item} />}
         </div>
         {count > 1 && (
-          <button type="button" className="al-lb-btn" aria-label={i18n.t('albums.lightbox.next')} onClick={() => onIndexChange(wrapIndex(index + 1, count))}>›</button>
+          <button type="button" className="al-lb-btn al-lb-next" aria-label={i18n.t('albums.lightbox.next')} onClick={() => onIndexChange(wrapIndex(index + 1, count))}>›</button>
         )}
       </div>
       <div className="al-lb-caption">

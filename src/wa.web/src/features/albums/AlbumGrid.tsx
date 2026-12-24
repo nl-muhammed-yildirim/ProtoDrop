@@ -53,10 +53,10 @@ export default function AlbumGrid({ linkId, onGated }: { linkId: string; onGated
     return () => { generation.current += 1 }
   }, [linkId])
 
-  // Focus goes back to the opened tile after the lightbox unmounts (Safari does not focus a clicked button, so the trap's own restore is not enough).
+  // Focus goes back to the opened tile after the lightbox unmounts (Safari does not focus a clicked button, so the trap's own restore is not enough); preventScroll keeps the grid where the guest left it (US-037-02).
   useEffect(() => {
     if (openIndex === null && openerRef.current?.isConnected) {
-      openerRef.current.focus()
+      openerRef.current.focus({ preventScroll: true })
       openerRef.current = null
     }
   }, [openIndex])

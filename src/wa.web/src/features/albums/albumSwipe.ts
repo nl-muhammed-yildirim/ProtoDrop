@@ -8,3 +8,12 @@ export const SWIPE_MIN_PX = 48
 export function isHorizontalSwipe(dx: number, dy: number): boolean {
   return Math.abs(dx) >= SWIPE_MIN_PX && Math.abs(dx) > 2 * Math.abs(dy)
 }
+
+/** US-037-02 (FR-037-2): what a finished one-finger move does in the lightbox. Left = next, right = previous, up = close. */
+export type SwipeAction = 'next' | 'prev' | 'dismiss'
+
+export function swipeAction(dx: number, dy: number): SwipeAction | null {
+  if (isHorizontalSwipe(dx, dy)) return dx < 0 ? 'next' : 'prev'
+  if (-dy >= SWIPE_MIN_PX && Math.abs(dy) > 2 * Math.abs(dx)) return 'dismiss'
+  return null
+}
