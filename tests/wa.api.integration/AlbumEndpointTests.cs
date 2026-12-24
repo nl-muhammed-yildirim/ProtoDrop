@@ -338,6 +338,24 @@ public class AlbumEndpointTests : IAsyncLifetime
         Assert.Equal("closed", (await JsonOf(closed)).GetProperty("status").GetString());
     }
 
+    [Fact]
+    public async Task PublicGet_MobileFlag_SameBody() // US-037-01: ?m only feeds album_opened, the reply never changes
+    {
+        _db.Set<Album>().Add(new Album { Id = Guid.NewGuid(), OwnerAppUserId = _proUserId, Title = "Phone", LinkId = "mbkd2345", Status = AlbumStatus.Active, CreatedAtUtc = DateTime.UtcNow });
+        await _db.SaveChangesAsync();
+        await StartAsync(gateOn: true);
+
+        foreach (var query in new[] { "?m=1", "?m=junk", "" })
+        {
+            using var res = await _client!.GetAsync($"/api/v1/public/albums/mbkd2345{query}");
+            Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+            var body = await JsonOf(res);
+            Assert.Equal("Phone", body.GetProperty("title").GetString());
+            Assert.Equal("active", body.GetProperty("status").GetString());
+            Assert.False(body.GetProperty("passwordRequired").GetBoolean());
+        }
+    }
+
     private sealed class TestFactory : WebApplicationFactory<Program>
     {
         public RecordingPublisher Publisher { get; } = new();

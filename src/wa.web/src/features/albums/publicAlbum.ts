@@ -62,10 +62,20 @@ export async function errorOutcome(res: Response): Promise<{ kind: 'error'; corr
   return { kind: 'error', correlationId: problem?.correlationId }
 }
 
+// FR-037-4: the same breakpoint as the one-column grid in index.css; only feeds the album_opened telemetry (US-037-01).
+const MOBILE_QUERY = '(max-width: 640px)'
+
+function isMobileViewport(): boolean {
+  return typeof window.matchMedia === 'function' && window.matchMedia(MOBILE_QUERY).matches
+}
+
 /** `token` defaults to the stored one; the page passes the fresh token so a blocked storage still opens the album. */
 export async function fetchPublicAlbum(linkId: string, token: string | null = readToken(linkId)): Promise<PublicAlbumOutcome> {
   try {
-    const query = token === null ? '' : `?t=${encodeURIComponent(token)}`
+    const parts: string[] = []
+    if (token !== null) parts.push(`t=${encodeURIComponent(token)}`)
+    if (isMobileViewport()) parts.push('m=1') // phone viewport, for album_opened (US-037-01)
+    const query = parts.length === 0 ? '' : `?${parts.join('&')}`
     const res = await fetch(`${API_BASE}/public/albums/${linkId}${query}`, { headers: { traceparent: getTraceParent() } })
     if (res.status === 404) return { kind: 'notFound' }
     if (!res.ok) return await errorOutcome(res)

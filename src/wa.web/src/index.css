@@ -3985,11 +3985,24 @@ html[data-theme='dark'] .cc-input[type='date'] {
   color: inherit;
   font: inherit;
   cursor: pointer;
+  touch-action: pan-y; /* US-037-01: vertical scroll stays native, a sideways swipe reaches the handler */
 }
 
 .al-tile-btn:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
+}
+
+/* US-037-01 (FR-037-4): no pull-to-refresh on the album page (class set by AlbumPage). */
+html.al-no-pull,
+html.al-no-pull body {
+  overscroll-behavior-y: contain;
+}
+
+.al-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .al-lb {
@@ -4083,6 +4096,19 @@ html[data-theme='dark'] .cc-input[type='date'] {
 @media (max-width: 640px) {
   .al-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* US-037-01 (FR-037-4): sticky 95 %-opaque title bar, below the lightbox (z 60). */
+  .al-bar {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    padding-block: 12px;
+    background: color-mix(in srgb, var(--bg) 95%, transparent);
+  }
+
+  .al-tile {
+    scroll-margin-top: 96px; /* a focused tile is not hidden under the bar (WCAG 2.4.11) */
   }
 }
 

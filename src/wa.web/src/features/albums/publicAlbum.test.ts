@@ -34,6 +34,24 @@ describe('fetchPublicAlbum (US-034-02)', () => {
     expect(window.sessionStorage.getItem(albumTokenKey(LINK))).toBe('tok.en')
   })
 
+  it('a phone viewport adds m=1 (US-037-01 telemetry)', async () => {
+    vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true })))
+    fetchMock.mockResolvedValue(reply(200, { title: 'Holiday', status: 'active', passwordRequired: false }))
+    await fetchPublicAlbum(LINK, 'tok.en')
+    expect(String(fetchMock.mock.calls[0][0])).toContain(`/public/albums/${LINK}?t=tok.en&m=1`)
+    await fetchPublicAlbum(LINK, null)
+    expect(String(fetchMock.mock.calls[1][0])).toContain(`/public/albums/${LINK}?m=1`)
+  })
+
+  it('a desktop viewport, or no matchMedia, sends no m', async () => {
+    fetchMock.mockResolvedValue(reply(200, { title: 'Holiday', status: 'active', passwordRequired: false }))
+    await fetchPublicAlbum(LINK, null)
+    vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false })))
+    await fetchPublicAlbum(LINK, 'tok.en')
+    expect(String(fetchMock.mock.calls[0][0])).not.toContain('m=')
+    expect(String(fetchMock.mock.calls[1][0])).not.toContain('m=1')
+  })
+
   it('drops a stale token when the reply is still gated', async () => {
     window.sessionStorage.setItem(albumTokenKey(LINK), 'old')
     fetchMock.mockResolvedValue(reply(200, { title: null, status: 'active', passwordRequired: true }))

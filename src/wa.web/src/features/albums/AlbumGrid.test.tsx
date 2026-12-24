@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, createEvent, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import AlbumGrid from './AlbumGrid'
@@ -113,5 +113,30 @@ describe('AlbumGrid (US-036-02)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'a.png' }))
     const dialog = await screen.findByRole('dialog')
     await waitFor(() => expect(within(dialog).getByRole('img').getAttribute('src')).toBe('https://blob.example/full/a'))
+  })
+
+  function swipe(btn: HTMLElement, from: [number, number], to: [number, number]): void {
+    const touch = (xy: [number, number]) => [{ clientX: xy[0], clientY: xy[1] }]
+    const startEv = createEvent.touchStart(btn)
+    Object.defineProperty(startEv, 'touches', { value: touch(from) })
+    fireEvent(btn, startEv)
+    const endEv = createEvent.touchEnd(btn)
+    Object.defineProperty(endEv, 'changedTouches', { value: touch(to) })
+    fireEvent(btn, endEv)
+  }
+
+  it('a sideways swipe on a tile opens the lightbox at that tile (FR-037-1)', async () => {
+    fetchItems.mockResolvedValue(page([item('a'), item('b')]))
+    render(<AlbumGrid linkId="abcd2345" onGated={() => undefined} />)
+    swipe((await screen.findAllByRole('button', { name: 'b.png' }))[0], [200, 100], [100, 110])
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog.getAttribute('aria-label')).toBe('b.png')
+  })
+
+  it('a vertical swipe on a tile does not open the lightbox (scroll)', async () => {
+    fetchItems.mockResolvedValue(page([item('a')]))
+    render(<AlbumGrid linkId="abcd2345" onGated={() => undefined} />)
+    swipe(await screen.findByRole('button', { name: 'a.png' }), [100, 300], [105, 100])
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 })

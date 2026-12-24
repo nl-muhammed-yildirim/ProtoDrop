@@ -1,4 +1,6 @@
 using System.Text;
+using Microsoft.Extensions.Logging;
+using wa.application.Telemetry;
 using wa.application.UseCases.Albums;
 using wa.application.UseCases.Transfers;
 using wa.domain;
@@ -10,7 +12,9 @@ public class GetPublicAlbumHandlerTests
 {
     private static readonly UnlockTokenService Tokens = new(Encoding.UTF8.GetBytes("unit-test-key"), () => new DateTimeOffset(2026, 12, 22, 0, 0, 0, TimeSpan.Zero));
 
-    private static GetPublicAlbumHandler Handler(IAlbumStore store) => new(store, Tokens);
+    private readonly Recorder _logger = new();
+
+    private GetPublicAlbumHandler Handler(IAlbumStore store) => new(store, Tokens, new WaTelemetryReporter(_logger, new byte[32]));
 
     private static Album NewAlbum(string? passwordHash = null) =>
         new() { Id = Guid.NewGuid(), Title = "Holiday", Status = AlbumStatus.Active, LinkId = wa.domain.ValueObjects.LinkId.Mint().Value, PasswordHash = passwordHash };
@@ -93,6 +97,53 @@ public class GetPublicAlbumHandlerTests
         var result = await Handler(new StubStore(album)).Handle(new GetPublicAlbumQuery(album.LinkId, "junk"), CancellationToken.None);
 
         Assert.Equal(new GetPublicAlbumResult("Holiday", AlbumStatus.Active, false), result);
+    }
+
+    [Fact]
+    public async Task OpenAlbum_EmitsAlbumOpened_WithIsMobile() // US-037-01
+    {
+        var album = NewAlbum();
+        var handler = Handler(new StubStore(album));
+
+        await handler.Handle(new GetPublicAlbumQuery(album.LinkId, null, true), CancellationToken.None);
+        await handler.Handle(new GetPublicAlbumQuery(album.LinkId, null, false), CancellationToken.None);
+
+        Assert.Equal([$"album_opened {album.Id:n} True", $"album_opened {album.Id:n} False"], _logger.Entries);
+    }
+
+    [Fact]
+    public async Task PasswordAlbum_ValidToken_EmitsAlbumOpened()
+    {
+        var album = NewAlbum("hash");
+        var token = Tokens.Mint(AlbumUnlockSubject.For(album.Id));
+
+        await Handler(new StubStore(album)).Handle(new GetPublicAlbumQuery(album.LinkId, token), CancellationToken.None);
+
+        Assert.Equal([$"album_opened {album.Id:n} False"], _logger.Entries);
+    }
+
+    [Fact]
+    public async Task Gated_Unknown_Malformed_EmitNothing()
+    {
+        var gated = NewAlbum("hash");
+
+        await Handler(new StubStore(gated)).Handle(new GetPublicAlbumQuery(gated.LinkId, null, true), CancellationToken.None);
+        await Handler(new StubStore(null)).Handle(new GetPublicAlbumQuery(wa.domain.ValueObjects.LinkId.Mint().Value, null, true), CancellationToken.None);
+        await Handler(new StubStore(null)).Handle(new GetPublicAlbumQuery("short", null, true), CancellationToken.None);
+
+        Assert.Empty(_logger.Entries);
+    }
+
+    private sealed class Recorder : ILogger<WaTelemetryReporter>
+    {
+        public List<string> Entries { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+            Entries.Add(formatter(state, exception));
     }
 
     private sealed class StubStore(Album? album) : IAlbumStore
