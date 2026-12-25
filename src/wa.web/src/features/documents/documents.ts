@@ -43,6 +43,8 @@ export interface TrackedSigner {
   order: number
   email: string
   status: string
+  /** US-030-02: whose turn it is: active, waiting, stopped, signed or declined. */
+  turn: string
   signedAt: string | null
 }
 

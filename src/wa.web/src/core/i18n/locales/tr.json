@@ -952,6 +952,8 @@
   "documents.track.statusCompleted": "Tamamlandı",
   "documents.track.statusVoided": "İptal edildi",
   "documents.track.signerPending": "Beklemede",
+  "documents.track.signerActive": "Sırası geldi",
+  "documents.track.signerStopped": "İstenmedi",
   "documents.track.signerSigned": "İmzalandı",
   "documents.track.signerDeclined": "Reddedildi"
 }

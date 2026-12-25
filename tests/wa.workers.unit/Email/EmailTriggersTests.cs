@@ -232,6 +232,34 @@ public class EmailTriggersTests
         Assert.Equal(documentId, store.Asked);
     }
 
+    [Fact]
+    public async Task Dispatcher_DocumentSigned_ReachesTheSignerHandler()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "wa-document-signed-route-" + Guid.NewGuid().ToString("n"));
+        var dir = Path.Combine(root, SendDocumentSignerEmailHandler.Folder);
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "en.html"), "x");
+        File.WriteAllText(Path.Combine(dir, "en.txt"), "x");
+        var store = new RecordingSignerStore();
+        var handler = new SendDocumentSignerEmailHandler(
+            store, null!, null!, null!, null!, null!, null!, NullLogger<SendDocumentSignerEmailHandler>.Instance, null!, null!, null!, root, TimeProvider.System);
+        var dispatcher = new EmailEnvelopeDispatcher(null!, null!, null!, null!, null!, null!, null!, null!, handler, NullLogger<EmailEnvelopeDispatcher>.Instance);
+        var documentId = Guid.NewGuid();
+
+        await dispatcher.DispatchAsync(JsonSerializer.Serialize(new EventEnvelope
+        {
+            EventId = Guid.NewGuid(),
+            Type = EventType.DocumentSigned,
+            OccurredAtUtc = new DateTime(2026, 12, 24, 10, 0, 0, DateTimeKind.Utc),
+            CorrelationId = Guid.NewGuid(),
+            PartitionKey = "p",
+            Payload = new { documentId, recipientId = Guid.NewGuid() }
+        }), 1, CancellationToken.None);
+
+        Directory.Delete(root, true);
+        Assert.Equal(documentId, store.Asked);
+    }
+
     // ---- Hand stubs (no Moq) ----
 
     private sealed class RecordingSignerStore : IDocumentSignerEmailStore

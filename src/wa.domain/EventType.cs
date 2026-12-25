@@ -13,6 +13,7 @@ namespace wa.domain;
 /// The 18th (AlbumCreated) added for US-034-01 (F-ALB-001).
 /// The 19th–20th (AlbumContributorInvited, AlbumItemAdded) for US-036-01; the 21st (AlbumStatusChanged) for US-036-04.
 /// The 23rd (DocumentCreated) added for US-030-01 (F-SGN-001).
+/// The 24th (DocumentSigned) added for US-030-02 (F-SGN-001; published by F-SGN-002).
 /// </summary>
 [JsonConverter(typeof(EventTypeConverter))]
 public enum EventType
@@ -131,5 +132,11 @@ public enum EventType
     /// US-030-01 (F-SGN-001): an owner sent a document for signature; the wire name is <c>document.created</c>. 23rd member.
     /// </summary>
     [JsonPropertyName("document.created")]
-    DocumentCreated
+    DocumentCreated,
+
+    /// <summary>
+    /// US-030-02 (F-SGN-001) consumer, F-SGN-002 publisher: a signer signed; payload { documentId, recipientId }. 24th member.
+    /// </summary>
+    [JsonPropertyName("document.signed")]
+    DocumentSigned
 }

@@ -19,6 +19,7 @@ public sealed class SendDocumentSignerEmailHandlerTests : IDisposable
     private static readonly Guid OwnerId = Guid.NewGuid();
     private static readonly Guid DocumentId = Guid.NewGuid();
     private static readonly Guid Signer1 = Guid.NewGuid();
+    private static readonly Guid Signer2 = Guid.NewGuid();
     private readonly string _root = Path.Combine(Path.GetTempPath(), "wa-doc-sign-tpl-" + Guid.NewGuid().ToString("n"));
     private readonly SignerLinkTokens _tokens = new(AlbumWorld.Key);
     private readonly AlbumEvents _events = new();
@@ -34,13 +35,19 @@ public sealed class SendDocumentSignerEmailHandlerTests : IDisposable
         Directory.CreateDirectory(dir);
         File.WriteAllText(Path.Combine(dir, "en.html"), "<p>{{DocumentTitle}} from {{SenderName}}</p><a href=\"{{CtaUrl}}\">Sign</a><a href=\"{{UnsubscribeUrl}}\">Unsubscribe</a>");
         File.WriteAllText(Path.Combine(dir, "en.txt"), "{{DocumentTitle}} From {{SenderName}} {{CtaUrl}} {{UnsubscribeUrl}}");
-        _store.Context = new("NDA", "abcd2345", DocumentStatus.Sending, Owner, "Ana", OwnerId, Signer1, "maria@example.com");
+        _store.Context = Context(DocumentRecipientStatus.Pending, DocumentRecipientStatus.Pending);
     }
 
     public void Dispose()
     {
         try { Directory.Delete(_root, true); } catch (IOException) { }
     }
+
+    private static DocumentRecipient R(Guid id, int order, string address, byte status) => new() { Id = id, DocumentId = DocumentId, Order = order, Address = address, Status = status };
+
+    private static DocumentSignerEmailContext Context(byte first, byte second) => new(
+        "NDA", "abcd2345", DocumentStatus.Sending, Owner, "Ana", OwnerId,
+        [R(Signer1, 1, "maria@example.com", first), R(Signer2, 2, "joao@example.com", second)]);
 
     private Task Handle(EventEnvelope? same = null, int attempt = 1, object? payload = null)
     {
@@ -55,10 +62,10 @@ public sealed class SendDocumentSignerEmailHandlerTests : IDisposable
         return handler.HandleAsync(same ?? Envelope(payload ?? new { documentId = DocumentId, linkId = "abcd2345", signerCount = 2 }), attempt, 5, CancellationToken.None);
     }
 
-    private static EventEnvelope Envelope(object payload) => new()
+    private static EventEnvelope Envelope(object payload, EventType type = EventType.DocumentCreated) => new()
     {
         EventId = Guid.NewGuid(),
-        Type = EventType.DocumentCreated,
+        Type = type,
         Version = 1,
         OccurredAtUtc = AlbumWorld.Now.UtcDateTime,
         CorrelationId = Guid.NewGuid(),
@@ -124,9 +131,44 @@ public sealed class SendDocumentSignerEmailHandlerTests : IDisposable
     [Fact]
     public async Task NoPendingSigner_NoSend()
     {
-        _store.Context = _store.Context! with { NextSignerId = null, NextSignerAddress = null };
+        _store.Context = Context(DocumentRecipientStatus.Signed, DocumentRecipientStatus.Signed);
 
         await Handle();
+
+        Assert.Empty(_mail.Sent);
+    }
+
+    [Fact]
+    public async Task AfterFirstSigned_DocumentSigned_EmailsSecondOnly() // FR-030-5
+    {
+        _store.Context = Context(DocumentRecipientStatus.Signed, DocumentRecipientStatus.Pending);
+
+        await Handle(same: Envelope(new { documentId = DocumentId, recipientId = Signer1 }, EventType.DocumentSigned));
+
+        var m = Assert.Single(_mail.Sent);
+        Assert.Equal("joao@example.com", m.To);
+        var token = m.TextBody.Split("/sign/abcd2345/sign/")[1].Split(' ')[0];
+        Assert.Equal(Signer2, _tokens.Read(token));
+        Assert.Equal(["document-signer:" + Signer2.ToString("n")], _markers.Marked);
+    }
+
+    [Fact]
+    public async Task FirstDeclined_ChainStops_NoEmail() // decline stops the chain
+    {
+        _store.Context = Context(DocumentRecipientStatus.Declined, DocumentRecipientStatus.Pending);
+
+        await Handle(same: Envelope(new { documentId = DocumentId, recipientId = Signer1 }, EventType.DocumentSigned));
+
+        Assert.Empty(_mail.Sent);
+        Assert.Empty(_markers.Marked);
+    }
+
+    [Fact]
+    public async Task DocumentSignedRedelivery_WhileFirstStillPending_NoSecondEmail()
+    {
+        _markers.Marked.Add("document-signer:" + Signer1.ToString("n"));
+
+        await Handle(same: Envelope(new { documentId = DocumentId, recipientId = Signer1 }, EventType.DocumentSigned));
 
         Assert.Empty(_mail.Sent);
     }
@@ -136,7 +178,7 @@ public sealed class SendDocumentSignerEmailHandlerTests : IDisposable
     {
         _store.Context = null;
         await Handle();
-        _store.Context = new("NDA", "abcd2345", DocumentStatus.Sending, Owner, "Ana", OwnerId, Signer1, "maria@example.com");
+        _store.Context = Context(DocumentRecipientStatus.Pending, DocumentRecipientStatus.Pending);
         await Handle(payload: new { other = 1 });
 
         Assert.Empty(_mail.Sent);

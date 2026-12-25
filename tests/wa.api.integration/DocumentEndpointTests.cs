@@ -179,6 +179,9 @@ public class DocumentEndpointTests : IAsyncLifetime
         Assert.Equal(2, t.GetProperty("signers").GetArrayLength());
         Assert.Equal("pending", t.GetProperty("signers")[0].GetProperty("status").GetString());
         Assert.Equal("first@example.com", t.GetProperty("signers")[0].GetProperty("email").GetString());
+        Assert.Equal("active", t.GetProperty("signers")[0].GetProperty("turn").GetString());
+        Assert.Equal("waiting", t.GetProperty("signers")[1].GetProperty("turn").GetString());
+        Assert.Equal(1, t.GetProperty("signers")[0].GetProperty("order").GetInt32());
 
         using var foreign = await _client.SendAsync(Req(HttpMethod.Get, $"/api/v1/sign/{linkId}", _freeUserId));
         Assert.Equal("FORBIDDEN", (await JsonOf(foreign)).GetProperty("code").GetString()); // plan gate first

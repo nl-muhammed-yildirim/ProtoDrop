@@ -8,11 +8,11 @@ public class GetDocumentTrackingHandlerTests
 {
     private static readonly Guid Owner = Guid.NewGuid();
 
-    private static StubDocumentStore StoreWithDocument()
+    private static StubDocumentStore StoreWithDocument(byte firstStatus = DocumentRecipientStatus.Signed)
     {
         var doc = new Document { Id = Guid.NewGuid(), OwnerAppUserId = Owner, Title = "NDA", LinkId = "abcd2345", Status = DocumentStatus.Sending, CreatedAtUtc = new DateTime(2026, 12, 22, 12, 0, 0, DateTimeKind.Utc) };
         DocumentRecipient R(int order, string email, byte status = DocumentRecipientStatus.Pending) => new() { Id = Guid.NewGuid(), DocumentId = doc.Id, Address = email, Order = order, Status = status };
-        return new StubDocumentStore { Found = new DocumentWithRecipients(doc, [R(2, "b@example.com"), R(1, "a@example.com", DocumentRecipientStatus.Signed)]) };
+        return new StubDocumentStore { Found = new DocumentWithRecipients(doc, [R(2, "b@example.com"), R(1, "a@example.com", firstStatus)]) };
     }
 
     private static Task<DocumentTrackingResult?> Run(StubDocumentStore store, Guid user, string? linkId, bool sign = true) =>
@@ -28,6 +28,16 @@ public class GetDocumentTrackingHandlerTests
         Assert.Equal([1, 2], result.Signers.Select(s => s.Order));
         Assert.Equal(["a@example.com", "b@example.com"], result.Signers.Select(s => s.Email));
         Assert.Equal([DocumentRecipientStatus.Signed, DocumentRecipientStatus.Pending], result.Signers.Select(s => s.Status));
+        Assert.Equal([SignerTurn.Signed, SignerTurn.Active], result.Signers.Select(s => s.Turn));
+    }
+
+    [Fact]
+    public async Task DeclinedFirst_LaterSignersStopped()
+    {
+        var result = await Run(StoreWithDocument(DocumentRecipientStatus.Declined), Owner, "abcd2345");
+
+        Assert.NotNull(result);
+        Assert.Equal([SignerTurn.Declined, SignerTurn.Stopped], result.Signers.Select(s => s.Turn));
     }
 
     [Fact]

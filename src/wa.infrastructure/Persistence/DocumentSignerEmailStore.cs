@@ -4,7 +4,7 @@ using wa.domain;
 
 namespace wa.infrastructure.Persistence;
 
-/// <summary>US-030-01: <see cref="IDocumentSignerEmailStore"/> over <see cref="WaDbContext"/>. Registered as a singleton; opens a fresh context per call.</summary>
+/// <summary>US-030-01, US-030-02: <see cref="IDocumentSignerEmailStore"/> over <see cref="WaDbContext"/>. Registered as a singleton; opens a fresh context per call.</summary>
 /// <param name="factory">Factory that creates a short-lived database context per call.</param>
 public sealed class DocumentSignerEmailStore(IDbContextFactory<WaDbContext> factory) : IDocumentSignerEmailStore
 {
@@ -22,12 +22,11 @@ public sealed class DocumentSignerEmailStore(IDbContextFactory<WaDbContext> fact
             .FirstOrDefaultAsync(ct);
         if (head is null) return null;
 
-        var next = await db.Set<DocumentRecipient>().AsNoTracking()
-            .Where(r => r.DocumentId == documentId && r.Status == DocumentRecipientStatus.Pending)
+        var signers = await db.Set<DocumentRecipient>().AsNoTracking()
+            .Where(r => r.DocumentId == documentId)
             .OrderBy(r => r.Order)
-            .Select(r => new { r.Id, r.Address })
-            .FirstOrDefaultAsync(ct);
+            .ToListAsync(ct);
 
-        return new DocumentSignerEmailContext(head.Title, head.LinkId, head.Status, head.Email, head.DisplayName, head.OwnerAppUserId, next?.Id, next?.Address);
+        return new DocumentSignerEmailContext(head.Title, head.LinkId, head.Status, head.Email, head.DisplayName, head.OwnerAppUserId, signers);
     }
 }

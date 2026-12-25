@@ -1,5 +1,6 @@
 using MediatR;
 using wa.application.Limits;
+using wa.domain;
 using wa.domain.ValueObjects;
 
 namespace wa.application.UseCases.Documents;
@@ -28,9 +29,10 @@ public sealed class GetDocumentTrackingHandler(IDocumentStore store, IPlanContex
         var found = await _store.FindByLinkIdAsync(request.LinkId!, cancellationToken);
         if (found is null || found.Document.OwnerAppUserId != request.UserId) return null;
 
+        var turns = DocumentSigningChain.Turns(found.Recipients);
         var signers = found.Recipients
             .OrderBy(r => r.Order)
-            .Select(r => new DocumentTrackingSigner(r.Order, r.Address, r.Status, r.SignedAtUtc))
+            .Select(r => new DocumentTrackingSigner(r.Order, r.Address, r.Status, r.SignedAtUtc, turns[r.Id]))
             .ToList();
         return new DocumentTrackingResult(found.Document.Id, found.Document.LinkId, found.Document.Title, found.Document.Status, found.Document.CreatedAtUtc, signers);
     }

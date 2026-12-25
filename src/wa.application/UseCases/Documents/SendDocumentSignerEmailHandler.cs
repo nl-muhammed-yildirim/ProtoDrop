@@ -16,8 +16,8 @@ using wa.domain.Telemetry;
 namespace wa.application.UseCases.Documents;
 
 /// <summary>
-/// US-030-01 (FR-030-5, AC-030-1, D-40): f-email handler for <c>document.created</c>. Emails only the next signer — the lowest-order Pending
-/// recipient — and only while the document is Sending. Audience: recipient — no <c>OwnerNotificationGate</c>; an address suppressed for the owner
+/// US-030-01 (FR-030-5, AC-030-1, D-40): f-email handler for <c>document.created</c> and <c>document.signed</c> (US-030-02). Emails only the signer whose turn it is
+/// (<see cref="DocumentSigningChain.Current"/>) and only while the document is Sending. Audience: recipient — no <c>OwnerNotificationGate</c>; an address suppressed for the owner
 /// is skipped and the email carries an unsubscribe link. Dedup is a durable JobRun marker per signer turn (see <see cref="NotifiedJobKey"/>) written
 /// after a successful send, so a redelivery sends nothing twice. The From line is the US-021-02 sender line.
 /// Logs carry ids only — never the address, the title or the owner name (TA-9.4).
@@ -127,9 +127,11 @@ public sealed partial class SendDocumentSignerEmailHandler : IEmailEventHandler
             return;
         }
 
-        // D-40: only a Sending document asks for a signature; a voided or completed one sends nothing.
-        if (context.Status != DocumentStatus.Sending || context.NextSignerId is not { } signerId || context.NextSignerAddress is not { } to)
+        // D-40: only a Sending document asks for a signature. US-030-02: only the signer whose turn it is — none after a decline or once all signed.
+        if (context.Status != DocumentStatus.Sending || DocumentSigningChain.Current(context.Signers) is not { } next)
             return;
+        var signerId = next.Id;
+        var to = next.Address;
 
         var markerKey = NotifiedJobKey(signerId);
         if (await _markers.WasNotifiedAsync(markerKey, ct)) return; // TA-5.2: one email per signer turn
@@ -216,7 +218,7 @@ public sealed partial class SendDocumentSignerEmailHandler : IEmailEventHandler
     [GeneratedRegex(@"\{\{(DocumentTitle|SenderName)\}\}")]
     private static partial Regex UserPlaceholders();
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "f-email: invalid document.created payload for event {EventId}")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "f-email: invalid document event payload for event {EventId}")]
     private static partial void LogInvalidPayload(ILogger logger, Guid eventId);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "f-email: document {DocumentId} not found, signer email skipped")]

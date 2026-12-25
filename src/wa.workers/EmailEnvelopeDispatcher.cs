@@ -24,6 +24,7 @@ namespace wa.workers;
 /// US-036-01: AlbumContributorInvited → SendAlbumContributorInviteEmailHandler (contributor link, recipient audience).
 /// US-035-01: AlbumInvited → SendAlbumShareEmailHandler (album invite, recipient audience).
 /// US-030-01: DocumentCreated → SendDocumentSignerEmailHandler (signing request to the first signer, recipient audience).
+/// US-030-02: DocumentSigned → SendDocumentSignerEmailHandler (the next signer in order).
 /// </summary>
 /// <param name="notificationHandler">Handler for <c>transfer.created</c> recipient notifications.</param>
 /// <param name="magicLinkHandler">Handler for sign-in link emails.</param>
@@ -88,6 +89,7 @@ public sealed partial class EmailEnvelopeDispatcher(
             EventType.AlbumContributorInvited => _albumInviteHandler,
             EventType.AlbumInvited => _albumShareHandler, // US-035-01: album invite, recipient audience
             EventType.DocumentCreated => _documentSignerHandler, // US-030-01: signing request to the first signer, recipient audience
+            EventType.DocumentSigned => _documentSignerHandler, // US-030-02: chain advance — the next signer, recipient audience
             _ => null
         };
 

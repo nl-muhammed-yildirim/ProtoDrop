@@ -25,8 +25,8 @@ afterEach(() => { vi.unstubAllGlobals() })
 describe('DocumentTrackingPage (US-030-01)', () => {
   it('shows the title, the status and the signers in order', async () => {
     const body = { id: 'i', linkId: 'abcd2345', title: 'NDA', status: 'sending', createdAt: 'x', signers: [
-      { order: 1, email: 'a@example.com', status: 'pending', signedAt: null },
-      { order: 2, email: 'b@example.com', status: 'pending', signedAt: null },
+      { order: 1, email: 'a@example.com', status: 'pending', turn: 'active', signedAt: null },
+      { order: 2, email: 'b@example.com', status: 'pending', turn: 'waiting', signedAt: null },
     ] }
     vi.stubGlobal('fetch', async () => new Response(JSON.stringify(body), { status: 200 }))
     const { host, cleanup } = render()
@@ -36,7 +36,38 @@ describe('DocumentTrackingPage (US-030-01)', () => {
     expect(rows).toHaveLength(2)
     expect(rows[0]).toContain('a@example.com')
     expect(rows[1]).toContain('b@example.com')
+    expect(rows[0]).toContain('1.')
+    expect(rows[0]).toContain('Their turn')
+    expect(rows[1]).toContain('2.')
+    expect(rows[1]).toContain('Waiting')
     expect(host.textContent).toContain('Document status: Sending')
+    cleanup()
+  })
+
+  it('a decline stops the chain', async () => {
+    const body = { id: 'i', linkId: 'abcd2345', title: 'NDA', status: 'sending', createdAt: 'x', signers: [
+      { order: 1, email: 'a@example.com', status: 'declined', turn: 'declined', signedAt: null },
+      { order: 2, email: 'b@example.com', status: 'pending', turn: 'stopped', signedAt: null },
+    ] }
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify(body), { status: 200 }))
+    const { host, cleanup } = render()
+    await flush()
+    const rows = [...host.querySelectorAll('.cd-tracking-row')].map((r) => r.textContent ?? '')
+    expect(rows[0]).toContain('Declined')
+    expect(rows[1]).toContain('Not asked')
+    cleanup()
+  })
+
+  it('has no reorder controls after send', async () => {
+    const body = { id: 'i', linkId: 'abcd2345', title: 'NDA', status: 'sending', createdAt: 'x', signers: [
+      { order: 1, email: 'a@example.com', status: 'pending', turn: 'active', signedAt: null },
+      { order: 2, email: 'b@example.com', status: 'pending', turn: 'waiting', signedAt: null },
+    ] }
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify(body), { status: 200 }))
+    const { host, cleanup } = render()
+    await flush()
+    const labels = [...host.querySelectorAll('button')].map((b) => b.textContent ?? '')
+    expect(labels.some((l) => l.includes('↑') || l.includes('↓'))).toBe(false)
     cleanup()
   })
 
