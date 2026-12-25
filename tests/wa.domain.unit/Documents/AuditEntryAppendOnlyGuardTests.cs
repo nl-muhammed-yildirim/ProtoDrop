@@ -7,13 +7,13 @@ public class AuditEntryAppendOnlyGuardTests
 {
     // Raw SQL that rewrites or wipes rows: never allowed.
     private static readonly Regex RawSqlNever = new(
-        @"\b(?:UPDATE(?:\s+TOP\s*\(\s*\w+\s*\))?|MERGE(?:\s+INTO)?|TRUNCATE\s+TABLE)\s+(?:\[?dbo\]?\s*\.\s*)?\[?AuditEntry\]?(?!\w)"
-        + @"|\bUPDATE(?:\s+TOP\s*\(\s*\w+\s*\))?\s+\[?\w+\]?\s+SET\b[^;]*?\bFROM\s+(?:\[?dbo\]?\s*\.\s*)?\[?AuditEntry\]?(?!\w)",
+        @"\b(?:UPDATE(?:\s+TOP\s*\(\s*[^)]+\)(?:\s+PERCENT)?)?|MERGE(?:\s+INTO)?|TRUNCATE\s+TABLE)\s+(?:\[?dbo\]?\s*\.\s*)?\[?AuditEntry\]?(?!\w)"
+        + @"|\bUPDATE(?:\s+TOP\s*\(\s*[^)]+\)(?:\s+PERCENT)?)?\s+\[?\w+\]?\s+SET\b[^;]*?\b(?:FROM|JOIN)\s+(?:\[?dbo\]?\s*\.\s*)?\[?AuditEntry\]?(?!\w)",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     // Raw SQL delete: only at a sanctioned site.
     private static readonly Regex RawSqlDelete = new(
-        @"\bDELETE(?:\s+TOP\s*\(\s*\w+\s*\))?(?:\s+\w+)?(?:\s+FROM)?\s+(?:\[?dbo\]?\s*\.\s*)?\[?AuditEntry\]?(?!\w)",
+        @"\bDELETE(?:\s+TOP\s*\(\s*[^)]+\)(?:\s+PERCENT)?)?(?:\s+\w+)?(?:\s+FROM)?\s+(?:\[?dbo\]?\s*\.\s*)?\[?AuditEntry\]?(?!\w)",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private static readonly Regex EfNever = new(
@@ -22,6 +22,9 @@ public class AuditEntryAppendOnlyGuardTests
 
     // Any bulk ExecuteUpdate in a file that mentions AuditEntry (the DbSet may reach it through a variable).
     private static readonly Regex EfExecuteUpdate = new(@"\bExecuteUpdate(?:Async)?\b", RegexOptions.Compiled);
+
+    // Any bulk ExecuteDelete in a file that mentions AuditEntry (same variable-indirection gap as ExecuteUpdate).
+    private static readonly Regex EfExecuteDelete = new(@"\bExecuteDelete(?:Async)?\b", RegexOptions.Compiled);
 
     private static readonly Regex EfDelete = new(
         @"Set<AuditEntry>\(\)[^;]*?\.(?:ExecuteDelete(?:Async)?|RemoveRange|Remove)\s*[<(]",
@@ -46,7 +49,7 @@ public class AuditEntryAppendOnlyGuardTests
             foreach (var regex in NeverRegexes(text))
                 foreach (Match m in regex.Matches(text)) hits.Add($"{relative}:{LineOf(text, m.Index)}");
             if (!sanctioned)
-                foreach (var regex in new[] { RawSqlDelete, EfDelete })
+                foreach (var regex in DeleteRegexes(text))
                     foreach (Match m in regex.Matches(text)) hits.Add($"{relative}:{LineOf(text, m.Index)}");
         }
 
@@ -70,7 +73,14 @@ public class AuditEntryAppendOnlyGuardTests
     [InlineData("UPDATE a SET a.ActorEmail = NULL FROM dbo.AuditEntry a", "never")]
     [InlineData("UPDATE TOP (100) dbo.AuditEntry SET x = 1", "never")]
     [InlineData("var q = db.Set<AuditEntry>(); q.ExecuteUpdateAsync(s => s, ct)", "never")]
+    [InlineData("UPDATE TOP (@n) dbo.AuditEntry SET x = 1", "never")]
+    [InlineData("UPDATE a SET a.ActorEmail = NULL FROM dbo.Document d JOIN dbo.AuditEntry a ON a.DocumentId = d.Id", "never")]
     [InlineData("DELETE FROM dbo.AuditEntry WHERE DocumentId = @d", "delete")]
+    [InlineData("DELETE TOP (@batch) FROM dbo.AuditEntry", "delete")]
+    [InlineData("DELETE TOP ({batch}) FROM dbo.AuditEntry", "delete")]
+    [InlineData("DELETE TOP (10) PERCENT FROM dbo.AuditEntry", "delete")]
+    [InlineData("var q = db.Set<AuditEntry>(); q.Where(e => e.Id == 1).ExecuteDeleteAsync(ct)", "delete")]
+    [InlineData("db.Set<Document>().ExecuteDeleteAsync(ct)", "none")]
     [InlineData("DELETE a FROM dbo.AuditEntry a", "delete")]
     [InlineData("DELETE dbo.AuditEntry", "delete")]
     [InlineData("DELETE TOP (100) FROM dbo.AuditEntry", "delete")]
@@ -92,10 +102,17 @@ public class AuditEntryAppendOnlyGuardTests
         if (text.Contains("AuditEntry", StringComparison.Ordinal)) yield return EfExecuteUpdate;
     }
 
+    private static IEnumerable<Regex> DeleteRegexes(string text)
+    {
+        yield return RawSqlDelete;
+        yield return EfDelete;
+        if (text.Contains("AuditEntry", StringComparison.Ordinal)) yield return EfExecuteDelete;
+    }
+
     internal static string Classify(string code)
     {
         if (NeverRegexes(code).Any(r => r.IsMatch(code))) return "never";
-        if (RawSqlDelete.IsMatch(code) || EfDelete.IsMatch(code)) return "delete";
+        if (DeleteRegexes(code).Any(r => r.IsMatch(code))) return "delete";
         return "none";
     }
 
