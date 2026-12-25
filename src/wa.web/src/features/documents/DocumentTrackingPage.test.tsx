@@ -111,6 +111,25 @@ describe('activity (US-032-01)', () => {
     cleanup()
   })
 
+  it('shows the audit statement under the timeline (US-032-03)', async () => {
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ ...base, activity }), { status: 200 }))
+    const { host, cleanup } = render()
+    await flush()
+    const note = host.querySelector('.doc-audit-note')!
+    expect(note.textContent).toBe('We log each view and signature with a hashed IP and a timestamp. No raw IP is kept.')
+    expect(host.querySelector('.doc-activity')!.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    cleanup()
+  })
+
+  it('keeps the audit statement without activity (capability, not per-row)', async () => {
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify(base), { status: 200 }))
+    const { host, cleanup } = render()
+    await flush()
+    expect(host.querySelector('.doc-audit-note')).not.toBeNull()
+    expect(host.querySelector('.doc-activity-toggle')).toBeNull()
+    cleanup()
+  })
+
   it('the toggle collapses the list', async () => {
     vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ ...base, activity }), { status: 200 }))
     const { host, cleanup } = render()

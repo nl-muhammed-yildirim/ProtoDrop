@@ -5,6 +5,7 @@ import i18n from '../../core/i18n/init'
 import { toastRole } from '../../core/ui/toastRole'
 import ErrorScreen from '../errors/ErrorScreen'
 import { FILES_PATH } from '../files/filesRoute'
+import AuditStatement from './AuditStatement'
 import DocumentActivity from './DocumentActivity'
 import './declineStrings'
 import './voidStrings'
@@ -32,7 +33,7 @@ function signerLabel(s: TrackedSigner): string {
 
 /**
  * US-030-01 (F-SGN-001): the sender's tracking page at /sign/{linkId}: the title, the document status and each signer in order with
- * their status and whose turn it is (US-030-02), then the activity timeline (US-032-01); a signed signer shows the localized sign time (US-031-02). An unknown or foreign link reads as not found. App keys this page by link id, so a link change remounts it.
+ * their status and whose turn it is (US-030-02), then the activity timeline (US-032-01) and the audit statement under it (US-032-03); a signed signer shows the localized sign time (US-031-02). An unknown or foreign link reads as not found. App keys this page by link id, so a link change remounts it.
  */
 export default function DocumentTrackingPage({ linkId }: { linkId: string }): ReactElement | null {
   const [state, setState] = useState<State>({ kind: 'loading' })
@@ -96,6 +97,7 @@ export default function DocumentTrackingPage({ linkId }: { linkId: string }): Re
           ))}
         </ol>
         <DocumentActivity entries={doc.activity ?? []} />
+        <AuditStatement />
         {canVoid && <button type="button" className="btn-quiet" onClick={() => setVoidOpen(true)}>{i18n.t('documents.void.button')}</button>}
         {toast && <p role={toastRole('error')} className="dz-toast">{i18n.t(toast)}</p>}
         <button type="button" className="btn-quiet" onClick={() => navigate(FILES_PATH)}>{i18n.t('documents.sent.backToFiles')}</button>
