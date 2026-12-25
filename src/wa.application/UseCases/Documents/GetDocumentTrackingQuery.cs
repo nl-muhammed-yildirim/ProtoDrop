@@ -24,7 +24,8 @@ public sealed record DocumentTrackingResult(Guid Id, string LinkId, string Title
 /// <param name="Status">The signer status byte; see <see cref="wa.domain.DocumentRecipientStatus"/>.</param>
 /// <param name="SignedAtUtc">UTC instant the signer signed; null until then.</param>
 /// <param name="Turn">Whose turn it is in the sequential chain (US-030-02).</param>
-public sealed record DocumentTrackingSigner(int Order, string Email, byte Status, DateTime? SignedAtUtc, SignerTurn Turn);
+/// <param name="DeclineReason">The reason the signer gave when declining (US-031-03); null when none or not declined.</param>
+public sealed record DocumentTrackingSigner(int Order, string Email, byte Status, DateTime? SignedAtUtc, SignerTurn Turn, string? DeclineReason);
 
 /// <summary>One audit entry in the tracking timeline (US-032-01). Carries no IP or hash member (AC-032-3).</summary>
 /// <param name="Type">The audit type byte; see <see cref="wa.domain.AuditEntryType"/>.</param>

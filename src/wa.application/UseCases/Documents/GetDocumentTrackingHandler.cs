@@ -34,7 +34,7 @@ public sealed class GetDocumentTrackingHandler(IDocumentStore store, IDocumentAu
         var turns = DocumentSigningChain.Turns(found.Recipients);
         var signers = found.Recipients
             .OrderBy(r => r.Order)
-            .Select(r => new DocumentTrackingSigner(r.Order, r.Address, r.Status, r.SignedAtUtc, turns[r.Id]))
+            .Select(r => new DocumentTrackingSigner(r.Order, r.Address, r.Status, r.SignedAtUtc, turns[r.Id], r.DeclineReason))
             .ToList();
         var activity = (await _audit.ListByDocumentAsync(found.Document.Id, cancellationToken))
             .OrderBy(e => e.AtUtc).ThenBy(e => e.Id)

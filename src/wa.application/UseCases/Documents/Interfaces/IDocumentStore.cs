@@ -34,6 +34,33 @@ public interface IDocumentStore
     /// <param name="ct">Token that cancels the operation.</param>
     /// <returns>The outcome; only <see cref="SignOutcomeKind.Signed"/> stored anything.</returns>
     Task<SignOutcome> TrySignAsync(SignAttempt attempt, Func<CancellationToken, Task> writeBlob, CancellationToken ct);
+
+    /// <summary>Declines for one signer in one transaction (US-031-03): signer status, reason and the Declined audit entry.</summary>
+    /// <param name="attempt">The rows to store.</param>
+    /// <param name="ct">Token that cancels the operation.</param>
+    /// <returns>The outcome; only <see cref="DeclineOutcome.Declined"/> stored anything.</returns>
+    Task<DeclineOutcome> TryDeclineAsync(DeclineAttempt attempt, CancellationToken ct);
+}
+
+/// <summary>Everything one decline needs, built by the handler (US-031-03).</summary>
+/// <param name="DocumentId">The document being declined.</param>
+/// <param name="RecipientId">The signer.</param>
+/// <param name="Reason">The trimmed reason; null when blank.</param>
+/// <param name="Audit">The Declined audit entry saved in the same transaction.</param>
+/// <param name="NowUtc">The server instant used for the audit entry.</param>
+public sealed record DeclineAttempt(Guid DocumentId, Guid RecipientId, string? Reason, AuditEntry Audit, DateTime NowUtc);
+
+/// <summary>How a decline attempt ended.</summary>
+public enum DeclineOutcome
+{
+    /// <summary>The decline was stored.</summary>
+    Declined,
+
+    /// <summary>The signer had already declined; nothing was stored.</summary>
+    AlreadyDeclined,
+
+    /// <summary>The document or signer state no longer allows declining.</summary>
+    StateChanged,
 }
 
 /// <summary>A document with its signers.</summary>

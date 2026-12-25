@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import type { ReactElement } from 'react'
 
 import i18n from '../../core/i18n/init'
-import { loadSignerState, signDocument } from './documents'
+import DeclineDialog from './DeclineDialog'
+import { declineDocument, loadSignerState, signDocument } from './documents'
 import type { SignMethodWire, SignerState, SignerStateOutcome } from './documents'
 import SignaturePad from './SignaturePad'
 import { formatSignedAt } from './signedAt'
@@ -74,6 +75,7 @@ function describe(s: SignerState): { icon: IconKind; heading: string; lines: str
 export default function SignerPage({ linkId, token }: { linkId: string; token: string }): ReactElement {
   const [phase, setPhase] = useState<Phase>({ kind: 'loading' })
   const [attempt, setAttempt] = useState(0)
+  const [declining, setDeclining] = useState(false)
   const headingRef = useRef<HTMLHeadingElement>(null)
 
   useEffect(() => {
@@ -111,6 +113,24 @@ export default function SignerPage({ linkId, token }: { linkId: string; token: s
     }
   }
 
-  const action = phase.signer.state === 'active' ? <SignaturePad onSign={onSign} /> : undefined
+  async function onDecline(reason: string): Promise<string | null> {
+    const outcome = await declineDocument(linkId, token, reason)
+    switch (outcome.kind) {
+      case 'found': setDeclining(false); setPhase(outcome); return null // the pad unmounts with the declined screen
+      case 'linkChanged': setDeclining(false); setPhase(outcome); return null
+      case 'conflict': setDeclining(false); setAttempt((n) => n + 1); return null // re-read the state
+      case 'invalid': return 'documents.decline.tooLong'
+      case 'error': return 'documents.decline.failed'
+    }
+  }
+
+  const action = phase.signer.state === 'active'
+    ? (
+      <>
+        <SignaturePad onSign={onSign} onDecline={() => setDeclining(true)} />
+        {declining && <DeclineDialog onClose={() => setDeclining(false)} onConfirm={onDecline} />}
+      </>
+    )
+    : undefined
   return <Screen icon={view.icon} heading={view.heading} lines={view.lines} note={view.note} linkId={linkId} headingRef={headingRef} action={action} />
 }

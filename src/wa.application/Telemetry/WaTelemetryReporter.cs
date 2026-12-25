@@ -117,6 +117,11 @@ public sealed class WaTelemetryReporter(ILogger<WaTelemetryReporter> logger, byt
     public void SignatureCreated(Guid documentId, byte method) =>
         _logger.LogInformation("signature_created {documentId} {method}", documentId.ToString("n"), SignMethod.WireName(method));
 
+    /// <summary>Emit document_declined (US-031-03): a signer declined; the internal document id only, never the reason (TA-9.4).</summary>
+    /// <param name="documentId">Row id of the document.</param>
+    public void DocumentDeclined(Guid documentId) =>
+        _logger.LogInformation("document_declined {documentId}", documentId.ToString("n"));
+
     // ---- TA-9.4 PII slots — "the reporter's property slots are where those transforms live" ----
 
     /// <summary>TA-9.4: file name → SHA-256 (deterministic). Call this before putting a file name into an event property.</summary>

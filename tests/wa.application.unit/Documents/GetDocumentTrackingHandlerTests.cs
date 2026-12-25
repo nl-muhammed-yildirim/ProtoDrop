@@ -32,6 +32,18 @@ public class GetDocumentTrackingHandlerTests
     }
 
     [Fact]
+    public async Task DeclinedSigner_CarriesReason() // US-031-03
+    {
+        var store = StoreWithDocument(DocumentRecipientStatus.Declined);
+        store.Found!.Recipients.First(r => r.Order == 1).DeclineReason = "Wrong name";
+
+        var result = await Run(store, Owner, "abcd2345");
+
+        Assert.NotNull(result);
+        Assert.Equal(["Wrong name", null], result.Signers.Select(s => s.DeclineReason));
+    }
+
+    [Fact]
     public async Task DeclinedFirst_LaterSignersStopped()
     {
         var result = await Run(StoreWithDocument(DocumentRecipientStatus.Declined), Owner, "abcd2345");

@@ -141,3 +141,29 @@ describe('activity (US-032-01)', () => {
     cleanup()
   })
 })
+
+describe('DocumentTrackingPage decline (US-031-03)', () => {
+  const doc = (reason: string | null) => ({ id: 'i', linkId: 'abcd2345', title: 'NDA', status: 'sending', createdAt: 'x', signers: [
+    { order: 1, email: 'a@example.com', status: 'declined', turn: 'declined', signedAt: null, declineReason: reason },
+    { order: 2, email: 'b@example.com', status: 'pending', turn: 'stopped', signedAt: null, declineReason: null },
+  ] })
+
+  it('declined signer shows the chip and the reason', async () => {
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify(doc('Wrong name')), { status: 200 }))
+    const { host, cleanup } = render()
+    await flush()
+    const row = host.querySelectorAll('.cd-tracking-row')[0]
+    expect(row.querySelector('.cd-tracking-status')!.classList.contains('chip-bad')).toBe(true)
+    expect(row.textContent).toContain('Reason: Wrong name')
+    expect(host.querySelectorAll('.cd-tracking-row')[1].querySelector('.chip-bad')).toBeNull()
+    cleanup()
+  })
+
+  it('declined signer without reason shows the dash', async () => {
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify(doc(null)), { status: 200 }))
+    const { host, cleanup } = render()
+    await flush()
+    expect(host.querySelectorAll('.cd-tracking-row')[0].textContent).toContain('Reason: —')
+    cleanup()
+  })
+})

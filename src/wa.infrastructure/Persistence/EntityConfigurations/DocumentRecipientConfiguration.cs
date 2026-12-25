@@ -23,6 +23,7 @@ public sealed class DocumentRecipientConfiguration : IEntityTypeConfiguration<Do
         b.Property(r => r.Address).HasColumnType($"NVARCHAR({CollectionEntry.SenderEmailMaxLength})").IsRequired();
         b.Property(r => r.Status).HasColumnType("TINYINT").HasComment("0 Pending, 1 Signed, 2 Declined");
         b.Property(r => r.SignedAtUtc).HasColumnType("datetime2");
+        b.Property(r => r.DeclineReason).HasColumnType($"NVARCHAR({DocumentRecipient.DeclineReasonMaxLength})").IsRequired(false);
 
         // One signer per position of a document; also covers the DocumentId FK.
         b.HasIndex(r => new { r.DocumentId, r.Order }).IsUnique().HasDatabaseName("UQ_DocumentRecipient_Order");

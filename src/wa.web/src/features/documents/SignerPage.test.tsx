@@ -175,4 +175,94 @@ describe('SignerPage (US-031-04)', () => {
     expect(host.querySelector('canvas')).not.toBeNull()
     cleanup()
   })
+
+  /** Active page; POSTs to /decline answer `status`/`postBody`; later GETs answer `then`. */
+  function stubDecline(status: number, postBody: unknown, then?: unknown): { posts: { url: string; body: string }[] } {
+    const posts: { url: string; body: string }[] = []
+    let gets = 0
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') {
+        posts.push({ url, body: String(init.body) })
+        return new Response(JSON.stringify(postBody), { status })
+      }
+      gets++
+      return new Response(JSON.stringify(gets > 1 && then ? then : body({})), { status: 200 })
+    })
+    return { posts }
+  }
+
+  async function openDecline(host: HTMLElement): Promise<void> {
+    const decline = [...host.querySelectorAll('button')].find((b) => b.textContent === 'Decline')!
+    await act(async () => { decline.click() })
+  }
+
+  async function typeReason(text: string): Promise<void> {
+    const area = document.querySelector('#sg-decline-reason') as HTMLTextAreaElement
+    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!
+    await act(async () => {
+      setter.call(area, text)
+      area.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+  }
+
+  async function confirmDecline(): Promise<void> {
+    const confirm = [...document.querySelectorAll('.pf-modal button')].find((b) => b.textContent === 'Confirm decline') as HTMLButtonElement
+    await act(async () => { confirm.click() })
+    await flush()
+  }
+
+  it('decline: opens dialog, confirms with reason, posts it, shows the declined screen and removes the pad', async () => {
+    stubCanvas()
+    const { posts } = stubDecline(200, body({ state: 'declined' }))
+    const { host, cleanup } = render()
+    await flush()
+    await openDecline(host)
+    expect(document.querySelector('#sg-decline-title')!.textContent).toBe('Decline this document?')
+    await typeReason('Wrong name')
+    await confirmDecline()
+    expect(posts).toHaveLength(1)
+    expect(posts[0].url).toMatch(/\/sign\/abcd2345\/sign\/a{64}\/decline$/)
+    expect(JSON.parse(posts[0].body)).toEqual({ reason: 'Wrong name' })
+    expect(host.querySelector('h1')!.textContent).toBe('This document was declined.')
+    expect(host.querySelector('canvas')).toBeNull()
+    expect(document.querySelector('.pf-modal')).toBeNull()
+    cleanup()
+  })
+
+  it('decline: empty reason posts an empty reason and shows declined', async () => {
+    stubCanvas()
+    const { posts } = stubDecline(200, body({ state: 'declined' }))
+    const { host, cleanup } = render()
+    await flush()
+    await openDecline(host)
+    await confirmDecline()
+    expect(JSON.parse(posts[0].body)).toEqual({ reason: '' })
+    expect(host.querySelector('h1')!.textContent).toContain('declined')
+    cleanup()
+  })
+
+  it('decline: 409 re-reads the state', async () => {
+    stubCanvas()
+    stubDecline(409, { code: 'SIGN_STATE_CHANGED' }, body({ state: 'voided', senderName: 'Doc User' }))
+    const { host, cleanup } = render()
+    await flush()
+    await openDecline(host)
+    await confirmDecline()
+    await flush()
+    expect(host.querySelector('h1')!.textContent).toBe('This document was voided.')
+    expect(document.querySelector('.pf-modal')).toBeNull()
+    cleanup()
+  })
+
+  it('decline: counter shows used of 200', async () => {
+    stubCanvas()
+    stubDecline(200, body({ state: 'declined' }))
+    const { host, cleanup } = render()
+    await flush()
+    await openDecline(host)
+    await typeReason('abcde')
+    expect(document.querySelector('#sg-decline-count')!.textContent).toBe('5 of 200 characters')
+    expect((document.querySelector('#sg-decline-reason') as HTMLTextAreaElement).maxLength).toBe(200)
+    cleanup()
+  })
 })
