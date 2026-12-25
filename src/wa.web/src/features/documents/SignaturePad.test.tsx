@@ -136,4 +136,47 @@ describe('SignaturePad (US-031-01)', () => {
     expect(host.querySelector('canvas')).not.toBeNull()
     cleanup()
   })
+
+  it('the drawing surface is a fixed light paper, not a theme token (dark theme keeps the ink visible)', () => {
+    stubCanvas()
+    const { host, cleanup } = render(async () => null)
+    expect(host.querySelector('canvas')!.getAttribute('style')).not.toContain('var(--bg')
+    expect(host.querySelector('canvas')!.style.background).toMatch(/^(#fff(fff)?|rgb\(255, 255, 255\))$/i)
+    cleanup()
+  })
+
+  it('type: the name field has no invented length cap', async () => {
+    stubCanvas()
+    const { host, cleanup } = render(async () => null)
+    await act(async () => { button(host, 'Type').click() })
+    expect(host.querySelector('input[type="text"]')!.hasAttribute('maxlength')).toBe(false)
+    cleanup()
+  })
+
+  it('tabs: ids link tab and panel; arrows, Home and End move selection and focus', async () => {
+    stubCanvas()
+    const { host, cleanup } = render(async () => null)
+    const tabs = () => [...host.querySelectorAll<HTMLElement>('[role="tab"]')]
+    const key = (k: string) => act(() => { host.querySelector('[role="tablist"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true })) })
+    const selected = () => tabs().find((t) => t.getAttribute('aria-selected') === 'true')!.textContent
+
+    const panel = host.querySelector('[role="tabpanel"]')!
+    const tab = tabs()[0]
+    expect(tab.getAttribute('aria-controls')).toBe(panel.id)
+    expect(panel.getAttribute('aria-labelledby')).toBe(tab.id)
+    expect(tabs().map((t) => t.tabIndex)).toEqual([0, -1, -1])
+
+    key('ArrowRight')
+    expect(selected()).toBe('Type')
+    expect(document.activeElement?.id).toBe('sign-pad-tab-type')
+    key('End')
+    expect(selected()).toBe('Upload')
+    key('ArrowRight')
+    expect(selected()).toBe('Draw')
+    key('ArrowLeft')
+    expect(selected()).toBe('Upload')
+    key('Home')
+    expect(selected()).toBe('Draw')
+    cleanup()
+  })
 })

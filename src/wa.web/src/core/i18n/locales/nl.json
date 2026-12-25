@@ -969,18 +969,5 @@
   "documents.sign.declined": "Dit document is geweigerd.",
   "documents.sign.voided": "Dit document is ingetrokken.",
   "documents.sign.sentBy": "Verzonden door {{name}}",
-  "documents.sign.linkChanged": "Je link is gewijzigd: vraag het na bij de afzender.",
-  "documents.signPad.label": "Je handtekening",
-  "documents.signPad.draw": "Tekenen",
-  "documents.signPad.type": "Typen",
-  "documents.signPad.upload": "Uploaden",
-  "documents.signPad.clear": "Wissen",
-  "documents.signPad.typeLabel": "Typ je naam",
-  "documents.signPad.uploadLabel": "Kies een afbeelding (PNG, JPEG of WebP, tot 1 MB)",
-  "documents.signPad.noCanvas": "Je browser kan hier niet tekenen. Upload in plaats daarvan een afbeelding van je handtekening.",
-  "documents.signPad.tooLarge": "Deze afbeelding is groter dan 1 MB. Kies een kleinere.",
-  "documents.signPad.wrongType": "Gebruik een PNG-, JPEG- of WebP-afbeelding.",
-  "documents.signPad.sign": "Ondertekenen",
-  "documents.signPad.signing": "Bezig met ondertekenen...",
-  "documents.signPad.failed": "We konden je handtekening niet opslaan. Probeer het opnieuw."
+  "documents.sign.linkChanged": "Je link is gewijzigd: vraag het na bij de afzender."
 }

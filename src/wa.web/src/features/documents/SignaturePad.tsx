@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import type { ChangeEvent, FormEvent, PointerEvent, ReactElement } from 'react'
+import type { ChangeEvent, FormEvent, KeyboardEvent, PointerEvent, ReactElement } from 'react'
 
 import i18n from '../../core/i18n/init'
+import './signPadStrings'
 import { MAX_SIGNATURE_BYTES } from './documents'
 import type { SignMethodWire } from './documents'
 
@@ -11,6 +12,8 @@ const TYPE_WIDTH = 600
 const TYPE_HEIGHT = 150
 const UPLOAD_TYPES = ['image/png', 'image/jpeg', 'image/webp']
 const INK = '#111111'
+/** Fixed signature paper: the dark ink must stay legible in every theme, so the pad does not follow the theme tokens. */
+export const PAD_PAPER = '#FFFFFF'
 
 /** True when the browser hands out a 2d canvas context (EC-031-2: some privacy settings block it). */
 function hasCanvas(): boolean {
@@ -140,24 +143,38 @@ export default function SignaturePad({ onSign }: Props): ReactElement {
     if (key) setMessage(i18n.t(key))
   }
 
+  function onTabKey(e: KeyboardEvent<HTMLDivElement>): void {
+    const i = tabs.indexOf(mode)
+    let next = i
+    if (e.key === 'ArrowRight') next = (i + 1) % tabs.length
+    else if (e.key === 'ArrowLeft') next = (i - 1 + tabs.length) % tabs.length
+    else if (e.key === 'Home') next = 0
+    else if (e.key === 'End') next = tabs.length - 1
+    else return
+    e.preventDefault()
+    setMode(tabs[next])
+    setMessage(null)
+    document.getElementById(`sign-pad-tab-${tabs[next]}`)?.focus()
+  }
+
   return (
     <form className="sign-pad" onSubmit={(e) => { void submit(e) }} aria-label={i18n.t('documents.signPad.label')}>
-      <div role="tablist" aria-label={i18n.t('documents.signPad.label')}>
+      <div role="tablist" aria-label={i18n.t('documents.signPad.label')} onKeyDown={onTabKey}>
         {tabs.map((t) => (
-          <button key={t} type="button" role="tab" className="btn-secondary" aria-selected={mode === t} onClick={() => { setMode(t); setMessage(null) }}>
+          <button key={t} id={`sign-pad-tab-${t}`} type="button" role="tab" className="btn-secondary" aria-selected={mode === t} aria-controls={`sign-pad-panel-${t}`} tabIndex={mode === t ? 0 : -1} onClick={() => { setMode(t); setMessage(null) }}>
             {i18n.t(`documents.signPad.${t}`)}
           </button>
         ))}
       </div>
       {!canvasOk && <p className="es-sub">{i18n.t('documents.signPad.noCanvas')}</p>}
       {mode === 'draw' && (
-        <div role="tabpanel">
+        <div role="tabpanel" id="sign-pad-panel-draw" aria-labelledby="sign-pad-tab-draw">
           <canvas
             ref={canvasRef}
             width={DRAW_WIDTH}
             height={DRAW_HEIGHT}
             aria-label={i18n.t('documents.signPad.label')}
-            style={{ border: '1px solid var(--border)', background: 'var(--bg-subtle)', touchAction: 'none', maxWidth: '100%' }}
+            style={{ border: '1px solid var(--border)', background: PAD_PAPER, touchAction: 'none', maxWidth: '100%' }}
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
@@ -167,16 +184,16 @@ export default function SignaturePad({ onSign }: Props): ReactElement {
         </div>
       )}
       {mode === 'type' && (
-        <div role="tabpanel">
+        <div role="tabpanel" id="sign-pad-panel-type" aria-labelledby="sign-pad-tab-type">
           <label>
             {i18n.t('documents.signPad.typeLabel')}
-            <input className="input" type="text" value={typed} maxLength={80} autoComplete="off" onChange={(e) => setTyped(e.target.value)} />
+            <input className="input" type="text" value={typed} autoComplete="off" onChange={(e) => setTyped(e.target.value)} />
           </label>
           <p aria-hidden="true" style={{ fontFamily: '"Snell Roundhand", "Segoe Script", "Brush Script MT", cursive', fontSize: '2rem' }}>{typed}</p>
         </div>
       )}
       {mode === 'upload' && (
-        <div role="tabpanel">
+        <div role="tabpanel" id="sign-pad-panel-upload" aria-labelledby="sign-pad-tab-upload">
           <label>
             {i18n.t('documents.signPad.uploadLabel')}
             <input className="input" type="file" accept="image/png,image/jpeg,image/webp" onChange={onFile} aria-invalid={fileError ? true : undefined} />

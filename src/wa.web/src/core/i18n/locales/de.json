@@ -969,18 +969,5 @@
   "documents.sign.declined": "Dieses Dokument wurde abgelehnt.",
   "documents.sign.voided": "Dieses Dokument wurde annulliert.",
   "documents.sign.sentBy": "Gesendet von {{name}}",
-  "documents.sign.linkChanged": "Ihr Link hat sich geändert – fragen Sie den Absender.",
-  "documents.signPad.label": "Ihre Unterschrift",
-  "documents.signPad.draw": "Zeichnen",
-  "documents.signPad.type": "Tippen",
-  "documents.signPad.upload": "Hochladen",
-  "documents.signPad.clear": "Löschen",
-  "documents.signPad.typeLabel": "Geben Sie Ihren Namen ein",
-  "documents.signPad.uploadLabel": "Bild auswählen (PNG, JPEG oder WebP, bis 1 MB)",
-  "documents.signPad.noCanvas": "Ihr Browser kann hier nicht zeichnen. Laden Sie stattdessen ein Bild Ihrer Unterschrift hoch.",
-  "documents.signPad.tooLarge": "Dieses Bild ist größer als 1 MB. Wählen Sie ein kleineres.",
-  "documents.signPad.wrongType": "Verwenden Sie ein PNG-, JPEG- oder WebP-Bild.",
-  "documents.signPad.sign": "Unterschreiben",
-  "documents.signPad.signing": "Wird unterschrieben...",
-  "documents.signPad.failed": "Ihre Unterschrift konnte nicht gespeichert werden. Versuchen Sie es erneut."
+  "documents.sign.linkChanged": "Ihr Link hat sich geändert – fragen Sie den Absender."
 }

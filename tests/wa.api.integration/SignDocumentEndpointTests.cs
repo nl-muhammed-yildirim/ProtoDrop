@@ -173,12 +173,16 @@ public class SignDocumentEndpointTests : IAsyncLifetime
     public async Task Type_StoresPng_Method1() // AC-031-2
     {
         await StartAsync();
-        var (linkId, _, recipients) = await CreateDocumentAsync();
+        var (linkId, doc, recipients) = await CreateDocumentAsync();
 
         using var r = await SignAsync(linkId, recipients[0].Id, "type", Png);
 
         Assert.Equal(HttpStatusCode.Created, r.StatusCode);
         Assert.Equal(SignMethod.Type, (await _db.Set<Signature>().AsNoTracking().SingleAsync()).Method);
+        var path = BlobPaths.DocumentSignature(doc.Id, recipients[0].Id);
+        var cut = path.IndexOf('/');
+        var props = (await Blobs().GetBlobContainerClient(path[..cut]).GetBlobClient(path[(cut + 1)..]).GetPropertiesAsync()).Value;
+        Assert.Equal("image/png", props.ContentType);
     }
 
     [Fact]
@@ -206,6 +210,22 @@ public class SignDocumentEndpointTests : IAsyncLifetime
 
         Assert.Equal([HttpStatusCode.OK, HttpStatusCode.Created], results.Select(r => r.StatusCode).OrderBy(c => (int)c).ToArray());
         Assert.Equal(1, await _db.Set<Signature>().CountAsync());
+    }
+
+    [Fact]
+    public async Task ParallelPosts_LastSigner_201And200_DocumentCompleted() // AC-031-4 race on the completing signer
+    {
+        await StartAsync();
+        var (linkId, doc, recipients) = await CreateDocumentAsync();
+        using var first = await SignAsync(linkId, recipients[0].Id, "draw", Png);
+        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
+
+        var results = await Task.WhenAll(SignAsync(linkId, recipients[1].Id, "draw", Png), SignAsync(linkId, recipients[1].Id, "draw", Png));
+
+        Assert.Equal([HttpStatusCode.OK, HttpStatusCode.Created], results.Select(r => r.StatusCode).OrderBy(c => (int)c).ToArray());
+        Assert.Equal(1, await _db.Set<Signature>().CountAsync(x => x.DocumentRecipientId == recipients[1].Id));
+        Assert.Equal(2, await _db.Set<AuditEntry>().CountAsync(x => x.DocumentId == doc.Id && x.Type == AuditEntryType.Signed)); // first signer + exactly one for the last
+        Assert.Equal(DocumentStatus.Completed, (await _db.Set<Document>().AsNoTracking().SingleAsync()).Status);
     }
 
     [Fact]

@@ -969,18 +969,5 @@
   "documents.sign.declined": "Este documento fue rechazado.",
   "documents.sign.voided": "Este documento fue anulado.",
   "documents.sign.sentBy": "Enviado por {{name}}",
-  "documents.sign.linkChanged": "Tu enlace ha cambiado: pregunta al remitente.",
-  "documents.signPad.label": "Su firma",
-  "documents.signPad.draw": "Dibujar",
-  "documents.signPad.type": "Escribir",
-  "documents.signPad.upload": "Subir",
-  "documents.signPad.clear": "Borrar",
-  "documents.signPad.typeLabel": "Escriba su nombre",
-  "documents.signPad.uploadLabel": "Elija una imagen (PNG, JPEG o WebP, hasta 1 MB)",
-  "documents.signPad.noCanvas": "Su navegador no puede dibujar aquí. Suba una imagen de su firma.",
-  "documents.signPad.tooLarge": "Esta imagen supera 1 MB. Elija una más pequeña.",
-  "documents.signPad.wrongType": "Use una imagen PNG, JPEG o WebP.",
-  "documents.signPad.sign": "Firmar",
-  "documents.signPad.signing": "Firmando...",
-  "documents.signPad.failed": "No pudimos guardar su firma. Inténtelo de nuevo."
+  "documents.sign.linkChanged": "Tu enlace ha cambiado: pregunta al remitente."
 }

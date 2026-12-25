@@ -969,18 +969,5 @@
   "documents.sign.declined": "This document was declined.",
   "documents.sign.voided": "This document was voided.",
   "documents.sign.sentBy": "Sent by {{name}}",
-  "documents.sign.linkChanged": "Your link has changed — ask the sender.",
-  "documents.signPad.label": "Your signature",
-  "documents.signPad.draw": "Draw",
-  "documents.signPad.type": "Type",
-  "documents.signPad.upload": "Upload",
-  "documents.signPad.clear": "Clear",
-  "documents.signPad.typeLabel": "Type your name",
-  "documents.signPad.uploadLabel": "Choose an image (PNG, JPEG or WebP, up to 1 MB)",
-  "documents.signPad.noCanvas": "Your browser can't draw here. Upload an image of your signature instead.",
-  "documents.signPad.tooLarge": "This image is larger than 1 MB. Choose a smaller one.",
-  "documents.signPad.wrongType": "Use a PNG, JPEG or WebP image.",
-  "documents.signPad.sign": "Sign",
-  "documents.signPad.signing": "Signing...",
-  "documents.signPad.failed": "We couldn't save your signature. Try again."
+  "documents.sign.linkChanged": "Your link has changed — ask the sender."
 }

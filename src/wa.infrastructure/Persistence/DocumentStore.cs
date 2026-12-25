@@ -55,7 +55,9 @@ public sealed class DocumentStore(IDbContextFactory<WaDbContext> factory) : IDoc
             var documentRows = await db.Set<Document>()
                 .Where(d => d.Id == attempt.DocumentId && (d.Status == DocumentStatus.Sending || d.Status == DocumentStatus.Signed))
                 .ExecuteUpdateAsync(s => s.SetProperty(d => d.Status, DocumentStatus.Signed), ct);
-            if (documentRows == 0) return new SignOutcome(SignOutcomeKind.StateChanged, null);
+            // The loser of a last-signer double-click lands here too: the winner completed the document, so the guard
+            // matched nothing. If this signer is already signed it is the idempotent 200, not a state change.
+            if (documentRows == 0) return await ReadSignedStateAsync(db, attempt.RecipientId, ct);
 
             // A concurrent double-click blocks here until the winner commits, then sees 0 rows.
             var recipientRows = await db.Set<DocumentRecipient>()
