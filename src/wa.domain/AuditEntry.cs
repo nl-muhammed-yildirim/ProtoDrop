@@ -11,6 +11,12 @@ namespace wa.domain;
 /// <item>Void (T-030-04): <see cref="Voided"/> goes in the same save as the status change (AC-032-4).</item>
 /// <item>Signer page read (T-031-04 / T-031-01): call <c>DocumentAuditRecorder.RecordViewAsync</c> while the page renders (AC-032-1, AC-032-5).</item>
 /// </list>
+/// <para>
+/// Append-only (US-032-02): the API has no update or delete path for audit rows, and EF treats every column as read-only after save.
+/// Rows are removed only at the sanctioned sites: the D-40 retention purge (#486) and the EC-032-4 signer erasure (found by the
+/// (recipientId, type) key in <see cref="MetaJson"/>). A DBA-level delete is the operator escape hatch. Hash-chaining is future work:
+/// "immutable" here means convention plus guards, not a cryptographic proof.
+/// </para>
 /// </summary>
 public class AuditEntry
 {
