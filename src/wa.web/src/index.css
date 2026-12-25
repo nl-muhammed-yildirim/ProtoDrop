@@ -3389,6 +3389,8 @@ html[data-theme='dark'] .tb-dropdown {
 .doc-activity-time { color: var(--fg-muted); }
 /* US-031-02: the AgreedOn line — information, not hero. */
 .es-sub.sg-signed-at { font-size: var(--fs-small); }
+/* US-032-03: the audit statement — visible, not loud. */
+.doc-audit-note { margin: 8px 0 0; font-size: var(--fs-tiny); color: var(--fg-muted); }
 .cd-tracking-at { display: block; font-size: var(--fs-small); }
 .cd-filter { display: flex; flex-wrap: wrap; gap: 8px; max-width: 640px; margin: 24px 0 12px; }
 .cd-filter-input { flex: 1 1 240px; min-width: 0; }

@@ -274,3 +274,35 @@ describe('SignerPage (US-031-04)', () => {
     cleanup()
   })
 })
+
+describe('audit statement (US-032-03)', () => {
+  const EN = 'We log each view and signature with a hashed IP and a timestamp. No raw IP is kept.'
+
+  it('your turn shows the statement above the pad (AC 1)', async () => {
+    stub(body({}))
+    const { host, cleanup } = render()
+    await flush()
+    const note = host.querySelector('.es-card .doc-audit-note')!
+    expect(note.textContent).toBe(EN)
+    expect(note.compareDocumentPosition(host.querySelector('.sign-pad')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    cleanup()
+  })
+
+  it('signed and voided states show the statement', async () => {
+    for (const over of [{ state: 'signed', signedAt: '2026-12-24T09:30:00Z' }, { state: 'voided' }]) {
+      stub(body(over))
+      const { host, cleanup } = render()
+      await flush()
+      expect(host.querySelector('.doc-audit-note'), over.state).not.toBeNull()
+      cleanup()
+    }
+  })
+
+  it('link-changed screen has no statement', async () => {
+    stub({}, 404)
+    const { host, cleanup } = render()
+    await flush()
+    expect(host.querySelector('.doc-audit-note')).toBeNull()
+    cleanup()
+  })
+})

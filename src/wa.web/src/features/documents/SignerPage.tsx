@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { ReactElement } from 'react'
 
 import i18n from '../../core/i18n/init'
+import AuditStatement from './AuditStatement'
 import DeclineDialog from './DeclineDialog'
 import './voidStrings'
 import { declineDocument, loadSignerState, signDocument } from './documents'
@@ -23,7 +24,7 @@ const ICON_PATHS: Record<IconKind, ReactElement> = {
 type SignedNote = { iso: string; text: string }
 
 /** US-031-04: one card per state — icon, one sentence, optional extra lines, and Ref: {linkId} (UI-Reference 4.6 layout). */
-function Screen({ icon, heading, lines, note, linkId, headingRef, action }: {
+function Screen({ icon, heading, lines, note, linkId, headingRef, action, audit }: {
   icon: IconKind
   heading: string
   lines: string[]
@@ -31,6 +32,7 @@ function Screen({ icon, heading, lines, note, linkId, headingRef, action }: {
   linkId: string
   headingRef: React.RefObject<HTMLHeadingElement>
   action?: ReactElement
+  audit?: boolean
 }): ReactElement {
   return (
     <section className="es" aria-label={heading}>
@@ -41,6 +43,7 @@ function Screen({ icon, heading, lines, note, linkId, headingRef, action }: {
         <h1 className="es-heading" ref={headingRef} tabIndex={-1}>{heading}</h1>
         {lines.map((line) => <p className="es-sub" key={line}>{line}</p>)}
         {note && <p className="es-sub sg-signed-at"><time dateTime={note.iso}>{note.text}</time></p>}
+        {audit && <AuditStatement />}
         {action}
         <p className="es-ref">{i18n.t('error.ref.label')} {linkId}</p>
       </div>
@@ -71,7 +74,7 @@ function describe(s: SignerState): { icon: IconKind; heading: string; lines: str
 /**
  * US-031-04 (F-SGN-002, FR-031-4): the signer's page at /sign/{linkId}/sign/{token} — no account. It shows one of five states:
  * your turn, not your turn yet (AC-031-3), already signed (EC-031-1), declined, voided (EC-031-5). In "your turn" it shows the signature
- * pad (US-031-01); the signed screen shows the server's sign instant, localized (US-031-02); the PDF page view is a later slice. A 409 from the sign call bumps the attempt counter, which reloads the state.
+ * pad (US-031-01); every signer state shows the audit statement above the pad (US-032-03); the signed screen shows the server's sign instant, localized (US-031-02); the PDF page view is a later slice. A 409 from the sign call bumps the attempt counter, which reloads the state.
  */
 export default function SignerPage({ linkId, token }: { linkId: string; token: string }): ReactElement {
   const [phase, setPhase] = useState<Phase>({ kind: 'loading' })
@@ -133,5 +136,5 @@ export default function SignerPage({ linkId, token }: { linkId: string; token: s
       </>
     )
     : undefined
-  return <Screen icon={view.icon} heading={view.heading} lines={view.lines} note={view.note} linkId={linkId} headingRef={headingRef} action={action} />
+  return <Screen icon={view.icon} heading={view.heading} lines={view.lines} note={view.note} linkId={linkId} headingRef={headingRef} action={action} audit />
 }
