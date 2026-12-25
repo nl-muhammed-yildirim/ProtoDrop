@@ -4,7 +4,7 @@
  */
 import i18n from '../../core/i18n/init'
 
-const SIGN_PAD_STRINGS: Record<string, Record<string, string>> = {
+export const SIGN_PAD_STRINGS: Record<string, Record<string, string>> = {
   "en": {
     "documents.signPad.label": "Your signature",
     "documents.signPad.draw": "Draw",
