@@ -969,5 +969,18 @@
   "documents.sign.declined": "Bu belge reddedildi.",
   "documents.sign.voided": "Bu belge iptal edildi.",
   "documents.sign.sentBy": "Gönderen: {{name}}",
-  "documents.sign.linkChanged": "Bağlantınız değişti — gönderene sorun."
+  "documents.sign.linkChanged": "Bağlantınız değişti — gönderene sorun.",
+  "documents.signPad.label": "İmzanız",
+  "documents.signPad.draw": "Çiz",
+  "documents.signPad.type": "Yaz",
+  "documents.signPad.upload": "Yükle",
+  "documents.signPad.clear": "Temizle",
+  "documents.signPad.typeLabel": "Adınızı yazın",
+  "documents.signPad.uploadLabel": "Bir görsel seçin (PNG, JPEG veya WebP, en fazla 1 MB)",
+  "documents.signPad.noCanvas": "Tarayıcınız burada çizim yapamıyor. Bunun yerine imzanızın bir görselini yükleyin.",
+  "documents.signPad.tooLarge": "Bu görsel 1 MB'tan büyük. Daha küçük bir görsel seçin.",
+  "documents.signPad.wrongType": "PNG, JPEG veya WebP görseli kullanın.",
+  "documents.signPad.sign": "İmzala",
+  "documents.signPad.signing": "İmzalanıyor...",
+  "documents.signPad.failed": "İmzanız kaydedilemedi. Tekrar deneyin."
 }

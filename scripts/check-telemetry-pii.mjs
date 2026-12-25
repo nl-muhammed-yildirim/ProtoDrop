@@ -70,7 +70,7 @@ const CLIENT_TELEMETRY_TS = 'src/wa.web/src/core/telemetry/clientTelemetry.ts'
 const INGESTION_HOST = 'dc.services.visualstudio.com'
 
 /** Property names the WaTelemetryReporter templates carry (placeholders, exactly). */
-const SERVER_PROPS = new Set(['bytes', 'durationMs', 'retries', 'sizeBytes', 'seconds', 'count', 'linkId', 'albumId', 'isVideo', 'isMobile', 'platform', 'state'])
+const SERVER_PROPS = new Set(['bytes', 'durationMs', 'retries', 'sizeBytes', 'seconds', 'count', 'linkId', 'albumId', 'isVideo', 'isMobile', 'platform', 'state', 'documentId', 'method'])
 /** Prop keys passed to trackClientEvent today (exactly). */
 const CLIENT_PROPS = new Set(['fileId', 'retries', 'reason', 'bytes', 'durationMs', 'key', 'locale', 'source', 'slotId'])
 /** Reporter methods whose string parameter lands in a property — the argument must be slot-wrapped (TA-9.4). */

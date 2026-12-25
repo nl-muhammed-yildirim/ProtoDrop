@@ -12,6 +12,8 @@ internal sealed class StubDocumentStore(params bool[] existsAnswers) : IDocument
     public int ExistsCalls { get; private set; }
     public bool ThrowOnAdd { get; set; }
     public DocumentWithRecipients? Found { get; set; }
+    public SignOutcome NextSign { get; set; } = new(SignOutcomeKind.Signed, null);
+    public List<SignAttempt> SignAttempts { get; } = [];
 
     public Task<bool> LinkIdExistsAsync(string linkId, CancellationToken ct)
     {
@@ -30,6 +32,13 @@ internal sealed class StubDocumentStore(params bool[] existsAnswers) : IDocument
 
     public Task<DocumentWithRecipients?> FindByLinkIdAsync(string linkId, CancellationToken ct) =>
         Task.FromResult(Found is not null && Found.Document.LinkId == linkId ? Found : null);
+
+    public async Task<SignOutcome> TrySignAsync(SignAttempt attempt, Func<CancellationToken, Task> writeBlob, CancellationToken ct)
+    {
+        SignAttempts.Add(attempt);
+        if (NextSign.Kind == SignOutcomeKind.Signed) await writeBlob(ct);
+        return NextSign.Kind == SignOutcomeKind.Signed ? new SignOutcome(SignOutcomeKind.Signed, attempt.NowUtc) : NextSign;
+    }
 }
 
 internal sealed class StubDocumentAuditStore : IDocumentAuditStore

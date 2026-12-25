@@ -3,8 +3,9 @@ import type { ReactElement } from 'react'
 
 import i18n from '../../core/i18n/init'
 import { formatDate } from '../../core/i18n/format'
-import { loadSignerState } from './documents'
-import type { SignerState, SignerStateOutcome } from './documents'
+import { loadSignerState, signDocument } from './documents'
+import type { SignMethodWire, SignerState, SignerStateOutcome } from './documents'
+import SignaturePad from './SignaturePad'
 
 type Phase = { kind: 'loading' } | SignerStateOutcome
 
@@ -62,8 +63,8 @@ function describe(s: SignerState): { icon: IconKind; heading: string; lines: str
 
 /**
  * US-031-04 (F-SGN-002, FR-031-4): the signer's page at /sign/{linkId}/sign/{token} — no account. It shows one of five states:
- * your turn, not your turn yet (AC-031-3), already signed (EC-031-1), declined, voided (EC-031-5). The pad and the PDF view are US-031-01.
- * Bumping the attempt counter reloads the state (US-031-01 calls it after a 409).
+ * your turn, not your turn yet (AC-031-3), already signed (EC-031-1), declined, voided (EC-031-5). In "your turn" it shows the signature
+ * pad (US-031-01); the PDF page view is a later slice. A 409 from the sign call bumps the attempt counter, which reloads the state.
  */
 export default function SignerPage({ linkId, token }: { linkId: string; token: string }): ReactElement {
   const [phase, setPhase] = useState<Phase>({ kind: 'loading' })
@@ -93,5 +94,18 @@ export default function SignerPage({ linkId, token }: { linkId: string; token: s
     )
   }
   const view = describe(phase.signer)
-  return <Screen icon={view.icon} heading={view.heading} lines={view.lines} linkId={linkId} headingRef={headingRef} />
+
+  async function onSign(method: SignMethodWire, image: Blob): Promise<string | null> {
+    const outcome = await signDocument(linkId, token, method, image)
+    switch (outcome.kind) {
+      case 'found': setPhase(outcome); return null
+      case 'linkChanged': setPhase(outcome); return null
+      case 'conflict': setAttempt((n) => n + 1); return null // EC-031-5: re-read the state (voided, not your turn, declined)
+      case 'tooLarge': return 'documents.signPad.tooLarge'
+      case 'error': return 'documents.signPad.failed'
+    }
+  }
+
+  const action = phase.signer.state === 'active' ? <SignaturePad onSign={onSign} /> : undefined
+  return <Screen icon={view.icon} heading={view.heading} lines={view.lines} linkId={linkId} headingRef={headingRef} action={action} />
 }

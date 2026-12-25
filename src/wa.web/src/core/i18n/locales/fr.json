@@ -969,5 +969,18 @@
   "documents.sign.declined": "Ce document a été refusé.",
   "documents.sign.voided": "Ce document a été annulé.",
   "documents.sign.sentBy": "Envoyé par {{name}}",
-  "documents.sign.linkChanged": "Votre lien a changé : demandez à l'expéditeur."
+  "documents.sign.linkChanged": "Votre lien a changé : demandez à l'expéditeur.",
+  "documents.signPad.label": "Votre signature",
+  "documents.signPad.draw": "Dessiner",
+  "documents.signPad.type": "Saisir",
+  "documents.signPad.upload": "Importer",
+  "documents.signPad.clear": "Effacer",
+  "documents.signPad.typeLabel": "Saisissez votre nom",
+  "documents.signPad.uploadLabel": "Choisissez une image (PNG, JPEG ou WebP, jusqu'à 1 Mo)",
+  "documents.signPad.noCanvas": "Votre navigateur ne peut pas dessiner ici. Importez plutôt une image de votre signature.",
+  "documents.signPad.tooLarge": "Cette image dépasse 1 Mo. Choisissez-en une plus petite.",
+  "documents.signPad.wrongType": "Utilisez une image PNG, JPEG ou WebP.",
+  "documents.signPad.sign": "Signer",
+  "documents.signPad.signing": "Signature en cours...",
+  "documents.signPad.failed": "Nous n'avons pas pu enregistrer votre signature. Réessayez."
 }

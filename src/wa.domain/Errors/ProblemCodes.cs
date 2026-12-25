@@ -85,6 +85,10 @@ public static class ProblemCodes
     public const string QTooLong = "Q_TOO_LONG";
     /// <summary>HTTP 409: D-37 (CHORE-collect-entry-cap): the collection holds Collection.MaxEntries entries; draft and finalize are refused.</summary>
     public const string CollectionFull = "COLLECTION_FULL";
+    /// <summary>HTTP 422: US-031-01 (EC-031-3): the signature image is larger than Signature.MaxImageBytes (1 MB); nothing stored.</summary>
+    public const string SignatureTooLarge = "SIGNATURE_TOO_LARGE";
+    /// <summary>HTTP 409: US-031-01 (EC-031-5): the signer's state is no longer active (voided, not their turn, declined); the client re-reads the state.</summary>
+    public const string SignStateChanged = "SIGN_STATE_CHANGED";
     /// <summary>HTTP 500: an unexpected server error; the body carries only the correlation id, never internals.</summary>
     public const string Internal = "INTERNAL";
 
@@ -118,6 +122,8 @@ public static class ProblemCodes
         [ScheduleOutOfWindow] = (422, "Schedule out of window"), // US-022-03 (FR-022-2): well-formed but out of range
         [QTooLong] = (400, "Search query too long"), // US-045-01 (EC-045-3): q over SearchTerm.MaxLength — nothing queried
         [CollectionFull] = (409, "Collection full"), // D-37
+        [SignatureTooLarge] = (422, "Signature too large"), // US-031-01 (EC-031-3)
+        [SignStateChanged] = (409, "Sign state changed"), // US-031-01 (EC-031-5), owner decision D1
         [Internal] = (500, "Internal server error") // /health's component-unreachable variant writes an explicit 503 through the same writer
     };
 

@@ -969,5 +969,18 @@
   "documents.sign.declined": "Este documento foi recusado.",
   "documents.sign.voided": "Este documento foi anulado.",
   "documents.sign.sentBy": "Enviado por {{name}}",
-  "documents.sign.linkChanged": "O seu link mudou — pergunte ao remetente."
+  "documents.sign.linkChanged": "O seu link mudou — pergunte ao remetente.",
+  "documents.signPad.label": "A sua assinatura",
+  "documents.signPad.draw": "Desenhar",
+  "documents.signPad.type": "Escrever",
+  "documents.signPad.upload": "Carregar",
+  "documents.signPad.clear": "Limpar",
+  "documents.signPad.typeLabel": "Escreva o seu nome",
+  "documents.signPad.uploadLabel": "Escolha uma imagem (PNG, JPEG ou WebP, até 1 MB)",
+  "documents.signPad.noCanvas": "O seu navegador não consegue desenhar aqui. Carregue uma imagem da sua assinatura.",
+  "documents.signPad.tooLarge": "Esta imagem tem mais de 1 MB. Escolha uma mais pequena.",
+  "documents.signPad.wrongType": "Use uma imagem PNG, JPEG ou WebP.",
+  "documents.signPad.sign": "Assinar",
+  "documents.signPad.signing": "A assinar...",
+  "documents.signPad.failed": "Não foi possível guardar a sua assinatura. Tente novamente."
 }
