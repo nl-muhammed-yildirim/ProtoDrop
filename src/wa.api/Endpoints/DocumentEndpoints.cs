@@ -98,6 +98,26 @@ internal static class DocumentEndpoints
             });
         }).RequireFeature(FeatureGates.Sign);
 
+        // GET /api/v1/sign/{linkId}/sign/{token} — the signer's state read (US-031-04). Anonymous: the token is the permission (TA-4.2).
+        // A bad token, an unknown link, a foreign signer and a draft all answer 404 so the route is no oracle.
+        endpoints.MapGet("/api/v1/sign/{linkId}/sign/{token}", async (string linkId, string token, HttpContext ctx, ISender sender, CancellationToken ct) =>
+        {
+            return await Guard(async () =>
+            {
+                var r = await sender.Send(new GetSignerStateQuery(linkId, token, ctx.Connection.RemoteIpAddress?.ToString(), ctx.Request.Headers.UserAgent.ToString()), ct)
+                    ?? throw new BusinessException(ProblemCodes.NotFound, ProblemCodes.TitleOf(ProblemCodes.NotFound));
+                return Results.Json(new
+                {
+                    state = SignerPageStates.WireName(r.State),
+                    linkId = r.LinkId,
+                    title = r.Title,
+                    waitingFor = r.WaitingFor,
+                    senderName = r.SenderName,
+                    signedAt = r.SignedAtUtc is { } at ? EndpointFormatting.AsUtc(at) : (DateTime?)null
+                }, statusCode: 200);
+            });
+        }).RequireFeature(FeatureGates.Sign);
+
         return endpoints;
     }
 

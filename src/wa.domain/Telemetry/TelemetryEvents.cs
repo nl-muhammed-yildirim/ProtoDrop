@@ -84,6 +84,9 @@ public static class TelemetryEvents
     /// <summary>Event <c>document_sent</c> (US-030-01, F-SGN-001): an owner sent a document for signature; server-only, carries no properties.</summary>
     public const string DocumentSent = "document_sent";
 
+    /// <summary>Event <c>sign_state_viewed</c> (US-031-04, F-SGN-002): a signer opened their link; server-emitted with the resolved state only.</summary>
+    public const string SignStateViewed = "sign_state_viewed";
+
     // ---- Metrics (TA-10.2 line 818) — same pipeline, no separate metrics SDK ----
 
     /// <summary>Metric <c>upload.success_rate</c>: share of successful uploads, evaluated over a 5-minute window.</summary>
@@ -107,7 +110,7 @@ public static class TelemetryEvents
         DownloadStarted, DownloadCompleted, ZipGenerated, ZipFailed, EmailSent, EmailFailed, UserCreated, LoginSuccess,
         LoginFailed, AccountDeleted, PlanChanged, TranslationMissing, AdminAction, DlqCount,
         EmailTemplateFallback, TemplateRenderError, BrandingLogoMissing,
-        AdImpression, AdError, CollectionCreated, CollectionSubmitted, CollectionStatusChanged, AlbumCreated, AlbumUnlockFailed, AlbumUploaded, AlbumItemViewed, AlbumShared, AlbumOpened, AlbumDownload, DocumentSent
+        AdImpression, AdError, CollectionCreated, CollectionSubmitted, CollectionStatusChanged, AlbumCreated, AlbumUnlockFailed, AlbumUploaded, AlbumItemViewed, AlbumShared, AlbumOpened, AlbumDownload, DocumentSent, SignStateViewed
     ];
 
     private static readonly string[] Metrics =

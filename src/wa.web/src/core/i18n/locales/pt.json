@@ -958,5 +958,16 @@
   "documents.track.signerDeclined": "Recusado",
   "documents.activity.toggle": "Atividade",
   "documents.activity.viewed": "Visto",
-  "documents.activity.anonymous": "Visualização anónima"
+  "documents.activity.anonymous": "Visualização anónima",
+  "app.title.sign": "Assinar um documento",
+  "documents.sign.loading": "A carregar o documento…",
+  "documents.sign.yourTurn": "É a sua vez de assinar {{title}}.",
+  "documents.sign.waiting": "Ainda não é a sua vez — {{name}} assina primeiro.",
+  "documents.sign.waitingNote": "Será notificado quando for a sua vez.",
+  "documents.sign.signed": "Já assinou {{title}}.",
+  "documents.sign.signedOn": "Assinado em {{date}}",
+  "documents.sign.declined": "Esta assinatura foi recusada.",
+  "documents.sign.voided": "Este documento foi anulado.",
+  "documents.sign.sentBy": "Enviado por {{name}}",
+  "documents.sign.linkChanged": "Este link de assinatura já não é válido."
 }

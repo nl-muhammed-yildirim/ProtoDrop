@@ -49,6 +49,18 @@ internal sealed class StubDocumentAuditStore : IDocumentAuditStore
         Task.FromResult<IReadOnlyList<AuditEntry>>(Entries.Where(e => e.DocumentId == documentId).ToList());
 }
 
+internal sealed class StubDocumentSignerEmailStore : IDocumentSignerEmailStore
+{
+    public DocumentSignerEmailContext? Context { get; set; }
+    public int Calls { get; private set; }
+
+    public Task<DocumentSignerEmailContext?> GetAsync(Guid documentId, CancellationToken ct)
+    {
+        Calls++;
+        return Task.FromResult(Context);
+    }
+}
+
 internal sealed class StubSignPlan(bool sign, LimitsRecord? limits = null) : IPlanContextAccessor
 {
     public Task<PlanContext> GetAsync(CancellationToken cancellationToken = default) =>

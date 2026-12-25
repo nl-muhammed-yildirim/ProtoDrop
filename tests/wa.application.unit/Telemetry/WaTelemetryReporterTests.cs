@@ -111,7 +111,19 @@ public class WaTelemetryReporterTests
 
         // Closed-set gate: storage_bytes_active stays a metric (same pipeline), not an event.
         Assert.False(TelemetryEvents.IsEvent(TelemetryEvents.StorageBytesActive));
-        Assert.Equal(44, TelemetryEvents.AllNames().Count); // closed-set count — matches wa.domain.unit ConstMembers pin (37 events + 7 metrics)
+        Assert.Equal(45, TelemetryEvents.AllNames().Count); // closed-set count — matches wa.domain.unit ConstMembers pin (38 events + 7 metrics)
+    }
+
+    [Fact]
+    public void SignStateViewed_RendersTheWireStateOnly()
+    {
+        var logger = new RecordingLogger();
+
+        new WaTelemetryReporter(logger, Key).SignStateViewed(wa.domain.SignerPageState.Waiting);
+
+        var entry = Assert.Single(logger.Entries);
+        Assert.Equal("sign_state_viewed waiting", entry.RenderedText);
+        Assert.Equal(new object[] { "waiting" }, entry.Args);
     }
 
     [Fact]

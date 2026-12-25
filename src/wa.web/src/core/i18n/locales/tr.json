@@ -958,5 +958,16 @@
   "documents.track.signerDeclined": "Reddedildi",
   "documents.activity.toggle": "Etkinlik",
   "documents.activity.viewed": "Görüntülendi",
-  "documents.activity.anonymous": "Anonim görüntüleme"
+  "documents.activity.anonymous": "Anonim görüntüleme",
+  "app.title.sign": "Belge imzala",
+  "documents.sign.loading": "Belge yükleniyor…",
+  "documents.sign.yourTurn": "{{title}} belgesini imzalama sırası sizde.",
+  "documents.sign.waiting": "Sıra henüz sizde değil — önce {{name}} imzalıyor.",
+  "documents.sign.waitingNote": "Sıra size geldiğinde bilgilendirileceksiniz.",
+  "documents.sign.signed": "{{title}} belgesini zaten imzaladınız.",
+  "documents.sign.signedOn": "İmza tarihi: {{date}}",
+  "documents.sign.declined": "Bu imza reddedildi.",
+  "documents.sign.voided": "Bu belge iptal edildi.",
+  "documents.sign.sentBy": "Gönderen: {{name}}",
+  "documents.sign.linkChanged": "Bu imza bağlantısı artık geçerli değil."
 }

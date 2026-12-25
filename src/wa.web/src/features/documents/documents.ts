@@ -138,3 +138,33 @@ export async function loadDocumentTracking(linkId: string): Promise<DocumentTrac
     return { kind: 'error' }
   }
 }
+
+/** What a signer's link shows (US-031-04). Mirrors SignerPageStates.WireName on the server. */
+export interface SignerState {
+  state: 'active' | 'waiting' | 'signed' | 'declined' | 'voided'
+  linkId: string
+  title: string
+  /** Waiting only: the local part of the earlier signer's address. */
+  waitingFor: string | null
+  /** Voided only: the sender's name. */
+  senderName: string | null
+  /** Signed only: ISO instant. */
+  signedAt: string | null
+}
+
+export type SignerStateOutcome =
+  | { kind: 'found'; signer: SignerState }
+  | { kind: 'linkChanged' }
+  | { kind: 'error' }
+
+/** GET /sign/{linkId}/sign/{token}: the signer's state read. The token in the path is the permission; 404 covers every invalid link. */
+export async function loadSignerState(linkId: string, token: string): Promise<SignerStateOutcome> {
+  try {
+    const res = await fetch(`${API_BASE}/sign/${linkId}/sign/${token}`, { credentials: 'include', headers: { traceparent: getTraceParent() } })
+    if (res.status === 404) return { kind: 'linkChanged' }
+    if (!res.ok) return { kind: 'error' }
+    return { kind: 'found', signer: (await res.json()) as SignerState }
+  } catch {
+    return { kind: 'error' }
+  }
+}
