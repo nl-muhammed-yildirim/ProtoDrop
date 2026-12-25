@@ -111,6 +111,12 @@ public sealed class WaTelemetryReporter(ILogger<WaTelemetryReporter> logger, byt
     public void SignStateViewed(SignerPageState state) =>
         _logger.LogInformation("sign_state_viewed {state}", SignerPageStates.WireName(state));
 
+    /// <summary>Emit signature_created (US-031-01): a signer signed; the internal document id and the method (draw, type or upload), neither is PII.</summary>
+    /// <param name="documentId">Row id of the document.</param>
+    /// <param name="method">The stored <see cref="SignMethod"/> byte.</param>
+    public void SignatureCreated(Guid documentId, byte method) =>
+        _logger.LogInformation("signature_created {documentId} {method}", documentId.ToString("n"), SignMethod.WireName(method));
+
     // ---- TA-9.4 PII slots — "the reporter's property slots are where those transforms live" ----
 
     /// <summary>TA-9.4: file name → SHA-256 (deterministic). Call this before putting a file name into an event property.</summary>

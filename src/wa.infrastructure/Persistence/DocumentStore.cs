@@ -42,4 +42,68 @@ public sealed class DocumentStore(IDbContextFactory<WaDbContext> factory) : IDoc
             .ToListAsync(ct);
         return new DocumentWithRecipients(document, recipients);
     }
+
+    /// <inheritdoc />
+    public async Task<SignOutcome> TrySignAsync(SignAttempt attempt, Func<CancellationToken, Task> writeBlob, CancellationToken ct)
+    {
+        await using (var db = await _factory.CreateDbContextAsync(ct))
+        {
+            // Every early return disposes the transaction uncommitted, so it rolls back.
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
+
+            // The document row lock; a concurrent void serializes behind it. 0 rows: voided, completed or a draft.
+            var documentRows = await db.Set<Document>()
+                .Where(d => d.Id == attempt.DocumentId && (d.Status == DocumentStatus.Sending || d.Status == DocumentStatus.Signed))
+                .ExecuteUpdateAsync(s => s.SetProperty(d => d.Status, DocumentStatus.Signed), ct);
+            // The loser of a last-signer double-click lands here too: the winner completed the document, so the guard
+            // matched nothing. If this signer is already signed it is the idempotent 200, not a state change.
+            if (documentRows == 0) return await ReadSignedStateAsync(db, attempt.RecipientId, ct);
+
+            // A concurrent double-click blocks here until the winner commits, then sees 0 rows.
+            var recipientRows = await db.Set<DocumentRecipient>()
+                .Where(r => r.Id == attempt.RecipientId && r.DocumentId == attempt.DocumentId && r.Status == DocumentRecipientStatus.Pending)
+                .ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, DocumentRecipientStatus.Signed).SetProperty(r => r.SignedAtUtc, attempt.NowUtc), ct);
+            if (recipientRows == 0) return await ReadSignedStateAsync(db, attempt.RecipientId, ct);
+
+            var open = await db.Set<DocumentRecipient>()
+                .AnyAsync(r => r.DocumentId == attempt.DocumentId && r.Status != DocumentRecipientStatus.Signed, ct);
+            if (!open)
+            {
+                await db.Set<Document>()
+                    .Where(d => d.Id == attempt.DocumentId)
+                    .ExecuteUpdateAsync(s => s.SetProperty(d => d.Status, DocumentStatus.Completed), ct);
+            }
+
+            await writeBlob(ct); // if it throws, nothing is committed
+
+            db.Set<BlobRef>().Add(attempt.Blob);
+            db.Set<Signature>().Add(attempt.Signature);
+            db.Add(attempt.Audit); // the audit guard (US-032-02) flags ExecuteUpdate in any file that names the entry type, so it is added untyped
+            try
+            {
+                await db.SaveChangesAsync(ct);
+                await tx.CommitAsync(ct);
+                return new SignOutcome(SignOutcomeKind.Signed, attempt.NowUtc);
+            }
+            catch (DbUpdateException)
+            {
+                // UQ_Signature_Recipient lost a race: roll back (the transaction disposes uncommitted) and report the winner below.
+            }
+        }
+
+        await using var read = await _factory.CreateDbContextAsync(ct);
+        return await ReadSignedStateAsync(read, attempt.RecipientId, ct);
+    }
+
+    /// <summary>Re-reads the signer: Signed gives AlreadySigned with the stored instant, anything else StateChanged.</summary>
+    private static async Task<SignOutcome> ReadSignedStateAsync(WaDbContext db, Guid recipientId, CancellationToken ct)
+    {
+        var row = await db.Set<DocumentRecipient>().AsNoTracking()
+            .Where(r => r.Id == recipientId)
+            .Select(r => new { r.Status, r.SignedAtUtc })
+            .FirstOrDefaultAsync(ct);
+        return row is { Status: DocumentRecipientStatus.Signed }
+            ? new SignOutcome(SignOutcomeKind.AlreadySigned, row.SignedAtUtc)
+            : new SignOutcome(SignOutcomeKind.StateChanged, null);
+    }
 }

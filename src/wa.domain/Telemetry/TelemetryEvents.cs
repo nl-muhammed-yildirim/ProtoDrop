@@ -87,6 +87,9 @@ public static class TelemetryEvents
     /// <summary>Event <c>sign_state_viewed</c> (US-031-04, F-SGN-002): a signer opened their link; server-emitted with the resolved state only.</summary>
     public const string SignStateViewed = "sign_state_viewed";
 
+    /// <summary>Event <c>signature_created</c> (US-031-01, F-SGN-002): a signer signed; server-emitted with documentId and the method (draw, type or upload).</summary>
+    public const string SignatureCreated = "signature_created";
+
     // ---- Metrics (TA-10.2 line 818) — same pipeline, no separate metrics SDK ----
 
     /// <summary>Metric <c>upload.success_rate</c>: share of successful uploads, evaluated over a 5-minute window.</summary>
@@ -110,7 +113,7 @@ public static class TelemetryEvents
         DownloadStarted, DownloadCompleted, ZipGenerated, ZipFailed, EmailSent, EmailFailed, UserCreated, LoginSuccess,
         LoginFailed, AccountDeleted, PlanChanged, TranslationMissing, AdminAction, DlqCount,
         EmailTemplateFallback, TemplateRenderError, BrandingLogoMissing,
-        AdImpression, AdError, CollectionCreated, CollectionSubmitted, CollectionStatusChanged, AlbumCreated, AlbumUnlockFailed, AlbumUploaded, AlbumItemViewed, AlbumShared, AlbumOpened, AlbumDownload, DocumentSent, SignStateViewed
+        AdImpression, AdError, CollectionCreated, CollectionSubmitted, CollectionStatusChanged, AlbumCreated, AlbumUnlockFailed, AlbumUploaded, AlbumItemViewed, AlbumShared, AlbumOpened, AlbumDownload, DocumentSent, SignStateViewed, SignatureCreated
     ];
 
     private static readonly string[] Metrics =
@@ -118,7 +121,7 @@ public static class TelemetryEvents
         UploadSuccessRate, LinkToDownloadSeconds, ExpiryJobLagSeconds, EmailFailures1h, ActiveTransfers, StorageBytesActive, ApiRequestsByStatus
     ];
 
-    /// <summary>Every closed-set name — events then metrics (44 total). Used by the T-056-04 exit-check test to assert a 1:1 map against the TA-10.2 literals.</summary>
+    /// <summary>Every closed-set name — events then metrics (46 total). Used by the T-056-04 exit-check test to assert a 1:1 map against the TA-10.2 literals.</summary>
     /// <returns>All event names followed by all metric names, as a new array.</returns>
     public static IReadOnlyList<string> AllNames() => Events.Concat(Metrics).ToArray();
 

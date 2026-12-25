@@ -168,3 +168,39 @@ export async function loadSignerState(linkId: string, token: string): Promise<Si
     return { kind: 'error' }
   }
 }
+
+/** Largest signature image the server accepts (US-031-01, EC-031-3). Mirrors `Signature.MaxImageBytes` in wa.domain. */
+export const MAX_SIGNATURE_BYTES = 1048576
+
+/** How the signature was made; the wire value of `?method=` (mirrors SignMethod.WireName on the server). */
+export type SignMethodWire = 'draw' | 'type' | 'upload'
+
+export type SignOutcome =
+  | { kind: 'found'; signer: SignerState }
+  | { kind: 'conflict' }
+  | { kind: 'tooLarge' }
+  | { kind: 'linkChanged' }
+  | { kind: 'error' }
+
+/**
+ * POST /sign/{linkId}/sign/{token}/signature?method=: signs with the image as the raw body (US-031-01, TA-4.2 endpoint 37).
+ * 201 and 200 (already signed) both answer the signed state; 409 means the state changed (void, not your turn, declined) so the
+ * caller re-reads it; 422 is the 1 MB cap; 404 covers every invalid link.
+ */
+export async function signDocument(linkId: string, token: string, method: SignMethodWire, image: Blob): Promise<SignOutcome> {
+  try {
+    const res = await fetch(`${API_BASE}/sign/${linkId}/sign/${token}/signature?method=${method}`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { traceparent: getTraceParent() },
+      body: image,
+    })
+    if (res.status === 404) return { kind: 'linkChanged' }
+    if (res.status === 409) return { kind: 'conflict' }
+    if (res.status === 422) return { kind: 'tooLarge' }
+    if (!res.ok) return { kind: 'error' }
+    return { kind: 'found', signer: (await res.json()) as SignerState }
+  } catch {
+    return { kind: 'error' }
+  }
+}

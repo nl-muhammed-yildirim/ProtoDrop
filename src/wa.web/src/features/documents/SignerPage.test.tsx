@@ -98,4 +98,62 @@ describe('SignerPage (US-031-04)', () => {
     expect(calls).toBe(2)
     cleanup()
   })
+
+  /** Active page whose first POST answers `status`; later GETs answer `then` (a re-read after a 409). */
+  function stubSign(status: number, postBody: unknown, then?: unknown): { calls: string[] } {
+    const calls: string[] = []
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      calls.push(`${init?.method ?? 'GET'} ${url}`)
+      if (init?.method === 'POST') return new Response(JSON.stringify(postBody), { status })
+      return new Response(JSON.stringify(calls.filter((c) => c.startsWith('GET')).length > 1 && then ? then : body({})), { status: 200 })
+    })
+    return { calls }
+  }
+
+  async function drawAndSign(host: HTMLElement): Promise<void> {
+    const canvas = host.querySelector('canvas')!
+    await act(async () => { canvas.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, clientX: 5, clientY: 5 })) })
+    const sign = [...host.querySelectorAll('button')].find((b) => b.textContent === 'Sign')!
+    await act(async () => { sign.click() })
+    await flush()
+  }
+
+  function stubCanvas(): void {
+    const ctx = { beginPath: vi.fn(), moveTo: vi.fn(), lineTo: vi.fn(), stroke: vi.fn(), clearRect: vi.fn() }
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(ctx as never)
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((cb) => cb(new Blob(['png'], { type: 'image/png' })))
+  }
+
+  it('sign 201 shows the signed screen (US-031-01, AC-031-1)', async () => {
+    stubCanvas()
+    const { calls } = stubSign(201, body({ state: 'signed', signedAt: '2026-12-25T10:00:00Z' }))
+    const { host, cleanup } = render()
+    await flush()
+    await drawAndSign(host)
+    expect(calls.some((c) => c.startsWith('POST') && c.endsWith('/signature?method=draw'))).toBe(true)
+    expect(host.querySelector('h1')!.textContent).toBe("You've signed NDA 2026.")
+    cleanup()
+  })
+
+  it('sign 409 re-reads the state and shows the voided screen (EC-031-5)', async () => {
+    stubCanvas()
+    stubSign(409, { code: 'SIGN_STATE_CHANGED' }, body({ state: 'voided', senderName: 'Doc User' }))
+    const { host, cleanup } = render()
+    await flush()
+    await drawAndSign(host)
+    await flush()
+    expect(host.querySelector('h1')!.textContent).toBe('This document was voided.')
+    cleanup()
+  })
+
+  it('sign 422 shows the inline too-large error and keeps the pad (EC-031-3)', async () => {
+    stubCanvas()
+    stubSign(422, { code: 'SIGNATURE_TOO_LARGE' })
+    const { host, cleanup } = render()
+    await flush()
+    await drawAndSign(host)
+    expect(host.querySelector('.field-error')!.textContent).toBe('This image is larger than 1 MB. Choose a smaller one.')
+    expect(host.querySelector('canvas')).not.toBeNull()
+    cleanup()
+  })
 })

@@ -38,4 +38,10 @@ public sealed class DocumentValidationException : Exception
     /// <param name="max">The plan limit.</param>
     /// <returns>A new exception for the <c>signers</c> field.</returns>
     public static DocumentValidationException ForTooManySigners(int max) => new("signers", $"You can add at most {max} signers.");
+
+    /// <summary>A named request field failed validation (US-031-01: <c>method</c> or <c>image</c>).</summary>
+    /// <param name="field">The request field.</param>
+    /// <param name="message">The user-facing message.</param>
+    /// <returns>A new exception for <paramref name="field"/>.</returns>
+    public static DocumentValidationException ForField(string field, string message) => new(field, message);
 }

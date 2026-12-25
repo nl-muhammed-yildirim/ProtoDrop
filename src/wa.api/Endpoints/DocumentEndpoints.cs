@@ -118,6 +118,26 @@ internal static class DocumentEndpoints
             });
         }).RequireFeature(FeatureGates.Sign);
 
+        // POST /api/v1/sign/{linkId}/sign/{token}/signature?method=draw|type|upload — the signer signs (US-031-01, TA-4.2 endpoint 37). Anonymous: the token is the permission.
+        // The body is the raw image; the request Content-Type is ignored because the handler sniffs the bytes. 201 when stored, 200 when the signer had already signed (EC-031-1).
+        endpoints.MapPost("/api/v1/sign/{linkId}/sign/{token}/signature", async (string linkId, string token, HttpContext ctx, ISender sender, CancellationToken ct) =>
+        {
+            return await Guard(async () =>
+            {
+                var r = await sender.Send(new SignDocumentCommand(linkId, token, ctx.Request.Query["method"].ToString(), ctx.Request.Body, ctx.Connection.RemoteIpAddress?.ToString(), ctx.Request.Headers.UserAgent.ToString()), ct)
+                    ?? throw new BusinessException(ProblemCodes.NotFound, ProblemCodes.TitleOf(ProblemCodes.NotFound));
+                return Results.Json(new
+                {
+                    state = SignerPageStates.WireName(SignerPageState.Signed),
+                    linkId = r.LinkId,
+                    title = r.Title,
+                    waitingFor = (string?)null,
+                    senderName = (string?)null,
+                    signedAt = EndpointFormatting.AsUtc(r.SignedAtUtc)
+                }, statusCode: r.Created ? 201 : 200);
+            });
+        }).RequireFeature(FeatureGates.Sign);
+
         return endpoints;
     }
 
@@ -149,6 +169,8 @@ internal static class DocumentEndpoints
         {
             throw new BusinessException(ProblemCodes.Validation, ex.Message, ex) { Errors = [new ProblemFieldError(ex.Field, ex.Message)] };
         }
+        catch (SignStateChangedException ex) { throw new BusinessException(ProblemCodes.SignStateChanged, ex.Message, ex); }
+        catch (SignatureTooLargeException ex) { throw new BusinessException(ProblemCodes.SignatureTooLarge, ex.Message, ex); }
         catch (TransferSizeExceededException ex) { throw new BusinessException(ProblemCodes.TransferSizeExceeded, ex.Message); }
         catch (BlobSizeMismatchException ex) { throw new BusinessException(ProblemCodes.Validation, ex.Message, ex); }
     }

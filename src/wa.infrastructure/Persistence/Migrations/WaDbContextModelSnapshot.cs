@@ -1304,6 +1304,40 @@ namespace wa.infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("wa.domain.Signature", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("DocumentRecipientId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte>("Method")
+                        .HasColumnType("TINYINT")
+                        .HasComment("0 Draw, 1 Type, 2 Upload");
+
+                    b.Property<int>("PageNumber")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INT")
+                        .HasDefaultValue(1);
+
+                    b.Property<Guid>("SigBlobRefId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("SignedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id")
+                        .HasName("PK_Signature");
+
+                    b.HasIndex("DocumentRecipientId")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_Signature_Recipient");
+
+                    b.ToTable("Signature", (string)null);
+                });
+
             modelBuilder.Entity("wa.domain.StripeEvent", b =>
                 {
                     b.Property<string>("StripeEventId")
@@ -1601,6 +1635,23 @@ namespace wa.infrastructure.Persistence.Migrations
                         .HasForeignKey("TransferId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .HasConstraintName("FK_FileItem_T");
+                });
+
+            modelBuilder.Entity("wa.domain.Signature", b =>
+                {
+                    b.HasOne("wa.domain.DocumentRecipient", null)
+                        .WithMany()
+                        .HasForeignKey("DocumentRecipientId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("FK_Sig_Recip");
+
+                    b.HasOne("wa.domain.BlobRef", null)
+                        .WithMany()
+                        .HasForeignKey("SigBlobRefId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_Sig_Blob");
                 });
 
             modelBuilder.Entity("wa.domain.Subscription", b =>

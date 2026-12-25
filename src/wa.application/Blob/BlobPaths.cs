@@ -37,6 +37,15 @@ public static class BlobPaths
         => $"{DocumentsContainer}/{documentId:N}/source.pdf";
 
     /// <summary>
+    /// TA-3.5 documents row (US-031-01): the signature image of one signer. Draw and Type are PNG; an upload keeps its own bytes and Content-Type under the same name. Lifetime: with the document.
+    /// </summary>
+    /// <param name="documentId">The signed document.</param>
+    /// <param name="recipientId">The signer row.</param>
+    /// <returns>The blob path <c>documents/{documentId}/signatures/{recipientId}.png</c> (GUIDs in compact "N" form).</returns>
+    public static string DocumentSignature(Guid documentId, Guid recipientId)
+        => $"{DocumentsContainer}/{documentId:N}/signatures/{recipientId:N}.png";
+
+    /// <summary>
     /// TA-3.5 albums row (US-036-01): a file copied from staging into an album by the server-side blob copy on contribution finalize. Lifetime: with the album (no lifecycle rule).
     /// </summary>
     /// <param name="albumId">The album that received the file.</param>

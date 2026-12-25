@@ -262,7 +262,8 @@ public class DocumentEndpointTests : IAsyncLifetime
             Req(HttpMethod.Post, "/api/v1/documents/draft", _proUserId, "{\"files\":[]}"),
             Req(HttpMethod.Post, "/api/v1/documents", _proUserId, "{}"),
             Req(HttpMethod.Get, "/api/v1/sign/abcd1234", _proUserId),
-            Req(HttpMethod.Get, "/api/v1/sign/abcd1234/sign/" + new string('a', 64), null)
+            Req(HttpMethod.Get, "/api/v1/sign/abcd1234/sign/" + new string('a', 64), null),
+            Req(HttpMethod.Post, "/api/v1/sign/abcd1234/sign/" + new string('a', 64) + "/signature?method=draw", null)
         })
         {
             using var r = await _client!.SendAsync(request);

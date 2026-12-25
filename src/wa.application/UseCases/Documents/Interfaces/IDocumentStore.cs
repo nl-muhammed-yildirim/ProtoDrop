@@ -24,9 +24,47 @@ public interface IDocumentStore
     /// <param name="ct">Token that cancels the operation.</param>
     /// <returns>The document with its signers ordered by <see cref="DocumentRecipient.Order"/>; null when no document has this link ID.</returns>
     Task<DocumentWithRecipients?> FindByLinkIdAsync(string linkId, CancellationToken ct);
+
+    /// <summary>
+    /// Signs for one signer in one transaction (US-031-01): document status, signer status, blob reference, signature row and audit entry.
+    /// <paramref name="writeBlob"/> runs only after the row locks are held, so a losing double-click never overwrites the winner's blob.
+    /// </summary>
+    /// <param name="attempt">The rows to store.</param>
+    /// <param name="writeBlob">Uploads the signature image; if it throws, nothing is committed.</param>
+    /// <param name="ct">Token that cancels the operation.</param>
+    /// <returns>The outcome; only <see cref="SignOutcomeKind.Signed"/> stored anything.</returns>
+    Task<SignOutcome> TrySignAsync(SignAttempt attempt, Func<CancellationToken, Task> writeBlob, CancellationToken ct);
 }
 
 /// <summary>A document with its signers.</summary>
 /// <param name="Document">The document row.</param>
 /// <param name="Recipients">The signers ordered by signing order.</param>
 public sealed record DocumentWithRecipients(Document Document, IReadOnlyList<DocumentRecipient> Recipients);
+
+/// <summary>Everything one sign needs, built by the handler (US-031-01).</summary>
+/// <param name="DocumentId">The document being signed.</param>
+/// <param name="RecipientId">The signer.</param>
+/// <param name="Signature">The signature row to store.</param>
+/// <param name="Blob">The blob reference of the signature image.</param>
+/// <param name="Audit">The Signed audit entry saved in the same transaction (AC-032-2).</param>
+/// <param name="NowUtc">The server instant used for the signer row, the signature and the audit entry.</param>
+public sealed record SignAttempt(Guid DocumentId, Guid RecipientId, Signature Signature, BlobRef Blob, AuditEntry Audit, DateTime NowUtc);
+
+/// <summary>How a sign attempt ended.</summary>
+public enum SignOutcomeKind
+{
+    /// <summary>The signature was stored.</summary>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Naming", "CA1720:Identifier contains type name", Justification = "Spec status name (FR-030-2); not a type reference.")]
+    Signed,
+
+    /// <summary>The signer had already signed; nothing was stored (EC-031-1).</summary>
+    AlreadySigned,
+
+    /// <summary>The document or signer state no longer allows signing (voided, completed, declined, draft).</summary>
+    StateChanged,
+}
+
+/// <summary>Result of <see cref="IDocumentStore.TrySignAsync"/>.</summary>
+/// <param name="Kind">How the attempt ended.</param>
+/// <param name="SignedAtUtc">The stored sign instant for <see cref="SignOutcomeKind.Signed"/> and <see cref="SignOutcomeKind.AlreadySigned"/>; null otherwise.</param>
+public sealed record SignOutcome(SignOutcomeKind Kind, DateTime? SignedAtUtc);
