@@ -952,6 +952,8 @@
   "documents.track.statusCompleted": "Completed",
   "documents.track.statusVoided": "Voided",
   "documents.track.signerPending": "Waiting",
+  "documents.track.signerActive": "Their turn",
+  "documents.track.signerStopped": "Not asked",
   "documents.track.signerSigned": "Signed",
   "documents.track.signerDeclined": "Declined"
 }

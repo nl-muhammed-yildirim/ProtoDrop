@@ -1,4 +1,5 @@
 using MediatR;
+using wa.domain;
 
 namespace wa.application.UseCases.Documents;
 
@@ -21,4 +22,5 @@ public sealed record DocumentTrackingResult(Guid Id, string LinkId, string Title
 /// <param name="Email">The signer's address; PII (TA-9.4).</param>
 /// <param name="Status">The signer status byte; see <see cref="wa.domain.DocumentRecipientStatus"/>.</param>
 /// <param name="SignedAtUtc">UTC instant the signer signed; null until then.</param>
-public sealed record DocumentTrackingSigner(int Order, string Email, byte Status, DateTime? SignedAtUtc);
+/// <param name="Turn">Whose turn it is in the sequential chain (US-030-02).</param>
+public sealed record DocumentTrackingSigner(int Order, string Email, byte Status, DateTime? SignedAtUtc, SignerTurn Turn);

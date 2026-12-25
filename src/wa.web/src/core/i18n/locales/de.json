@@ -952,6 +952,8 @@
   "documents.track.statusCompleted": "Abgeschlossen",
   "documents.track.statusVoided": "Ungültig",
   "documents.track.signerPending": "Ausstehend",
+  "documents.track.signerActive": "Ist an der Reihe",
+  "documents.track.signerStopped": "Nicht angefragt",
   "documents.track.signerSigned": "Unterschrieben",
   "documents.track.signerDeclined": "Abgelehnt"
 }

@@ -5,7 +5,7 @@ import i18n from '../../core/i18n/init'
 import ErrorScreen from '../errors/ErrorScreen'
 import { FILES_PATH } from '../files/filesRoute'
 import { loadDocumentTracking } from './documents'
-import type { DocumentTracking } from './documents'
+import type { DocumentTracking, TrackedSigner } from './documents'
 
 type State = { kind: 'loading' } | { kind: 'found'; document: DocumentTracking } | { kind: 'notFound' } | { kind: 'error' }
 
@@ -18,9 +18,15 @@ const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1)
 const DOCUMENT_STATUSES = ['draft', 'sending', 'signed', 'completed', 'voided']
 const SIGNER_STATUSES = ['pending', 'signed', 'declined']
 
+function signerLabel(s: TrackedSigner): string {
+  if (s.status === 'pending' && s.turn === 'active') return i18n.t('documents.track.signerActive')
+  if (s.status === 'pending' && s.turn === 'stopped') return i18n.t('documents.track.signerStopped')
+  return SIGNER_STATUSES.includes(s.status) ? i18n.t(`documents.track.signer${cap(s.status)}`) : s.status
+}
+
 /**
  * US-030-01 (F-SGN-001): the sender's tracking page at /sign/{linkId}: the title, the document status and each signer in order with
- * their status. An unknown or foreign link reads as not found. App keys this page by link id, so a link change remounts it.
+ * their status and whose turn it is (US-030-02). An unknown or foreign link reads as not found. App keys this page by link id, so a link change remounts it.
  */
 export default function DocumentTrackingPage({ linkId }: { linkId: string }): ReactElement | null {
   const [state, setState] = useState<State>({ kind: 'loading' })
@@ -45,8 +51,9 @@ export default function DocumentTrackingPage({ linkId }: { linkId: string }): Re
         <ol className="cd-tracking">
           {doc.signers.map((s) => (
             <li key={s.order} className="cd-tracking-row">
+              <span className="cd-tracking-order">{s.order}.</span>{' '}
               <span className="cd-tracking-email">{s.email}</span>{' '}
-              <span className="cd-tracking-status">{SIGNER_STATUSES.includes(s.status) ? i18n.t(`documents.track.signer${cap(s.status)}`) : s.status}</span>
+              <span className="cd-tracking-status">{signerLabel(s)}</span>
             </li>
           ))}
         </ol>

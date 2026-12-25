@@ -952,6 +952,8 @@
   "documents.track.statusCompleted": "Terminé",
   "documents.track.statusVoided": "Annulé",
   "documents.track.signerPending": "En attente",
+  "documents.track.signerActive": "C'est son tour",
+  "documents.track.signerStopped": "Non sollicité",
   "documents.track.signerSigned": "Signé",
   "documents.track.signerDeclined": "Refusé"
 }

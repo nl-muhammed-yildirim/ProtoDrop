@@ -952,6 +952,8 @@
   "documents.track.statusCompleted": "Voltooid",
   "documents.track.statusVoided": "Ongeldig gemaakt",
   "documents.track.signerPending": "In afwachting",
+  "documents.track.signerActive": "Is aan de beurt",
+  "documents.track.signerStopped": "Niet gevraagd",
   "documents.track.signerSigned": "Ondertekend",
   "documents.track.signerDeclined": "Geweigerd"
 }

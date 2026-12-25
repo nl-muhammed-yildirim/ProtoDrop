@@ -90,6 +90,7 @@ internal static class DocumentEndpoints
                         order = s.Order,
                         email = s.Email,
                         status = DocumentRecipientStatus.WireName(s.Status),
+                        turn = DocumentSigningChain.WireName(s.Turn),
                         signedAt = s.SignedAtUtc is { } at ? EndpointFormatting.AsUtc(at) : (DateTime?)null
                     })
                 }, statusCode: 200);
