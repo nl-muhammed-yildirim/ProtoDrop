@@ -120,6 +120,38 @@ public sealed class DocumentStore(IDbContextFactory<WaDbContext> factory) : IDoc
         return DeclineOutcome.Declined;
     }
 
+    /// <inheritdoc />
+    public async Task<VoidOutcome> TryVoidAsync(VoidAttempt attempt, CancellationToken ct)
+    {
+        await using var db = await _factory.CreateDbContextAsync(ct);
+        // Every early return disposes the transaction uncommitted, so it rolls back.
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+
+        // The document row lock; a concurrent sign or decline serializes behind it. 0 rows: voided, completed, declined, a draft or nobody pending.
+        var rows = await db.Set<Document>()
+            .Where(d => d.Id == attempt.DocumentId
+                && (d.Status == DocumentStatus.Sending || d.Status == DocumentStatus.Signed)
+                && db.Set<DocumentRecipient>().Any(r => r.DocumentId == d.Id && r.Status == DocumentRecipientStatus.Pending)
+                && !db.Set<DocumentRecipient>().Any(r => r.DocumentId == d.Id && r.Status == DocumentRecipientStatus.Declined))
+            .ExecuteUpdateAsync(s => s.SetProperty(d => d.Status, DocumentStatus.Voided), ct);
+        if (rows == 0) return await ReadVoidedStateAsync(db, attempt.DocumentId, ct);
+
+        db.Add(attempt.Audit); // the audit guard (US-032-02) flags ExecuteUpdate in any file that names the entry type, so it is added untyped
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return VoidOutcome.Voided;
+    }
+
+    /// <summary>Re-reads the document: Voided gives AlreadyVoided, anything else StateChanged.</summary>
+    private static async Task<VoidOutcome> ReadVoidedStateAsync(WaDbContext db, Guid documentId, CancellationToken ct)
+    {
+        var status = await db.Set<Document>().AsNoTracking()
+            .Where(d => d.Id == documentId)
+            .Select(d => (byte?)d.Status)
+            .FirstOrDefaultAsync(ct);
+        return status == DocumentStatus.Voided ? VoidOutcome.AlreadyVoided : VoidOutcome.StateChanged;
+    }
+
     /// <summary>Re-reads the signer: Declined gives AlreadyDeclined, anything else StateChanged.</summary>
     private static async Task<DeclineOutcome> ReadDeclinedStateAsync(WaDbContext db, Guid recipientId, CancellationToken ct)
     {

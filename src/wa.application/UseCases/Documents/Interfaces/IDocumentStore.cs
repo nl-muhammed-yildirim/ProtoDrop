@@ -40,6 +40,31 @@ public interface IDocumentStore
     /// <param name="ct">Token that cancels the operation.</param>
     /// <returns>The outcome; only <see cref="DeclineOutcome.Declined"/> stored anything.</returns>
     Task<DeclineOutcome> TryDeclineAsync(DeclineAttempt attempt, CancellationToken ct);
+
+    /// <summary>Voids in one transaction (US-030-04): document status and the Voided audit entry.</summary>
+    /// <param name="attempt">The rows to store.</param>
+    /// <param name="ct">Token that cancels the operation.</param>
+    /// <returns>The outcome; only <see cref="VoidOutcome.Voided"/> stored anything.</returns>
+    Task<VoidOutcome> TryVoidAsync(VoidAttempt attempt, CancellationToken ct);
+}
+
+/// <summary>Everything one void needs, built by the handler (US-030-04).</summary>
+/// <param name="DocumentId">The document being voided.</param>
+/// <param name="Audit">The Voided audit entry saved in the same transaction.</param>
+/// <param name="NowUtc">The server instant used for the audit entry.</param>
+public sealed record VoidAttempt(Guid DocumentId, AuditEntry Audit, DateTime NowUtc);
+
+/// <summary>How a void attempt ended.</summary>
+public enum VoidOutcome
+{
+    /// <summary>The void was stored.</summary>
+    Voided,
+
+    /// <summary>The document was already voided; nothing was stored.</summary>
+    AlreadyVoided,
+
+    /// <summary>The document state no longer allows voiding (completed, declined, draft or nobody pending).</summary>
+    StateChanged,
 }
 
 /// <summary>Everything one decline needs, built by the handler (US-031-03).</summary>

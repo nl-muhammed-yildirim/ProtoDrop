@@ -166,4 +166,88 @@ describe('DocumentTrackingPage decline (US-031-03)', () => {
     expect(host.querySelectorAll('.cd-tracking-row')[0].textContent).toContain('Reason: —')
     cleanup()
   })
+
+  describe('void (US-030-04)', () => {
+    const doc = (status: string, signers: Array<[string, string]>) => ({
+      id: 'i', linkId: 'abcd2345', title: 'NDA', status, createdAt: 'x',
+      signers: signers.map(([st, turn], idx) => ({ order: idx + 1, email: `s${idx + 1}@example.com`, status: st, turn, signedAt: null })),
+    })
+    const PENDING: Array<[string, string]> = [['signed', 'signed'], ['pending', 'active']]
+    const buttonByText = (root: ParentNode, text: string) => [...root.querySelectorAll('button')].find((b) => b.textContent === text) as HTMLButtonElement | undefined
+
+    /** GET tracking answers `reads` in turn (the last repeats); POST /void answers `post`. */
+    function stubVoid(reads: unknown[], post: Response | Error): { posts: string[] } {
+      const posts: string[] = []
+      let n = 0
+      vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+        if (init?.method === 'POST') {
+          posts.push(url)
+          if (post instanceof Error) throw post
+          return post.clone()
+        }
+        return new Response(JSON.stringify(reads[Math.min(n++, reads.length - 1)]), { status: 200 })
+      })
+      return { posts }
+    }
+
+    async function openAndConfirm(): Promise<void> {
+      await act(async () => { buttonByText(document, 'Void')!.click() })
+      await act(async () => { buttonByText(document.querySelector('.pf-modal')!, 'Void document')!.click() })
+      await flush()
+    }
+
+    it('shows Void while a signer is pending and voids on confirm', async () => {
+      const { posts } = stubVoid([doc('signed', PENDING), doc('voided', PENDING)], new Response(JSON.stringify({ status: 'voided' }), { status: 200 }))
+      const { host, cleanup } = render()
+      await flush()
+      expect(buttonByText(host, 'Void')).toBeDefined()
+      await act(async () => { buttonByText(host, 'Void')!.click() })
+      expect(document.querySelector('#sg-void-title')!.textContent).toBe('Void this document?')
+      await act(async () => { buttonByText(document.querySelector('.pf-modal')!, 'Void document')!.click() })
+      await flush()
+      expect(posts).toHaveLength(1)
+      expect(posts[0]).toMatch(/\/documents\/i\/void$/)
+      expect(host.textContent).toContain('Document status: Voided')
+      expect(buttonByText(host, 'Void')).toBeUndefined()
+      expect(document.querySelector('.pf-modal')).toBeNull()
+      cleanup()
+    })
+
+    it('hides Void when completed, voided or declined', async () => {
+      for (const body of [
+        doc('completed', [['signed', 'signed'], ['signed', 'signed']]),
+        doc('voided', PENDING),
+        doc('sending', [['declined', 'declined'], ['pending', 'stopped']]),
+      ]) {
+        stubVoid([body], new Response('{}', { status: 200 }))
+        const { host, cleanup } = render()
+        await flush()
+        expect(buttonByText(host, 'Void'), body.status).toBeUndefined()
+        cleanup()
+      }
+    })
+
+    it('void 409 on a completed document shows the already-completed toast', async () => {
+      stubVoid([doc('signed', PENDING), doc('completed', [['signed', 'signed'], ['signed', 'signed']])], new Response(JSON.stringify({ code: 'SIGN_STATE_CHANGED' }), { status: 409 }))
+      const { host, cleanup } = render()
+      await flush()
+      await openAndConfirm()
+      const toast = host.querySelector('.dz-toast')!
+      expect(toast.textContent).toBe('This document is already completed.')
+      expect(toast.getAttribute('role')).toBe('alert')
+      expect(document.querySelector('.pf-modal')).toBeNull()
+      expect(buttonByText(host, 'Void')).toBeUndefined()
+      cleanup()
+    })
+
+    it('void failure shows the inline error and keeps the dialog', async () => {
+      stubVoid([doc('signed', PENDING)], new Response('{}', { status: 500 }))
+      const { host, cleanup } = render()
+      await flush()
+      await openAndConfirm()
+      expect(document.querySelector('.pf-modal')!.textContent).toContain("Couldn't void — try again.")
+      expect(host.querySelector('.dz-toast')).toBeNull()
+      cleanup()
+    })
+  })
 })

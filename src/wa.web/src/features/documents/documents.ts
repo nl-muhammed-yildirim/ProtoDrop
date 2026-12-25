@@ -239,3 +239,20 @@ export async function declineDocument(linkId: string, token: string, reason: str
     return { kind: 'error' }
   }
 }
+
+export type VoidOutcome = { kind: 'voided' } | { kind: 'conflict' } | { kind: 'notFound' } | { kind: 'error' }
+
+/**
+ * US-030-04 (FR-030-7, TA-4.2 endpoint 36): the owner voids a document in flight. `id` is the 32-hex document id from the tracking read.
+ * 200 means voided (also on a repeat); 409 means the state changed (e.g. completed), so the caller re-reads it; 404 covers every invalid id.
+ */
+export async function voidDocument(id: string): Promise<VoidOutcome> {
+  try {
+    const res = await fetch(`${API_BASE}/documents/${id}/void`, { method: 'POST', credentials: 'include', headers: { traceparent: getTraceParent() } })
+    if (res.status === 409) return { kind: 'conflict' }
+    if (res.status === 404) return { kind: 'notFound' }
+    return res.ok ? { kind: 'voided' } : { kind: 'error' }
+  } catch {
+    return { kind: 'error' }
+  }
+}

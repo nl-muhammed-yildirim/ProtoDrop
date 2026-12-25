@@ -127,8 +127,8 @@ public sealed partial class SendDocumentSignerEmailHandler : IEmailEventHandler
             return;
         }
 
-        // D-40: only a Sending document asks for a signature. US-030-02: only the signer whose turn it is — none after a decline or once all signed.
-        if (context.Status != DocumentStatus.Sending || DocumentSigningChain.Current(context.Signers) is not { } next)
+        // D-40: only a document in flight (Sending or Signed) asks for a signature; Voided, Completed and Draft never do (US-030-04 chain stop). US-030-02: only the signer whose turn it is — none after a decline or once all signed.
+        if (!DocumentStatus.IsInFlight(context.Status) || DocumentSigningChain.Current(context.Signers) is not { } next)
             return;
         var signerId = next.Id;
         var to = next.Address;

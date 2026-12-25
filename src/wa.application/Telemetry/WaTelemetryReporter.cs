@@ -122,6 +122,11 @@ public sealed class WaTelemetryReporter(ILogger<WaTelemetryReporter> logger, byt
     public void DocumentDeclined(Guid documentId) =>
         _logger.LogInformation("document_declined {documentId}", documentId.ToString("n"));
 
+    /// <summary>Emit document_voided (US-030-04): the owner voided a document; the internal document id only (TA-9.4).</summary>
+    /// <param name="documentId">Row id of the document.</param>
+    public void DocumentVoided(Guid documentId) =>
+        _logger.LogInformation("document_voided {documentId}", documentId.ToString("n"));
+
     // ---- TA-9.4 PII slots — "the reporter's property slots are where those transforms live" ----
 
     /// <summary>TA-9.4: file name → SHA-256 (deterministic). Call this before putting a file name into an event property.</summary>
