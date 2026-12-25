@@ -5,6 +5,7 @@ import { act } from 'react-dom/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import SignerPage from './SignerPage'
+import { formatSignedAt } from './signedAt'
 
 ;(globalThis as unknown as Record<string, boolean>).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -25,7 +26,7 @@ async function flush(): Promise<void> {
 const body = (over: Record<string, unknown>) => ({ state: 'active', linkId: 'abcd2345', title: 'NDA 2026', waitingFor: null, senderName: null, signedAt: null, ...over })
 const stub = (b: unknown, status = 200) => vi.stubGlobal('fetch', async () => new Response(JSON.stringify(b), { status }))
 
-afterEach(() => { vi.unstubAllGlobals() })
+afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers() })
 
 describe('SignerPage (US-031-04)', () => {
   it('your turn', async () => {
@@ -52,7 +53,9 @@ describe('SignerPage (US-031-04)', () => {
     const { host, cleanup } = render()
     await flush()
     expect(host.querySelector('h1')!.textContent).toBe("You've signed NDA 2026.")
-    expect(host.textContent).toMatch(/Signed on .*2026/)
+    const at = host.querySelector('.sg-signed-at time')!
+    expect(at.getAttribute('datetime')).toBe('2026-12-24T09:30:00Z')
+    expect(at.textContent).toBe(`Signed on ${formatSignedAt('2026-12-24T09:30:00Z')}`)
     expect(host.querySelector('.es-ref')!.textContent).toBe('Ref: abcd2345')
     cleanup()
   })
@@ -132,6 +135,22 @@ describe('SignerPage (US-031-04)', () => {
     await drawAndSign(host)
     expect(calls.some((c) => c.startsWith('POST') && c.endsWith('/signature?method=draw'))).toBe(true)
     expect(host.querySelector('h1')!.textContent).toBe("You've signed NDA 2026.")
+    cleanup()
+  })
+
+  it("sign 201 shows the server's sign time, not the browser clock (US-031-02 AC 1)", async () => {
+    stubCanvas()
+    stubSign(201, body({ state: 'signed', signedAt: '2026-12-25T10:00:00Z' }))
+    const { host, cleanup } = render()
+    await flush()
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2001-01-01T00:00:00Z'))
+    await drawAndSign(host)
+    const at = host.querySelector('.sg-signed-at time')!
+    expect(at.getAttribute('datetime')).toBe('2026-12-25T10:00:00Z')
+    expect(at.textContent).toBe(`Signed on ${formatSignedAt('2026-12-25T10:00:00Z')}`)
+    expect(host.textContent).not.toContain('2001')
+    vi.useRealTimers()
     cleanup()
   })
 
