@@ -955,5 +955,8 @@
   "documents.track.signerActive": "Es su turno",
   "documents.track.signerStopped": "No solicitado",
   "documents.track.signerSigned": "Firmado",
-  "documents.track.signerDeclined": "Rechazado"
+  "documents.track.signerDeclined": "Rechazado",
+  "documents.activity.toggle": "Actividad",
+  "documents.activity.viewed": "Visto",
+  "documents.activity.anonymous": "Vista anónima"
 }

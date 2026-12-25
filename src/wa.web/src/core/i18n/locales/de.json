@@ -955,5 +955,8 @@
   "documents.track.signerActive": "Ist an der Reihe",
   "documents.track.signerStopped": "Nicht angefragt",
   "documents.track.signerSigned": "Unterschrieben",
-  "documents.track.signerDeclined": "Abgelehnt"
+  "documents.track.signerDeclined": "Abgelehnt",
+  "documents.activity.toggle": "Aktivität",
+  "documents.activity.viewed": "Angesehen",
+  "documents.activity.anonymous": "Anonym angesehen"
 }

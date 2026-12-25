@@ -955,5 +955,8 @@
   "documents.track.signerActive": "Their turn",
   "documents.track.signerStopped": "Not asked",
   "documents.track.signerSigned": "Signed",
-  "documents.track.signerDeclined": "Declined"
+  "documents.track.signerDeclined": "Declined",
+  "documents.activity.toggle": "Activity",
+  "documents.activity.viewed": "Viewed",
+  "documents.activity.anonymous": "Anonymous view"
 }

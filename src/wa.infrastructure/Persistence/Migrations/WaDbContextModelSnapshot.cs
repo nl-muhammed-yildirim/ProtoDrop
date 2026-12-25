@@ -170,6 +170,45 @@ namespace wa.infrastructure.Persistence.Migrations
                     b.ToTable("AppUser", (string)null);
                 });
 
+            modelBuilder.Entity("wa.domain.AuditEntry", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("ActorEmail")
+                        .HasColumnType("VARCHAR(320)");
+
+                    b.Property<DateTime>("AtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("IpHash")
+                        .HasColumnType("VARCHAR(64)");
+
+                    b.Property<string>("MetaJson")
+                        .HasColumnType("NVARCHAR(MAX)");
+
+                    b.Property<byte>("Type")
+                        .HasColumnType("TINYINT")
+                        .HasComment("0 Viewed, 1 Signed, 2 Declined, 3 Voided");
+
+                    b.Property<string>("UserAgentFamily")
+                        .HasColumnType("VARCHAR(64)");
+
+                    b.HasKey("Id")
+                        .HasName("PK_AuditEntry");
+
+                    b.HasIndex("DocumentId", "AtUtc")
+                        .HasDatabaseName("IX_Audit_Doc");
+
+                    b.ToTable("AuditEntry", (string)null);
+                });
+
             modelBuilder.Entity("wa.domain.AuditLog", b =>
                 {
                     b.Property<long>("Id")
@@ -1457,6 +1496,16 @@ namespace wa.infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired()
                         .HasConstraintName("FK_AppUser_Plan");
+                });
+
+            modelBuilder.Entity("wa.domain.AuditEntry", b =>
+                {
+                    b.HasOne("wa.domain.Document", null)
+                        .WithMany()
+                        .HasForeignKey("DocumentId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_Audit_Doc");
                 });
 
             modelBuilder.Entity("wa.domain.Collection", b =>

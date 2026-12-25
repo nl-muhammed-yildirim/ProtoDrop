@@ -15,7 +15,8 @@ public sealed record GetDocumentTrackingQuery(Guid UserId, string? LinkId) : IRe
 /// <param name="Status">The status byte; see <see cref="wa.domain.DocumentStatus"/>.</param>
 /// <param name="CreatedAtUtc">UTC creation instant.</param>
 /// <param name="Signers">The signers in signing order.</param>
-public sealed record DocumentTrackingResult(Guid Id, string LinkId, string Title, byte Status, DateTime CreatedAtUtc, IReadOnlyList<DocumentTrackingSigner> Signers);
+/// <param name="Activity">The audit timeline, oldest first (US-032-01).</param>
+public sealed record DocumentTrackingResult(Guid Id, string LinkId, string Title, byte Status, DateTime CreatedAtUtc, IReadOnlyList<DocumentTrackingSigner> Signers, IReadOnlyList<DocumentTrackingActivity> Activity);
 
 /// <summary>One signer in the tracking view.</summary>
 /// <param name="Order">1-based signing order.</param>
@@ -24,3 +25,9 @@ public sealed record DocumentTrackingResult(Guid Id, string LinkId, string Title
 /// <param name="SignedAtUtc">UTC instant the signer signed; null until then.</param>
 /// <param name="Turn">Whose turn it is in the sequential chain (US-030-02).</param>
 public sealed record DocumentTrackingSigner(int Order, string Email, byte Status, DateTime? SignedAtUtc, SignerTurn Turn);
+
+/// <summary>One audit entry in the tracking timeline (US-032-01). Carries no IP or hash member (AC-032-3).</summary>
+/// <param name="Type">The audit type byte; see <see cref="wa.domain.AuditEntryType"/>.</param>
+/// <param name="ActorEmail">The actor's address; PII (TA-9.4); null for an anonymous view.</param>
+/// <param name="AtUtc">UTC instant of the event.</param>
+public sealed record DocumentTrackingActivity(byte Type, string? ActorEmail, DateTime AtUtc);

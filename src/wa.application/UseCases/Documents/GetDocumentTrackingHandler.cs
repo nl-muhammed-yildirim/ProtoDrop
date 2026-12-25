@@ -10,10 +10,12 @@ namespace wa.application.UseCases.Documents;
 /// answers null (404 NOT_FOUND) so the endpoint never reveals that a document exists.
 /// </summary>
 /// <param name="store">Persistence port.</param>
+/// <param name="audit">Audit trail port.</param>
 /// <param name="plan">Plan context of the current request.</param>
-public sealed class GetDocumentTrackingHandler(IDocumentStore store, IPlanContextAccessor plan) : IRequestHandler<GetDocumentTrackingQuery, DocumentTrackingResult?>
+public sealed class GetDocumentTrackingHandler(IDocumentStore store, IDocumentAuditStore audit, IPlanContextAccessor plan) : IRequestHandler<GetDocumentTrackingQuery, DocumentTrackingResult?>
 {
     private readonly IDocumentStore _store = store;
+    private readonly IDocumentAuditStore _audit = audit;
     private readonly IPlanContextAccessor _plan = plan;
 
     /// <inheritdoc />
@@ -34,6 +36,10 @@ public sealed class GetDocumentTrackingHandler(IDocumentStore store, IPlanContex
             .OrderBy(r => r.Order)
             .Select(r => new DocumentTrackingSigner(r.Order, r.Address, r.Status, r.SignedAtUtc, turns[r.Id]))
             .ToList();
-        return new DocumentTrackingResult(found.Document.Id, found.Document.LinkId, found.Document.Title, found.Document.Status, found.Document.CreatedAtUtc, signers);
+        var activity = (await _audit.ListByDocumentAsync(found.Document.Id, cancellationToken))
+            .OrderBy(e => e.AtUtc).ThenBy(e => e.Id)
+            .Select(e => new DocumentTrackingActivity(e.Type, e.ActorEmail, e.AtUtc))
+            .ToList();
+        return new DocumentTrackingResult(found.Document.Id, found.Document.LinkId, found.Document.Title, found.Document.Status, found.Document.CreatedAtUtc, signers, activity);
     }
 }

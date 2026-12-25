@@ -955,5 +955,8 @@
   "documents.track.signerActive": "Is aan de beurt",
   "documents.track.signerStopped": "Niet gevraagd",
   "documents.track.signerSigned": "Ondertekend",
-  "documents.track.signerDeclined": "Geweigerd"
+  "documents.track.signerDeclined": "Geweigerd",
+  "documents.activity.toggle": "Activiteit",
+  "documents.activity.viewed": "Bekeken",
+  "documents.activity.anonymous": "Anoniem bekeken"
 }

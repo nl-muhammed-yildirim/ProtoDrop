@@ -15,8 +15,8 @@ public class GetDocumentTrackingHandlerTests
         return new StubDocumentStore { Found = new DocumentWithRecipients(doc, [R(2, "b@example.com"), R(1, "a@example.com", firstStatus)]) };
     }
 
-    private static Task<DocumentTrackingResult?> Run(StubDocumentStore store, Guid user, string? linkId, bool sign = true) =>
-        new GetDocumentTrackingHandler(store, new StubSignPlan(sign)).Handle(new GetDocumentTrackingQuery(user, linkId), CancellationToken.None);
+    private static Task<DocumentTrackingResult?> Run(StubDocumentStore store, Guid user, string? linkId, bool sign = true, StubDocumentAuditStore? audit = null) =>
+        new GetDocumentTrackingHandler(store, audit ?? new(), new StubSignPlan(sign)).Handle(new GetDocumentTrackingQuery(user, linkId), CancellationToken.None);
 
     [Fact]
     public async Task Owner_SeesSignersByOrder() // AC-030-3
@@ -59,5 +59,44 @@ public class GetDocumentTrackingHandlerTests
     public async Task Free_Forbidden() // AC-030-5
     {
         await Assert.ThrowsAsync<DocumentForbiddenException>(() => Run(StoreWithDocument(), Owner, "abcd2345", sign: false));
+    }
+
+    [Fact]
+    public async Task Activity_OldestFirst_TypeActorTime() // AC-032-3, AC-032-4
+    {
+        var store = StoreWithDocument();
+        var doc = store.Found!.Document;
+        var r1 = store.Found.Recipients.Single(r => r.Order == 1);
+        var t = new DateTime(2026, 12, 25, 10, 0, 0, DateTimeKind.Utc);
+        var audit = new StubDocumentAuditStore();
+        audit.Entries.Add(AuditEntry.Voided(doc.Id, "owner@example.com", t.AddMinutes(2)));
+        audit.Entries.Add(AuditEntry.Viewed(doc.Id, r1.Id, r1.Address, "h", "Chrome", t));
+        audit.Entries.Add(AuditEntry.Signed(doc.Id, r1.Id, r1.Address, "h", "Chrome", t.AddMinutes(1)));
+        audit.Entries.Add(AuditEntry.Voided(Guid.NewGuid(), "other@example.com", t));
+
+        var result = await Run(store, Owner, "abcd2345", audit: audit);
+
+        Assert.NotNull(result);
+        Assert.Equal([AuditEntryType.Viewed, AuditEntryType.Signed, AuditEntryType.Voided], result.Activity.Select(a => a.Type));
+        Assert.Equal(["a@example.com", "a@example.com", "owner@example.com"], result.Activity.Select(a => a.ActorEmail));
+        Assert.Equal([t, t.AddMinutes(1), t.AddMinutes(2)], result.Activity.Select(a => a.AtUtc));
+    }
+
+    [Fact]
+    public void Activity_RecordHasNoIpMember() // AC-032-3
+    {
+        var names = typeof(DocumentTrackingActivity).GetProperties().Select(p => p.Name).ToList();
+
+        Assert.DoesNotContain(names, n => n.Contains("Ip", StringComparison.Ordinal) || n.Contains("Hash", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task ForeignOwner_DoesNotReadAudit()
+    {
+        var store = StoreWithDocument();
+        var audit = new StubDocumentAuditStore();
+        audit.Entries.Add(AuditEntry.Voided(store.Found!.Document.Id, "owner@example.com", DateTime.UtcNow));
+
+        Assert.Null(await Run(store, Guid.NewGuid(), "abcd2345", audit: audit));
     }
 }
