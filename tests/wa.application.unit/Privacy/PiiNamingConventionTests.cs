@@ -54,6 +54,6 @@ public class PiiNamingConventionTests
             .Select(p => $"{p.DeclaringType!.Name}.{p.Name}")
             .Order()
             .ToArray();
-        Assert.Equal(["DownloadEvent.IpHash", "Plan.Name"], escapes);
+        Assert.Equal(["AuditEntry.IpHash", "DownloadEvent.IpHash", "Plan.Name"], escapes);
     }
 }

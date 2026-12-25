@@ -280,6 +280,75 @@ public class DocumentEndpointTests : IAsyncLifetime
         Assert.Equal("NOT_FOUND", (await JsonOf(unknown)).GetProperty("code").GetString());
     }
 
+    /// <summary>Stages and creates a two-signer document as the Pro sender; returns the link id, the document and its signers by order.</summary>
+    private async Task<(string LinkId, Document Doc, List<DocumentRecipient> Recipients)> CreateDocumentAsync()
+    {
+        var staged = await StageAsync(_proUserId, Pdf);
+        using var created = await _client!.SendAsync(Create(_proUserId, staged, "NDA 2026", ["first@example.com", "second@example.com"]));
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var linkId = (await JsonOf(created)).GetProperty("linkId").GetString()!;
+        var doc = await _db.Set<Document>().AsNoTracking().SingleAsync();
+        var recipients = await _db.Set<DocumentRecipient>().AsNoTracking().Where(r => r.DocumentId == doc.Id).OrderBy(r => r.Order).ToListAsync();
+        return (linkId, doc, recipients);
+    }
+
+    [Fact]
+    public async Task ViewedEntry_DedupsWithin24h_PerRecipient_Atomically() // AC-032-1, AC-032-5, EC-032-1, EC-032-2
+    {
+        await StartAsync(gateOn: true);
+        var (_, doc, recipients) = await CreateDocumentAsync();
+        var audit = _factory!.Services.GetRequiredService<wa.application.UseCases.Documents.IDocumentAuditStore>();
+        var t0 = new DateTime(2026, 12, 25, 10, 0, 0, DateTimeKind.Utc);
+        var r1 = recipients[0];
+        var r2 = recipients[1];
+        Task<bool> View(DocumentRecipient? r, DateTime at, string? ipHash = null) =>
+            audit.TryAddViewAsync(AuditEntry.Viewed(doc.Id, r?.Id, r?.Address, ipHash, null, at), r?.Id, CancellationToken.None);
+
+        Assert.True(await View(r1, t0));
+        Assert.False(await View(r1, t0.AddMinutes(1)));
+        Assert.True(await View(r2, t0.AddMinutes(1)));
+        Assert.True(await View(r1, t0.AddHours(24)));
+        Assert.True(await View(null, t0));
+        Assert.False(await View(null, t0.AddMinutes(1)));
+
+        var parallel = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => View(r2, t0.AddDays(3))));
+        Assert.Equal(1, parallel.Count(x => x));
+
+        var rows = await _db.Set<AuditEntry>().AsNoTracking().Where(e => e.DocumentId == doc.Id && e.Type == AuditEntryType.Viewed).ToListAsync();
+        Assert.Equal(5, rows.Count);
+        Assert.Null(rows.Single(e => e.AtUtc == t0 && e.ActorEmail == r1.Address).IpHash);
+    }
+
+    [Fact]
+    public async Task Tracking_ListsActivityOldestFirst_WithActor_NoIpOrHash() // AC-032-3, AC-032-4
+    {
+        await StartAsync(gateOn: true);
+        var (linkId, doc, recipients) = await CreateDocumentAsync();
+        var r1 = recipients[0];
+        var now = DateTime.UtcNow;
+        var hash = new string('a', 64);
+        _db.Set<AuditEntry>().AddRange(
+            AuditEntry.Voided(doc.Id, "doc-pro@x.com", now.AddMinutes(-1)),
+            AuditEntry.Viewed(doc.Id, r1.Id, r1.Address, hash, "Chrome", now.AddMinutes(-3)),
+            AuditEntry.Signed(doc.Id, r1.Id, r1.Address, hash, "Chrome", now.AddMinutes(-2)));
+        await _db.SaveChangesAsync();
+
+        using var tracking = await _client!.SendAsync(Req(HttpMethod.Get, $"/api/v1/sign/{linkId}", _proUserId));
+
+        Assert.Equal(HttpStatusCode.OK, tracking.StatusCode);
+        var raw = await tracking.Content.ReadAsStringAsync();
+        Assert.DoesNotContain(hash, raw);
+        var activity = JsonDocument.Parse(raw).RootElement.GetProperty("activity");
+        Assert.Equal(3, activity.GetArrayLength());
+        Assert.Equal(["viewed", "signed", "voided"], activity.EnumerateArray().Select(a => a.GetProperty("type").GetString()!).ToArray());
+        Assert.Equal("doc-pro@x.com", activity[2].GetProperty("actor").GetString());
+        Assert.All(activity.EnumerateArray(), a =>
+        {
+            Assert.False(string.IsNullOrEmpty(a.GetProperty("at").GetString()));
+            Assert.DoesNotContain(a.EnumerateObject(), p => p.Name.Contains("ip", StringComparison.OrdinalIgnoreCase) || p.Name.Contains("hash", StringComparison.OrdinalIgnoreCase));
+        });
+    }
+
     private sealed class TestFactory : WebApplicationFactory<Program>
     {
         public RecordingPublisher Publisher { get; } = new();

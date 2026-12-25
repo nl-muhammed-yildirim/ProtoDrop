@@ -70,7 +70,7 @@ internal static class DocumentEndpoints
             });
         }).RequireFeature(FeatureGates.Sign);
 
-        // GET /api/v1/sign/{linkId} — the sender's tracking read; a malformed, unknown or foreign link answers 404.
+        // GET /api/v1/sign/{linkId} — the sender's tracking read and its activity timeline (US-032-01); a malformed, unknown or foreign link answers 404.
         endpoints.MapGet("/api/v1/sign/{linkId}", async (string linkId, HttpContext ctx, ISender sender, CancellationToken ct) =>
         {
             if (ctx.Items[SessionMiddleware.SessionUserIdKey] is not Guid userId) return Unauthenticated();
@@ -92,7 +92,8 @@ internal static class DocumentEndpoints
                         status = DocumentRecipientStatus.WireName(s.Status),
                         turn = DocumentSigningChain.WireName(s.Turn),
                         signedAt = s.SignedAtUtc is { } at ? EndpointFormatting.AsUtc(at) : (DateTime?)null
-                    })
+                    }),
+                    activity = r.Activity.Select(a => new { type = AuditEntryType.WireName(a.Type), actor = a.ActorEmail, at = EndpointFormatting.AsUtc(a.AtUtc) })
                 }, statusCode: 200);
             });
         }).RequireFeature(FeatureGates.Sign);

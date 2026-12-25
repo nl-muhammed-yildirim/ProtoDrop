@@ -80,3 +80,52 @@ describe('DocumentTrackingPage (US-030-01)', () => {
     cleanup()
   })
 })
+
+describe('activity (US-032-01)', () => {
+  const base = { id: 'i', linkId: 'abcd2345', title: 'NDA', status: 'voided', createdAt: 'x', signers: [
+    { order: 1, email: 'a@example.com', status: 'signed', turn: 'signed', signedAt: '2026-12-25T10:01:00Z' },
+  ] }
+  const activity = [
+    { type: 'viewed', actor: 'a@example.com', at: '2026-12-25T10:00:00Z', ipHash: 'deadbeefcafe' },
+    { type: 'viewed', actor: null, at: '2026-12-25T10:00:30Z', ipHash: 'deadbeefcafe' },
+    { type: 'signed', actor: 'a@example.com', at: '2026-12-25T10:01:00Z', ipHash: 'deadbeefcafe' },
+    { type: 'voided', actor: 'owner@example.com', at: '2026-12-25T10:02:00Z', ipHash: 'deadbeefcafe' },
+  ]
+
+  it('lists entries in order with actor and time, never the hash', async () => {
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ ...base, activity }), { status: 200 }))
+    const { host, cleanup } = render()
+    await flush()
+    const rows = [...host.querySelectorAll('.doc-activity-row')]
+    expect(rows).toHaveLength(4)
+    expect(rows[0].textContent).toContain('Viewed')
+    expect(rows[0].textContent).toContain('a@example.com')
+    expect(rows[1].textContent).toContain('Anonymous view')
+    expect(rows[2].textContent).toContain('Signed')
+    expect(rows[3].textContent).toContain('Voided')
+    expect(rows[3].textContent).toContain('owner@example.com')
+    for (const r of rows) expect(r.querySelector('time[datetime]')).not.toBeNull()
+    expect(host.textContent).not.toContain('deadbeefcafe')
+    cleanup()
+  })
+
+  it('the toggle collapses the list', async () => {
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ ...base, activity }), { status: 200 }))
+    const { host, cleanup } = render()
+    await flush()
+    const toggle = host.querySelector('.doc-activity-toggle') as HTMLButtonElement
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+    act(() => { toggle.click() })
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    expect(host.querySelector('.doc-activity')).toBeNull()
+    cleanup()
+  })
+
+  it('renders nothing without activity', async () => {
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify(base), { status: 200 }))
+    const { host, cleanup } = render()
+    await flush()
+    expect(host.querySelector('.doc-activity-toggle')).toBeNull()
+    cleanup()
+  })
+})

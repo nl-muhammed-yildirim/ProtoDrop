@@ -68,6 +68,9 @@ public static class ApiServices
         services.AddSingleton<wa.application.UseCases.Collections.ICollectionStore>(sp => new wa.infrastructure.Persistence.CollectionStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
         services.AddSingleton<wa.application.UseCases.Albums.IAlbumStore>(sp => new wa.infrastructure.Persistence.AlbumStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
         services.AddSingleton<wa.application.UseCases.Documents.IDocumentStore>(sp => new wa.infrastructure.Persistence.DocumentStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
+        // US-032-01 (F-SGN-003): audit trail port + the view recorder the signer page read calls.
+        services.AddSingleton<wa.application.UseCases.Documents.IDocumentAuditStore>(sp => new wa.infrastructure.Persistence.DocumentAuditStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
+        services.AddSingleton(sp => new wa.application.UseCases.Documents.DocumentAuditRecorder(sp.GetRequiredService<wa.application.UseCases.Documents.IDocumentAuditStore>(), sp.GetRequiredService<wa.application.Telemetry.WaTelemetryReporter>(), sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton<wa.application.UseCases.Albums.IAlbumItemStore>(sp => new wa.infrastructure.Persistence.AlbumItemStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
         services.AddSingleton<wa.application.UseCases.Albums.IAlbumContributionStore>(sp => new wa.infrastructure.Persistence.AlbumContributionStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
         // US-036-01: contributor link tokens — the same Wa:Jwt:Secret bytes as the unlock tokens.

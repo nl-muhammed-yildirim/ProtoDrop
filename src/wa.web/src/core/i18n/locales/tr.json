@@ -955,5 +955,8 @@
   "documents.track.signerActive": "Sırası geldi",
   "documents.track.signerStopped": "İstenmedi",
   "documents.track.signerSigned": "İmzalandı",
-  "documents.track.signerDeclined": "Reddedildi"
+  "documents.track.signerDeclined": "Reddedildi",
+  "documents.activity.toggle": "Etkinlik",
+  "documents.activity.viewed": "Görüntülendi",
+  "documents.activity.anonymous": "Anonim görüntüleme"
 }

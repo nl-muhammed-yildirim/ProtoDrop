@@ -48,6 +48,13 @@ export interface TrackedSigner {
   signedAt: string | null
 }
 
+/** US-032-01: one audit entry; type viewed|signed|declined|voided; actor null = anonymous view; no IP, ever. */
+export interface TrackedActivity {
+  type: string
+  actor: string | null
+  at: string
+}
+
 export interface DocumentTracking {
   id: string
   linkId: string
@@ -55,6 +62,8 @@ export interface DocumentTracking {
   status: string
   createdAt: string
   signers: TrackedSigner[]
+  /** US-032-01: the audit timeline, oldest first; absent on an older response. */
+  activity?: TrackedActivity[]
 }
 
 export type DocumentTrackingOutcome = { kind: 'found'; document: DocumentTracking } | { kind: 'notFound' } | { kind: 'error' }

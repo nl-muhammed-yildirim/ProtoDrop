@@ -32,6 +32,23 @@ internal sealed class StubDocumentStore(params bool[] existsAnswers) : IDocument
         Task.FromResult(Found is not null && Found.Document.LinkId == linkId ? Found : null);
 }
 
+internal sealed class StubDocumentAuditStore : IDocumentAuditStore
+{
+    public List<AuditEntry> Entries { get; } = [];
+    public List<(AuditEntry Entry, Guid? RecipientId)> ViewCalls { get; } = [];
+    public bool ViewAnswer { get; set; } = true;
+
+    public Task<bool> TryAddViewAsync(AuditEntry viewed, Guid? recipientId, CancellationToken ct)
+    {
+        ViewCalls.Add((viewed, recipientId));
+        return Task.FromResult(ViewAnswer);
+    }
+
+    // Insertion order on purpose: the handler's sort is what the tests check.
+    public Task<IReadOnlyList<AuditEntry>> ListByDocumentAsync(Guid documentId, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<AuditEntry>>(Entries.Where(e => e.DocumentId == documentId).ToList());
+}
+
 internal sealed class StubSignPlan(bool sign, LimitsRecord? limits = null) : IPlanContextAccessor
 {
     public Task<PlanContext> GetAsync(CancellationToken cancellationToken = default) =>
