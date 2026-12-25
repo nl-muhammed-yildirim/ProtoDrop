@@ -12,12 +12,12 @@ public class TelemetryEventsTests
     {
         var expected = new HashSet<string>(new[]
         {
-            // Events (TA-10.2 line 816, verbatim) — exactly these 37:
+            // Events (TA-10.2 line 816, verbatim) — exactly these 38:
             "upload_started", "upload_completed", "upload_failed", "transfer_page_viewed", "transfer_not_found",
             "password_correct", "password_wrong", "download_started", "download_completed", "zip_generated",
             "zip_failed", "email_sent", "email_failed", "user_created", "login_success", "login_failed",
             "account_deleted", "plan_changed", "translation_missing", "admin_action", "dlq_count",
-            "email.template_fallback", "template_render_error", "branding_logo_missing", "ad_impression", "ad_error", "collection_created", "collection_submitted", "collection_status_changed", "album_created", "album_unlock_failed", "album_uploaded", "album_item_viewed", "album_shared", "album_opened", "album_download", "document_sent",
+            "email.template_fallback", "template_render_error", "branding_logo_missing", "ad_impression", "ad_error", "collection_created", "collection_submitted", "collection_status_changed", "album_created", "album_unlock_failed", "album_uploaded", "album_item_viewed", "album_shared", "album_opened", "album_download", "document_sent", "sign_state_viewed",
             // Metrics (TA-10.2 line 818, verbatim) — exactly these 7:
             "upload.success_rate", "link_to_download_seconds", "expiry_job_lag_seconds", "email_failures_1h",
             "active_transfers", "storage_bytes_active", "api.requests{status}"
@@ -29,14 +29,14 @@ public class TelemetryEventsTests
     }
 
     [Fact]
-    public void ConstMembers_AreExactlyThirtySevenEventsPlusSevenMetrics()
+    public void ConstMembers_AreExactlyThirtyEightEventsPlusSevenMetrics()
     {
         var fields = typeof(TelemetryEvents).GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)
             .Where(f => f.IsLiteral) // consts only — no computed members slipping in
             .Select(f => (string)f.GetRawConstantValue()!)
             .ToList();
 
-        Assert.Equal(44, fields.Count); // 37 events + 7 metrics, nothing else
+        Assert.Equal(45, fields.Count); // 38 events + 7 metrics, nothing else
     }
 
     [Theory]

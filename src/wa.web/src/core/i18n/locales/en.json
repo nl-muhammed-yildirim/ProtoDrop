@@ -958,5 +958,16 @@
   "documents.track.signerDeclined": "Declined",
   "documents.activity.toggle": "Activity",
   "documents.activity.viewed": "Viewed",
-  "documents.activity.anonymous": "Anonymous view"
+  "documents.activity.anonymous": "Anonymous view",
+  "app.title.sign": "Sign a document",
+  "documents.sign.loading": "Loading document…",
+  "documents.sign.yourTurn": "It's your turn to sign {{title}}.",
+  "documents.sign.waiting": "It's not your turn yet — {{name}} signs first.",
+  "documents.sign.waitingNote": "You'll be notified when it's your time.",
+  "documents.sign.signed": "You've signed {{title}}.",
+  "documents.sign.signedOn": "Signed on {{date}}",
+  "documents.sign.declined": "This document was declined.",
+  "documents.sign.voided": "This document was voided.",
+  "documents.sign.sentBy": "Sent by {{name}}",
+  "documents.sign.linkChanged": "Your link has changed — ask the sender."
 }

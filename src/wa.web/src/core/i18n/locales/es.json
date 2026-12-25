@@ -958,5 +958,16 @@
   "documents.track.signerDeclined": "Rechazado",
   "documents.activity.toggle": "Actividad",
   "documents.activity.viewed": "Visto",
-  "documents.activity.anonymous": "Vista anónima"
+  "documents.activity.anonymous": "Vista anónima",
+  "app.title.sign": "Firmar un documento",
+  "documents.sign.loading": "Cargando el documento…",
+  "documents.sign.yourTurn": "Es tu turno de firmar {{title}}.",
+  "documents.sign.waiting": "Todavía no es tu turno — {{name}} firma primero.",
+  "documents.sign.waitingNote": "Te avisaremos cuando sea tu turno.",
+  "documents.sign.signed": "Has firmado {{title}}.",
+  "documents.sign.signedOn": "Firmado el {{date}}",
+  "documents.sign.declined": "Este documento fue rechazado.",
+  "documents.sign.voided": "Este documento fue anulado.",
+  "documents.sign.sentBy": "Enviado por {{name}}",
+  "documents.sign.linkChanged": "Tu enlace ha cambiado: pregunta al remitente."
 }

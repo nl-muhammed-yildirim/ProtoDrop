@@ -73,6 +73,9 @@ public static class ApiServices
         services.AddSingleton(sp => new wa.application.UseCases.Documents.DocumentAuditRecorder(sp.GetRequiredService<wa.application.UseCases.Documents.IDocumentAuditStore>(), sp.GetRequiredService<wa.application.Telemetry.WaTelemetryReporter>(), sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton<wa.application.UseCases.Albums.IAlbumItemStore>(sp => new wa.infrastructure.Persistence.AlbumItemStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
         services.AddSingleton<wa.application.UseCases.Albums.IAlbumContributionStore>(sp => new wa.infrastructure.Persistence.AlbumContributionStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
+        // US-031-04: signer link tokens (same Wa:Jwt:Secret bytes as the worker that mints them) + the owner-name port for the voided screen.
+        services.AddSingleton(_ => new wa.application.UseCases.Documents.SignerLinkTokens(System.Text.Encoding.UTF8.GetBytes(configuration["Wa:Jwt:Secret"]!)));
+        services.AddSingleton<wa.application.UseCases.Documents.IDocumentSignerEmailStore>(sp => new wa.infrastructure.Persistence.DocumentSignerEmailStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
         // US-036-01: contributor link tokens — the same Wa:Jwt:Secret bytes as the unlock tokens.
         services.AddSingleton(_ => new wa.application.UseCases.Albums.ContributorLinkTokens(System.Text.Encoding.UTF8.GetBytes(configuration["Wa:Jwt:Secret"]!)));
         // US-027-01 (F-COL-003): owner-side collection entry list port.

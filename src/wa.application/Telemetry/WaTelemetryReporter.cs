@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using wa.domain;
 using wa.domain.Telemetry;
 
 namespace wa.application.Telemetry;
@@ -104,6 +105,11 @@ public sealed class WaTelemetryReporter(ILogger<WaTelemetryReporter> logger, byt
     /// <param name="platform">The normalized platform: ios, android or other.</param>
     public void AlbumDownload(Guid albumId, string platform) =>
         _logger.LogInformation("album_download {albumId} {platform}", albumId.ToString("n"), platform);
+
+    /// <summary>Emit sign_state_viewed (US-031-04): a signer opened their link; only the resolved state, never an identity.</summary>
+    /// <param name="state">The state the signer page showed.</param>
+    public void SignStateViewed(SignerPageState state) =>
+        _logger.LogInformation("sign_state_viewed {state}", SignerPageStates.WireName(state));
 
     // ---- TA-9.4 PII slots — "the reporter's property slots are where those transforms live" ----
 

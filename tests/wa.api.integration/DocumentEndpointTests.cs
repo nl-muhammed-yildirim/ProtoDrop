@@ -15,6 +15,7 @@ using Azure.Storage.Blobs;
 using wa.application.Blob;
 using wa.application.Limits;
 using wa.application.Ports;
+using wa.application.UseCases.Documents;
 using wa.domain;
 using wa.infrastructure.Persistence;
 
@@ -260,7 +261,8 @@ public class DocumentEndpointTests : IAsyncLifetime
         {
             Req(HttpMethod.Post, "/api/v1/documents/draft", _proUserId, "{\"files\":[]}"),
             Req(HttpMethod.Post, "/api/v1/documents", _proUserId, "{}"),
-            Req(HttpMethod.Get, "/api/v1/sign/abcd1234", _proUserId)
+            Req(HttpMethod.Get, "/api/v1/sign/abcd1234", _proUserId),
+            Req(HttpMethod.Get, "/api/v1/sign/abcd1234/sign/" + new string('a', 64), null)
         })
         {
             using var r = await _client!.SendAsync(request);
@@ -427,6 +429,108 @@ public class DocumentEndpointTests : IAsyncLifetime
         var stored = await _db.Set<DocumentRecipient>().AsNoTracking().SingleAsync(r => r.Id == recipients[0].Id);
         Assert.Equal(DocumentRecipientStatus.Pending, stored.Status);
         Assert.Equal(2, await _db.Set<DocumentRecipient>().CountAsync(r => r.DocumentId == doc.Id));
+    }
+
+    private HttpRequestMessage SignerReq(string linkId, Guid recipientId, string secret = TestSecret) =>
+        Req(HttpMethod.Get, $"/api/v1/sign/{linkId}/sign/{SignerLinkToken.Create(recipientId, Encoding.UTF8.GetBytes(secret))}", null);
+
+    [Fact]
+    public async Task Signer_SecondOpensBeforeFirst_Waiting_FirstActive() // AC-031-3
+    {
+        await StartAsync(gateOn: true);
+        var (linkId, _, recipients) = await CreateDocumentAsync();
+
+        using var second = await _client!.SendAsync(SignerReq(linkId, recipients[1].Id));
+        using var first = await _client.SendAsync(SignerReq(linkId, recipients[0].Id));
+
+        Assert.Equal(HttpStatusCode.OK, second.StatusCode);
+        var body = await JsonOf(second);
+        Assert.Equal("waiting", body.GetProperty("state").GetString());
+        Assert.Equal("first", body.GetProperty("waitingFor").GetString());
+        Assert.Equal("NDA 2026", body.GetProperty("title").GetString());
+        Assert.DoesNotContain("@", body.ToString());
+        Assert.Equal("active", (await JsonOf(first)).GetProperty("state").GetString());
+    }
+
+    [Fact]
+    public async Task Signer_AlreadySigned_ReusedUrlShowsSignedTwice() // EC-031-1
+    {
+        await StartAsync(gateOn: true);
+        var (linkId, _, recipients) = await CreateDocumentAsync();
+        var at = new DateTime(2026, 12, 24, 9, 30, 0, DateTimeKind.Utc);
+        await _db.Set<DocumentRecipient>().Where(r => r.Id == recipients[0].Id)
+            .ExecuteUpdateAsync(u => u.SetProperty(r => r.Status, DocumentRecipientStatus.Signed).SetProperty(r => r.SignedAtUtc, at));
+
+        using var one = await _client!.SendAsync(SignerReq(linkId, recipients[0].Id));
+        using var two = await _client.SendAsync(SignerReq(linkId, recipients[0].Id));
+
+        var a = await JsonOf(one);
+        var b = await JsonOf(two);
+        Assert.Equal("signed", a.GetProperty("state").GetString());
+        Assert.Equal("signed", b.GetProperty("state").GetString());
+        Assert.Equal(a.GetProperty("signedAt").GetString(), b.GetProperty("signedAt").GetString());
+        Assert.False(string.IsNullOrEmpty(a.GetProperty("signedAt").GetString()));
+    }
+
+    [Fact]
+    public async Task Signer_FirstDeclined_BothSignersSeeDeclined() // US-031-04 declined state
+    {
+        await StartAsync(gateOn: true);
+        var (linkId, _, recipients) = await CreateDocumentAsync();
+        await _db.Set<DocumentRecipient>().Where(r => r.Id == recipients[0].Id)
+            .ExecuteUpdateAsync(u => u.SetProperty(r => r.Status, DocumentRecipientStatus.Declined));
+
+        using var first = await _client!.SendAsync(SignerReq(linkId, recipients[0].Id));
+        using var second = await _client.SendAsync(SignerReq(linkId, recipients[1].Id));
+
+        Assert.Equal("declined", (await JsonOf(first)).GetProperty("state").GetString());
+        Assert.Equal("declined", (await JsonOf(second)).GetProperty("state").GetString());
+    }
+
+    [Fact]
+    public async Task Signer_VoidedDocument_ShowsVoidedWithSenderName() // EC-031-5 (read side)
+    {
+        await StartAsync(gateOn: true);
+        var (linkId, doc, recipients) = await CreateDocumentAsync();
+        await _db.Set<Document>().Where(d => d.Id == doc.Id).ExecuteUpdateAsync(u => u.SetProperty(d => d.Status, DocumentStatus.Voided));
+
+        using var r = await _client!.SendAsync(SignerReq(linkId, recipients[0].Id));
+
+        var body = await JsonOf(r);
+        Assert.Equal("voided", body.GetProperty("state").GetString());
+        Assert.Equal("Doc User", body.GetProperty("senderName").GetString());
+    }
+
+    [Fact]
+    public async Task Signer_BadTokens_Answer404NotFound() // FR-031-4
+    {
+        await StartAsync(gateOn: true);
+        var (linkId, _, recipients) = await CreateDocumentAsync();
+
+        using var randomId = await _client!.SendAsync(SignerReq(linkId, Guid.NewGuid()));
+        using var wrongKey = await _client.SendAsync(SignerReq(linkId, recipients[0].Id, "another-secret"));
+        using var shortToken = await _client.SendAsync(Req(HttpMethod.Get, $"/api/v1/sign/{linkId}/sign/{new string('a', 20)}", null));
+
+        foreach (var r in new[] { randomId, wrongKey, shortToken })
+        {
+            Assert.Equal(HttpStatusCode.NotFound, r.StatusCode);
+            Assert.Equal("NOT_FOUND", (await JsonOf(r)).GetProperty("code").GetString());
+        }
+    }
+
+    [Fact]
+    public async Task Signer_Get_WritesOneViewedRowForThatRecipient() // T-032-01 contract
+    {
+        await StartAsync(gateOn: true);
+        var (linkId, doc, recipients) = await CreateDocumentAsync();
+
+        using var r = await _client!.SendAsync(SignerReq(linkId, recipients[1].Id));
+
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        var rows = await _db.Set<AuditEntry>().AsNoTracking().Where(e => e.DocumentId == doc.Id && e.Type == AuditEntryType.Viewed).ToListAsync();
+        var row = Assert.Single(rows);
+        Assert.Equal(recipients[1].Address, row.ActorEmail);
+        Assert.Equal(AuditEntry.RecipientMeta(recipients[1].Id), row.MetaJson);
     }
 
     private sealed class TestFactory : WebApplicationFactory<Program>
