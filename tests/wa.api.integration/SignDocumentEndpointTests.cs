@@ -21,7 +21,7 @@ using wa.infrastructure.Persistence;
 namespace wa.api.integration;
 
 /// <summary>
-/// US-031-01 (F-SGN-002, AC-031-1/2/4, EC-031-1/3/5): POST /api/v1/sign/{linkId}/sign/{token}/signature over a real host.
+/// US-031-01 (F-SGN-002, AC-031-1/2/4, EC-031-1/3/5) and US-031-02 (FR-031-3, server-stamped sign time): POST /api/v1/sign/{linkId}/sign/{token}/signature over a real host.
 /// Fresh Azurite + SQL 2022 per fact (cold FlagsCache); the host starts after the feature.sign gate row is set.
 /// </summary>
 public class SignDocumentEndpointTests : IAsyncLifetime
@@ -167,6 +167,36 @@ public class SignDocumentEndpointTests : IAsyncLifetime
         Assert.Equal(sig.SignedAtUtc, audit.AtUtc);
         Assert.True(await BlobExistsAsync(BlobPaths.DocumentSignature(doc.Id, recipients[0].Id)));
         Assert.Single(_factory!.Publisher.Published, e => e.Type == EventType.DocumentSigned);
+    }
+
+    [Fact]
+    public async Task SignedAt_IsServerClock_SameInstantEverywhere() // US-031-02 AC 1/2, FR-031-3
+    {
+        await StartAsync();
+        var (linkId, _, recipients) = await CreateDocumentAsync();
+        var token = SignerLinkToken.Create(recipients[0].Id, Encoding.UTF8.GetBytes(TestSecret));
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/sign/{linkId}/sign/{token}/signature?method=draw") { Content = new ByteArrayContent(Png) };
+        request.Headers.Date = new DateTimeOffset(2001, 1, 1, 0, 0, 0, TimeSpan.Zero); // a wrong client clock: the server must ignore it
+        var before = DateTime.UtcNow;
+        using var r = await _client!.SendAsync(request);
+        var after = DateTime.UtcNow;
+
+        Assert.Equal(HttpStatusCode.Created, r.StatusCode);
+        var sig = await _db.Set<Signature>().AsNoTracking().SingleAsync();
+        Assert.InRange(sig.SignedAtUtc, before.AddSeconds(-1), after.AddSeconds(1));
+        Assert.Equal(sig.SignedAtUtc, (await JsonOf(r)).GetProperty("signedAt").GetDateTime());
+
+        using var tracking = await _client.SendAsync(Req(HttpMethod.Get, $"/api/v1/sign/{linkId}", _proUserId));
+        Assert.Equal(HttpStatusCode.OK, tracking.StatusCode);
+        var body = await JsonOf(tracking);
+        var signer = body.GetProperty("signers").EnumerateArray().Single(s => s.GetProperty("order").GetInt32() == recipients[0].Order);
+        Assert.Equal(sig.SignedAtUtc, signer.GetProperty("signedAt").GetDateTime());
+        var signed = body.GetProperty("activity").EnumerateArray().Single(a => a.GetProperty("type").GetString() == "signed");
+        Assert.Equal(sig.SignedAtUtc, signed.GetProperty("at").GetDateTime());
+
+        using var state = await _client.SendAsync(new HttpRequestMessage(HttpMethod.Get, $"/api/v1/sign/{linkId}/sign/{token}"));
+        Assert.Equal(HttpStatusCode.OK, state.StatusCode);
+        Assert.Equal(sig.SignedAtUtc, (await JsonOf(state)).GetProperty("signedAt").GetDateTime());
     }
 
     [Fact]

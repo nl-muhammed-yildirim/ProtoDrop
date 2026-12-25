@@ -5,6 +5,7 @@ import { act } from 'react-dom/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import DocumentTrackingPage from './DocumentTrackingPage'
+import { formatSignedAt } from './signedAt'
 
 ;(globalThis as unknown as Record<string, boolean>).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -41,6 +42,7 @@ describe('DocumentTrackingPage (US-030-01)', () => {
     expect(rows[1]).toContain('2.')
     expect(rows[1]).toContain('Waiting')
     expect(host.textContent).toContain('Document status: Sending')
+    expect(host.querySelector('.cd-tracking-at')).toBeNull()
     cleanup()
   })
 
@@ -118,6 +120,16 @@ describe('activity (US-032-01)', () => {
     act(() => { toggle.click() })
     expect(toggle.getAttribute('aria-expanded')).toBe('false')
     expect(host.querySelector('.doc-activity')).toBeNull()
+    cleanup()
+  })
+
+  it('the signed signer row shows the localized sign time (US-031-02)', async () => {
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify(base), { status: 200 }))
+    const { host, cleanup } = render()
+    await flush()
+    const at = host.querySelector('.cd-tracking-row .cd-tracking-at')!
+    expect(at.getAttribute('datetime')).toBe('2026-12-25T10:01:00Z')
+    expect(at.textContent).toBe(`Signed on ${formatSignedAt('2026-12-25T10:01:00Z')}`)
     cleanup()
   })
 

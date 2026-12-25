@@ -7,6 +7,7 @@ import { FILES_PATH } from '../files/filesRoute'
 import DocumentActivity from './DocumentActivity'
 import { loadDocumentTracking } from './documents'
 import type { DocumentTracking, TrackedSigner } from './documents'
+import { formatSignedAt } from './signedAt'
 
 type State = { kind: 'loading' } | { kind: 'found'; document: DocumentTracking } | { kind: 'notFound' } | { kind: 'error' }
 
@@ -27,7 +28,7 @@ function signerLabel(s: TrackedSigner): string {
 
 /**
  * US-030-01 (F-SGN-001): the sender's tracking page at /sign/{linkId}: the title, the document status and each signer in order with
- * their status and whose turn it is (US-030-02), then the activity timeline (US-032-01). An unknown or foreign link reads as not found. App keys this page by link id, so a link change remounts it.
+ * their status and whose turn it is (US-030-02), then the activity timeline (US-032-01); a signed signer shows the localized sign time (US-031-02). An unknown or foreign link reads as not found. App keys this page by link id, so a link change remounts it.
  */
 export default function DocumentTrackingPage({ linkId }: { linkId: string }): ReactElement | null {
   const [state, setState] = useState<State>({ kind: 'loading' })
@@ -55,6 +56,7 @@ export default function DocumentTrackingPage({ linkId }: { linkId: string }): Re
               <span className="cd-tracking-order">{s.order}.</span>{' '}
               <span className="cd-tracking-email">{s.email}</span>{' '}
               <span className="cd-tracking-status">{signerLabel(s)}</span>
+              {s.signedAt && <time className="cd-tracking-at doc-activity-time" dateTime={s.signedAt}>{i18n.t('documents.sign.signedOn', { date: formatSignedAt(s.signedAt) })}</time>}
             </li>
           ))}
         </ol>
