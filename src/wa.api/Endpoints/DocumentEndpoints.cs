@@ -18,7 +18,7 @@ internal sealed record CreateDocumentDraftRequest(List<CreateDraftFile>? Files);
 internal sealed record DeclineDocumentRequest(string? Reason);
 
 /// <summary>
-/// US-030-01 (F-SGN-001): the send-for-signature routes — the stateless upload draft, create (the document and its ordered signers), and the sender's tracking read.
+/// US-030-01 (F-SGN-001): the send-for-signature routes — the stateless upload draft, create (the document and its ordered signers), the sender's tracking read and void.
 /// All sit behind the <c>feature.sign</c> phase gate (404 FEATURE_DISABLED while it is off) and need a session; the Pro-plan gate (403 FORBIDDEN) runs in the handlers (D-40).
 /// </summary>
 internal static class DocumentEndpoints
@@ -119,6 +119,24 @@ internal static class DocumentEndpoints
                     waitingFor = r.WaitingFor,
                     senderName = r.SenderName,
                     signedAt = r.SignedAtUtc is { } at ? EndpointFormatting.AsUtc(at) : (DateTime?)null
+                }, statusCode: 200);
+            });
+        }).RequireFeature(FeatureGates.Sign);
+
+        // POST /api/v1/documents/{id}/void — the owner voids a document in flight (US-030-04, TA-4.2 endpoint 36). {id} is the 32-hex document id of the tracking read.
+        // Always 200 on success, also for a repeat void; a completed or declined document answers 409 SIGN_STATE_CHANGED (EC-030-4); a bad, unknown or foreign id answers 404.
+        endpoints.MapPost("/api/v1/documents/{id}/void", async (string id, HttpContext ctx, ISender sender, CancellationToken ct) =>
+        {
+            if (ctx.Items[SessionMiddleware.SessionUserIdKey] is not Guid userId) return Unauthenticated();
+            return await Guard(async () =>
+            {
+                var r = await sender.Send(new VoidDocumentCommand(userId, id), ct)
+                    ?? throw new BusinessException(ProblemCodes.NotFound, ProblemCodes.TitleOf(ProblemCodes.NotFound));
+                return Results.Json(new
+                {
+                    id = r.Id.ToString("n"),
+                    linkId = r.LinkId,
+                    status = DocumentStatus.WireName(DocumentStatus.Voided)
                 }, statusCode: 200);
             });
         }).RequireFeature(FeatureGates.Sign);

@@ -23,6 +23,15 @@ internal sealed class StubDocumentStore(params bool[] existsAnswers) : IDocument
         return Task.FromResult(NextDecline);
     }
 
+    public VoidOutcome NextVoid { get; set; } = VoidOutcome.Voided;
+    public List<VoidAttempt> VoidAttempts { get; } = [];
+
+    public Task<VoidOutcome> TryVoidAsync(VoidAttempt attempt, CancellationToken ct)
+    {
+        VoidAttempts.Add(attempt);
+        return Task.FromResult(NextVoid);
+    }
+
     public Task<bool> LinkIdExistsAsync(string linkId, CancellationToken ct)
     {
         ExistsCalls++;

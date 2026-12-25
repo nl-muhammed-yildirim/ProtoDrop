@@ -3,6 +3,7 @@ import type { ReactElement } from 'react'
 
 import i18n from '../../core/i18n/init'
 import DeclineDialog from './DeclineDialog'
+import './voidStrings'
 import { declineDocument, loadSignerState, signDocument } from './documents'
 import type { SignMethodWire, SignerState, SignerStateOutcome } from './documents'
 import SignaturePad from './SignaturePad'
@@ -63,7 +64,7 @@ function describe(s: SignerState): { icon: IconKind; heading: string; lines: str
     case 'declined':
       return { icon: 'cross', heading: i18n.t('documents.sign.declined'), lines: [] }
     case 'voided':
-      return { icon: 'cross', heading: i18n.t('documents.sign.voided'), lines: s.senderName ? [i18n.t('documents.sign.sentBy', { name: s.senderName })] : [] }
+      return { icon: 'cross', heading: s.senderName ? i18n.t('documents.void.signerVoidedBy', { name: s.senderName }) : i18n.t('documents.sign.voided'), lines: [] }
   }
 }
 

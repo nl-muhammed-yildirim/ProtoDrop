@@ -69,12 +69,20 @@ describe('SignerPage (US-031-04)', () => {
     cleanup()
   })
 
+  it('voided without senderName keeps the plain heading', async () => {
+    stub(body({ state: 'voided', senderName: null }))
+    const { host, cleanup } = render()
+    await flush()
+    expect(host.querySelector('h1')!.textContent).toBe('This document was voided.')
+    cleanup()
+  })
+
   it('voided names the sender (EC-031-5)', async () => {
     stub(body({ state: 'voided', senderName: 'Doc User' }))
     const { host, cleanup } = render()
     await flush()
-    expect(host.querySelector('h1')!.textContent).toBe('This document was voided.')
-    expect(host.textContent).toContain('Sent by Doc User')
+    expect(host.querySelector('h1')!.textContent).toBe('This document was voided by Doc User.')
+    expect(host.textContent).not.toContain('Sent by')
     expect(host.querySelector('.es-ref')!.textContent).toBe('Ref: abcd2345')
     cleanup()
   })
@@ -161,7 +169,7 @@ describe('SignerPage (US-031-04)', () => {
     await flush()
     await drawAndSign(host)
     await flush()
-    expect(host.querySelector('h1')!.textContent).toBe('This document was voided.')
+    expect(host.querySelector('h1')!.textContent).toBe('This document was voided by Doc User.')
     cleanup()
   })
 
@@ -249,7 +257,7 @@ describe('SignerPage (US-031-04)', () => {
     await openDecline(host)
     await confirmDecline()
     await flush()
-    expect(host.querySelector('h1')!.textContent).toBe('This document was voided.')
+    expect(host.querySelector('h1')!.textContent).toBe('This document was voided by Doc User.')
     expect(document.querySelector('.pf-modal')).toBeNull()
     cleanup()
   })

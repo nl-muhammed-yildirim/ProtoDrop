@@ -129,6 +129,28 @@ public sealed class SendDocumentSignerEmailHandlerTests : IDisposable
     }
 
     [Fact]
+    public async Task SignedStatus_SecondPending_SendsToSecond() // the chain advance once a sign moved the document to Signed
+    {
+        _store.Context = Context(DocumentRecipientStatus.Signed, DocumentRecipientStatus.Pending) with { Status = DocumentStatus.Signed };
+
+        await Handle(same: Envelope(new { documentId = DocumentId, recipientId = Signer1 }, EventType.DocumentSigned));
+
+        var m = Assert.Single(_mail.Sent);
+        Assert.Equal("joao@example.com", m.To);
+    }
+
+    [Fact]
+    public async Task Voided_AfterFirstSigned_NoSend() // AC-030-4: no further signer emails
+    {
+        _store.Context = Context(DocumentRecipientStatus.Signed, DocumentRecipientStatus.Pending) with { Status = DocumentStatus.Voided };
+
+        await Handle(same: Envelope(new { documentId = DocumentId, recipientId = Signer1 }, EventType.DocumentSigned));
+
+        Assert.Empty(_mail.Sent);
+        Assert.Empty(_markers.Marked);
+    }
+
+    [Fact]
     public async Task NoPendingSigner_NoSend()
     {
         _store.Context = Context(DocumentRecipientStatus.Signed, DocumentRecipientStatus.Signed);

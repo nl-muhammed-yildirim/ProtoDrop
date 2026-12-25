@@ -18,6 +18,11 @@ public static class DocumentStatus
     /// <summary>Withdrawn by the owner (stored as 4).</summary>
     public const byte Voided = 4;
 
+    /// <summary>True while a document is in flight: sent and still collecting signatures (Sending or Signed).</summary>
+    /// <param name="status">The stored <see cref="DocumentStatus"/> byte.</param>
+    /// <returns><see langword="true"/> for <see cref="Sending"/> and <see cref="Signed"/>.</returns>
+    public static bool IsInFlight(byte status) => status is Sending or Signed;
+
     /// <summary>Wire name of a stored document status.</summary>
     /// <param name="status">The stored <see cref="DocumentStatus"/> byte.</param>
     /// <returns><c>draft</c>, <c>sending</c>, <c>signed</c>, <c>completed</c> or <c>voided</c>.</returns>

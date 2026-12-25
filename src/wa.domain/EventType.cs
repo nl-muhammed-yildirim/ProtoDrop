@@ -138,5 +138,11 @@ public enum EventType
     /// US-030-02 (F-SGN-001) consumer, F-SGN-002 publisher: a signer signed; payload { documentId, recipientId }. 24th member.
     /// </summary>
     [JsonPropertyName("document.signed")]
-    DocumentSigned
+    DocumentSigned,
+
+    /// <summary>
+    /// US-030-04 (F-SGN-001): the owner voided a document; payload { documentId }. 25th member.
+    /// </summary>
+    [JsonPropertyName("document.voided")]
+    DocumentVoided
 }
