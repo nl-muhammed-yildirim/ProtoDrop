@@ -1,10 +1,11 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using wa.domain;
 
 namespace wa.infrastructure.Persistence.EntityConfigurations;
 
-/// <summary>TA-3.2 addition (FR-032-1): dbo.AuditEntry + IX_Audit_Doc.</summary>
+/// <summary>TA-3.2 addition (FR-032-1): dbo.AuditEntry + IX_Audit_Doc; append-only (US-032-02).</summary>
 public sealed class AuditEntryConfiguration : IEntityTypeConfiguration<AuditEntry>
 {
     /// <inheritdoc />
@@ -30,5 +31,9 @@ public sealed class AuditEntryConfiguration : IEntityTypeConfiguration<AuditEntr
 
         // Also covers the DocumentId FK (the FK index convention is removed in WaDbContext).
         b.HasIndex(e => new { e.DocumentId, e.AtUtc }).HasDatabaseName("IX_Audit_Doc");
+
+        // US-032-02: append-only. A saved row can never be modified through EF (deletes stay possible for D-40 retention / EC-032-4 erasure).
+        foreach (var property in b.Metadata.GetProperties())
+            property.SetAfterSaveBehavior(PropertySaveBehavior.Throw);
     }
 }

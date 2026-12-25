@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -347,6 +348,85 @@ public class DocumentEndpointTests : IAsyncLifetime
             Assert.False(string.IsNullOrEmpty(a.GetProperty("at").GetString()));
             Assert.DoesNotContain(a.EnumerateObject(), p => p.Name.Contains("ip", StringComparison.OrdinalIgnoreCase) || p.Name.Contains("hash", StringComparison.OrdinalIgnoreCase));
         });
+    }
+
+    [Fact]
+    public async Task DocumentAndAuditRoutes_HaveNoUpdateOrDeleteVerb() // US-032-02 AC 1: no endpoint updates or deletes audit rows
+    {
+        await StartAsync(gateOn: true);
+        var endpoints = _factory!.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>().ToList();
+        var scoped = endpoints.Where(e =>
+        {
+            var raw = e.RoutePattern.RawText ?? string.Empty;
+            return raw.StartsWith("/api/v1/documents", StringComparison.OrdinalIgnoreCase)
+                || raw.StartsWith("/api/v1/sign", StringComparison.OrdinalIgnoreCase)
+                || raw.Contains("audit", StringComparison.OrdinalIgnoreCase)
+                || raw.Contains("activity", StringComparison.OrdinalIgnoreCase);
+        }).ToList();
+
+        Assert.Contains(scoped, e => e.RoutePattern.RawText == "/api/v1/sign/{linkId}");
+        Assert.Contains(scoped, e => e.RoutePattern.RawText == "/api/v1/documents");
+
+        var violations = new List<string>();
+        foreach (var e in scoped)
+        {
+            var methods = e.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods;
+            if (methods is null || methods.Any(m => m is not ("GET" or "POST" or "HEAD")))
+                violations.Add($"{e.RoutePattern.RawText} [{(methods is null ? "any" : string.Join(",", methods))}]");
+        }
+
+        Assert.True(violations.Count == 0, "Audit rows are append-only (US-032-02); routes with a verb beyond GET/POST:\n" + string.Join("\n", violations));
+    }
+
+    [Fact]
+    public async Task SignRolledBack_LeavesNoSignedAuditRow() // US-032-02 AC 2
+    {
+        await StartAsync(gateOn: true);
+        var (_, doc, recipients) = await CreateDocumentAsync();
+
+        await using (var tx = await _db.Database.BeginTransactionAsync())
+        {
+            var r1 = await _db.Set<DocumentRecipient>().SingleAsync(r => r.Id == recipients[0].Id);
+            r1.Status = DocumentRecipientStatus.Signed;
+            r1.SignedAtUtc = DateTime.UtcNow;
+            _db.Set<AuditEntry>().Add(AuditEntry.Signed(doc.Id, r1.Id, r1.Address, null, "Chrome", DateTime.UtcNow));
+            await _db.SaveChangesAsync();
+            await tx.RollbackAsync();
+        }
+        _db.ChangeTracker.Clear();
+
+        Assert.Equal(0, await _db.Set<AuditEntry>().CountAsync(a => a.DocumentId == doc.Id && a.Type == AuditEntryType.Signed));
+        var stored = await _db.Set<DocumentRecipient>().AsNoTracking().SingleAsync(r => r.Id == recipients[0].Id);
+        Assert.Equal(DocumentRecipientStatus.Pending, stored.Status);
+        Assert.Null(stored.SignedAtUtc);
+    }
+
+    [Fact]
+    public async Task FailedSignSave_LeavesNoSignedAuditRow() // US-032-02 AC 2: one SaveChangesAsync = one transaction
+    {
+        await StartAsync(gateOn: true);
+        var (_, doc, recipients) = await CreateDocumentAsync();
+
+        var r1 = await _db.Set<DocumentRecipient>().SingleAsync(r => r.Id == recipients[0].Id);
+        r1.Status = DocumentRecipientStatus.Signed;
+        r1.SignedAtUtc = DateTime.UtcNow;
+        _db.Set<AuditEntry>().Add(AuditEntry.Signed(doc.Id, r1.Id, r1.Address, null, "Chrome", DateTime.UtcNow));
+        _db.Set<DocumentRecipient>().Add(new DocumentRecipient
+        {
+            Id = Guid.NewGuid(),
+            DocumentId = doc.Id,
+            Address = "dup@example.com",
+            Order = recipients[1].Order,
+            Status = DocumentRecipientStatus.Pending
+        });
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => _db.SaveChangesAsync());
+        _db.ChangeTracker.Clear();
+
+        Assert.Equal(0, await _db.Set<AuditEntry>().CountAsync(a => a.DocumentId == doc.Id && a.Type == AuditEntryType.Signed));
+        var stored = await _db.Set<DocumentRecipient>().AsNoTracking().SingleAsync(r => r.Id == recipients[0].Id);
+        Assert.Equal(DocumentRecipientStatus.Pending, stored.Status);
+        Assert.Equal(2, await _db.Set<DocumentRecipient>().CountAsync(r => r.DocumentId == doc.Id));
     }
 
     private sealed class TestFactory : WebApplicationFactory<Program>
