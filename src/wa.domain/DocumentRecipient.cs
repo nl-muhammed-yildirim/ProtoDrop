@@ -23,4 +23,10 @@ public class DocumentRecipient
 
     /// <summary>UTC instant the signer signed; null until then.</summary>
     public DateTime? SignedAtUtc { get; set; }
+
+    /// <summary>Longest decline reason in characters (US-031-03, FR-031-6).</summary>
+    public const int DeclineReasonMaxLength = 200;
+
+    /// <summary>Optional reason the signer gave when declining (US-031-03); null when none. Free text, shown only to the sender.</summary>
+    public string? DeclineReason { get; set; }
 }

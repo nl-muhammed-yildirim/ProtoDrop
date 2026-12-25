@@ -5,6 +5,7 @@ import i18n from '../../core/i18n/init'
 import ErrorScreen from '../errors/ErrorScreen'
 import { FILES_PATH } from '../files/filesRoute'
 import DocumentActivity from './DocumentActivity'
+import './declineStrings'
 import { loadDocumentTracking } from './documents'
 import type { DocumentTracking, TrackedSigner } from './documents'
 import { formatSignedAt } from './signedAt'
@@ -55,7 +56,12 @@ export default function DocumentTrackingPage({ linkId }: { linkId: string }): Re
             <li key={s.order} className="cd-tracking-row">
               <span className="cd-tracking-order">{s.order}.</span>{' '}
               <span className="cd-tracking-email">{s.email}</span>{' '}
-              <span className="cd-tracking-status">{signerLabel(s)}</span>
+              <span className={s.status === 'declined' ? 'cd-tracking-status chip chip-bad' : 'cd-tracking-status'}>{signerLabel(s)}</span>
+              {s.status === 'declined' && (
+                <span className="cd-tracking-at doc-activity-time">
+                  {s.declineReason ? i18n.t('documents.decline.trackReason', { reason: s.declineReason }) : i18n.t('documents.decline.trackNoReason')}
+                </span>
+              )}
               {s.signedAt && <time className="cd-tracking-at doc-activity-time" dateTime={s.signedAt}>{i18n.t('documents.sign.signedOn', { date: formatSignedAt(s.signedAt) })}</time>}
             </li>
           ))}

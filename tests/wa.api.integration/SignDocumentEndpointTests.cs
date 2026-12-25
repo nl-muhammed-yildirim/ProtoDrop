@@ -140,6 +140,27 @@ public class SignDocumentEndpointTests : IAsyncLifetime
         return await _client!.SendAsync(request);
     }
 
+    private async Task<HttpResponseMessage> DeclineAsync(string linkId, Guid recipientId, string? body, string? token = null)
+    {
+        token ??= SignerLinkToken.Create(recipientId, Encoding.UTF8.GetBytes(TestSecret));
+        var request = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/sign/{linkId}/sign/{token}/decline");
+        if (body is not null) request.Content = new StringContent(body, Encoding.UTF8, "application/json");
+        return await _client!.SendAsync(request);
+    }
+
+    private static string ReasonBody(string? reason) => JsonSerializer.Serialize(new { reason });
+
+    private async Task<DocumentRecipient> RecipientAsync(Guid id) => await _db.Set<DocumentRecipient>().AsNoTracking().SingleAsync(x => x.Id == id);
+
+    private async Task<int> DeclinedAuditCountAsync() => await _db.Set<AuditEntry>().CountAsync(a => a.Type == AuditEntryType.Declined);
+
+    private async Task<JsonElement> TrackingAsync(string linkId)
+    {
+        using var r = await _client!.SendAsync(Req(HttpMethod.Get, $"/api/v1/sign/{linkId}", _proUserId));
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        return await JsonOf(r);
+    }
+
     private async Task<bool> BlobExistsAsync(string path)
     {
         var cut = path.IndexOf('/');
@@ -325,6 +346,146 @@ public class SignDocumentEndpointTests : IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.NotFound, r.StatusCode);
         Assert.Equal("NOT_FOUND", (await JsonOf(r)).GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task Decline_WithReason_200_RecipientDeclined_AuditDeclined_TrackingShowsReason() // AC-031-5
+    {
+        await StartAsync();
+        var (linkId, doc, recipients) = await CreateDocumentAsync();
+
+        using var r = await DeclineAsync(linkId, recipients[0].Id, ReasonBody("  Wrong name  "));
+
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        Assert.Equal("declined", (await JsonOf(r)).GetProperty("state").GetString());
+        var row = await RecipientAsync(recipients[0].Id);
+        Assert.Equal(DocumentRecipientStatus.Declined, row.Status);
+        Assert.Equal("Wrong name", row.DeclineReason);
+        Assert.Equal(1, await DeclinedAuditCountAsync());
+        Assert.Equal(0, await _db.Set<Signature>().CountAsync());
+        Assert.DoesNotContain(_factory!.Publisher.Published, e => e.Type == EventType.DocumentSigned);
+        var signers = (await TrackingAsync(linkId)).GetProperty("signers");
+        Assert.Equal("declined", signers[0].GetProperty("status").GetString());
+        Assert.Equal("Wrong name", signers[0].GetProperty("declineReason").GetString());
+        Assert.Equal("stopped", signers[1].GetProperty("turn").GetString());
+    }
+
+    [Fact]
+    public async Task Decline_WithoutReason_200_TrackingReasonNull() // AC2
+    {
+        await StartAsync();
+        var (linkId, _, recipients) = await CreateDocumentAsync();
+
+        using var empty = await DeclineAsync(linkId, recipients[0].Id, "{}");
+
+        Assert.Equal(HttpStatusCode.OK, empty.StatusCode);
+        Assert.Null((await RecipientAsync(recipients[0].Id)).DeclineReason);
+        Assert.Equal(JsonValueKind.Null, (await TrackingAsync(linkId)).GetProperty("signers")[0].GetProperty("declineReason").ValueKind);
+    }
+
+    [Fact]
+    public async Task Decline_NoBody_200()
+    {
+        await StartAsync();
+        var (linkId, _, recipients) = await CreateDocumentAsync();
+
+        using var r = await DeclineAsync(linkId, recipients[0].Id, null);
+
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        Assert.Equal(DocumentRecipientStatus.Declined, (await RecipientAsync(recipients[0].Id)).Status);
+    }
+
+    [Fact]
+    public async Task Decline_ReasonTooLong_400_Validation_NothingChanged()
+    {
+        await StartAsync();
+        var (linkId, _, recipients) = await CreateDocumentAsync();
+
+        using var r = await DeclineAsync(linkId, recipients[0].Id, ReasonBody(new string('x', DocumentRecipient.DeclineReasonMaxLength + 1)));
+
+        Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
+        Assert.Equal("VALIDATION", (await JsonOf(r)).GetProperty("code").GetString());
+        Assert.Equal(DocumentRecipientStatus.Pending, (await RecipientAsync(recipients[0].Id)).Status);
+        Assert.Equal(0, await DeclinedAuditCountAsync());
+    }
+
+    [Fact]
+    public async Task Decline_Twice_200_SingleAuditRow() // terminal
+    {
+        await StartAsync();
+        var (linkId, _, recipients) = await CreateDocumentAsync();
+
+        using var first = await DeclineAsync(linkId, recipients[0].Id, ReasonBody("No"));
+        using var second = await DeclineAsync(linkId, recipients[0].Id, ReasonBody("Changed my mind"));
+
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, second.StatusCode);
+        Assert.Equal("No", (await RecipientAsync(recipients[0].Id)).DeclineReason);
+        Assert.Equal(1, await DeclinedAuditCountAsync());
+    }
+
+    [Fact]
+    public async Task Decline_ThenSecondSigner_CannotSign_409_DocumentNotCompleted()
+    {
+        await StartAsync();
+        var (linkId, _, recipients) = await CreateDocumentAsync();
+        using var declined = await DeclineAsync(linkId, recipients[0].Id, null);
+
+        using var r = await SignAsync(linkId, recipients[1].Id, "draw", Png);
+
+        Assert.Equal(HttpStatusCode.Conflict, r.StatusCode);
+        Assert.Equal(0, await _db.Set<Signature>().CountAsync());
+        Assert.NotEqual(DocumentStatus.Completed, (await _db.Set<Document>().AsNoTracking().SingleAsync()).Status);
+    }
+
+    [Fact]
+    public async Task Decline_ThenSign_409() // no un-decline
+    {
+        await StartAsync();
+        var (linkId, _, recipients) = await CreateDocumentAsync();
+        using var declined = await DeclineAsync(linkId, recipients[0].Id, null);
+
+        using var r = await SignAsync(linkId, recipients[0].Id, "draw", Png);
+
+        Assert.Equal(HttpStatusCode.Conflict, r.StatusCode);
+        Assert.Equal(DocumentRecipientStatus.Declined, (await RecipientAsync(recipients[0].Id)).Status);
+    }
+
+    [Fact]
+    public async Task Decline_SecondSignerFirst_409()
+    {
+        await StartAsync();
+        var (linkId, _, recipients) = await CreateDocumentAsync();
+
+        using var r = await DeclineAsync(linkId, recipients[1].Id, null);
+
+        Assert.Equal(HttpStatusCode.Conflict, r.StatusCode);
+        Assert.Equal("SIGN_STATE_CHANGED", (await JsonOf(r)).GetProperty("code").GetString());
+        Assert.Equal(0, await DeclinedAuditCountAsync());
+    }
+
+    [Fact]
+    public async Task Decline_VoidedDocument_409()
+    {
+        await StartAsync();
+        var (linkId, doc, recipients) = await CreateDocumentAsync();
+        await _db.Set<Document>().Where(d => d.Id == doc.Id).ExecuteUpdateAsync(s => s.SetProperty(d => d.Status, DocumentStatus.Voided));
+
+        using var r = await DeclineAsync(linkId, recipients[0].Id, null);
+
+        Assert.Equal(HttpStatusCode.Conflict, r.StatusCode);
+        Assert.Equal(DocumentRecipientStatus.Pending, (await RecipientAsync(recipients[0].Id)).Status);
+    }
+
+    [Fact]
+    public async Task Decline_BadToken_404()
+    {
+        await StartAsync();
+        var (linkId, _, recipients) = await CreateDocumentAsync();
+
+        using var r = await DeclineAsync(linkId, recipients[0].Id, null, token: new string('a', 64));
+
+        Assert.Equal(HttpStatusCode.NotFound, r.StatusCode);
     }
 
     [Fact]

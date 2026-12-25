@@ -14,6 +14,14 @@ internal sealed class StubDocumentStore(params bool[] existsAnswers) : IDocument
     public DocumentWithRecipients? Found { get; set; }
     public SignOutcome NextSign { get; set; } = new(SignOutcomeKind.Signed, null);
     public List<SignAttempt> SignAttempts { get; } = [];
+    public DeclineOutcome NextDecline { get; set; } = DeclineOutcome.Declined;
+    public List<DeclineAttempt> DeclineAttempts { get; } = [];
+
+    public Task<DeclineOutcome> TryDeclineAsync(DeclineAttempt attempt, CancellationToken ct)
+    {
+        DeclineAttempts.Add(attempt);
+        return Task.FromResult(NextDecline);
+    }
 
     public Task<bool> LinkIdExistsAsync(string linkId, CancellationToken ct)
     {

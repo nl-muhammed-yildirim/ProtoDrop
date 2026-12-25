@@ -46,6 +46,8 @@ export interface TrackedSigner {
   /** US-030-02: whose turn it is: active, waiting, stopped, signed or declined. */
   turn: string
   signedAt: string | null
+  /** US-031-03: the reason the signer gave when declining; null when none. */
+  declineReason?: string | null
 }
 
 /** US-032-01: one audit entry; type viewed|signed|declined|voided; actor null = anonymous view; no IP, ever. */
@@ -198,6 +200,39 @@ export async function signDocument(linkId: string, token: string, method: SignMe
     if (res.status === 404) return { kind: 'linkChanged' }
     if (res.status === 409) return { kind: 'conflict' }
     if (res.status === 422) return { kind: 'tooLarge' }
+    if (!res.ok) return { kind: 'error' }
+    return { kind: 'found', signer: (await res.json()) as SignerState }
+  } catch {
+    return { kind: 'error' }
+  }
+}
+
+/** Mirrors `DocumentRecipient.DeclineReasonMaxLength` in wa.domain. */
+export const MAX_DECLINE_REASON_LENGTH = 200
+
+export type DeclineOutcome =
+  | { kind: 'found'; signer: SignerState }
+  | { kind: 'conflict' }
+  | { kind: 'invalid' }
+  | { kind: 'linkChanged' }
+  | { kind: 'error' }
+
+/**
+ * POST /sign/{linkId}/sign/{token}/decline: the signer declines with an optional reason (US-031-03, TA-4.2 endpoint 38).
+ * 200 answers the declined state (also when already declined); 409 means the state changed so the caller re-reads it;
+ * 400 is a reason over the limit; 404 covers every invalid link.
+ */
+export async function declineDocument(linkId: string, token: string, reason: string): Promise<DeclineOutcome> {
+  try {
+    const res = await fetch(`${API_BASE}/sign/${linkId}/sign/${token}/decline`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { traceparent: getTraceParent(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reason }),
+    })
+    if (res.status === 404) return { kind: 'linkChanged' }
+    if (res.status === 409) return { kind: 'conflict' }
+    if (res.status === 400) return { kind: 'invalid' }
     if (!res.ok) return { kind: 'error' }
     return { kind: 'found', signer: (await res.json()) as SignerState }
   } catch {

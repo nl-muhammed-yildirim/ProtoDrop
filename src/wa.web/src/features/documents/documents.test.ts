@@ -3,8 +3,9 @@ import { fileURLToPath } from 'node:url'
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { DOCUMENT_TITLE_MAX, fetchSignPlan, loadDocumentTracking } from './documents'
+import { DOCUMENT_TITLE_MAX, MAX_DECLINE_REASON_LENGTH, declineDocument, fetchSignPlan, loadDocumentTracking } from './documents'
 
+const RECIPIENT_CS = fileURLToPath(new URL('../../../../wa.domain/DocumentRecipient.cs', import.meta.url))
 const DOCUMENT_CS = fileURLToPath(new URL('../../../../wa.domain/Document.cs', import.meta.url))
 
 afterEach(() => { vi.unstubAllGlobals() })
@@ -37,5 +38,33 @@ describe('documents client (US-030-01)', () => {
     expect(await loadDocumentTracking('abcd2345')).toEqual({ kind: 'notFound' })
     stub(() => new Response('{}', { status: 500 }))
     expect(await loadDocumentTracking('abcd2345')).toEqual({ kind: 'error' })
+  })
+})
+
+describe('declineDocument (US-031-03)', () => {
+  it('reason cap mirrors DocumentRecipient.DeclineReasonMaxLength (drift guard)', () => {
+    const max = Number(readFileSync(RECIPIENT_CS, 'utf8').match(/DeclineReasonMaxLength = (\d+)/)?.[1])
+    expect(MAX_DECLINE_REASON_LENGTH).toBe(max)
+  })
+
+  it('POSTs the reason as JSON to the decline route and maps 200 to found', async () => {
+    const signer = { state: 'declined', linkId: 'abcd2345', title: 'NDA', waitingFor: null, senderName: null, signedAt: null }
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify(signer), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+    expect(await declineDocument('abcd2345', 'tok', 'Wrong name')).toEqual({ kind: 'found', signer })
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+    expect(url).toMatch(/\/sign\/abcd2345\/sign\/tok\/decline$/)
+    expect(init.method).toBe('POST')
+    expect(init.body).toBe(JSON.stringify({ reason: 'Wrong name' }))
+  })
+
+  it('maps 404, 409, 400, other failures and network errors', async () => {
+    const cases: [number, string][] = [[404, 'linkChanged'], [409, 'conflict'], [400, 'invalid'], [500, 'error']]
+    for (const [status, kind] of cases) {
+      stub(() => new Response('{}', { status }))
+      expect((await declineDocument('abcd2345', 'tok', '')).kind, String(status)).toBe(kind)
+    }
+    vi.stubGlobal('fetch', async () => { throw new Error('offline') })
+    expect((await declineDocument('abcd2345', 'tok', '')).kind).toBe('error')
   })
 })

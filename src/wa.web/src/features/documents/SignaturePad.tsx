@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent, KeyboardEvent, PointerEvent, ReactElement } from 'react'
 
 import i18n from '../../core/i18n/init'
+import './declineStrings'
 import './signPadStrings'
 import { MAX_SIGNATURE_BYTES } from './documents'
 import type { SignMethodWire } from './documents'
@@ -45,13 +46,15 @@ function renderTyped(text: string): Promise<Blob | null> {
 interface Props {
   /** Sends the image; resolves to an i18n key to show inline, or null when the parent took over the screen. */
   onSign: (method: SignMethodWire, image: Blob) => Promise<string | null>
+  /** US-031-03: opens the decline dialog; the button is hidden when absent. */
+  onDecline?: () => void
 }
 
 /**
  * US-031-01 (FR-031-1, AC-031-1/2, EC-031-2/3/4): the signature pad. Three tabs: Draw (canvas, pointer events), Type (live preview,
  * rendered to PNG on Sign) and Upload (PNG, JPEG or WebP up to 1 MB). One form: Enter in the Type field signs, so the keyboard is enough.
  */
-export default function SignaturePad({ onSign }: Props): ReactElement {
+export default function SignaturePad({ onSign, onDecline }: Props): ReactElement {
   const canvasOk = useRef(hasCanvas()).current
   const [mode, setMode] = useState<SignMethodWire>(canvasOk ? 'draw' : 'upload')
   const [hasStroke, setHasStroke] = useState(false)
@@ -206,6 +209,7 @@ export default function SignaturePad({ onSign }: Props): ReactElement {
       <button type="submit" className="btn-primary es-action" disabled={!ready || busy}>
         {busy ? i18n.t('documents.signPad.signing') : i18n.t('documents.signPad.sign')}
       </button>
+      {onDecline && <button type="button" className="au-ghost-btn es-action" disabled={busy} onClick={onDecline}>{i18n.t('documents.decline.button')}</button>}
     </form>
   )
 }

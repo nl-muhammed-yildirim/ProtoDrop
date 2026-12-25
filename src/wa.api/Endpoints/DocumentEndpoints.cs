@@ -13,6 +13,10 @@ namespace wa.api.Endpoints;
 /// <param name="Files">The selected file; exactly one PDF.</param>
 internal sealed record CreateDocumentDraftRequest(List<CreateDraftFile>? Files);
 
+/// <summary>Body of POST /api/v1/sign/{linkId}/sign/{token}/decline (US-031-03).</summary>
+/// <param name="Reason">Optional reason, at most 200 characters; blank counts as none.</param>
+internal sealed record DeclineDocumentRequest(string? Reason);
+
 /// <summary>
 /// US-030-01 (F-SGN-001): the send-for-signature routes — the stateless upload draft, create (the document and its ordered signers), and the sender's tracking read.
 /// All sit behind the <c>feature.sign</c> phase gate (404 FEATURE_DISABLED while it is off) and need a session; the Pro-plan gate (403 FORBIDDEN) runs in the handlers (D-40).
@@ -91,7 +95,8 @@ internal static class DocumentEndpoints
                         email = s.Email,
                         status = DocumentRecipientStatus.WireName(s.Status),
                         turn = DocumentSigningChain.WireName(s.Turn),
-                        signedAt = s.SignedAtUtc is { } at ? EndpointFormatting.AsUtc(at) : (DateTime?)null
+                        signedAt = s.SignedAtUtc is { } at ? EndpointFormatting.AsUtc(at) : (DateTime?)null,
+                        declineReason = s.DeclineReason
                     }),
                     activity = r.Activity.Select(a => new { type = AuditEntryType.WireName(a.Type), actor = a.ActorEmail, at = EndpointFormatting.AsUtc(a.AtUtc) })
                 }, statusCode: 200);
@@ -135,6 +140,26 @@ internal static class DocumentEndpoints
                     senderName = (string?)null,
                     signedAt = EndpointFormatting.AsUtc(r.SignedAtUtc)
                 }, statusCode: r.Created ? 201 : 200);
+            });
+        }).RequireFeature(FeatureGates.Sign);
+
+        // POST /api/v1/sign/{linkId}/sign/{token}/decline — the signer declines (US-031-03, TA-4.2 endpoint 38). Anonymous: the token is the permission.
+        // The body is optional ({ reason }). Always 200: a decline creates no resource, and a repeat decline is the same terminal state.
+        endpoints.MapPost("/api/v1/sign/{linkId}/sign/{token}/decline", async (string linkId, string token, DeclineDocumentRequest? body, HttpContext ctx, ISender sender, CancellationToken ct) =>
+        {
+            return await Guard(async () =>
+            {
+                var r = await sender.Send(new DeclineDocumentCommand(linkId, token, body?.Reason, ctx.Connection.RemoteIpAddress?.ToString(), ctx.Request.Headers.UserAgent.ToString()), ct)
+                    ?? throw new BusinessException(ProblemCodes.NotFound, ProblemCodes.TitleOf(ProblemCodes.NotFound));
+                return Results.Json(new
+                {
+                    state = SignerPageStates.WireName(SignerPageState.Declined),
+                    linkId = r.LinkId,
+                    title = r.Title,
+                    waitingFor = (string?)null,
+                    senderName = (string?)null,
+                    signedAt = (DateTime?)null
+                }, statusCode: 200);
             });
         }).RequireFeature(FeatureGates.Sign);
 

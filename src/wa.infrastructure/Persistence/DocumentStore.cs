@@ -95,6 +95,41 @@ public sealed class DocumentStore(IDbContextFactory<WaDbContext> factory) : IDoc
         return await ReadSignedStateAsync(read, attempt.RecipientId, ct);
     }
 
+    /// <inheritdoc />
+    public async Task<DeclineOutcome> TryDeclineAsync(DeclineAttempt attempt, CancellationToken ct)
+    {
+        await using var db = await _factory.CreateDbContextAsync(ct);
+        // Every early return disposes the transaction uncommitted, so it rolls back.
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+
+        // The document row lock without a status change; a concurrent void serializes behind it. 0 rows: voided, completed or a draft.
+        var documentRows = await db.Set<Document>()
+            .Where(d => d.Id == attempt.DocumentId && (d.Status == DocumentStatus.Sending || d.Status == DocumentStatus.Signed))
+            .ExecuteUpdateAsync(s => s.SetProperty(d => d.Status, d => d.Status), ct);
+        if (documentRows == 0) return await ReadDeclinedStateAsync(db, attempt.RecipientId, ct);
+
+        // A concurrent double-click blocks here until the winner commits, then sees 0 rows.
+        var recipientRows = await db.Set<DocumentRecipient>()
+            .Where(r => r.Id == attempt.RecipientId && r.DocumentId == attempt.DocumentId && r.Status == DocumentRecipientStatus.Pending)
+            .ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, DocumentRecipientStatus.Declined).SetProperty(r => r.DeclineReason, attempt.Reason), ct);
+        if (recipientRows == 0) return await ReadDeclinedStateAsync(db, attempt.RecipientId, ct);
+
+        db.Add(attempt.Audit); // the audit guard (US-032-02) flags ExecuteUpdate in any file that names the entry type, so it is added untyped
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return DeclineOutcome.Declined;
+    }
+
+    /// <summary>Re-reads the signer: Declined gives AlreadyDeclined, anything else StateChanged.</summary>
+    private static async Task<DeclineOutcome> ReadDeclinedStateAsync(WaDbContext db, Guid recipientId, CancellationToken ct)
+    {
+        var status = await db.Set<DocumentRecipient>().AsNoTracking()
+            .Where(r => r.Id == recipientId)
+            .Select(r => (byte?)r.Status)
+            .FirstOrDefaultAsync(ct);
+        return status == DocumentRecipientStatus.Declined ? DeclineOutcome.AlreadyDeclined : DeclineOutcome.StateChanged;
+    }
+
     /// <summary>Re-reads the signer: Signed gives AlreadySigned with the stored instant, anything else StateChanged.</summary>
     private static async Task<SignOutcome> ReadSignedStateAsync(WaDbContext db, Guid recipientId, CancellationToken ct)
     {

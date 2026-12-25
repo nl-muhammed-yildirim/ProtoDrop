@@ -536,6 +536,9 @@ namespace wa.infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("NVARCHAR(320)");
 
+                    b.Property<string>("DeclineReason")
+                        .HasColumnType("NVARCHAR(200)");
+
                     b.Property<Guid>("DocumentId")
                         .HasColumnType("uniqueidentifier");
 
