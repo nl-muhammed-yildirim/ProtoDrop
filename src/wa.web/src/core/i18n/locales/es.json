@@ -964,10 +964,10 @@
   "documents.sign.yourTurn": "Es tu turno de firmar {{title}}.",
   "documents.sign.waiting": "Todavía no es tu turno — {{name}} firma primero.",
   "documents.sign.waitingNote": "Te avisaremos cuando sea tu turno.",
-  "documents.sign.signed": "Ya has firmado {{title}}.",
+  "documents.sign.signed": "Has firmado {{title}}.",
   "documents.sign.signedOn": "Firmado el {{date}}",
-  "documents.sign.declined": "Esta firma fue rechazada.",
+  "documents.sign.declined": "Este documento fue rechazado.",
   "documents.sign.voided": "Este documento fue anulado.",
   "documents.sign.sentBy": "Enviado por {{name}}",
-  "documents.sign.linkChanged": "Este enlace de firma ya no es válido."
+  "documents.sign.linkChanged": "Tu enlace ha cambiado: pregunta al remitente."
 }

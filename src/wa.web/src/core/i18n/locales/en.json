@@ -964,10 +964,10 @@
   "documents.sign.yourTurn": "It's your turn to sign {{title}}.",
   "documents.sign.waiting": "It's not your turn yet — {{name}} signs first.",
   "documents.sign.waitingNote": "You'll be notified when it's your time.",
-  "documents.sign.signed": "You've already signed {{title}}.",
+  "documents.sign.signed": "You've signed {{title}}.",
   "documents.sign.signedOn": "Signed on {{date}}",
-  "documents.sign.declined": "This signature was declined.",
+  "documents.sign.declined": "This document was declined.",
   "documents.sign.voided": "This document was voided.",
   "documents.sign.sentBy": "Sent by {{name}}",
-  "documents.sign.linkChanged": "This signing link isn't valid any more."
+  "documents.sign.linkChanged": "Your link has changed — ask the sender."
 }

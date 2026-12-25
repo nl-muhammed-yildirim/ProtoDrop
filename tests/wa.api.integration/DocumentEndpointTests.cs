@@ -473,6 +473,21 @@ public class DocumentEndpointTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Signer_FirstDeclined_BothSignersSeeDeclined() // US-031-04 declined state
+    {
+        await StartAsync(gateOn: true);
+        var (linkId, _, recipients) = await CreateDocumentAsync();
+        await _db.Set<DocumentRecipient>().Where(r => r.Id == recipients[0].Id)
+            .ExecuteUpdateAsync(u => u.SetProperty(r => r.Status, DocumentRecipientStatus.Declined));
+
+        using var first = await _client!.SendAsync(SignerReq(linkId, recipients[0].Id));
+        using var second = await _client.SendAsync(SignerReq(linkId, recipients[1].Id));
+
+        Assert.Equal("declined", (await JsonOf(first)).GetProperty("state").GetString());
+        Assert.Equal("declined", (await JsonOf(second)).GetProperty("state").GetString());
+    }
+
+    [Fact]
     public async Task Signer_VoidedDocument_ShowsVoidedWithSenderName() // EC-031-5 (read side)
     {
         await StartAsync(gateOn: true);

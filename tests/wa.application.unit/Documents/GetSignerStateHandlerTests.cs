@@ -59,6 +59,16 @@ public class GetSignerStateHandlerTests
     }
 
     [Fact]
+    public async Task FirstDeclined_SecondSignerSeesDeclined() // US-031-04
+    {
+        _first.Status = DocumentRecipientStatus.Declined;
+
+        var r = await Run(_second);
+
+        Assert.Equal(SignerPageState.Declined, r!.State);
+    }
+
+    [Fact]
     public async Task Voided_CarriesSenderName_FallsBackToLocalPart() // EC-031-5
     {
         _doc.Status = DocumentStatus.Voided;

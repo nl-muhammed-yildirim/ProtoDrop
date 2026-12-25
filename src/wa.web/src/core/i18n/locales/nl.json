@@ -964,10 +964,10 @@
   "documents.sign.yourTurn": "Het is jouw beurt om {{title}} te ondertekenen.",
   "documents.sign.waiting": "Het is nog niet jouw beurt — {{name}} ondertekent eerst.",
   "documents.sign.waitingNote": "Je krijgt bericht zodra het jouw beurt is.",
-  "documents.sign.signed": "Je hebt {{title}} al ondertekend.",
+  "documents.sign.signed": "Je hebt {{title}} ondertekend.",
   "documents.sign.signedOn": "Ondertekend op {{date}}",
-  "documents.sign.declined": "Deze handtekening is geweigerd.",
+  "documents.sign.declined": "Dit document is geweigerd.",
   "documents.sign.voided": "Dit document is ingetrokken.",
   "documents.sign.sentBy": "Verzonden door {{name}}",
-  "documents.sign.linkChanged": "Deze ondertekeningslink is niet meer geldig."
+  "documents.sign.linkChanged": "Je link is gewijzigd: vraag het na bij de afzender."
 }

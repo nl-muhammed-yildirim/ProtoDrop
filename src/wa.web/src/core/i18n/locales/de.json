@@ -964,10 +964,10 @@
   "documents.sign.yourTurn": "Sie sind an der Reihe, {{title}} zu unterschreiben.",
   "documents.sign.waiting": "Sie sind noch nicht an der Reihe — {{name}} unterschreibt zuerst.",
   "documents.sign.waitingNote": "Sie werden benachrichtigt, wenn Sie an der Reihe sind.",
-  "documents.sign.signed": "Sie haben {{title}} bereits unterschrieben.",
+  "documents.sign.signed": "Sie haben {{title}} unterschrieben.",
   "documents.sign.signedOn": "Unterschrieben am {{date}}",
-  "documents.sign.declined": "Diese Unterschrift wurde abgelehnt.",
+  "documents.sign.declined": "Dieses Dokument wurde abgelehnt.",
   "documents.sign.voided": "Dieses Dokument wurde annulliert.",
   "documents.sign.sentBy": "Gesendet von {{name}}",
-  "documents.sign.linkChanged": "Dieser Signierlink ist nicht mehr gültig."
+  "documents.sign.linkChanged": "Ihr Link hat sich geändert – fragen Sie den Absender."
 }
