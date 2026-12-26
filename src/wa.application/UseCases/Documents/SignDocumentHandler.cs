@@ -21,13 +21,15 @@ namespace wa.application.UseCases.Documents;
 /// <param name="events">Publishes <c>document.signed</c>.</param>
 /// <param name="telemetry">Telemetry exit and the keyed IP hash.</param>
 /// <param name="time">Clock source.</param>
+/// <param name="finalTrigger">US-033-01: starts final-PDF generation when this sign completes the document.</param>
 public sealed class SignDocumentHandler(
     IDocumentStore store,
     SignerLinkTokens tokens,
     IBlobContentWriter writer,
     IEventPublisher events,
     WaTelemetryReporter telemetry,
-    TimeProvider time) : IRequestHandler<SignDocumentCommand, SignDocumentResult?>
+    TimeProvider time,
+    IDocumentFinalTrigger finalTrigger) : IRequestHandler<SignDocumentCommand, SignDocumentResult?>
 {
     private const int ReadChunk = 81920;
     private const int SniffBytes = 1024;
@@ -38,6 +40,7 @@ public sealed class SignDocumentHandler(
     private readonly IEventPublisher _events = events;
     private readonly WaTelemetryReporter _telemetry = telemetry;
     private readonly TimeProvider _time = time;
+    private readonly IDocumentFinalTrigger _finalTrigger = finalTrigger;
 
     /// <inheritdoc />
     /// <exception cref="SignStateChangedException">The signer's state is not active.</exception>
@@ -111,6 +114,7 @@ public sealed class SignDocumentHandler(
             Payload = new { documentId = document.Id, recipientId = recipient.Id }
         }, cancellationToken);
         _telemetry.SignatureCreated(document.Id, method);
+        if (outcome.Completed) _finalTrigger.Fire(document.Id);
 
         return new SignDocumentResult(document.LinkId, document.Title, outcome.SignedAtUtc ?? now, true);
     }

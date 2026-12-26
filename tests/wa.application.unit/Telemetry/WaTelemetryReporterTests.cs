@@ -111,7 +111,7 @@ public class WaTelemetryReporterTests
 
         // Closed-set gate: storage_bytes_active stays a metric (same pipeline), not an event.
         Assert.False(TelemetryEvents.IsEvent(TelemetryEvents.StorageBytesActive));
-        Assert.Equal(48, TelemetryEvents.AllNames().Count); // closed-set count — matches wa.domain.unit ConstMembers pin (41 events + 7 metrics)
+        Assert.Equal(49, TelemetryEvents.AllNames().Count); // closed-set count — matches wa.domain.unit ConstMembers pin (42 events + 7 metrics)
     }
 
     [Fact]
@@ -137,6 +137,18 @@ public class WaTelemetryReporterTests
         var entry = Assert.Single(logger.Entries);
         Assert.Equal($"document_declined {documentId:n}", entry.RenderedText);
         Assert.Equal(new object[] { documentId.ToString("n") }, entry.Args); // no reason, no email
+    }
+
+    [Fact]
+    public void DocumentFinalGenerated_LogsIdSizeDuration()
+    {
+        var logger = new RecordingLogger();
+        var documentId = Guid.NewGuid();
+
+        new WaTelemetryReporter(logger, Key).DocumentFinalGenerated(documentId, 1234, 56);
+
+        var entry = Assert.Single(logger.Entries);
+        Assert.Equal($"document_final_generated {documentId:n} 1234 bytes in 56 ms", entry.RenderedText);
     }
 
     [Fact]

@@ -83,7 +83,7 @@ public sealed class DocumentStore(IDbContextFactory<WaDbContext> factory) : IDoc
             {
                 await db.SaveChangesAsync(ct);
                 await tx.CommitAsync(ct);
-                return new SignOutcome(SignOutcomeKind.Signed, attempt.NowUtc);
+                return new SignOutcome(SignOutcomeKind.Signed, attempt.NowUtc, !open);
             }
             catch (DbUpdateException)
             {

@@ -55,6 +55,8 @@ public static class WorkerServices
         services.AddSingleton<IBlobStore>(sp => new AzureBlobStore(
             new Uri(blobAccountUrl), blobAccountKey, sp.GetRequiredService<ILogger<AzureBlobStore>>()));
 
+        services.AddSingleton<IBlobIfAbsentWriter>(sp => (AzureBlobStore)sp.GetRequiredService<IBlobStore>()); // US-033-01: create-only upload
+
         // Blob SAS minter
         services.AddSingleton<IBlobSasMinter>(new DraftBlobSasMinter(new Uri(blobAccountUrl), blobAccountKey));
 
@@ -72,6 +74,10 @@ public static class WorkerServices
         // Zip file source
         services.AddSingleton<IZipFileSource>(sp => new ZipFileSource(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
         services.AddSingleton<wa.application.UseCases.Collections.ICollectionEntryZipSource>(sp => new CollectionEntryZipSource(sp.GetRequiredService<IDbContextFactory<WaDbContext>>())); // US-027-02: f-zip entry trigger
+
+        // US-033-01: final-document trigger — shared read source + PDFsharp composer
+        services.AddSingleton<wa.application.UseCases.Documents.IDocumentFinalSource>(sp => new DocumentFinalSource(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
+        services.AddSingleton<wa.application.UseCases.Documents.IFinalPdfComposer>(_ => new wa.infrastructure.Documents.PdfSharpFinalPdfComposer());
 
         // Telemetry reporter
         var hmacKey = System.Text.Encoding.UTF8.GetBytes(configuration[JwtSecretKey] ?? "");

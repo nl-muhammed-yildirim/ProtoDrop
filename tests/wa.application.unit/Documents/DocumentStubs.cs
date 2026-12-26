@@ -54,7 +54,7 @@ internal sealed class StubDocumentStore(params bool[] existsAnswers) : IDocument
     {
         SignAttempts.Add(attempt);
         if (NextSign.Kind == SignOutcomeKind.Signed) await writeBlob(ct);
-        return NextSign.Kind == SignOutcomeKind.Signed ? new SignOutcome(SignOutcomeKind.Signed, attempt.NowUtc) : NextSign;
+        return NextSign.Kind == SignOutcomeKind.Signed ? new SignOutcome(SignOutcomeKind.Signed, attempt.NowUtc, NextSign.Completed) : NextSign;
     }
 }
 
@@ -93,4 +93,11 @@ internal sealed class StubSignPlan(bool sign, LimitsRecord? limits = null) : IPl
         Task.FromResult(new PlanContext(sign ? "pro" : "free", limits ?? DefaultLimits(), new PlanFeatures { Sign = sign }));
 
     public static LimitsRecord DefaultLimits() => new() { MaxTransferSize = 10_000, MaxSingleFile = 10_000, MaxEmails = 3, StorageQuota = 1L << 40 };
+}
+
+internal sealed class RecordingFinalTrigger : IDocumentFinalTrigger
+{
+    public List<Guid> Fired { get; } = [];
+
+    public void Fire(Guid documentId) => Fired.Add(documentId);
 }

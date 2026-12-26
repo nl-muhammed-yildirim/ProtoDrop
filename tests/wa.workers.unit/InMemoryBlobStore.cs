@@ -3,13 +3,14 @@ using wa.application.Ports;
 namespace wa.workers.unit;
 
 /// <summary>In-memory <see cref="IBlobStore"/> (path to bytes) that records uploads, downloads and deletes; <see cref="FailDownloadOf"/> makes one path throw.</summary>
-internal sealed class InMemoryBlobStore : IBlobStore
+internal sealed class InMemoryBlobStore : IBlobStore, IBlobIfAbsentWriter
 {
     public Dictionary<string, byte[]> Blobs { get; } = new(StringComparer.Ordinal);
     public List<string> Downloads { get; } = [];
     public List<string> Uploads { get; } = [];
     public List<string> Deletes { get; } = [];
     public string? FailDownloadOf { get; set; }
+    public Action<string>? OnBeforeTryUpload { get; set; }
 
     public Task UploadAsync(string path, Stream content, CancellationToken cancellationToken = default)
     {
@@ -18,6 +19,14 @@ internal sealed class InMemoryBlobStore : IBlobStore
         Blobs[path] = ms.ToArray();
         Uploads.Add(path);
         return Task.CompletedTask;
+    }
+
+    public Task<bool> TryUploadIfAbsentAsync(string path, Stream content, CancellationToken cancellationToken = default)
+    {
+        OnBeforeTryUpload?.Invoke(path);
+        if (Blobs.ContainsKey(path)) return Task.FromResult(false);
+        UploadAsync(path, content, cancellationToken);
+        return Task.FromResult(true);
     }
 
     public Task<Stream> DownloadAsync(string path, CancellationToken cancellationToken = default)

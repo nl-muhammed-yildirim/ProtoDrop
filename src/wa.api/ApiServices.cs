@@ -68,6 +68,8 @@ public static class ApiServices
         services.AddSingleton<wa.application.UseCases.Collections.ICollectionStore>(sp => new wa.infrastructure.Persistence.CollectionStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
         services.AddSingleton<wa.application.UseCases.Albums.IAlbumStore>(sp => new wa.infrastructure.Persistence.AlbumStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
         services.AddSingleton<wa.application.UseCases.Documents.IDocumentStore>(sp => new wa.infrastructure.Persistence.DocumentStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
+        services.AddSingleton<wa.application.UseCases.Documents.IDocumentFinalSource>(sp => new wa.infrastructure.Persistence.DocumentFinalSource(sp.GetRequiredService<IDbContextFactory<WaDbContext>>())); // US-033-01
+        services.AddSingleton<wa.application.UseCases.Documents.IDocumentFinalTrigger, wa.application.UseCases.Documents.DocumentFinalTrigger>(); // US-033-01: fire-and-forget f-zip final-document trigger
         // US-032-01 (F-SGN-003): audit trail port + the view recorder the signer page read calls.
         services.AddSingleton<wa.application.UseCases.Documents.IDocumentAuditStore>(sp => new wa.infrastructure.Persistence.DocumentAuditStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
         services.AddSingleton(sp => new wa.application.UseCases.Documents.DocumentAuditRecorder(sp.GetRequiredService<wa.application.UseCases.Documents.IDocumentAuditStore>(), sp.GetRequiredService<wa.application.Telemetry.WaTelemetryReporter>(), sp.GetRequiredService<TimeProvider>()));
@@ -140,6 +142,7 @@ public static class ApiServices
         services.AddSingleton<IOrgLogoSasMinter>(sasMinter); // US-021-04: org logo read SAS (TA-3.6)
         services.AddSingleton<IAlbumSasMinter>(sasMinter); // US-036-02: album thumbnail read SAS (TA-3.6)
         services.AddSingleton<ICollectionZipSasMinter>(sasMinter); // US-027-02: collector entry zip SAS (TA-3.6)
+        services.AddSingleton<IDocumentFinalSasMinter>(sasMinter); // US-033-01: final document read SAS (TA-3.6)
         services.AddSingleton<wa.application.UseCases.DataExport.IDataExportStore>(sp => new wa.infrastructure.Persistence.DataExportStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
         // TA-9.5 second line (T-056-03): AspNetCoreRateLimit frozen at 5.0.0, in-memory store — per-instance state is correct at M0 scale; a distributed store would be an ADR change.
         services.AddMemoryCache(); // the package's MemoryCache* stores need IMemoryCache, which this app does not register by default (DI validation caught it)

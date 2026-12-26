@@ -119,4 +119,5 @@ public enum SignOutcomeKind
 /// <summary>Result of <see cref="IDocumentStore.TrySignAsync"/>.</summary>
 /// <param name="Kind">How the attempt ended.</param>
 /// <param name="SignedAtUtc">The stored sign instant for <see cref="SignOutcomeKind.Signed"/> and <see cref="SignOutcomeKind.AlreadySigned"/>; null otherwise.</param>
-public sealed record SignOutcome(SignOutcomeKind Kind, DateTime? SignedAtUtc);
+/// <param name="Completed">True when this sign was the last one and the document is now Completed (US-033-01).</param>
+public sealed record SignOutcome(SignOutcomeKind Kind, DateTime? SignedAtUtc, bool Completed = false);

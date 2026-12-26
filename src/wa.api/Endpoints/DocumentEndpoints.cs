@@ -141,6 +141,25 @@ internal static class DocumentEndpoints
             });
         }).RequireFeature(FeatureGates.Sign);
 
+        // GET /api/v1/documents/{id}/final — the owner's signed document (US-033-01, FR-033-1, TA-4.2). 200 { url } (fresh 30-minute read SAS per click, D-40) | 202 { pollAfterSec };
+        // a bad, unknown, foreign or not-Completed (e.g. voided, EC-033-4) id answers 404; a 503 from blob storage answers 503 INTERNAL.
+        endpoints.MapGet("/api/v1/documents/{id}/final", async (string id, HttpContext ctx, ISender sender, CancellationToken ct) =>
+        {
+            if (ctx.Items[SessionMiddleware.SessionUserIdKey] is not Guid userId) return Unauthenticated();
+            return await Guard(async () =>
+            {
+                var r = await sender.Send(new GetDocumentFinalUrlQuery(userId, id), ct)
+                    ?? throw new BusinessException(ProblemCodes.NotFound, ProblemCodes.TitleOf(ProblemCodes.NotFound));
+                return r.State switch
+                {
+                    DocumentFinalState.Ok => Results.Json(new { url = r.Url!.ToString() }, statusCode: 200),
+                    DocumentFinalState.Generating => Results.Json(new { pollAfterSec = r.PollAfterSec!.Value }, statusCode: 202),
+                    DocumentFinalState.StorageUnavailable => Results.Json(ProblemWriter.Build(503, ProblemCodes.Internal, "A required component is unreachable."), statusCode: 503),
+                    _ => throw new BusinessException(ProblemCodes.NotFound, ProblemCodes.TitleOf(ProblemCodes.NotFound))
+                };
+            });
+        }).RequireFeature(FeatureGates.Sign);
+
         // POST /api/v1/sign/{linkId}/sign/{token}/signature?method=draw|type|upload — the signer signs (US-031-01, TA-4.2 endpoint 37). Anonymous: the token is the permission.
         // The body is the raw image; the request Content-Type is ignored because the handler sniffs the bytes. 201 when stored, 200 when the signer had already signed (EC-031-1).
         endpoints.MapPost("/api/v1/sign/{linkId}/sign/{token}/signature", async (string linkId, string token, HttpContext ctx, ISender sender, CancellationToken ct) =>

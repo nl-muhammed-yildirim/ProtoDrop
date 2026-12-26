@@ -161,6 +161,27 @@ public class BlobSasMinterTest : IDisposable
     }
 
     [Fact]
+    public void MintDocumentFinal_ReadOnly30MinAttachment()
+    {
+        var documentId = Guid.Parse("7a8b9c0d-1e2f-3a4b-5c6d-7e8f9a0b1c2d");
+        var url = _minter.MintDocumentFinal(documentId).ToString();
+        var q = Query(url);
+        Assert.Equal("r", q["sp"]);
+        Assert.Equal(Now.AddMinutes(30).ToString("yyyy-MM-ddTHH:mm:ssZ"), q["se"]);
+        Assert.False(q.ContainsKey("st"));
+        Assert.Equal("attachment;filename*=UTF-8''signed.pdf", q["rscd"]);
+
+        var path = $"documents/{documentId:N}/final.pdf";
+        Assert.Contains("/" + path + "?", url);
+        var sst = Sign(
+            permissions: q["sp"], start: "", expiry: q["se"],
+            path: $"/blob/blob.local.test.example/{path}",
+            ipRange: q.GetValueOrDefault("sip", ""), protocol: "https", resourceType: "b",
+            accountKey: _accountKey, respContentDisposition: q["rscd"]);
+        Assert.Equal(Convert.ToBase64String(sst), q["sig"]);
+    }
+
+    [Fact]
     public void Export_SAS_pins_r_scope_24h_window_no_st_and_attachment_rscd()
     {
         var userId = Guid.Parse("3c4d5e6f-7a8b-9c0d-1e2f-3a4b5c6d7e8f");

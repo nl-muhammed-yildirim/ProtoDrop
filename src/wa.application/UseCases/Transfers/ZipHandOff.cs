@@ -33,4 +33,14 @@ public static class ZipHandOff
     /// <returns><c>{baseUrl}/api/zip/collections/{cid:n}/entries/{eid:n}</c> with exactly one slash between segments.</returns>
     public static string BuildEntryTriggerUrl(string baseUrl, Guid collectionId, Guid entryId) =>
         $"{baseUrl.TrimEnd('/')}/{RoutePrefix}/{EntryRoute.Replace("{collectionId}", collectionId.ToString("n"), StringComparison.Ordinal).Replace("{entryId}", entryId.ToString("n"), StringComparison.Ordinal)}";
+
+    /// <summary>Route template of the f-zip final-document HTTP trigger (US-033-01), relative to the host prefix; three segments after <c>zip/</c>, so it cannot collide with the other routes.</summary>
+    public const string DocumentFinalRoute = "zip/documents/{documentId}/final";
+
+    /// <summary>Builds the absolute URL the API posts to in order to start generation of a document's final PDF.</summary>
+    /// <param name="baseUrl">Configured <c>Wa:ZipFunction:BaseUrl</c> (host root, no <c>/api</c>).</param>
+    /// <param name="documentId">Id of the completed document.</param>
+    /// <returns><c>{baseUrl}/api/zip/documents/{id:n}/final</c> with exactly one slash between segments.</returns>
+    public static string BuildDocumentFinalTriggerUrl(string baseUrl, Guid documentId) =>
+        $"{baseUrl.TrimEnd('/')}/{RoutePrefix}/{DocumentFinalRoute.Replace("{documentId}", documentId.ToString("n"), StringComparison.Ordinal)}";
 }
