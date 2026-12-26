@@ -18,8 +18,8 @@ import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
 
-/** TA-8.4: "index.html + JS < 310 KB gz" (raised from 305 KB by the owner, 2026-12-25, T-030-01; 300 KB before T-036-04). KB = 1000 bytes (the stricter reading; 1024 would give 317,440). */
-const BUDGET_BYTES = 310_000
+/** TA-8.4: "index.html + JS < 312 KB gz" (raised from 310 KB by the owner, 2026-12-26, T-033-02; 305 KB on 2026-12-25, T-030-01; 300 KB before T-036-04). KB = 1000 bytes (the stricter reading; 1024 would give 317,440). */
+const BUDGET_BYTES = 312_000
 
 const DIST = fileURLToPath(new URL('../src/wa.web/dist/', import.meta.url))
 
@@ -135,7 +135,7 @@ function makeDist({ js = 'console.log(1)', cssText = FONT_CSS, scriptSrc = '/ass
 function runSelfTest() {
   const cases = [
     ['a valid dist passes', {}, false],
-    ['JS over budget fails', { js: randomBytes(310_000) }, true],
+    ['JS over budget fails', { js: randomBytes(312_000) }, true],
     ['two families fail', { cssText: FONT_CSS + FONT_CSS.replace('Schibsted Grotesk', 'Other') }, true],
     ['font-display block fails', { cssText: FONT_CSS.replace('swap', 'block') }, true],
     ['external font url fails', { cssText: FONT_CSS.replace('/fonts/f.woff2', 'https://fonts.gstatic.com/x.woff2') }, true],

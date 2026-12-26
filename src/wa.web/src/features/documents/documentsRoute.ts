@@ -1,7 +1,7 @@
 /**
  * US-030-01 (F-SGN-001): pure /documents/new and /sign/{linkId} path matchers, same shape as albumsRoute.ts.
  * /sign/{linkId} is the sender's tracking page. The signer's own page (/sign/{linkId}/sign/{token}, US-031-04) is matched by
- * matchSignerPath and never by matchDocumentTrackingPath.
+ * matchSignerPath and never by matchDocumentTrackingPath. A party's final-document page (/sign/{linkId}/final/{token}, US-033-02) is matched by matchFinalPartyPath.
  */
 
 export const NEW_DOCUMENT_PATH = '/documents/new'
@@ -22,6 +22,14 @@ const SIGNER_PATH_RE = /^\/sign\/([0-9a-hjkmnpqrstvwxyz]{8})\/sign\/([A-Za-z0-9_
 
 export function matchSignerPath(pathname: string): { linkId: string; token: string } | null {
   const m = SIGNER_PATH_RE.exec(pathname)
+  return m ? { linkId: m[1], token: m[2] } : null
+}
+
+// US-033-02: a party's personal final-document page; the token is FinalLinkToken: 48 bytes as 64 base64url chars.
+const FINAL_PARTY_PATH_RE = /^\/sign\/([0-9a-hjkmnpqrstvwxyz]{8})\/final\/([A-Za-z0-9_-]{64})$/
+
+export function matchFinalPartyPath(pathname: string): { linkId: string; token: string } | null {
+  const m = FINAL_PARTY_PATH_RE.exec(pathname)
   return m ? { linkId: m[1], token: m[2] } : null
 }
 

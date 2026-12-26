@@ -20,6 +20,8 @@ export interface PollFinalDocumentOptions {
   signal: AbortSignal
   /** Called once, on the first 202. */
   onPreparing?: () => void
+  /** Overrides the owner endpoint, e.g. a party's personal link (US-033-02). */
+  endpoint?: string
 }
 
 // Fallback poll interval when a 202 omits pollAfterSec (the server sends 2 s) - UX timing, not a plan limit.
@@ -32,16 +34,21 @@ export function finalDocumentUrl(id: string): string {
   return `${API_BASE}/documents/${id}/final`
 }
 
+/** US-033-02 (D-40): URL of a party's personal final-document read. */
+export function partyFinalDocumentUrl(linkId: string, token: string): string {
+  return `${API_BASE}/sign/${linkId}/final/${token}`
+}
+
 /** One read of the endpoint; every failure is an outcome. */
-export async function fetchFinalDocument(id: string, signal?: AbortSignal): Promise<FinalDocumentOutcome> {
+export async function fetchFinalDocument(id: string, signal?: AbortSignal, endpoint: string = finalDocumentUrl(id)): Promise<FinalDocumentOutcome> {
   try {
-    const res = await fetch(finalDocumentUrl(id), { credentials: 'include', signal, headers: { traceparent: getTraceParent() } })
+    const res = await fetch(endpoint, { credentials: 'include', signal, headers: { traceparent: getTraceParent() } })
     if (res.status === 202) {
       const body = (await res.json().catch(() => null)) as { pollAfterSec?: number } | null
       const sec = typeof body?.pollAfterSec === 'number' && body.pollAfterSec > 0 ? body.pollAfterSec : DEFAULT_POLL_AFTER_SEC
       return { kind: 'preparing', pollAfterSec: sec }
     }
-    if (res.status === 410) return { kind: 'expired' }
+    if (res.status === 410 || res.status === 404) return { kind: 'expired' } // deleted after retention, or a bad personal link — US-033-02
     if (!res.ok) return { kind: 'error' }
     const body = (await res.json()) as { url?: unknown }
     return typeof body.url === 'string' && body.url !== '' ? { kind: 'ready', url: body.url } : { kind: 'error' }
@@ -61,11 +68,11 @@ function sleep(ms: number, signal: AbortSignal): Promise<boolean> {
 }
 
 /** Reads until the file is ready, expired or failed; on 3 minutes of 202s the outcome stays 'preparing' (the email covers it). */
-export async function pollFinalDocument(id: string, { signal, onPreparing }: PollFinalDocumentOptions): Promise<PollFinalDocumentOutcome> {
+export async function pollFinalDocument(id: string, { signal, onPreparing, endpoint }: PollFinalDocumentOptions): Promise<PollFinalDocumentOutcome> {
   let startedAt: number | null = null
   for (;;) {
     if (signal.aborted) return { kind: 'aborted' }
-    const out = await fetchFinalDocument(id, signal)
+    const out = await fetchFinalDocument(id, signal, endpoint)
     if (signal.aborted) return { kind: 'aborted' }
     if (out.kind !== 'preparing') return out
     const now = Date.now()

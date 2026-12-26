@@ -10,9 +10,9 @@ type View = 'preparing' | 'ready' | 'expired' | 'error'
 
 /**
  * US-033-01 (FR-033-1, AC-033-1/3, EC-033-3): the one button of a completed document. Preparing until final.pdf exists, then Download final;
- * every click asks for a fresh 30-minute URL (D-40). A failed click shows an inline error and stays retryable; a failed background read does not.
+ * every click asks for a fresh 30-minute URL (D-40). US-033-02: an optional endpoint points it at a party's personal link. A failed click shows an inline error and stays retryable; a failed background read does not.
  */
-export default function FinalDocumentButton({ documentId }: { documentId: string }): ReactElement {
+export default function FinalDocumentButton({ documentId, endpoint }: { documentId: string; endpoint?: string }): ReactElement {
   const [view, setView] = useState<View>('preparing')
   const [attempt, setAttempt] = useState(0)
   const [busy, setBusy] = useState(false)
@@ -20,18 +20,18 @@ export default function FinalDocumentButton({ documentId }: { documentId: string
 
   useEffect(() => {
     const controller = new AbortController()
-    void pollFinalDocument(documentId, { signal: controller.signal }).then((out) => {
+    void pollFinalDocument(documentId, { signal: controller.signal, endpoint }).then((out) => {
       if (out.kind === 'ready') setView('ready')
       else if (out.kind === 'expired') setView('expired')
       else if (out.kind === 'error') setView('error')
     })
     return () => controller.abort()
-  }, [documentId, attempt])
+  }, [documentId, endpoint, attempt])
 
   async function download(): Promise<void> {
     setBusy(true)
     setFailed(false)
-    const out = await fetchFinalDocument(documentId)
+    const out = await fetchFinalDocument(documentId, undefined, endpoint)
     setBusy(false)
     if (out.kind === 'ready') window.location.assign(out.url)
     else if (out.kind === 'preparing') { setView('preparing'); setAttempt((n) => n + 1) }

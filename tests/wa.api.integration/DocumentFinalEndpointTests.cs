@@ -143,6 +143,11 @@ public class DocumentFinalEndpointTests : IAsyncLifetime
     private async Task<HttpResponseMessage> FinalAsync(string id, Guid? user) =>
         await _client!.SendAsync(Req(HttpMethod.Get, $"/api/v1/documents/{id}/final", user));
 
+    private async Task<HttpResponseMessage> PartyFinalAsync(string linkId, string token) =>
+        await _client!.SendAsync(Req(HttpMethod.Get, $"/api/v1/sign/{linkId}/final/{token}", null));
+
+    private static string FinalToken(Guid docId, Guid partyId) => FinalLinkToken.Create(docId, partyId, Encoding.UTF8.GetBytes(TestSecret));
+
     private async Task<JsonElement> TrackingAsync(string linkId)
     {
         using var r = await _client!.SendAsync(Req(HttpMethod.Get, $"/api/v1/sign/{linkId}", _proUserId));
@@ -301,6 +306,59 @@ public class DocumentFinalEndpointTests : IAsyncLifetime
         Assert.Contains("final.pdf", url);
         Assert.Contains("sp=r", url);
         Assert.Contains("signed.pdf", url);
+    }
+
+    [Fact]
+    public async Task PartyLink_OwnerAndSigner_200_ReadOnlySas_NoCookie() // AC-033-2
+    {
+        await StartAsync();
+        var (linkId, doc, recipients) = await CreateDocumentAsync();
+        await CompleteAsync(linkId, recipients);
+        var path = BlobPaths.DocumentFinal(doc.Id);
+        var cut = path.IndexOf('/');
+        using (var ms = new MemoryStream(Pdf))
+            await Blobs().GetBlobContainerClient(path[..cut]).GetBlobClient(path[(cut + 1)..]).UploadAsync(ms, true, default);
+
+        foreach (var party in new[] { doc.OwnerAppUserId, recipients[0].Id })
+        {
+            using var r = await PartyFinalAsync(linkId, FinalToken(doc.Id, party));
+
+            Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+            var url = (await JsonOf(r)).GetProperty("url").GetString()!;
+            Assert.Contains("final.pdf", url);
+            Assert.Contains("sp=r", url);
+            Assert.Contains("signed.pdf", url);
+        }
+    }
+
+    [Fact]
+    public async Task PartyLink_NoBlob_202()
+    {
+        await StartAsync();
+        var (linkId, doc, recipients) = await CreateDocumentAsync();
+        await CompleteAsync(linkId, recipients);
+
+        using var r = await PartyFinalAsync(linkId, FinalToken(doc.Id, recipients[1].Id));
+
+        Assert.Equal(HttpStatusCode.Accepted, r.StatusCode);
+        Assert.Equal(2, (await JsonOf(r)).GetProperty("pollAfterSec").GetInt32());
+    }
+
+    [Fact]
+    public async Task PartyLink_SignerToken_ForeignParty_Sending_404()
+    {
+        await StartAsync();
+        var (linkId, doc, recipients) = await CreateDocumentAsync();
+
+        using (var sending = await PartyFinalAsync(linkId, FinalToken(doc.Id, doc.OwnerAppUserId)))
+            Assert.Equal(HttpStatusCode.NotFound, sending.StatusCode);
+
+        await CompleteAsync(linkId, recipients);
+
+        using (var signerLink = await PartyFinalAsync(linkId, SignerLinkToken.Create(recipients[0].Id, Encoding.UTF8.GetBytes(TestSecret))))
+            Assert.Equal(HttpStatusCode.NotFound, signerLink.StatusCode);
+        using (var foreign = await PartyFinalAsync(linkId, FinalToken(doc.Id, Guid.NewGuid())))
+            Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
     }
 
     private sealed class TestFactory : WebApplicationFactory<Program>

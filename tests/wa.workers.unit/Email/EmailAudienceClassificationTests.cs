@@ -35,6 +35,7 @@ public class EmailAudienceClassificationTests
         [typeof(SendAlbumContributorInviteEmailHandler)] = Recipient,
         [typeof(SendAlbumShareEmailHandler)] = Recipient,
         [typeof(SendDocumentSignerEmailHandler)] = Recipient,
+        [typeof(SendDocumentFinalEmailHandler)] = Owner, // US-033-02: the sender's final_ready takes the owner gate
     };
 
     private static readonly Dictionary<string, string> TemplateFolders = new()
@@ -51,6 +52,7 @@ public class EmailAudienceClassificationTests
         ["album-contributor-invite"] = Recipient,
         ["album-invite"] = Recipient,
         ["document-sign-request"] = Recipient,
+        ["document-final-ready"] = Owner,
     };
 
     // Tripwire: EmailEnvelopeDispatcher.DispatchAsync's switch is private — this table forces a decision per new EventType member.
@@ -80,7 +82,7 @@ public class EmailAudienceClassificationTests
         [EventType.AlbumStatusChanged] = None, // US-036-04: no email (close notification is Phase 3)
         [EventType.DocumentCreated] = Recipient, // US-030-01: signing request to the first signer
         [EventType.DocumentSigned] = Recipient, // US-030-02: next signer in order
-        [EventType.DocumentCompleted] = None, // US-033-01: the email arrives with US-033-02
+        [EventType.DocumentCompleted] = Owner, // US-033-02: final_ready to the sender (owner gate) and every signer
         [EventType.DocumentFinalFailed] = None,
         [EventType.DocumentVoided] = None, // US-030-04: no email — pending links show the voided state
     };
@@ -144,6 +146,6 @@ public class EmailAudienceClassificationTests
     public void EveryEventType_IsClassified()
     {
         Assert.Equal(Enum.GetValues<EventType>().OrderBy(e => e), EventTypes.Keys.OrderBy(e => e));
-        Assert.Equal([EventType.CollectionEntryCreated], EventTypes.Where(kv => kv.Value == Owner).Select(kv => kv.Key)); // the collector new-submission email is the only owner kind
+        Assert.Equal([EventType.CollectionEntryCreated, EventType.DocumentCompleted], EventTypes.Where(kv => kv.Value == Owner).Select(kv => kv.Key).OrderBy(e => e)); // owner kinds: the collector new-submission email, and the sender's final_ready (US-033-02)
     }
 }

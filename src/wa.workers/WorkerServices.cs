@@ -302,6 +302,20 @@ public static class WorkerServices
             sp.GetRequiredService<wa.application.UseCases.Documents.SignerLinkTokens>(),
             Path.Combine(AppContext.BaseDirectory, "Emails", "templates"), sp.GetRequiredService<TimeProvider>()));
 
+        // US-033-02: final_ready on document.completed — the sender takes the owner gate, signers are recipient audience.
+        services.AddSingleton<wa.application.UseCases.Documents.SendDocumentFinalEmailHandler>(sp => new wa.application.UseCases.Documents.SendDocumentFinalEmailHandler(
+            sp.GetRequiredService<wa.application.UseCases.Documents.IDocumentSignerEmailStore>(),
+            sp.GetRequiredService<ICollectionEmailStore>(),
+            sp.GetRequiredService<IEmailStore>(),
+            sp.GetRequiredService<OwnerNotificationGate>(),
+            sp.GetRequiredService<IEmailSender>(),
+            sp.GetRequiredService<IEventPublisher>(),
+            sp.GetRequiredService<IConfiguration>(),
+            sp.GetRequiredService<wa.application.Telemetry.WaTelemetryReporter>(),
+            sp.GetRequiredService<ILogger<wa.application.UseCases.Documents.SendDocumentFinalEmailHandler>>(),
+            sp.GetRequiredService<wa.application.UseCases.Documents.SignerLinkTokens>(),
+            Path.Combine(AppContext.BaseDirectory, "Emails", "templates"), sp.GetRequiredService<TimeProvider>()));
+
         // CHORE-local-email: both email triggers (f-email Service Bus, f-email-handoff HTTP) share this one dispatch path.
         services.AddSingleton<IEmailEnvelopeDispatcher>(sp => new EmailEnvelopeDispatcher(
             sp.GetRequiredService<SendNotificationEmailsHandler>(), sp.GetRequiredService<SendMagicLinkEmailHandler>(),
@@ -309,6 +323,7 @@ public static class WorkerServices
             sp.GetRequiredService<SendCollectionStatusEmailHandler>(), sp.GetRequiredService<SendCollectionSubmissionEmailHandler>(),
             sp.GetRequiredService<SendAlbumContributorInviteEmailHandler>(), sp.GetRequiredService<SendAlbumShareEmailHandler>(),
             sp.GetRequiredService<wa.application.UseCases.Documents.SendDocumentSignerEmailHandler>(),
+            sp.GetRequiredService<wa.application.UseCases.Documents.SendDocumentFinalEmailHandler>(),
             sp.GetRequiredService<ILogger<EmailEnvelopeDispatcher>>()));
 
         return services;

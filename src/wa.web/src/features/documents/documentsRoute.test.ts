@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 
 import { describe, expect, it, vi } from 'vitest'
 
-import { documentTrackingUrl, matchDocumentTrackingPath, matchNewDocumentPath, matchSignerPath, NEW_DOCUMENT_PATH } from './documentsRoute'
+import { documentTrackingUrl, matchDocumentTrackingPath, matchFinalPartyPath, matchNewDocumentPath, matchSignerPath, NEW_DOCUMENT_PATH } from './documentsRoute'
 
 const LINK_ID_CS = fileURLToPath(new URL('../../../../wa.domain/ValueObjects/LinkId.cs', import.meta.url))
 
@@ -61,5 +61,26 @@ describe('matchSignerPath (US-031-04)', () => {
     ['a bad token character', `/sign/abcd2345/sign/${'a'.repeat(63)}!`],
   ])('rejects %s', (_label, p) => {
     expect(matchSignerPath(p)).toBeNull()
+  })
+})
+
+describe('matchFinalPartyPath (US-033-02)', () => {
+  const token = `${'aB3_-'.repeat(12)}wxyz`
+
+  it('returns the link id and the token', () => {
+    expect(matchFinalPartyPath(`/sign/abcd2345/final/${token}`)).toEqual({ linkId: 'abcd2345', token })
+  })
+
+  it.each([
+    ['a 63-char token', `/sign/abcd2345/final/${'a'.repeat(63)}`],
+    ['the signer path', `/sign/abcd2345/sign/${'a'.repeat(64)}`],
+    ['a bad link id', `/sign/ABCD2345/final/${'a'.repeat(64)}`],
+    ['a trailing slash', `/sign/abcd2345/final/${'a'.repeat(64)}/`],
+  ])('rejects %s', (_label, p) => {
+    expect(matchFinalPartyPath(p)).toBeNull()
+  })
+
+  it('is not a signer path', () => {
+    expect(matchSignerPath(`/sign/abcd2345/final/${token}`)).toBeNull()
   })
 })

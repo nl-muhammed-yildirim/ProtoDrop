@@ -36,7 +36,7 @@ import AlbumPage from './features/albums/AlbumPage'
 import ContributePage from './features/albums/ContributePage'
 import AlbumDetailPage from './features/albums/AlbumDetailPage'
 import { matchAlbumDetailPath, matchAlbumPath, matchContributePath, matchNewAlbumPath } from './features/albums/albumsRoute'
-import { matchDocumentTrackingPath, matchNewDocumentPath, matchSignerPath } from './features/documents/documentsRoute'
+import { matchDocumentTrackingPath, matchFinalPartyPath, matchNewDocumentPath, matchSignerPath } from './features/documents/documentsRoute'
 import CreateCollectionPage from './features/collections/CreateCollectionPage'
 import CollectPage from './features/collections/CollectPage'
 import CollectionDashboardPage from './features/collections/CollectionDashboardPage'
@@ -57,6 +57,7 @@ import ErrorScreen from './features/errors/ErrorScreen'
 const CreateDocumentPage = lazy(() => import('./features/documents/CreateDocumentPage'))
 const DocumentTrackingPage = lazy(() => import('./features/documents/DocumentTrackingPage'))
 const SignerPage = lazy(() => import('./features/documents/SignerPage')) // US-031-04
+const FinalPartyPage = lazy(() => import('./features/documents/FinalPartyPage')) // US-033-02
 
 /** Pages that empty the shared upload store on mount (collect, album contribute, album detail). */
 const emptiesUploadStore = (pathname: string): boolean =>
@@ -136,6 +137,7 @@ export default function App() {
   const albumDetailId = matchAlbumDetailPath(pathname) // US-036-01
   const documentTrackingLinkId = matchDocumentTrackingPath(pathname) // US-030-01
   const signer = matchSignerPath(pathname) // US-031-04
+  const finalParty = matchFinalPartyPath(pathname) // US-033-02
   const dashboardCollectionId = matchCollectionDashboardPath(pathname) // US-027-01
   const unsubscribeToken = matchUnsubscribePath(pathname)
   const magicLinkToken = matchMagicLinkRedeem(pathname, search)
@@ -297,6 +299,9 @@ export default function App() {
           ) : signer !== null ? (
             // US-031-04: the signer's page — no session needed, the token in the path is the permission.
             <Suspense fallback={null}><SignerPage key={signer.token} linkId={signer.linkId} token={signer.token} /></Suspense>
+          ) : finalParty !== null ? (
+            // US-033-02: a party's final-document page — no session needed, the token in the path is the permission.
+            <Suspense fallback={null}><FinalPartyPage key={finalParty.token} linkId={finalParty.linkId} token={finalParty.token} /></Suspense>
           ) : documentTrackingLinkId !== null ? (
             // US-030-01: the sender's tracking page; a signed-out visitor gets the sign-in card.
             session ? <Suspense fallback={null}><DocumentTrackingPage key={documentTrackingLinkId} linkId={documentTrackingLinkId} /></Suspense> : <AuthPage onSignedIn={handleSignedIn} />
