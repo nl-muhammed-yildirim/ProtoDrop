@@ -11,7 +11,10 @@ export const FINAL_STRINGS: Record<string, Record<string, string>> = {
     "documents.final.preparingNote": "Your final document is being prepared — we'll email it.",
     "documents.final.expired": "Expired",
     "documents.final.expiredNote": "The final document has expired.",
-    "documents.final.failed": "Could not get the final document. Try again."
+    "documents.final.failed": "Could not get the final document. Try again.",
+    "documents.final.methodDraw": "Drawn signature",
+    "documents.final.methodType": "Typed signature",
+    "documents.final.methodUpload": "Uploaded signature"
   },
   "nl": {
     "documents.final.download": "Definitieve versie downloaden",
@@ -19,7 +22,10 @@ export const FINAL_STRINGS: Record<string, Record<string, string>> = {
     "documents.final.preparingNote": "Je definitieve document wordt voorbereid — we mailen het naar je.",
     "documents.final.expired": "Verlopen",
     "documents.final.expiredNote": "Het definitieve document is verlopen.",
-    "documents.final.failed": "Het definitieve document kon niet worden opgehaald. Probeer het opnieuw."
+    "documents.final.failed": "Het definitieve document kon niet worden opgehaald. Probeer het opnieuw.",
+    "documents.final.methodDraw": "Getekende handtekening",
+    "documents.final.methodType": "Getypte handtekening",
+    "documents.final.methodUpload": "Geüploade handtekening"
   },
   "fr": {
     "documents.final.download": "Télécharger le document final",
@@ -27,7 +33,10 @@ export const FINAL_STRINGS: Record<string, Record<string, string>> = {
     "documents.final.preparingNote": "Votre document final est en préparation — nous vous l'enverrons par e-mail.",
     "documents.final.expired": "Expiré",
     "documents.final.expiredNote": "Le document final a expiré.",
-    "documents.final.failed": "Impossible d'obtenir le document final. Réessayez."
+    "documents.final.failed": "Impossible d'obtenir le document final. Réessayez.",
+    "documents.final.methodDraw": "Signature dessinée",
+    "documents.final.methodType": "Signature saisie",
+    "documents.final.methodUpload": "Signature importée"
   },
   "de": {
     "documents.final.download": "Fertiges Dokument herunterladen",
@@ -35,7 +44,10 @@ export const FINAL_STRINGS: Record<string, Record<string, string>> = {
     "documents.final.preparingNote": "Dein fertiges Dokument wird vorbereitet — wir senden es dir per E-Mail.",
     "documents.final.expired": "Abgelaufen",
     "documents.final.expiredNote": "Das fertige Dokument ist abgelaufen.",
-    "documents.final.failed": "Das fertige Dokument konnte nicht abgerufen werden. Versuche es erneut."
+    "documents.final.failed": "Das fertige Dokument konnte nicht abgerufen werden. Versuche es erneut.",
+    "documents.final.methodDraw": "Gezeichnete Unterschrift",
+    "documents.final.methodType": "Getippte Unterschrift",
+    "documents.final.methodUpload": "Hochgeladene Unterschrift"
   },
   "es": {
     "documents.final.download": "Descargar documento final",
@@ -43,7 +55,10 @@ export const FINAL_STRINGS: Record<string, Record<string, string>> = {
     "documents.final.preparingNote": "Tu documento final se está preparando — te lo enviaremos por correo.",
     "documents.final.expired": "Caducado",
     "documents.final.expiredNote": "El documento final ha caducado.",
-    "documents.final.failed": "No se pudo obtener el documento final. Inténtalo de nuevo."
+    "documents.final.failed": "No se pudo obtener el documento final. Inténtalo de nuevo.",
+    "documents.final.methodDraw": "Firma dibujada",
+    "documents.final.methodType": "Firma escrita",
+    "documents.final.methodUpload": "Firma subida"
   },
   "it": {
     "documents.final.download": "Scarica il documento finale",
@@ -51,7 +66,10 @@ export const FINAL_STRINGS: Record<string, Record<string, string>> = {
     "documents.final.preparingNote": "Il tuo documento finale è in preparazione — te lo invieremo via e-mail.",
     "documents.final.expired": "Scaduto",
     "documents.final.expiredNote": "Il documento finale è scaduto.",
-    "documents.final.failed": "Impossibile ottenere il documento finale. Riprova."
+    "documents.final.failed": "Impossibile ottenere il documento finale. Riprova.",
+    "documents.final.methodDraw": "Firma disegnata",
+    "documents.final.methodType": "Firma digitata",
+    "documents.final.methodUpload": "Firma caricata"
   },
   "pt": {
     "documents.final.download": "Transferir documento final",
@@ -59,7 +77,10 @@ export const FINAL_STRINGS: Record<string, Record<string, string>> = {
     "documents.final.preparingNote": "O seu documento final está a ser preparado — enviaremos por e-mail.",
     "documents.final.expired": "Expirado",
     "documents.final.expiredNote": "O documento final expirou.",
-    "documents.final.failed": "Não foi possível obter o documento final. Tente novamente."
+    "documents.final.failed": "Não foi possível obter o documento final. Tente novamente.",
+    "documents.final.methodDraw": "Assinatura desenhada",
+    "documents.final.methodType": "Assinatura escrita",
+    "documents.final.methodUpload": "Assinatura carregada"
   },
   "tr": {
     "documents.final.download": "Son belgeyi indir",
@@ -67,7 +88,10 @@ export const FINAL_STRINGS: Record<string, Record<string, string>> = {
     "documents.final.preparingNote": "Son belgeniz hazırlanıyor — size e-posta ile göndereceğiz.",
     "documents.final.expired": "Süresi doldu",
     "documents.final.expiredNote": "Son belgenin süresi doldu.",
-    "documents.final.failed": "Son belge alınamadı. Tekrar deneyin."
+    "documents.final.failed": "Son belge alınamadı. Tekrar deneyin.",
+    "documents.final.methodDraw": "Çizilmiş imza",
+    "documents.final.methodType": "Yazılmış imza",
+    "documents.final.methodUpload": "Yüklenmiş imza"
   }
 }
 

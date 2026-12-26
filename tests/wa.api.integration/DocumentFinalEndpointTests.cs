@@ -143,6 +143,19 @@ public class DocumentFinalEndpointTests : IAsyncLifetime
     private async Task<HttpResponseMessage> FinalAsync(string id, Guid? user) =>
         await _client!.SendAsync(Req(HttpMethod.Get, $"/api/v1/documents/{id}/final", user));
 
+    private async Task<JsonElement> TrackingAsync(string linkId)
+    {
+        using var r = await _client!.SendAsync(Req(HttpMethod.Get, $"/api/v1/sign/{linkId}", _proUserId));
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        return await JsonOf(r);
+    }
+
+    private async Task<bool> BlobExistsAsync(string path)
+    {
+        var cut = path.IndexOf('/');
+        return (await Blobs().GetBlobContainerClient(path[..cut]).GetBlobClient(path[(cut + 1)..]).ExistsAsync()).Value;
+    }
+
     private async Task CompleteAsync(string linkId, List<DocumentRecipient> recipients)
     {
         foreach (var r in recipients)
@@ -190,16 +203,71 @@ public class DocumentFinalEndpointTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Voided_404() // EC-033-4
+    public async Task Voided_404_NoFinalBlob_TrailShowsVoided() // US-033-03 AC 2, EC-033-4
     {
         await StartAsync();
-        var (_, doc, _) = await CreateDocumentAsync();
+        var (linkId, doc, _) = await CreateDocumentAsync();
         using (var voided = await _client!.SendAsync(Req(HttpMethod.Post, $"/api/v1/documents/{doc.Id:n}/void", _proUserId)))
             Assert.Equal(HttpStatusCode.OK, voided.StatusCode);
 
         using var r = await FinalAsync(doc.Id.ToString("n"), _proUserId);
 
         Assert.Equal(HttpStatusCode.NotFound, r.StatusCode);
+        Assert.False(await BlobExistsAsync(BlobPaths.DocumentFinal(doc.Id)));
+        var tracking = await TrackingAsync(linkId);
+        Assert.Contains(tracking.GetProperty("activity").EnumerateArray(), a => a.GetProperty("type").GetString() == "voided");
+    }
+
+    [Fact]
+    public async Task Completed_Manifest_IsTheSignatureRows_MatchingSignedAuditEntries() // US-033-03 AC 1
+    {
+        await StartAsync();
+        var (linkId, doc, recipients) = await CreateDocumentAsync();
+        await CompleteAsync(linkId, recipients);
+
+        var ctx = await _factory!.Services.GetRequiredService<IDocumentFinalSource>().GetAsync(doc.Id, default);
+
+        Assert.NotNull(ctx);
+        Assert.Equal(DocumentStatus.Completed, ctx.Status);
+        Assert.Equal([1, 2], ctx.Signers.Select(s => s.Order));
+        Assert.Equal(recipients.Select(r => BlobPaths.DocumentSignature(doc.Id, r.Id)), ctx.Signers.Select(s => s.SigBlobPath));
+        var signed = await _db.Set<AuditEntry>().AsNoTracking()
+            .Where(a => a.DocumentId == doc.Id && a.Type == AuditEntryType.Signed)
+            .OrderBy(a => a.AtUtc).ThenBy(a => a.Id).ToListAsync();
+        Assert.Equal(2, signed.Count);
+        Assert.Equal(["first@example.com", "second@example.com"], signed.Select(a => a.ActorEmail));
+        Assert.Equal(signed.Select(a => a.AtUtc), ctx.Signers.Select(s => s.SignedAtUtc));
+        var tracking = await TrackingAsync(linkId);
+        Assert.All(tracking.GetProperty("signers").EnumerateArray(), s => Assert.Equal("draw", s.GetProperty("method").GetString()));
+    }
+
+    [Fact]
+    public async Task Declined_NoGhostSignature_ManifestIsTheSignedSetOnly() // US-033-03 alt flow
+    {
+        await StartAsync();
+        var (linkId, doc, recipients) = await CreateDocumentAsync();
+        using (var signed = await SignAsync(linkId, recipients[0].Id, "draw", Png))
+            Assert.Equal(HttpStatusCode.Created, signed.StatusCode);
+        var token = SignerLinkToken.Create(recipients[1].Id, Encoding.UTF8.GetBytes(TestSecret));
+        using (var declined = await _client!.SendAsync(new HttpRequestMessage(HttpMethod.Post, $"/api/v1/sign/{linkId}/sign/{token}/decline")
+        { Content = new StringContent(JsonSerializer.Serialize(new { reason = "Wrong name" }), Encoding.UTF8, "application/json") }))
+            Assert.Equal(HttpStatusCode.OK, declined.StatusCode);
+        var ghostBlob = new BlobRef { Id = Guid.NewGuid(), BlobPath = BlobPaths.DocumentSignature(doc.Id, recipients[1].Id), SizeBytes = 1, RefCount = 1, CreatedAtUtc = DateTime.UtcNow };
+        _db.Set<BlobRef>().Add(ghostBlob);
+        await _db.SaveChangesAsync();
+        _db.Set<Signature>().Add(new Signature { Id = Guid.NewGuid(), DocumentRecipientId = recipients[1].Id, Method = SignMethod.Draw, SigBlobRefId = ghostBlob.Id, PageNumber = 1, SignedAtUtc = DateTime.UtcNow });
+        await _db.SaveChangesAsync();
+
+        var ctx = await _factory!.Services.GetRequiredService<IDocumentFinalSource>().GetAsync(doc.Id, default);
+
+        Assert.NotNull(ctx);
+        var only = Assert.Single(ctx.Signers);
+        Assert.Equal(1, only.Order);
+        Assert.Equal(BlobPaths.DocumentSignature(doc.Id, recipients[0].Id), only.SigBlobPath);
+        using (var r = await FinalAsync(doc.Id.ToString("n"), _proUserId))
+            Assert.Equal(HttpStatusCode.NotFound, r.StatusCode);
+        var tracking = await TrackingAsync(linkId);
+        Assert.Equal(JsonValueKind.Null, tracking.GetProperty("signers")[1].GetProperty("method").ValueKind);
     }
 
     [Fact]

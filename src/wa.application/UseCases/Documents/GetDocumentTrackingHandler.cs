@@ -31,10 +31,12 @@ public sealed class GetDocumentTrackingHandler(IDocumentStore store, IDocumentAu
         var found = await _store.FindByLinkIdAsync(request.LinkId!, cancellationToken);
         if (found is null || found.Document.OwnerAppUserId != request.UserId) return null;
 
+        var methods = await _store.ListSignMethodsAsync(found.Document.Id, cancellationToken);
         var turns = DocumentSigningChain.Turns(found.Recipients);
         var signers = found.Recipients
             .OrderBy(r => r.Order)
-            .Select(r => new DocumentTrackingSigner(r.Order, r.Address, r.Status, r.SignedAtUtc, turns[r.Id], r.DeclineReason))
+            .Select(r => new DocumentTrackingSigner(r.Order, r.Address, r.Status, r.SignedAtUtc, turns[r.Id], r.DeclineReason,
+                r.Status == DocumentRecipientStatus.Signed && methods.TryGetValue(r.Id, out var m) ? SignMethod.WireName(m) : null))
             .ToList();
         var activity = (await _audit.ListByDocumentAsync(found.Document.Id, cancellationToken))
             .OrderBy(e => e.AtUtc).ThenBy(e => e.Id)

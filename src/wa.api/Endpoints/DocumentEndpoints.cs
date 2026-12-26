@@ -96,7 +96,8 @@ internal static class DocumentEndpoints
                         status = DocumentRecipientStatus.WireName(s.Status),
                         turn = DocumentSigningChain.WireName(s.Turn),
                         signedAt = s.SignedAtUtc is { } at ? EndpointFormatting.AsUtc(at) : (DateTime?)null,
-                        declineReason = s.DeclineReason
+                        declineReason = s.DeclineReason,
+                        method = s.Method
                     }),
                     activity = r.Activity.Select(a => new { type = AuditEntryType.WireName(a.Type), actor = a.ActorEmail, at = EndpointFormatting.AsUtc(a.AtUtc) })
                 }, statusCode: 200);

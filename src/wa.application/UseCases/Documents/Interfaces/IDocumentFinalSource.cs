@@ -3,7 +3,7 @@ namespace wa.application.UseCases.Documents;
 /// <summary>US-033-01: reads what the final PDF needs about one document. Shared by the API handler and the worker; implemented in wa.infrastructure.Persistence.</summary>
 public interface IDocumentFinalSource
 {
-    /// <summary>Loads the document with its signers that have signed, ordered by signing order.</summary>
+    /// <summary>Loads the document with exactly the Signature rows of its Signed signers, ordered by signing order (US-033-03: the manifest).</summary>
     /// <param name="documentId">The document.</param>
     /// <param name="ct">Token that cancels the operation.</param>
     /// <returns>The context; null when the document is missing.</returns>

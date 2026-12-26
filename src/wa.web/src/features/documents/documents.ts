@@ -48,6 +48,8 @@ export interface TrackedSigner {
   signedAt: string | null
   /** US-031-03: the reason the signer gave when declining; null when none. */
   declineReason?: string | null
+  /** US-033-03: draw | type | upload for a signed signer; null otherwise; absent on an older response. */
+  method?: string | null
 }
 
 /** US-032-01: one audit entry; type viewed|signed|declined|voided; actor null = anonymous view; no IP, ever. */
