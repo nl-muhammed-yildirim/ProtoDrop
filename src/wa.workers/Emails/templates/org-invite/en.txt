@@ -6,3 +6,6 @@ Join the team:
 {{CtaUrl}}
 
 This invite works until {{ExpiresOn}} and can be used once. Keep it to yourself.
+
+Unsubscribe:
+{{UnsubscribeUrl}}

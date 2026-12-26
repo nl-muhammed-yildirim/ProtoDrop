@@ -6,7 +6,7 @@ using wa.domain;
 
 namespace wa.application.unit.Organizations;
 
-/// <summary>US-040-02: remove a member (AC-040-4), the last-admin guard (EC-040-4) and the re-home count (owner decision 2A).</summary>
+/// <summary>US-040-02: remove a member (AC-040-4), the last-admin guard (EC-040-2) and the re-home count (owner decision 2A).</summary>
 public class RemoveOrgMemberHandlerTests
 {
     private readonly StubMemberStore _store = new();

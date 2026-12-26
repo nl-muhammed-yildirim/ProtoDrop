@@ -3,10 +3,12 @@ using System.Net;
 using System.Text.Json;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using System.Text;
 using wa.application.Ports;
 using wa.application.Telemetry;
 using wa.application.UseCases.Auth;
 using wa.application.UseCases.Collections;
+using wa.application.UseCases.Transfers;
 using wa.domain;
 using wa.domain.Telemetry;
 
@@ -14,7 +16,7 @@ namespace wa.application.UseCases.Organizations;
 
 /// <summary>
 /// US-040-02: f-email handler for <c>org.member.invited</c>. Sends the invitee their join link.
-/// Audience: recipient — no <c>OwnerNotificationGate</c>; the invitee may have no account yet. The address is read from the invite row, never from the event.
+/// Audience: recipient — no <c>OwnerNotificationGate</c>; the invitee may have no account yet. An address suppressed for the inviter is skipped and the email carries an unsubscribe link. The address is read from the invite row, never from the event.
 /// A closed or ended invite sends nothing. Dedup is a durable JobRun marker per invite (see <see cref="OrgInvite.EmailMarkerKey"/>) written after a successful send.
 /// Logs carry ids only — never the address, the organization name or the link (TA-9.4).
 /// </summary>
@@ -28,6 +30,7 @@ public sealed partial class SendOrgInviteEmailHandler : IEmailEventHandler
 
     private readonly IOrgInviteEmailStore _store;
     private readonly ICollectionEmailStore _markers;
+    private readonly IEmailStore _suppressions;
     private readonly IEmailSender _emailSender;
     private readonly IEventPublisher _eventPublisher;
     private readonly IConfiguration _config;
@@ -39,6 +42,7 @@ public sealed partial class SendOrgInviteEmailHandler : IEmailEventHandler
     /// <summary>Initializes a new instance of the <see cref="SendOrgInviteEmailHandler"/> class and loads the template.</summary>
     /// <param name="store">Reads the invite context.</param>
     /// <param name="markers">Keeps the per-invite sent marker.</param>
+    /// <param name="suppressions">Source of per-sender email suppressions.</param>
     /// <param name="emailSender">Port that delivers the rendered email.</param>
     /// <param name="eventPublisher">Publishes the <c>email.sent</c> and <c>email.failed</c> events.</param>
     /// <param name="config">Configuration source for the public site URL and sender address.</param>
@@ -50,6 +54,7 @@ public sealed partial class SendOrgInviteEmailHandler : IEmailEventHandler
     public SendOrgInviteEmailHandler(
         IOrgInviteEmailStore store,
         ICollectionEmailStore markers,
+        IEmailStore suppressions,
         IEmailSender emailSender,
         IEventPublisher eventPublisher,
         IConfiguration config,
@@ -60,6 +65,7 @@ public sealed partial class SendOrgInviteEmailHandler : IEmailEventHandler
     {
         _store = store;
         _markers = markers;
+        _suppressions = suppressions;
         _emailSender = emailSender;
         _eventPublisher = eventPublisher;
         _config = config;
@@ -98,7 +104,7 @@ public sealed partial class SendOrgInviteEmailHandler : IEmailEventHandler
 
         var now = _timeProvider.GetUtcNow().UtcDateTime;
         var context = await _store.GetAsync(inviteId, ct);
-        if (context is null || context.RedeemedAtUtc is not null || context.ExpiresAtUtc <= now)
+        if (context is null || context.RedeemedAtUtc is not null || context.ExpiresAtUtc <= now || string.IsNullOrEmpty(context.InviterEmail))
         {
             LogInviteNotUsable(_logger, inviteId);
             return;
@@ -112,12 +118,22 @@ public sealed partial class SendOrgInviteEmailHandler : IEmailEventHandler
         }
 
         var to = context.Email;
+        var suppressed = await _suppressions.GetSuppressedAddressesAsync([to], context.InviterEmail, ct);
+        if (suppressed.Count > 0)
+            return;
+
+        var secret = _config["Wa:Jwt:Secret"];
+        if (string.IsNullOrEmpty(secret))
+            throw new InvalidOperationException("Wa:Jwt:Secret is required to build an unsubscribe link."); // retried: the mail must carry the link
+
+        var key = Encoding.UTF8.GetBytes(secret);
         var publicOrigin = _config["Wa:Url:Public"] ?? "http://localhost:5173";
         var ctaUrl = $"{publicOrigin}/orgs/invite?token={Uri.EscapeDataString(token)}";
+        var unsubscribeUrl = $"{publicOrigin}/unsubscribe/{UnsubscribeToken.Create(to, context.InviterEmail, key)}";
         var expiresOn = context.ExpiresAtUtc.ToString("d MMMM yyyy", CultureInfo.InvariantCulture);
         var subject = $"You are invited to join {SingleLine(context.OrgName)}";
-        var htmlBody = Render(_templates.Html, context.OrgName, expiresOn, ctaUrl, WebUtility.HtmlEncode);
-        var textBody = Render(_templates.Txt, context.OrgName, expiresOn, ctaUrl, s => s);
+        var htmlBody = Render(_templates.Html, context.OrgName, expiresOn, ctaUrl, unsubscribeUrl, WebUtility.HtmlEncode);
+        var textBody = Render(_templates.Txt, context.OrgName, expiresOn, ctaUrl, unsubscribeUrl, s => s);
         var fromAddress = _config["Wa:Email:FromAddress"] ?? "no-reply@protodrop.com";
 
         try
@@ -173,10 +189,11 @@ public sealed partial class SendOrgInviteEmailHandler : IEmailEventHandler
 
     private static string SingleLine(string s) => string.Concat(s.Select(c => char.IsControl(c) ? ' ' : c));
 
-    private static string Render(string template, string orgName, string expiresOn, string ctaUrl, Func<string, string> encode)
+    private static string Render(string template, string orgName, string expiresOn, string ctaUrl, string unsubscribeUrl, Func<string, string> encode)
     {
         var body = template
             .Replace("{{CtaUrl}}", encode(ctaUrl), StringComparison.Ordinal)
+            .Replace("{{UnsubscribeUrl}}", encode(unsubscribeUrl), StringComparison.Ordinal)
             .Replace("{{ExpiresOn}}", encode(expiresOn), StringComparison.Ordinal);
 
         // The user's organization name goes in last, so it cannot inject another placeholder.

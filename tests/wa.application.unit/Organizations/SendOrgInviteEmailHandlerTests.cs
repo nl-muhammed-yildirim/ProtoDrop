@@ -4,6 +4,7 @@ using wa.application.Ports;
 using wa.application.Telemetry;
 using wa.application.UseCases.Collections;
 using wa.application.UseCases.Organizations;
+using wa.application.UseCases.Transfers;
 using wa.domain;
 
 namespace wa.application.unit.Organizations;
@@ -20,6 +21,9 @@ public sealed class SendOrgInviteEmailHandlerTests : IDisposable
     private readonly Guid _invite = Guid.NewGuid();
     private readonly InviteStore _store = new();
     private readonly Markers _markers = new();
+    private readonly Suppressions _suppressions = new();
+    private string? _secret = "unit-test-secret-0123456789abcdef";
+    private const string Inviter = "admin@example.com";
     private readonly Mail _mail = new();
     private readonly CapturingPublisher _events = new();
 
@@ -27,8 +31,8 @@ public sealed class SendOrgInviteEmailHandlerTests : IDisposable
     {
         var dir = Path.Combine(_root, SendOrgInviteEmailHandler.Folder);
         Directory.CreateDirectory(dir);
-        File.WriteAllText(Path.Combine(dir, "en.html"), "<p>{{OrgName}} until {{ExpiresOn}}</p><a href=\"{{CtaUrl}}\">Join</a>");
-        File.WriteAllText(Path.Combine(dir, "en.txt"), "{{OrgName}} until {{ExpiresOn}} {{CtaUrl}}");
+        File.WriteAllText(Path.Combine(dir, "en.html"), "<p>{{OrgName}} until {{ExpiresOn}}</p><a href=\"{{CtaUrl}}\">Join</a><a href=\"{{UnsubscribeUrl}}\">Unsubscribe</a>");
+        File.WriteAllText(Path.Combine(dir, "en.txt"), "{{OrgName}} until {{ExpiresOn}} {{CtaUrl}} {{UnsubscribeUrl}}");
         _store.Context = Context();
     }
 
@@ -37,13 +41,13 @@ public sealed class SendOrgInviteEmailHandlerTests : IDisposable
         try { Directory.Delete(_root, true); } catch (IOException) { }
     }
 
-    private static OrgInviteEmailContext Context(string name = "Acme") => new(To, name, Now.UtcDateTime.AddDays(7), null);
+    private static OrgInviteEmailContext Context(string name = "Acme") => new(To, name, Now.UtcDateTime.AddDays(7), null, Inviter);
 
     private Task Handle(int attempt = 1, object? payload = null)
     {
-        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Wa:Url:Public"] = "https://protodrop.com" }).Build();
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Wa:Url:Public"] = "https://protodrop.com", ["Wa:Jwt:Secret"] = _secret }).Build();
         var handler = new SendOrgInviteEmailHandler(
-            _store, _markers, _mail, _events, config, new WaTelemetryReporter(new CapturingLogger<WaTelemetryReporter>(), [1, 2, 3]),
+            _store, _markers, _suppressions, _mail, _events, config, new WaTelemetryReporter(new CapturingLogger<WaTelemetryReporter>(), [1, 2, 3]),
             NullLogger<SendOrgInviteEmailHandler>.Instance, _root, new ManualTimeProvider(Now));
         return handler.HandleAsync(new EventEnvelope
         {
@@ -70,6 +74,34 @@ public sealed class SendOrgInviteEmailHandlerTests : IDisposable
         Assert.Contains("2 January 2027", mail.TextBody, StringComparison.Ordinal);
         Assert.Contains("A &lt;b&gt; team", mail.HtmlBody, StringComparison.Ordinal);
         Assert.Equal(EventType.EmailSent, Assert.Single(_events.Published).Type);
+
+        var unsubscribe = "https://protodrop.com/unsubscribe/";
+        Assert.Contains(unsubscribe, mail.TextBody, StringComparison.Ordinal);
+        Assert.Contains(unsubscribe, mail.HtmlBody, StringComparison.Ordinal);
+        var token = mail.TextBody[(mail.TextBody.IndexOf(unsubscribe, StringComparison.Ordinal) + unsubscribe.Length)..].Trim();
+        var verified = UnsubscribeToken.Verify(token, System.Text.Encoding.UTF8.GetBytes(_secret!));
+        Assert.Equal((To, Inviter), verified);
+    }
+
+    [Fact]
+    public async Task AddressSuppressedForInviter_SendsNothing()
+    {
+        _suppressions.Suppress = true;
+
+        await Handle();
+
+        Assert.Empty(_mail.Sent);
+        Assert.Equal(Inviter, _suppressions.LastSender);
+        Assert.Empty(_markers.Marked);
+    }
+
+    [Fact]
+    public async Task MissingSecret_Throws()
+    {
+        _secret = null;
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Handle());
+        Assert.Empty(_mail.Sent);
     }
 
     [Fact]
@@ -137,6 +169,22 @@ public sealed class SendOrgInviteEmailHandlerTests : IDisposable
 
         public Task<CollectionEntryEmailContext?> GetAsync(Guid collectionId, Guid entryId, CancellationToken ct) => throw new NotSupportedException();
         public Task<CollectionSubmissionEmailContext?> GetSubmissionAsync(Guid collectionId, Guid entryId, CancellationToken ct) => throw new NotSupportedException();
+    }
+
+    private sealed class Suppressions : IEmailStore
+    {
+        public bool Suppress { get; set; }
+        public string? LastSender { get; private set; }
+
+        public Task<IReadOnlySet<string>> GetSuppressedAddressesAsync(IReadOnlyCollection<string> addresses, string? senderEmail, CancellationToken ct)
+        {
+            LastSender = senderEmail;
+            return Task.FromResult<IReadOnlySet<string>>(Suppress ? new HashSet<string>(addresses) : new HashSet<string>());
+        }
+
+        public Task<EmailTransferContext?> GetTransferWithFilesAsync(Guid transferId, CancellationToken ct) => throw new NotSupportedException();
+        public Task<IReadOnlyList<EmailRecipient>> GetRecipientsAsync(Guid transferId, CancellationToken ct) => throw new NotSupportedException();
+        public Task MarkNotifiedAsync(IReadOnlyCollection<Guid> recipientIds, DateTime notifiedAtUtc, CancellationToken ct) => throw new NotSupportedException();
     }
 
     private sealed class Mail : IEmailSender

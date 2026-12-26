@@ -8,7 +8,7 @@ using wa.domain;
 
 namespace wa.application.unit.Organizations;
 
-/// <summary>US-040-02: AC-040-2 (invite by email), EC-040-1 (self invite), the admin gate and the MAX_EMAILS cap.</summary>
+/// <summary>US-040-02: AC-040-2 (invite by email), story EC self-invite, the admin gate and the MAX_EMAILS cap.</summary>
 public class InviteOrgMemberHandlerTests
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 26, 12, 0, 0, TimeSpan.Zero);
@@ -66,7 +66,7 @@ public class InviteOrgMemberHandlerTests
     }
 
     [Fact]
-    public async Task InvitingYourself_Throws_AndWritesNothing() // EC-040-1
+    public async Task InvitingYourself_Throws_AndWritesNothing() // story EC: self-invite
     {
         await Assert.ThrowsAsync<OrgSelfInviteException>(() => Run("x@example.com, boss@example.com"));
 

@@ -15,7 +15,7 @@ using wa.infrastructure.Persistence;
 
 namespace wa.api.integration;
 
-/// <summary>US-040-02 (AC-040-2/3/4, EC-040-1..4, owner decisions 1A/2A): the organization member routes over a real host. Fresh Azurite + SQL 2022 per fact.</summary>
+/// <summary>US-040-02 (AC-040-2/4, EC-040-1/2, story ECs, owner decisions 1A/2A): the organization member routes over a real host. Fresh Azurite + SQL 2022 per fact.</summary>
 public class OrgMemberEndpointTests : IAsyncLifetime
 {
     private const string TestSecret = "test-jwt-secret";
@@ -145,7 +145,7 @@ public class OrgMemberEndpointTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task InvitingYourself_400_SelfInvite_NothingWritten() // EC-040-1
+    public async Task InvitingYourself_400_SelfInvite_NothingWritten() // story EC: self-invite
     {
         var response = await Invite(_adminId, "orgm-admin@x.com");
 
@@ -177,7 +177,7 @@ public class OrgMemberEndpointTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Accept_JoinsAsMember_ThenReplay_409() // AC-040-2, EC-040-2
+    public async Task Accept_JoinsAsMember_SetsPrimaryOrgId_ThenReplay_409() // AC-040-2, story EC: double accept
     {
         await Invite(_adminId, "orgm-invitee@x.com");
         var token = PublishedToken();
@@ -192,6 +192,7 @@ public class OrgMemberEndpointTests : IAsyncLifetime
         Assert.NotNull(member.JoinedAtUtc);
         Assert.Null(member.LeftAtUtc);
         Assert.Equal(1, await AuditCount(OrgAuditEntry.MemberJoinedAction));
+        Assert.Equal(_orgId, (await _db.Set<AppUser>().AsNoTracking().SingleAsync(u => u.Id == _inviteeId)).PrimaryOrgId);
 
         var replay = await Accept(_inviteeId, token);
 
@@ -200,7 +201,65 @@ public class OrgMemberEndpointTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Accept_WithAnotherAccount_403_AndStaysOpen() // EC-040-3
+    public async Task Accept_UserAlreadyInOtherOrg_KeepsPrimaryOrgId() // EC-040-1
+    {
+        var planId = await _db.Set<Plan>().Where(p => p.Code == Plan.BusinessCode).Select(p => p.Id).FirstAsync();
+        var other = new Organization { Id = Guid.NewGuid(), Slug = "acme-other", Name = "Other", PlanId = planId, Region = "westeurope", CreatedAtUtc = DateTime.UtcNow };
+        _db.Set<Organization>().Add(other);
+        _db.Set<OrgMember>().Add(new OrgMember { OrganizationId = other.Id, AppUserId = _inviteeId, Role = OrgMemberRole.Member, JoinedAtUtc = DateTime.UtcNow });
+        await _db.SaveChangesAsync();
+        await _db.Set<AppUser>().Where(u => u.Id == _inviteeId).ExecuteUpdateAsync(u => u.SetProperty(x => x.PrimaryOrgId, other.Id));
+        await Invite(_adminId, "orgm-invitee@x.com");
+
+        var ok = await Accept(_inviteeId, PublishedToken());
+
+        Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
+        Assert.Equal(other.Id, (await _db.Set<AppUser>().AsNoTracking().SingleAsync(u => u.Id == _inviteeId)).PrimaryOrgId);
+        Assert.Equal(1, await _db.Set<OrgMember>().CountAsync(m => m.OrganizationId == _orgId && m.AppUserId == _inviteeId && m.LeftAtUtc == null));
+    }
+
+    [Fact]
+    public async Task Invite_Twice_ClosesFirstToken_OneOpenRemains() // "re-invite is one click"
+    {
+        await Invite(_adminId, "orgm-invitee@x.com");
+        var first = PublishedToken();
+        await Invite(_adminId, "orgm-invitee@x.com");
+        var second = PublishedToken();
+
+        Assert.NotEqual(first, second);
+        var rows = await _db.Set<AuthToken>().AsNoTracking().Where(t => t.OrganizationId == _orgId && t.Purpose == AuthToken.OrgInvitePurpose && t.Email == "orgm-invitee@x.com").ToListAsync();
+        Assert.Equal(2, rows.Count);
+        Assert.NotNull(rows.Single(t => t.TokenHash == Hash(first)).RedeemedAtUtc);
+        Assert.Single(rows, t => t.RedeemedAtUtc == null);
+        Assert.Null(rows.Single(t => t.TokenHash == Hash(second)).RedeemedAtUtc);
+    }
+
+    [Fact]
+    public async Task Remove_CancelsPendingInviteInSameTransaction() // story EC: invite in flight
+    {
+        var tokenId = Guid.NewGuid();
+        _db.Set<AuthToken>().Add(new AuthToken
+        {
+            Id = tokenId,
+            Email = "orgm-member@x.com",
+            TokenHash = Hash("pending-invite"),
+            Purpose = AuthToken.OrgInvitePurpose,
+            OrganizationId = _orgId,
+            ExpiresAtUtc = DateTime.UtcNow.AddDays(3),
+            CreatedAtUtc = DateTime.UtcNow
+        });
+        await _db.SaveChangesAsync();
+
+        var response = await _client!.SendAsync(Req(HttpMethod.Delete, $"/api/v1/orgs/{_orgId}/members/{_memberId}", _adminId));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.NotNull((await _db.Set<AuthToken>().AsNoTracking().SingleAsync(t => t.Id == tokenId)).RedeemedAtUtc);
+        var audit = await _db.Set<OrgAuditEntry>().AsNoTracking().SingleAsync(a => a.OrganizationId == _orgId && a.Action == OrgAuditEntry.MemberRemovedAction);
+        Assert.Contains("\"cancelledInvites\":1", audit.DetailsJson, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Accept_WithAnotherAccount_403_AndStaysOpen() // US-040-02: invite is bound to its address
     {
         await Invite(_adminId, "orgm-invitee@x.com");
         var token = PublishedToken();
@@ -242,7 +301,7 @@ public class OrgMemberEndpointTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ChangeRole_PromotesAndDemotes_LastAdminProtected() // AC-040-3, EC-040-4
+    public async Task ChangeRole_PromotesAndDemotes_LastAdminProtected() // US-040-02 AC: role change audited, EC-040-2
     {
         var promote = await _client!.SendAsync(Req(HttpMethod.Patch, $"/api/v1/orgs/{_orgId}/members/{_memberId}", _adminId, """{"role":"orgAdmin"}"""));
 

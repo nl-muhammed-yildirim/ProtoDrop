@@ -15,4 +15,5 @@ public interface IOrgInviteEmailStore
 /// <param name="OrgName">Organization name (user input).</param>
 /// <param name="ExpiresAtUtc">UTC end of the invite.</param>
 /// <param name="RedeemedAtUtc">UTC instant the invite was closed; null while open.</param>
-public sealed record OrgInviteEmailContext(string Email, string OrgName, DateTime ExpiresAtUtc, DateTime? RedeemedAtUtc);
+/// <param name="InviterEmail">The inviting admin's address (suppression and unsubscribe are keyed to it); PII (TA-9.4); null when the audit row is missing.</param>
+public sealed record OrgInviteEmailContext(string Email, string OrgName, DateTime ExpiresAtUtc, DateTime? RedeemedAtUtc, string? InviterEmail);

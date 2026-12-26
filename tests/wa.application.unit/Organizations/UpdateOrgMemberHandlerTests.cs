@@ -6,7 +6,7 @@ using wa.domain;
 
 namespace wa.application.unit.Organizations;
 
-/// <summary>US-040-02: change a member's role (AC-040-3) and the last-admin guard (EC-040-4).</summary>
+/// <summary>US-040-02: change a member's role (US-040-02 AC) and the last-admin guard (EC-040-2).</summary>
 public class UpdateOrgMemberHandlerTests
 {
     private readonly StubMemberStore _store = new();

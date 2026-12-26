@@ -18,7 +18,12 @@ public sealed class OrgInviteEmailStore(IDbContextFactory<WaDbContext> factory) 
             from t in db.Set<AuthToken>().AsNoTracking()
             join o in db.Set<Organization>().AsNoTracking() on t.OrganizationId equals o.Id
             where t.Id == inviteId && t.Purpose == AuthToken.OrgInvitePurpose
-            select new OrgInviteEmailContext(t.Email, o.Name, t.ExpiresAtUtc, t.RedeemedAtUtc))
+            select new OrgInviteEmailContext(
+                t.Email, o.Name, t.ExpiresAtUtc, t.RedeemedAtUtc,
+                (from a in db.Set<OrgAuditEntry>().AsNoTracking()
+                 join u in db.Set<AppUser>().AsNoTracking() on a.ActorAppUserId equals u.Id
+                 where a.OrganizationId == o.Id && a.Action == OrgAuditEntry.MemberInvitedAction && a.EntityId == t.Id
+                 select u.Email).FirstOrDefault()))
             .FirstOrDefaultAsync(ct);
     }
 }

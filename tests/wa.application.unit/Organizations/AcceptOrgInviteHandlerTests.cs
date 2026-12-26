@@ -5,7 +5,7 @@ using wa.application.UseCases.Organizations;
 
 namespace wa.application.unit.Organizations;
 
-/// <summary>US-040-02: accepting an invite - outcome to result or exception mapping (EC-040-2/3, D13).</summary>
+/// <summary>US-040-02: accepting an invite - outcome to result or exception mapping (story ECs: double accept, wrong account; D13).</summary>
 public class AcceptOrgInviteHandlerTests
 {
     private readonly StubMemberStore _store = new();

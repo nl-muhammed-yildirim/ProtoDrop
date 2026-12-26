@@ -291,6 +291,7 @@ public static class WorkerServices
         services.AddSingleton<wa.application.UseCases.Organizations.SendOrgInviteEmailHandler>(sp => new wa.application.UseCases.Organizations.SendOrgInviteEmailHandler(
             sp.GetRequiredService<wa.application.UseCases.Organizations.IOrgInviteEmailStore>(),
             sp.GetRequiredService<ICollectionEmailStore>(),
+            sp.GetRequiredService<IEmailStore>(),
             sp.GetRequiredService<IEmailSender>(),
             sp.GetRequiredService<IEventPublisher>(),
             sp.GetRequiredService<IConfiguration>(),
