@@ -183,6 +183,13 @@ public static class WorkerServices
             sp.GetRequiredService<IBlobStore>(),
             sp.GetRequiredService<ILogger<wa.application.UseCases.Documents.DeleteEndedDocumentsHandler>>()));
 
+        // US-040-02 (D-42): f-org-invite-expire - every 15 minutes; closes organization invites older than seven days.
+        services.AddSingleton<wa.application.UseCases.Organizations.IOrgInviteExpiryStore>(sp => new OrgInviteExpiryStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>(), sp.GetRequiredService<TimeProvider>()));
+        services.AddSingleton<wa.application.UseCases.Organizations.ExpireOrgInvitesHandler>(sp => new wa.application.UseCases.Organizations.ExpireOrgInvitesHandler(
+            sp.GetRequiredService<wa.application.UseCases.Organizations.IOrgInviteExpiryStore>(),
+            sp.GetRequiredService<wa.application.Telemetry.WaTelemetryReporter>(),
+            sp.GetRequiredService<ILogger<wa.application.UseCases.Organizations.ExpireOrgInvitesHandler>>()));
+
         // T-006-01: f-email consumer
         services.AddSingleton<EventDeduplicator>(sp => new EventDeduplicator(sp.GetRequiredService<TimeProvider>().GetUtcNow));
         services.AddSingleton<IEmailStore>(sp => new EmailStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
@@ -279,6 +286,18 @@ public static class WorkerServices
             sp.GetRequiredService<ILogger<SendAlbumContributorInviteEmailHandler>>(),
             Path.Combine(AppContext.BaseDirectory, "Emails", "templates"), sp.GetRequiredService<TimeProvider>()));
 
+        // US-040-02: organization invite email on org.member.invited - recipient audience, so no owner gate.
+        services.AddSingleton<wa.application.UseCases.Organizations.IOrgInviteEmailStore>(sp => new OrgInviteEmailStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
+        services.AddSingleton<wa.application.UseCases.Organizations.SendOrgInviteEmailHandler>(sp => new wa.application.UseCases.Organizations.SendOrgInviteEmailHandler(
+            sp.GetRequiredService<wa.application.UseCases.Organizations.IOrgInviteEmailStore>(),
+            sp.GetRequiredService<ICollectionEmailStore>(),
+            sp.GetRequiredService<IEmailSender>(),
+            sp.GetRequiredService<IEventPublisher>(),
+            sp.GetRequiredService<IConfiguration>(),
+            sp.GetRequiredService<wa.application.Telemetry.WaTelemetryReporter>(),
+            sp.GetRequiredService<ILogger<wa.application.UseCases.Organizations.SendOrgInviteEmailHandler>>(),
+            Path.Combine(AppContext.BaseDirectory, "Emails", "templates"), sp.GetRequiredService<TimeProvider>()));
+
         // US-035-01: album invite email on album.invited — recipient audience, so no owner gate.
         services.AddSingleton<IAlbumShareEmailStore>(sp => new AlbumShareEmailStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
         services.AddSingleton<SendAlbumShareEmailHandler>(sp => new SendAlbumShareEmailHandler(
@@ -331,6 +350,7 @@ public static class WorkerServices
             sp.GetRequiredService<SendAlbumContributorInviteEmailHandler>(), sp.GetRequiredService<SendAlbumShareEmailHandler>(),
             sp.GetRequiredService<wa.application.UseCases.Documents.SendDocumentSignerEmailHandler>(),
             sp.GetRequiredService<wa.application.UseCases.Documents.SendDocumentFinalEmailHandler>(),
+            sp.GetRequiredService<wa.application.UseCases.Organizations.SendOrgInviteEmailHandler>(),
             sp.GetRequiredService<ILogger<EmailEnvelopeDispatcher>>()));
 
         return services;

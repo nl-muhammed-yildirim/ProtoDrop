@@ -162,5 +162,11 @@ public enum EventType
     /// US-040-01 (F-ENT-003): an organization was created; payload { orgId, slug, region }. 28th member.
     /// </summary>
     [JsonPropertyName("org.created")]
-    OrgCreated
+    OrgCreated,
+
+    /// <summary>
+    /// US-040-02 (F-ENT-003): an organization invite was issued; payload { orgId, inviteId, token }. 29th member.
+    /// </summary>
+    [JsonPropertyName("org.member.invited")]
+    OrgMemberInvited
 }

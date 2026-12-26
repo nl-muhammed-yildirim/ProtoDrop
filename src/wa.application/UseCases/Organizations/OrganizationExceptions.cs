@@ -14,6 +14,14 @@ public sealed class OrganizationForbiddenException : Exception
     /// <summary>The caller already has an active membership.</summary>
     /// <returns>A new exception.</returns>
     public static OrganizationForbiddenException ForAlreadyMember() => new("You already belong to an organization.");
+
+    /// <summary>The caller is an active member but not an OrgAdmin (US-040-02).</summary>
+    /// <returns>A new exception.</returns>
+    public static OrganizationForbiddenException ForNotAdmin() => new("Only an organization admin can do this.");
+
+    /// <summary>The signed-in address is not the one the invite was sent to (US-040-02).</summary>
+    /// <returns>A new exception.</returns>
+    public static OrganizationForbiddenException ForEmailMismatch() => new("This invite was sent to a different email address.");
 }
 
 /// <summary>An organization field failed validation; the endpoint maps it to 400 VALIDATION with <see cref="Field"/> as the error field.</summary>
@@ -40,6 +48,23 @@ public sealed class OrganizationValidationException : Exception
     /// <summary>The region is not the EU value (D-41).</summary>
     /// <returns>A new exception for the <c>region</c> field.</returns>
     public static OrganizationValidationException ForRegionInvalid() => new("region", "Only the European Union region is available.");
+
+    /// <summary>The invite list is empty, or an address is not valid (US-040-02).</summary>
+    /// <returns>A new exception for the <c>emails</c> field.</returns>
+    public static OrganizationValidationException ForEmailsInvalid() => new("emails", "Enter one or more valid email addresses.");
+
+    /// <summary>The invite list is longer than the plan allows (US-040-02).</summary>
+    /// <param name="max">The plan's MAX_EMAILS.</param>
+    /// <returns>A new exception for the <c>emails</c> field.</returns>
+    public static OrganizationValidationException ForTooManyEmails(int max) => new("emails", $"You can invite at most {max} addresses at once.");
+
+    /// <summary>The role is not <c>member</c> or <c>orgAdmin</c> (US-040-02).</summary>
+    /// <returns>A new exception for the <c>role</c> field.</returns>
+    public static OrganizationValidationException ForRoleInvalid() => new("role", "Role must be member or orgAdmin.");
+
+    /// <summary>The invite token is missing or malformed (US-040-02).</summary>
+    /// <returns>A new exception for the <c>token</c> field.</returns>
+    public static OrganizationValidationException ForTokenInvalid() => new("token", "The invite token is not valid.");
 }
 
 /// <summary>EC-040-5: the slug is taken. The endpoint maps it to 409 ORG_SLUG_TAKEN with the suggestions as errors[] items.</summary>
@@ -58,4 +83,32 @@ public sealed class OrganizationUserMissingException : Exception
 {
     /// <summary>Initializes a new instance of the <see cref="OrganizationUserMissingException"/> class.</summary>
     public OrganizationUserMissingException() : base("The user does not exist.") { }
+}
+
+/// <summary>US-040-02: an admin invited their own address. The endpoint maps it to 400 SELF_INVITE.</summary>
+public sealed class OrgSelfInviteException : Exception
+{
+    /// <summary>Initializes a new instance of the <see cref="OrgSelfInviteException"/> class.</summary>
+    public OrgSelfInviteException() : base("You cannot invite yourself.") { }
+}
+
+/// <summary>US-040-02: the invite was already accepted by this user. The endpoint maps it to 409 INVITE_REDEEMED.</summary>
+public sealed class OrgInviteRedeemedException : Exception
+{
+    /// <summary>Initializes a new instance of the <see cref="OrgInviteRedeemedException"/> class.</summary>
+    public OrgInviteRedeemedException() : base("This invite was already used.") { }
+}
+
+/// <summary>US-040-02 (EC-040-2): the change would leave no active OrgAdmin. The endpoint maps it to 409 ORG_LAST_ADMIN.</summary>
+public sealed class OrgLastAdminException : Exception
+{
+    /// <summary>Initializes a new instance of the <see cref="OrgLastAdminException"/> class.</summary>
+    public OrgLastAdminException() : base("Make someone else an admin first.") { }
+}
+
+/// <summary>US-040-02: the caller is not an active member of the organization, or the target member is not active. The endpoint maps it to 404 NOT_FOUND.</summary>
+public sealed class OrgNotFoundException : Exception
+{
+    /// <summary>Initializes a new instance of the <see cref="OrgNotFoundException"/> class.</summary>
+    public OrgNotFoundException() : base("Not found.") { }
 }

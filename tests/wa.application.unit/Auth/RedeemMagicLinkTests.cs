@@ -204,6 +204,28 @@ public class RedeemMagicLinkTests
             await _handler.Handle(new RedeemMagicLinkCommand(raw), CancellationToken.None));
     }
 
+    // ---- US-040-02 (D13): an organization invite token is not a login link ----
+
+    [Fact]
+    public async Task Redeem_OrgInviteToken_ThrowsLinkExpired_AndStaysUnredeemed()
+    {
+        var raw = GenerateRawToken();
+        _tokens.Row = new AuthToken
+        {
+            Id = Guid.NewGuid(),
+            Email = "invitee@example.com",
+            TokenHash = Sha256Hex(raw),
+            Purpose = AuthToken.OrgInvitePurpose,
+            OrganizationId = Guid.NewGuid(),
+            ExpiresAtUtc = DateTime.UtcNow.AddDays(1)
+        };
+
+        await Assert.ThrowsAsync<LinkExpiredException>(async () =>
+            await _handler.Handle(new RedeemMagicLinkCommand(raw), CancellationToken.None));
+
+        Assert.Null(_tokens.Row.RedeemedAtUtc);
+    }
+
     // ---- FR-008-3: sign-up is sign-in — unknown email → account created on redeem ----
 
     [Fact]

@@ -26,6 +26,24 @@ public class OrgAuditEntry
     /// <summary>Entity type of an organization row.</summary>
     public const string OrganizationEntityType = "organization";
 
+    /// <summary>Action of the row written when a member is invited (US-040-02).</summary>
+    public const string MemberInvitedAction = "org.member.invited";
+
+    /// <summary>Action of the row written when an invitee accepts (US-040-02).</summary>
+    public const string MemberJoinedAction = "org.member.joined";
+
+    /// <summary>Action of the row written when a member's role changes (US-040-02).</summary>
+    public const string MemberRoleChangedAction = "org.member.role_changed";
+
+    /// <summary>Action of the row written when a member is removed (US-040-02).</summary>
+    public const string MemberRemovedAction = "org.member.removed";
+
+    /// <summary>Entity type of an invite row; the entity id is the invite token id.</summary>
+    public const string InviteEntityType = "org_invite";
+
+    /// <summary>Entity type of a member row; the entity id is the user id.</summary>
+    public const string MemberEntityType = "org_member";
+
     /// <summary>Primary key (BIGINT IDENTITY).</summary>
     public long Id { get; set; }
 

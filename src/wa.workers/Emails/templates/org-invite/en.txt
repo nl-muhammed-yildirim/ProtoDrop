@@ -1,0 +1,8 @@
+Hi,
+
+You are invited to join {{OrgName}} on ProtoDrop. Sign in or create an account with this email address to accept.
+
+Join the team:
+{{CtaUrl}}
+
+This invite works until {{ExpiresOn}} and can be used once. Keep it to yourself.

@@ -5,6 +5,7 @@ using wa.application.UseCases.Documents;
 using wa.application.UseCases.Auth;
 using wa.application.UseCases.Billing;
 using wa.application.UseCases.Collections;
+using wa.application.UseCases.Organizations;
 using wa.application.UseCases.Transfers;
 using wa.domain;
 using wa.domain.Correlation;
@@ -25,6 +26,7 @@ namespace wa.workers;
 /// US-035-01: AlbumInvited → SendAlbumShareEmailHandler (album invite, recipient audience).
 /// US-030-01: DocumentCreated → SendDocumentSignerEmailHandler (signing request to the first signer, recipient audience).
 /// US-030-02: DocumentSigned → SendDocumentSignerEmailHandler (the next signer in order).
+/// US-040-02: OrgMemberInvited → SendOrgInviteEmailHandler (organization invite, recipient audience).
 /// </summary>
 /// <param name="notificationHandler">Handler for <c>transfer.created</c> recipient notifications.</param>
 /// <param name="magicLinkHandler">Handler for sign-in link emails.</param>
@@ -36,6 +38,7 @@ namespace wa.workers;
 /// <param name="albumShareHandler">Handler for the album invite email (US-035-01).</param>
 /// <param name="documentSignerHandler">Handler for the signing request email (US-030-01).</param>
 /// <param name="documentFinalHandler">Handler for the final-document email (US-033-02).</param>
+/// <param name="orgInviteHandler">Handler for the organization invite email (US-040-02).</param>
 /// <param name="logger">Logger for the correlation scope and dispatch failures (never logs addresses).</param>
 public sealed partial class EmailEnvelopeDispatcher(
     SendNotificationEmailsHandler notificationHandler,
@@ -48,6 +51,7 @@ public sealed partial class EmailEnvelopeDispatcher(
     SendAlbumShareEmailHandler albumShareHandler,
     SendDocumentSignerEmailHandler documentSignerHandler,
     SendDocumentFinalEmailHandler documentFinalHandler,
+    SendOrgInviteEmailHandler orgInviteHandler,
     ILogger<EmailEnvelopeDispatcher> logger) : IEmailEnvelopeDispatcher
 {
     /// <summary>MaxDeliveryCount for the core/email subscription (TA-5.1) — broker-side; passed to the handler as a plain int so wa.application stays SB-free.</summary>
@@ -63,6 +67,7 @@ public sealed partial class EmailEnvelopeDispatcher(
     private readonly SendAlbumShareEmailHandler _albumShareHandler = albumShareHandler;
     private readonly SendDocumentSignerEmailHandler _documentSignerHandler = documentSignerHandler;
     private readonly SendDocumentFinalEmailHandler _documentFinalHandler = documentFinalHandler;
+    private readonly SendOrgInviteEmailHandler _orgInviteHandler = orgInviteHandler;
     private readonly ILogger<EmailEnvelopeDispatcher> _logger = logger;
 
     /// <inheritdoc />
@@ -94,6 +99,7 @@ public sealed partial class EmailEnvelopeDispatcher(
             EventType.DocumentCreated => _documentSignerHandler, // US-030-01: signing request to the first signer, recipient audience
             EventType.DocumentSigned => _documentSignerHandler, // US-030-02: chain advance — the next signer, recipient audience
             EventType.DocumentCompleted => _documentFinalHandler, // US-033-02: final_ready to the sender (owner gate) and every signer
+            EventType.OrgMemberInvited => _orgInviteHandler, // US-040-02: org invite, recipient audience
             _ => null
         };
 

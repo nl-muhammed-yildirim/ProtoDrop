@@ -7,6 +7,7 @@ using wa.application.UseCases.Billing;
 using wa.application.UseCases.Collections;
 using wa.application.UseCases.Documents;
 using wa.application.UseCases.EmailSettings;
+using wa.application.UseCases.Organizations;
 using wa.application.UseCases.Transfers;
 using wa.domain;
 
@@ -35,6 +36,7 @@ public class EmailAudienceClassificationTests
         [typeof(SendAlbumContributorInviteEmailHandler)] = Recipient,
         [typeof(SendAlbumShareEmailHandler)] = Recipient,
         [typeof(SendDocumentSignerEmailHandler)] = Recipient,
+        [typeof(SendOrgInviteEmailHandler)] = Recipient, // US-040-02: the invitee may have no account
         [typeof(SendDocumentFinalEmailHandler)] = Owner, // US-033-02: the sender's final_ready takes the owner gate
     };
 
@@ -53,6 +55,7 @@ public class EmailAudienceClassificationTests
         ["album-invite"] = Recipient,
         ["document-sign-request"] = Recipient,
         ["document-final-ready"] = Owner,
+        ["org-invite"] = Recipient,
     };
 
     // Tripwire: EmailEnvelopeDispatcher.DispatchAsync's switch is private — this table forces a decision per new EventType member.
@@ -85,6 +88,7 @@ public class EmailAudienceClassificationTests
         [EventType.DocumentCompleted] = Owner, // US-033-02: final_ready to the sender (owner gate) and every signer
         [EventType.DocumentFinalFailed] = None,
         [EventType.OrgCreated] = None, // US-040-01: no email
+        [EventType.OrgMemberInvited] = Recipient, // US-040-02: invite email to the invitee
         [EventType.DocumentVoided] = None, // US-030-04: no email — pending links show the voided state
     };
 

@@ -22,6 +22,46 @@ public class OrgClosedSetTests
     [Fact]
     public void OrgCreated_Telemetry_Value() => Assert.Equal("org_created", TelemetryEvents.OrgCreated);
 
+    [Theory]
+    [InlineData("INVITE_REDEEMED", 409, "Invite already used")]
+    [InlineData("SELF_INVITE", 400, "You cannot invite yourself")]
+    [InlineData("ORG_LAST_ADMIN", 409, "Make someone else an admin first.")]
+    public void MemberProblemCodes_StatusAndTitle(string code, int status, string title)
+    {
+        Assert.Equal(status, ProblemCodes.StatusOf(code));
+        Assert.Equal(title, ProblemCodes.TitleOf(code));
+    }
+
+    [Fact]
+    public void OrgMemberInvited_EventType_SerializesAsWireName() =>
+        Assert.Equal("\"org.member.invited\"", JsonSerializer.Serialize(EventType.OrgMemberInvited));
+
+    [Fact]
+    public void OrgInviteExpired_Telemetry_Value() => Assert.Equal("org_invite_expired", TelemetryEvents.OrgInviteExpired);
+
+    [Fact]
+    public void MemberAuditActions_AndInviteValidity()
+    {
+        Assert.Equal("org.member.invited", OrgAuditEntry.MemberInvitedAction);
+        Assert.Equal("org.member.joined", OrgAuditEntry.MemberJoinedAction);
+        Assert.Equal("org.member.role_changed", OrgAuditEntry.MemberRoleChangedAction);
+        Assert.Equal("org.member.removed", OrgAuditEntry.MemberRemovedAction);
+        Assert.Equal(7, OrgInvite.ValidityDays); // D-42
+        Assert.Equal(4, AuthToken.OrgInvitePurpose);
+    }
+
+    [Theory]
+    [InlineData("member", true, OrgMemberRole.Member)]
+    [InlineData("orgAdmin", true, OrgMemberRole.OrgAdmin)]
+    [InlineData("OrgAdmin", false, 0)]
+    [InlineData("owner", false, 0)]
+    [InlineData(null, false, 0)]
+    public void Role_TryParse_IsExact(string? wire, bool ok, byte expected)
+    {
+        Assert.Equal(ok, OrgMemberRole.TryParse(wire, out var role));
+        Assert.Equal(expected, role);
+    }
+
     [Fact]
     public void Constants_MatchD41()
     {
