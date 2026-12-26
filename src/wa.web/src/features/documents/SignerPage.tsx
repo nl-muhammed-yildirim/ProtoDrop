@@ -4,6 +4,7 @@ import type { ReactElement } from 'react'
 import i18n from '../../core/i18n/init'
 import AuditStatement from './AuditStatement'
 import DeclineDialog from './DeclineDialog'
+import DocumentPages from './DocumentPages'
 import './voidStrings'
 import { declineDocument, loadSignerState, signDocument } from './documents'
 import type { SignMethodWire, SignerState, SignerStateOutcome } from './documents'
@@ -74,7 +75,7 @@ function describe(s: SignerState): { icon: IconKind; heading: string; lines: str
 /**
  * US-031-04 (F-SGN-002, FR-031-4): the signer's page at /sign/{linkId}/sign/{token} — no account. It shows one of five states:
  * your turn, not your turn yet (AC-031-3), already signed (EC-031-1), declined, voided (EC-031-5). In "your turn" it shows the signature
- * pad (US-031-01); every signer state shows the audit statement above the pad (US-032-03); the signed screen shows the server's sign instant, localized (US-031-02); the PDF page view is a later slice. A 409 from the sign call bumps the attempt counter, which reloads the state.
+ * pad (US-031-01); every signer state shows the audit statement above the pad (US-032-03); the signed screen shows the server's sign instant, localized (US-031-02); the active state shows the PDF pages above the pad (T-031-01-02); Retry on a failed load re-reads the state for a fresh link. A 409 from the sign call bumps the attempt counter, which reloads the state.
  */
 export default function SignerPage({ linkId, token }: { linkId: string; token: string }): ReactElement {
   const [phase, setPhase] = useState<Phase>({ kind: 'loading' })
@@ -131,6 +132,7 @@ export default function SignerPage({ linkId, token }: { linkId: string; token: s
   const action = phase.signer.state === 'active'
     ? (
       <>
+        {phase.signer.documentUrl && <DocumentPages url={phase.signer.documentUrl} onRetry={() => setAttempt((n) => n + 1)} />}
         <SignaturePad onSign={onSign} onDecline={() => setDeclining(true)} />
         {declining && <DeclineDialog onClose={() => setDeclining(false)} onConfirm={onDecline} />}
       </>

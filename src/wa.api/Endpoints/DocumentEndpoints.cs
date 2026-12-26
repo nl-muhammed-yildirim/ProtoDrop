@@ -106,6 +106,7 @@ internal static class DocumentEndpoints
 
         // GET /api/v1/sign/{linkId}/sign/{token} — the signer's state read (US-031-04). Anonymous: the token is the permission (TA-4.2).
         // A bad token, an unknown link, a foreign signer and a draft all answer 404 so the route is no oracle.
+        // The active state also carries documentUrl: a 30-minute read link to the source PDF (T-031-01-02); null otherwise.
         endpoints.MapGet("/api/v1/sign/{linkId}/sign/{token}", async (string linkId, string token, HttpContext ctx, ISender sender, CancellationToken ct) =>
         {
             return await Guard(async () =>
@@ -119,7 +120,8 @@ internal static class DocumentEndpoints
                     title = r.Title,
                     waitingFor = r.WaitingFor,
                     senderName = r.SenderName,
-                    signedAt = r.SignedAtUtc is { } at ? EndpointFormatting.AsUtc(at) : (DateTime?)null
+                    signedAt = r.SignedAtUtc is { } at ? EndpointFormatting.AsUtc(at) : (DateTime?)null,
+                    documentUrl = r.DocumentUrl?.ToString()
                 }, statusCode: 200);
             });
         }).RequireFeature(FeatureGates.Sign);

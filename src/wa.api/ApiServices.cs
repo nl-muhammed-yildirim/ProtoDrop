@@ -143,6 +143,7 @@ public static class ApiServices
         services.AddSingleton<IAlbumSasMinter>(sasMinter); // US-036-02: album thumbnail read SAS (TA-3.6)
         services.AddSingleton<ICollectionZipSasMinter>(sasMinter); // US-027-02: collector entry zip SAS (TA-3.6)
         services.AddSingleton<IDocumentFinalSasMinter>(sasMinter); // US-033-01: final document read SAS (TA-3.6)
+        services.AddSingleton<IDocumentSourceSasMinter>(sasMinter); // T-031-01-02: signer document read SAS (TA-3.6, D2)
         services.AddSingleton<wa.application.UseCases.DataExport.IDataExportStore>(sp => new wa.infrastructure.Persistence.DataExportStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
         // TA-9.5 second line (T-056-03): AspNetCoreRateLimit frozen at 5.0.0, in-memory store — per-instance state is correct at M0 scale; a distributed store would be an ADR change.
         services.AddMemoryCache(); // the package's MemoryCache* stores need IMemoryCache, which this app does not register by default (DI validation caught it)

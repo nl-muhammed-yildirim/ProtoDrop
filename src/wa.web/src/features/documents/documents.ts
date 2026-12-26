@@ -154,6 +154,8 @@ export interface SignerState {
   senderName: string | null
   /** Signed only: ISO instant. */
   signedAt: string | null
+  /** Active only (GET): 30-minute read link to the PDF; absent on sign/decline answers. */
+  documentUrl?: string | null
 }
 
 export type SignerStateOutcome =

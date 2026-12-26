@@ -1,4 +1,5 @@
 using MediatR;
+using wa.application.Ports;
 using wa.application.Telemetry;
 using wa.domain;
 using wa.domain.ValueObjects;
@@ -15,7 +16,8 @@ namespace wa.application.UseCases.Documents;
 /// <param name="tokens">Signer link token reader.</param>
 /// <param name="audit">Records the Viewed audit entry (T-032-01 contract).</param>
 /// <param name="telemetry">Telemetry exit.</param>
-public sealed class GetSignerStateHandler(IDocumentStore store, IDocumentSignerEmailStore emailStore, SignerLinkTokens tokens, DocumentAuditRecorder audit, WaTelemetryReporter telemetry)
+/// <param name="sourceMinter">Mints the active signer's read link to the source PDF (T-031-01-02).</param>
+public sealed class GetSignerStateHandler(IDocumentStore store, IDocumentSignerEmailStore emailStore, SignerLinkTokens tokens, DocumentAuditRecorder audit, WaTelemetryReporter telemetry, IDocumentSourceSasMinter sourceMinter)
     : IRequestHandler<GetSignerStateQuery, SignerStateResult?>
 {
     private readonly IDocumentStore _store = store;
@@ -23,6 +25,7 @@ public sealed class GetSignerStateHandler(IDocumentStore store, IDocumentSignerE
     private readonly SignerLinkTokens _tokens = tokens;
     private readonly DocumentAuditRecorder _audit = audit;
     private readonly WaTelemetryReporter _telemetry = telemetry;
+    private readonly IDocumentSourceSasMinter _sourceMinter = sourceMinter;
 
     /// <inheritdoc />
     public async Task<SignerStateResult?> Handle(GetSignerStateQuery request, CancellationToken cancellationToken)
@@ -41,8 +44,12 @@ public sealed class GetSignerStateHandler(IDocumentStore store, IDocumentSignerE
         string? waitingFor = null;
         string? senderName = null;
         DateTime? signedAt = null;
+        Uri? documentUrl = null;
         switch (state)
         {
+            case SignerPageState.Active:
+                documentUrl = _sourceMinter.MintDocumentSource(found.Document.Id);
+                break;
             case SignerPageState.Waiting:
                 waitingFor = DocumentSigningChain.Current(found.Recipients)?.Address.Split('@')[0]; // FR-031-7: the name is the email local part
                 break;
@@ -60,6 +67,6 @@ public sealed class GetSignerStateHandler(IDocumentStore store, IDocumentSignerE
                 break;
         }
 
-        return new SignerStateResult(found.Document.Id, found.Document.LinkId, found.Document.Title, state, waitingFor, senderName, signedAt);
+        return new SignerStateResult(found.Document.Id, found.Document.LinkId, found.Document.Title, state, waitingFor, senderName, signedAt, documentUrl);
     }
 }

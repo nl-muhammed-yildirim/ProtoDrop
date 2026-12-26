@@ -104,6 +104,7 @@ These are the *current* values of the Limits Registry (TA-3.4 / Feature Plan App
 | `DOCUMENT_RETENTION_DAYS` | 90 | Days after a document is completed, declined or voided until the document, its signatures, the final PDF and its audit entries are deleted; a document still waiting for a signature is not deleted by this rule; same for all plans. D-40, 2026-12-22 |
 | `ORG_INVITE_DAYS` | 7 | Days an organization invite and its link stay valid, unless revoked or sent again earlier; same for all plans. D-42, 2026-12-26 |
 | Logo read SAS | 1800 s, permission `r`, inline `Content-Disposition` | `RecipientTtl`; `BlobSasMinter.MintOrgLogo`; TA-3.6 (F-PRF-001) |
+| Signer document read SAS | 1800 s, permission `r`, inline `Content-Disposition`, active state only | `RecipientTtl`; `BlobSasMinter.MintDocumentSource`; TA-3.6 (F-SGN-002, D2) |
 
 ## Part 3 — Decision log (append-only)
 
