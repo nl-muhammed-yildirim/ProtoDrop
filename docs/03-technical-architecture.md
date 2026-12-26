@@ -1117,6 +1117,8 @@ The table below is canonical. Full ADR files land in `docs/adr/` when an ADR is 
 | ADR-017 | Azure.Communication.Email SDK for f-email sender (v1.1.0) | Direct SMTP; SendGrid; raw REST calls | Azure-native (ADR-011), typed SDK, per-recipient attrs for i18n later |
 | ADR-018 | Stubble.Core for email template rendering (v1.10.8) | Razor templates; inline strings in code | Mustache is simple enough for M0 single-language; file-based templates live in Emails/templates/ (TA-6.7) |
 | ADR-019 | `BILLING_UNAVAILABLE` (503) added to the closed TA-4.1.3 Problem code list (US-019-01, AC-019-5): Stripe Checkout/Portal timeout or 5xx maps to it | Reuse `INTERNAL` (500); retry inside the API | Stable code the plan screen can show as "billing is temporarily unavailable" without hiding real 500s; written 2026-11-26, closing the Open-Decisions 2026-11-18 follow-up |
+| ADR-020 | **PDFsharp** (MIT) writes signatures and date stamps into the final PDF (F-SGN-004, D-40); the task that adds it pins the version | iText (AGPL or paid licence) | Free for commercial use; written 2026-12-22 |
+| ADR-021 | **pdfjs-dist** (Apache 2.0) shows document pages in the browser (F-SGN-002, D-40); loaded only on document pages, outside the landing bundle (TA-8.4); the task that adds it pins the version | The browser's built-in PDF viewer | Same page view on desktop and phone; written 2026-12-22 |
 
 ---
 
