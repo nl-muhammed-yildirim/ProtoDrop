@@ -126,6 +126,9 @@ public sealed class WaTelemetryReporter(ILogger<WaTelemetryReporter> logger, byt
     /// <param name="documentId">Row id of the document.</param>
     public void DocumentVoided(Guid documentId) =>
         _logger.LogInformation("document_voided {documentId}", documentId.ToString("n"));
+    /// <summary>US-033-01: the final PDF of a document was written (TA-10.2 <c>document_final_generated</c>).</summary>
+    public void DocumentFinalGenerated(Guid documentId, long sizeBytes, long durationMs) =>
+        _logger.LogInformation("document_final_generated {documentId} {sizeBytes} bytes in {durationMs} ms", documentId.ToString("n"), sizeBytes, durationMs);
 
     // ---- TA-9.4 PII slots — "the reporter's property slots are where those transforms live" ----
 

@@ -7,7 +7,9 @@ import ErrorScreen from '../errors/ErrorScreen'
 import { FILES_PATH } from '../files/filesRoute'
 import AuditStatement from './AuditStatement'
 import DocumentActivity from './DocumentActivity'
+import FinalDocumentButton from './FinalDocumentButton'
 import './declineStrings'
+import './finalStrings'
 import './voidStrings'
 import { loadDocumentTracking, voidDocument } from './documents'
 import type { DocumentTracking, TrackedSigner } from './documents'
@@ -80,7 +82,11 @@ export default function DocumentTrackingPage({ linkId }: { linkId: string }): Re
     <div className="cc">
       <div className="cc-card">
         <h1 className="cc-heading">{doc.title}</h1>
-        <p className="cc-helper">{i18n.t('documents.track.statusLine', { status: docStatus })}</p>
+        <p className="cc-helper">
+          {doc.status === 'completed'
+            ? <span className="chip chip-ok">{i18n.t('documents.track.statusLine', { status: docStatus })}</span>
+            : i18n.t('documents.track.statusLine', { status: docStatus })}
+        </p>
         <ol className="cd-tracking">
           {doc.signers.map((s) => (
             <li key={s.order} className="cd-tracking-row">
@@ -96,6 +102,7 @@ export default function DocumentTrackingPage({ linkId }: { linkId: string }): Re
             </li>
           ))}
         </ol>
+        {doc.status === 'completed' && <FinalDocumentButton documentId={doc.id} />}
         <DocumentActivity entries={doc.activity ?? []} />
         <AuditStatement />
         {canVoid && <button type="button" className="btn-quiet" onClick={() => setVoidOpen(true)}>{i18n.t('documents.void.button')}</button>}

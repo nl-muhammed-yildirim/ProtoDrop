@@ -96,6 +96,9 @@ public static class TelemetryEvents
     /// <summary>Event <c>document_voided</c> (US-030-04, F-SGN-001): the owner voided a document; server-emitted with documentId only.</summary>
     public const string DocumentVoided = "document_voided";
 
+    /// <summary>Event <c>document_final_generated</c> (US-033-01, F-SGN-004): the final PDF was written; server-emitted with documentId, sizeBytes and durationMs.</summary>
+    public const string DocumentFinalGenerated = "document_final_generated";
+
     // ---- Metrics (TA-10.2 line 818) — same pipeline, no separate metrics SDK ----
 
     /// <summary>Metric <c>upload.success_rate</c>: share of successful uploads, evaluated over a 5-minute window.</summary>
@@ -119,7 +122,7 @@ public static class TelemetryEvents
         DownloadStarted, DownloadCompleted, ZipGenerated, ZipFailed, EmailSent, EmailFailed, UserCreated, LoginSuccess,
         LoginFailed, AccountDeleted, PlanChanged, TranslationMissing, AdminAction, DlqCount,
         EmailTemplateFallback, TemplateRenderError, BrandingLogoMissing,
-        AdImpression, AdError, CollectionCreated, CollectionSubmitted, CollectionStatusChanged, AlbumCreated, AlbumUnlockFailed, AlbumUploaded, AlbumItemViewed, AlbumShared, AlbumOpened, AlbumDownload, DocumentSent, SignStateViewed, SignatureCreated, DocumentDeclined, DocumentVoided
+        AdImpression, AdError, CollectionCreated, CollectionSubmitted, CollectionStatusChanged, AlbumCreated, AlbumUnlockFailed, AlbumUploaded, AlbumItemViewed, AlbumShared, AlbumOpened, AlbumDownload, DocumentSent, SignStateViewed, SignatureCreated, DocumentDeclined, DocumentVoided, DocumentFinalGenerated
     ];
 
     private static readonly string[] Metrics =

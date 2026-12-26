@@ -140,6 +140,22 @@ public sealed class BlobSasMinter
             startsOn: null,
             respContentDisposition: ZipContentDisposition);
 
+    private const string FinalContentDisposition = "attachment;filename*=UTF-8''signed.pdf";
+
+    /// <summary>
+    /// US-033-01 (TA-3.6 final document row, <c>documents</c> container): permissions <c>r</c>, 30 min, no start bound, signed attachment signed.pdf
+    /// (the filename stays generic so the user-entered title never reaches the signed query, TA-9.4).
+    /// </summary>
+    /// <param name="documentId">The completed document.</param>
+    /// <returns>An absolute read-only SAS URL for the final PDF, valid for <see cref="RecipientTtl"/>.</returns>
+    public Uri MintDocumentFinal(Guid documentId)
+        => Mint(
+            BlobPaths.DocumentFinal(documentId),
+            permissions: "r",
+            expiresOn: _now().Add(RecipientTtl),
+            startsOn: null,
+            respContentDisposition: FinalContentDisposition);
+
     private const string ExportContentDisposition = "attachment;filename*=UTF-8''my-data.zip";
 
     /// <summary>US-047-01 (TA-3.6 export row): <c>exports</c> container, permissions <c>r</c>, 24 h, no start bound, attachment my-data.zip.</summary>

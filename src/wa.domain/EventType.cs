@@ -144,5 +144,17 @@ public enum EventType
     /// US-030-04 (F-SGN-001): the owner voided a document; payload { documentId }. 25th member.
     /// </summary>
     [JsonPropertyName("document.voided")]
-    DocumentVoided
+    DocumentVoided,
+
+    /// <summary>
+    /// US-033-01 (F-SGN-004): the final PDF was generated; payload { documentId, finalBlobPath }. 26th member.
+    /// </summary>
+    [JsonPropertyName("document.completed")]
+    DocumentCompleted,
+
+    /// <summary>
+    /// US-033-01 (F-SGN-004, EC-033-1): the final PDF could not be generated; payload { documentId, reason }. 27th member.
+    /// </summary>
+    [JsonPropertyName("document.final_failed")]
+    DocumentFinalFailed
 }

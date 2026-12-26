@@ -3,7 +3,7 @@ using wa.application.Ports;
 namespace wa.infrastructure.Blob;
 
 /// <summary>TA-3.6 — DI adapter over <see cref="BlobSasMinter"/>: the only production implementation of <see cref="IBlobSasMinter"/>.</summary>
-public sealed class DraftBlobSasMinter : IBlobSasMinter, IExportSasMinter, IOrgLogoSasMinter, ICollectionZipSasMinter, IAlbumSasMinter
+public sealed class DraftBlobSasMinter : IBlobSasMinter, IExportSasMinter, IOrgLogoSasMinter, ICollectionZipSasMinter, IAlbumSasMinter, IDocumentFinalSasMinter
 {
     private readonly BlobSasMinter _inner;
 
@@ -32,6 +32,9 @@ public sealed class DraftBlobSasMinter : IBlobSasMinter, IExportSasMinter, IOrgL
     /// <param name="entryId">The entry whose zip is read.</param>
     /// <returns>An absolute read-only SAS URL for the entry zip, valid for 30 minutes.</returns>
     public Uri MintCollectionEntryZip(Guid collectionId, Guid entryId) => _inner.MintCollectionEntryZip(collectionId, entryId);
+
+    /// <inheritdoc />
+    public Uri MintDocumentFinal(Guid documentId) => _inner.MintDocumentFinal(documentId);
 
     /// <summary>US-047-01: 24 h read SAS on one data-export zip (exports container).</summary>
     /// <param name="userId">The user the export belongs to.</param>

@@ -270,3 +270,87 @@ describe('DocumentTrackingPage decline (US-031-03)', () => {
     })
   })
 })
+
+describe('DocumentTrackingPage final document (US-033-01)', () => {
+  const doc = (status: string) => ({
+    id: 'i', linkId: 'abcd2345', title: 'NDA', status, createdAt: 'x',
+    signers: [{ order: 1, email: 's1@example.com', status: 'signed', turn: 'signed', signedAt: null }],
+  })
+  const buttons = (root: ParentNode) => [...root.querySelectorAll('button.btn-primary')] as HTMLButtonElement[]
+
+  /** URL-aware stub: the final URL answers `finals` in turn (the last repeats); everything else is the tracking body. */
+  function stubFinal(tracking: unknown, finals: Response[]): { finalCalls: string[] } {
+    const finalCalls: string[] = []
+    let n = 0
+    vi.stubGlobal('fetch', async (url: string) => {
+      if (String(url).endsWith('/final')) {
+        finalCalls.push(url)
+        return finals[Math.min(n++, finals.length - 1)].clone()
+      }
+      return new Response(JSON.stringify(tracking), { status: 200 })
+    })
+    return { finalCalls }
+  }
+
+  it('completed shows the green chip and ONE Preparing button with spinner and note', async () => {
+    stubFinal(doc('completed'), [new Response(JSON.stringify({ pollAfterSec: 60 }), { status: 202 })])
+    const { host, cleanup } = render()
+    await flush()
+    expect(host.querySelector('.chip-ok')!.textContent).toBe('Document status: Completed')
+    const b = buttons(host)
+    expect(b).toHaveLength(1)
+    expect(b[0].textContent).toBe('Preparing…')
+    expect(b[0].disabled).toBe(true)
+    expect(b[0].getAttribute('aria-busy')).toBe('true')
+    expect(b[0].querySelector('.cd-spinner')).not.toBeNull()
+    expect(host.textContent).toContain("Your final document is being prepared — we'll email it.")
+    cleanup()
+  })
+
+  it('202 then 200 shows Download final; a click re-fetches and navigates to the new url', async () => {
+    vi.useFakeTimers()
+    const assign = vi.fn()
+    vi.stubGlobal('location', { ...window.location, assign })
+    const { finalCalls } = stubFinal(doc('completed'), [
+      new Response(JSON.stringify({ pollAfterSec: 1 }), { status: 202 }),
+      new Response(JSON.stringify({ url: 'https://blob/first' }), { status: 200 }),
+      new Response(JSON.stringify({ url: 'https://blob/second' }), { status: 200 }),
+    ])
+    const { host, cleanup } = render()
+    await flush()
+    await act(async () => { await vi.advanceTimersByTimeAsync(1500) })
+    await flush()
+    const b = buttons(host)
+    expect(b).toHaveLength(1)
+    expect(b[0].textContent).toBe('Download final')
+    expect(b[0].disabled).toBe(false)
+    await act(async () => { b[0].click() })
+    await flush()
+    expect(finalCalls).toHaveLength(3)
+    expect(assign).toHaveBeenCalledWith('https://blob/second')
+    cleanup()
+    vi.useRealTimers()
+  })
+
+  it('410 shows a disabled Expired button and the note', async () => {
+    stubFinal(doc('completed'), [new Response('{}', { status: 410 })])
+    const { host, cleanup } = render()
+    await flush()
+    const b = buttons(host)
+    expect(b).toHaveLength(1)
+    expect(b[0].textContent).toBe('Expired')
+    expect(b[0].disabled).toBe(true)
+    expect(host.textContent).toContain('The final document has expired.')
+    cleanup()
+  })
+
+  it('sending shows no final button and makes no final request', async () => {
+    const { finalCalls } = stubFinal(doc('sending'), [new Response('{}', { status: 200 })])
+    const { host, cleanup } = render()
+    await flush()
+    expect(buttons(host)).toHaveLength(0)
+    expect(host.querySelector('.chip-ok')).toBeNull()
+    expect(finalCalls).toHaveLength(0)
+    cleanup()
+  })
+})

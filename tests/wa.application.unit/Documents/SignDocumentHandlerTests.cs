@@ -23,6 +23,7 @@ public class SignDocumentHandlerTests
     private readonly DocumentRecipient _first;
     private readonly DocumentRecipient _second;
     private readonly StubDocumentStore _store;
+    private readonly RecordingFinalTrigger _finalTrigger = new();
 
     public SignDocumentHandlerTests()
     {
@@ -40,7 +41,7 @@ public class SignDocumentHandlerTests
 
     private Task<SignDocumentResult?> Run(DocumentRecipient r, string? method, byte[] body, string? linkId = "abcd2345", string? token = null)
     {
-        var handler = new SignDocumentHandler(_store, Tokens, _writer, _events, new WaTelemetryReporter(_logger, new byte[32]), new ManualTimeProvider(Now));
+        var handler = new SignDocumentHandler(_store, Tokens, _writer, _events, new WaTelemetryReporter(_logger, new byte[32]), new ManualTimeProvider(Now), _finalTrigger);
         return handler.Handle(new SignDocumentCommand(linkId, token ?? Tokens.Create(r.Id), method, new MemoryStream(body), "203.0.113.7", "Mozilla/5.0"), CancellationToken.None);
     }
 
@@ -65,6 +66,34 @@ public class SignDocumentHandlerTests
         var published = Assert.Single(_events.Published);
         Assert.Equal(EventType.DocumentSigned, published.Type);
         Assert.Contains(_logger.Entries, e => e.RenderedText == $"signature_created {_doc.Id:n} draw");
+    }
+
+    [Fact]
+    public async Task LastSigner_Completed_FiresFinalTrigger() // AC-033-1
+    {
+        _store.NextSign = new SignOutcome(SignOutcomeKind.Signed, null, Completed: true);
+
+        await Run(_first, "draw", Image(PngHead, 64));
+
+        Assert.Equal(_doc.Id, Assert.Single(_finalTrigger.Fired));
+    }
+
+    [Fact]
+    public async Task NotLast_DoesNotFire()
+    {
+        await Run(_first, "draw", Image(PngHead, 64));
+
+        Assert.Empty(_finalTrigger.Fired);
+    }
+
+    [Fact]
+    public async Task AlreadySigned_DoesNotFire()
+    {
+        _store.NextSign = new SignOutcome(SignOutcomeKind.AlreadySigned, Now.UtcDateTime, Completed: true);
+
+        await Run(_first, "draw", Image(PngHead, 64));
+
+        Assert.Empty(_finalTrigger.Fired);
     }
 
     [Fact]

@@ -80,6 +80,8 @@ public class EmailAudienceClassificationTests
         [EventType.AlbumStatusChanged] = None, // US-036-04: no email (close notification is Phase 3)
         [EventType.DocumentCreated] = Recipient, // US-030-01: signing request to the first signer
         [EventType.DocumentSigned] = Recipient, // US-030-02: next signer in order
+        [EventType.DocumentCompleted] = None, // US-033-01: the email arrives with US-033-02
+        [EventType.DocumentFinalFailed] = None,
         [EventType.DocumentVoided] = None, // US-030-04: no email — pending links show the voided state
     };
 
