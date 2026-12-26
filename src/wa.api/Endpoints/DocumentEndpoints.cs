@@ -145,7 +145,8 @@ internal static class DocumentEndpoints
         }).RequireFeature(FeatureGates.Sign);
 
         // GET /api/v1/documents/{id}/final — the owner's signed document (US-033-01, FR-033-1, TA-4.2). 200 { url } (fresh 30-minute read SAS per click, D-40) | 202 { pollAfterSec };
-        // a bad, unknown, foreign or not-Completed (e.g. voided, EC-033-4) id answers 404; a 503 from blob storage answers 503 INTERNAL.
+        // a bad, unknown, foreign or not-Completed (e.g. voided, EC-033-4) id answers 404; a 503 from blob storage answers 503 INTERNAL;
+        // a completed document deleted after retention answers 410 LINK_EXPIRED to its former owner (EC-033-3).
         endpoints.MapGet("/api/v1/documents/{id}/final", async (string id, HttpContext ctx, ISender sender, CancellationToken ct) =>
         {
             if (ctx.Items[SessionMiddleware.SessionUserIdKey] is not Guid userId) return Unauthenticated();
@@ -158,12 +159,13 @@ internal static class DocumentEndpoints
                     DocumentFinalState.Ok => Results.Json(new { url = r.Url!.ToString() }, statusCode: 200),
                     DocumentFinalState.Generating => Results.Json(new { pollAfterSec = r.PollAfterSec!.Value }, statusCode: 202),
                     DocumentFinalState.StorageUnavailable => Results.Json(ProblemWriter.Build(503, ProblemCodes.Internal, "A required component is unreachable."), statusCode: 503),
+                    DocumentFinalState.Expired => Results.Json(ProblemWriter.Build(410, ProblemCodes.LinkExpired, "The final document has expired."), statusCode: 410),
                     _ => throw new BusinessException(ProblemCodes.NotFound, ProblemCodes.TitleOf(ProblemCodes.NotFound))
                 };
             });
         }).RequireFeature(FeatureGates.Sign);
 
-        // GET /api/v1/sign/{linkId}/final/{token} — a party's signed document (US-033-02, D-40). Anonymous: the token is the permission; 200 { url } (fresh 30-minute SAS per click) | 202 { pollAfterSec } | 404 | 503.
+        // GET /api/v1/sign/{linkId}/final/{token} — a party's signed document (US-033-02, D-40). Anonymous: the token is the permission; 200 { url } (fresh 30-minute SAS per click) | 202 { pollAfterSec } | 404 | 410 (deleted after retention, EC-033-3) | 503.
         endpoints.MapGet("/api/v1/sign/{linkId}/final/{token}", async (string linkId, string token, ISender sender, CancellationToken ct) =>
         {
             return await Guard(async () =>
@@ -175,6 +177,7 @@ internal static class DocumentEndpoints
                     DocumentFinalState.Ok => Results.Json(new { url = r.Url!.ToString() }, statusCode: 200),
                     DocumentFinalState.Generating => Results.Json(new { pollAfterSec = r.PollAfterSec!.Value }, statusCode: 202),
                     DocumentFinalState.StorageUnavailable => Results.Json(ProblemWriter.Build(503, ProblemCodes.Internal, "A required component is unreachable."), statusCode: 503),
+                    DocumentFinalState.Expired => Results.Json(ProblemWriter.Build(410, ProblemCodes.LinkExpired, "The final document has expired."), statusCode: 410),
                     _ => throw new BusinessException(ProblemCodes.NotFound, ProblemCodes.TitleOf(ProblemCodes.NotFound))
                 };
             });

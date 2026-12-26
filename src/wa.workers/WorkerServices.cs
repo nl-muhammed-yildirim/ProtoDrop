@@ -176,6 +176,13 @@ public static class WorkerServices
             sp.GetRequiredService<ITelemetryEraser>(),
             sp.GetRequiredService<ILogger<SweepErasedTelemetryHandler>>()));
 
+        // T-033-01-02 (D-40): f-document-retention — nightly; deletes ended documents, their audit entries and files after 90 days.
+        services.AddSingleton<wa.application.UseCases.Documents.IDocumentRetentionStore>(sp => new DocumentRetentionStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>(), sp.GetRequiredService<TimeProvider>()));
+        services.AddSingleton<wa.application.UseCases.Documents.DeleteEndedDocumentsHandler>(sp => new wa.application.UseCases.Documents.DeleteEndedDocumentsHandler(
+            sp.GetRequiredService<wa.application.UseCases.Documents.IDocumentRetentionStore>(),
+            sp.GetRequiredService<IBlobStore>(),
+            sp.GetRequiredService<ILogger<wa.application.UseCases.Documents.DeleteEndedDocumentsHandler>>()));
+
         // T-006-01: f-email consumer
         services.AddSingleton<EventDeduplicator>(sp => new EventDeduplicator(sp.GetRequiredService<TimeProvider>().GetUtcNow));
         services.AddSingleton<IEmailStore>(sp => new EmailStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));

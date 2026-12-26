@@ -18,6 +18,9 @@ public enum DocumentFinalState
 
     /// <summary>The blob store answered 503.</summary>
     StorageUnavailable,
+
+    /// <summary>The document was completed and then deleted after retention (EC-033-3).</summary>
+    Expired,
 }
 
 /// <summary>Result of <see cref="GetDocumentFinalUrlQuery"/>.</summary>

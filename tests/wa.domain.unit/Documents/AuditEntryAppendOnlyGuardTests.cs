@@ -30,8 +30,11 @@ public class AuditEntryAppendOnlyGuardTests
         @"Set<AuditEntry>\(\)[^;]*?\.(?:ExecuteDelete(?:Async)?|RemoveRange|Remove)\s*[<(]",
         RegexOptions.Compiled);
 
-    /// <summary>Closed list of files that may DELETE audit rows. Empty today; only the D-40 retention purge (#486) and the EC-032-4 signer erasure may be added, each with its task id.</summary>
-    private static readonly string[] SanctionedDeleteSites = [];
+    /// <summary>Closed list of files that may DELETE audit rows. The D-40 retention purge is listed (T-033-01-02); only the EC-032-4 signer erasure may still be added, with its task id.</summary>
+    private static readonly string[] SanctionedDeleteSites =
+    [
+        "src/wa.infrastructure/Persistence/DocumentRetentionStore.cs", // T-033-01-02: D-40 retention purge
+    ];
 
     [Fact]
     public void NoAuditEntryUpdateOrDelete_InBackendSource()
