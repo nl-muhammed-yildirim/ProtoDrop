@@ -65,7 +65,7 @@ AC-030-5: A Free user (default plan) tries to send a document
 
 - Endpoints (TA-4.2 extension, ADR note): `POST /api/v1/documents` (34), `GET /api/v1/documents/{id}` (35), `POST /api/v1/documents/{id}/void` (36).
 - MediatR: `CreateDocumentCommand`, `GetDocumentQuery`, `VoidDocumentCommand`.
-- Blob layout (TA-3.5 addition): `documents/{documentId}/source.pdf`, `documents/{documentId}/final.pdf`.
+- Blob layout (TA-3.5 addition): `documents/{documentId}/source.pdf`, `documents/{documentId}/final.pdf`, `documents/{documentId}/final.failed` (empty create-only marker; suppresses repeat `document.final_failed`; swept by retention, see T-033-01-02).
 - Events (TA-5.3 extension): `document.created { documentId, linkId, signerCount }`, `document.voided { documentId }`.
 - Telemetry (TA-10.2 extension): `document_sent`, `document_voided`.
 - Conversion: Function `f-convert` is **not** part of TA-6.2 inventory in MVP-2 — decision D-22 (inline in API for MVP-2b, Function later if p99 is bad). Marked "proposed" here.
