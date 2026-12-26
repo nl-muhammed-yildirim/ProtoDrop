@@ -469,6 +469,7 @@ CREATE TABLE dbo.IdempotencyKey (
 | Recipient zip | Blob resource | `r` | 30 min |
 | Collector entry zip (F-COL-003 US-027-02) | Blob resource `collections/{cid:N}/entries/{eid:N}/all.zip` | `r`, attachment all.zip | 30 min |
 | Org logo read (F-PRF-001) | Blob resource `avatars/{userId:N}/logo` | `r`, inline `Content-Disposition` | 30 min |
+| Signer document read (F-SGN-002 T-031-01-02, D2) | Blob resource `documents/{documentId:N}/source.pdf` | `r`, inline `Content-Disposition` | 30 min (`RecipientTtl`); returned only in the active state |
 
 - Version 2024 SAS, signed with **Key Vault–stored account key** (managed identity user-delegation is a P2 optimization).
 - SAS URLs are always `https://{acct}.blob.core.windows.net/...?sig=...`; browser holds them only in memory + `sessionStorage` for the unlock session.
@@ -1118,7 +1119,7 @@ The table below is canonical. Full ADR files land in `docs/adr/` when an ADR is 
 | ADR-018 | Stubble.Core for email template rendering (v1.10.8) | Razor templates; inline strings in code | Mustache is simple enough for M0 single-language; file-based templates live in Emails/templates/ (TA-6.7) |
 | ADR-019 | `BILLING_UNAVAILABLE` (503) added to the closed TA-4.1.3 Problem code list (US-019-01, AC-019-5): Stripe Checkout/Portal timeout or 5xx maps to it | Reuse `INTERNAL` (500); retry inside the API | Stable code the plan screen can show as "billing is temporarily unavailable" without hiding real 500s; written 2026-11-26, closing the Open-Decisions 2026-11-18 follow-up |
 | ADR-020 | **PDFsharp** (MIT) writes signatures and date stamps into the final PDF (F-SGN-004, D-40); the task that adds it pins the version | iText (AGPL or paid licence) | Free for commercial use; written 2026-12-22 |
-| ADR-021 | **pdfjs-dist** (Apache 2.0) shows document pages in the browser (F-SGN-002, D-40); loaded only on document pages, outside the landing bundle (TA-8.4); the task that adds it pins the version | The browser's built-in PDF viewer | Same page view on desktop and phone; written 2026-12-22 |
+| ADR-021 | **pdfjs-dist** (Apache 2.0) shows document pages in the browser (F-SGN-002, D-40); loaded only on document pages, outside the landing bundle (TA-8.4); pinned at 5.6.205 exact by T-031-01-02 (legacy build, for older phone browsers; Node ≥ 20.19 matches CI) | The browser's built-in PDF viewer | Same page view on desktop and phone; written 2026-12-22 |
 
 ---
 

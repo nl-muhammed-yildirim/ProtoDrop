@@ -1,4 +1,5 @@
 using System.Text;
+using wa.application.Ports;
 using wa.application.Telemetry;
 using wa.application.UseCases.Documents;
 using wa.application.unit.Telemetry;
@@ -19,6 +20,7 @@ public class GetSignerStateHandlerTests
     private readonly DocumentRecipient _first;
     private readonly DocumentRecipient _second;
     private readonly StubDocumentStore _store;
+    private readonly StubSourceMinter _minter = new();
 
     public GetSignerStateHandlerTests()
     {
@@ -30,7 +32,7 @@ public class GetSignerStateHandlerTests
     private Task<SignerStateResult?> Run(DocumentRecipient r, string? linkId = "abcd2345", string? token = null)
     {
         var telemetry = new WaTelemetryReporter(_logger, new byte[32]);
-        var handler = new GetSignerStateHandler(_store, _email, Tokens, new DocumentAuditRecorder(_audit, telemetry, new ManualTimeProvider(Now)), telemetry);
+        var handler = new GetSignerStateHandler(_store, _email, Tokens, new DocumentAuditRecorder(_audit, telemetry, new ManualTimeProvider(Now)), telemetry, _minter);
         return handler.Handle(new GetSignerStateQuery(linkId, token ?? Tokens.Create(r.Id), "203.0.113.7", "Mozilla/5.0"), CancellationToken.None);
     }
 
@@ -44,6 +46,7 @@ public class GetSignerStateHandlerTests
         _doc.Status = DocumentStatus.Draft;
         Assert.Null(await Run(_first));
         Assert.Empty(_audit.ViewCalls);
+        Assert.Empty(_minter.Calls);
     }
 
     [Fact]
@@ -106,6 +109,36 @@ public class GetSignerStateHandlerTests
     }
 
     [Fact]
+    public async Task Active_CarriesSourceReadLink() // T-031-01-02 AC-A
+    {
+        var r = await Run(_first);
+
+        Assert.Equal(new Uri($"https://blob.example/documents/{_doc.Id:N}/source.pdf?sig=x"), r!.DocumentUrl);
+        Assert.Equal([_doc.Id], _minter.Calls);
+    }
+
+    [Fact]
+    public async Task NotActive_NoLink_AndNoMint() // T-031-01-02 AC-C
+    {
+        Assert.Null((await Run(_second))!.DocumentUrl); // waiting
+
+        _first.Status = DocumentRecipientStatus.Declined;
+        Assert.Null((await Run(_first))!.DocumentUrl); // declined
+        _first.Status = DocumentRecipientStatus.Pending;
+
+        _doc.Status = DocumentStatus.Voided;
+        _email.Context = new DocumentSignerEmailContext("NDA", "abcd2345", DocumentStatus.Voided, "owner@example.com", "Doc User", _doc.OwnerAppUserId, [_first, _second]);
+        Assert.Null((await Run(_first))!.DocumentUrl); // voided
+        _doc.Status = DocumentStatus.Sending;
+
+        _first.Status = DocumentRecipientStatus.Signed;
+        _first.SignedAtUtc = new DateTime(2026, 12, 24, 9, 30, 0, DateTimeKind.Utc);
+        Assert.Null((await Run(_first))!.DocumentUrl); // signed
+
+        Assert.Empty(_minter.Calls);
+    }
+
+    [Fact]
     public async Task View_RecordedWithRecipient_AndTelemetryEmitted()
     {
         await Run(_first);
@@ -115,5 +148,16 @@ public class GetSignerStateHandlerTests
         Assert.Equal(_doc.Id, entry.DocumentId);
         Assert.NotNull(entry.IpHash);
         Assert.Contains(_logger.Entries, e => e.RenderedText == "sign_state_viewed active");
+    }
+
+    private sealed class StubSourceMinter : IDocumentSourceSasMinter
+    {
+        public List<Guid> Calls { get; } = [];
+
+        public Uri MintDocumentSource(Guid documentId)
+        {
+            Calls.Add(documentId);
+            return new Uri($"https://blob.example/documents/{documentId:N}/source.pdf?sig=x");
+        }
     }
 }

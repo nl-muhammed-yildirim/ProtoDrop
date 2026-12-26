@@ -21,6 +21,7 @@ namespace wa.infrastructure.Blob;
 /// <item>recipient zip — permissions <c>r</c>, 30 min</item>
 /// <item>data export zip (<c>exports</c> container) — permissions <c>r</c>, 24 h</item>
 /// <item>org logo (<c>avatars</c> container) — permissions <c>r</c>, 30 min, inline</item>
+/// <item>signer document read (<c>documents</c> container, source PDF) — permissions <c>r</c>, 30 min, inline</item>
 /// <item>album item original (<c>albums</c> container) — permissions <c>r</c>, 30 min, attachment filename</item>
 /// </list>
 /// The frozen <c>Azure.Storage.Blobs</c> 12.29.2 <see cref="BlobSasBuilder"/>
@@ -155,6 +156,22 @@ public sealed class BlobSasMinter
             expiresOn: _now().Add(RecipientTtl),
             startsOn: null,
             respContentDisposition: FinalContentDisposition);
+
+    private const string SourceContentDisposition = "inline";
+
+    /// <summary>
+    /// T-031-01-02 (TA-3.6 signer document row, D2): documents container, permissions <c>r</c>, 30 min, no start bound, inline;
+    /// no filename so the title never reaches the signed query (TA-9.4).
+    /// </summary>
+    /// <param name="documentId">The document the active signer views.</param>
+    /// <returns>An absolute read-only inline SAS URL for the source PDF, valid for <see cref="RecipientTtl"/>.</returns>
+    public Uri MintDocumentSource(Guid documentId)
+        => Mint(
+            BlobPaths.DocumentSource(documentId),
+            permissions: "r",
+            expiresOn: _now().Add(RecipientTtl),
+            startsOn: null,
+            respContentDisposition: SourceContentDisposition);
 
     private const string ExportContentDisposition = "attachment;filename*=UTF-8''my-data.zip";
 

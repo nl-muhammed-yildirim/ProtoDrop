@@ -451,6 +451,23 @@ public class DocumentEndpointTests : IAsyncLifetime
         Assert.Equal("NDA 2026", body.GetProperty("title").GetString());
         Assert.DoesNotContain("@", body.ToString());
         Assert.Equal("active", (await JsonOf(first)).GetProperty("state").GetString());
+        Assert.Equal(JsonValueKind.Null, body.GetProperty("documentUrl").ValueKind); // AC-C: not my turn
+    }
+
+    [Fact]
+    public async Task Signer_Active_GetsInlineReadLinkToSourcePdf() // T-031-01-02 AC-A, AC-C
+    {
+        await StartAsync(gateOn: true);
+        var (linkId, doc, recipients) = await CreateDocumentAsync();
+
+        using var first = await _client!.SendAsync(SignerReq(linkId, recipients[0].Id));
+        using var second = await _client.SendAsync(SignerReq(linkId, recipients[1].Id));
+
+        var url = (await JsonOf(first)).GetProperty("documentUrl").GetString()!;
+        Assert.Contains("/" + BlobPaths.DocumentSource(doc.Id) + "?", url);
+        Assert.Contains("sp=r", url);
+        Assert.Contains("rscd=inline", url);
+        Assert.Equal(JsonValueKind.Null, (await JsonOf(second)).GetProperty("documentUrl").ValueKind);
     }
 
     [Fact]
@@ -471,6 +488,8 @@ public class DocumentEndpointTests : IAsyncLifetime
         Assert.Equal("signed", b.GetProperty("state").GetString());
         Assert.Equal(a.GetProperty("signedAt").GetString(), b.GetProperty("signedAt").GetString());
         Assert.False(string.IsNullOrEmpty(a.GetProperty("signedAt").GetString()));
+        Assert.Equal(JsonValueKind.Null, a.GetProperty("documentUrl").ValueKind);
+        Assert.Equal(JsonValueKind.Null, b.GetProperty("documentUrl").ValueKind);
     }
 
     [Fact]
@@ -486,6 +505,8 @@ public class DocumentEndpointTests : IAsyncLifetime
 
         Assert.Equal("declined", (await JsonOf(first)).GetProperty("state").GetString());
         Assert.Equal("declined", (await JsonOf(second)).GetProperty("state").GetString());
+        Assert.Equal(JsonValueKind.Null, (await JsonOf(first)).GetProperty("documentUrl").ValueKind);
+        Assert.Equal(JsonValueKind.Null, (await JsonOf(second)).GetProperty("documentUrl").ValueKind);
     }
 
     [Fact]
@@ -500,6 +521,7 @@ public class DocumentEndpointTests : IAsyncLifetime
         var body = await JsonOf(r);
         Assert.Equal("voided", body.GetProperty("state").GetString());
         Assert.Equal("Doc User", body.GetProperty("senderName").GetString());
+        Assert.Equal(JsonValueKind.Null, body.GetProperty("documentUrl").ValueKind);
     }
 
     [Fact]

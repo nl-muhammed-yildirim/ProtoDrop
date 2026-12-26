@@ -4,8 +4,11 @@ import { createRoot } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { openPdf } from './pdfDocument'
 import SignerPage from './SignerPage'
 import { formatSignedAt } from './signedAt'
+
+vi.mock('./pdfDocument', () => ({ openPdf: vi.fn() }))
 
 ;(globalThis as unknown as Record<string, boolean>).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -26,7 +29,7 @@ async function flush(): Promise<void> {
 const body = (over: Record<string, unknown>) => ({ state: 'active', linkId: 'abcd2345', title: 'NDA 2026', waitingFor: null, senderName: null, signedAt: null, ...over })
 const stub = (b: unknown, status = 200) => vi.stubGlobal('fetch', async () => new Response(JSON.stringify(b), { status }))
 
-afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers() })
+afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); vi.mocked(openPdf).mockReset() })
 
 describe('SignerPage (US-031-04)', () => {
   it('your turn', async () => {
@@ -303,6 +306,46 @@ describe('audit statement (US-032-03)', () => {
     const { host, cleanup } = render()
     await flush()
     expect(host.querySelector('.doc-audit-note')).toBeNull()
+    cleanup()
+  })
+})
+
+describe('document pages (T-031-01-02)', () => {
+  const URL = 'https://blob.example/d/source.pdf?sig=x'
+  const pdf = () => ({ pageCount: 2, renderPage: vi.fn().mockResolvedValue(undefined), close: vi.fn() })
+
+  it('active: the pages come before the pad (AC-A)', async () => {
+    vi.mocked(openPdf).mockResolvedValue(pdf())
+    stub(body({ documentUrl: URL }))
+    const { host, cleanup } = render()
+    await flush()
+    const doc = host.querySelector('.sg-doc')!
+    expect(doc).not.toBeNull()
+    expect(doc.compareDocumentPosition(host.querySelector('.sign-pad')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    cleanup()
+  })
+
+  it('failed load: Try again re-reads the state for a fresh link (AC-B)', async () => {
+    vi.mocked(openPdf).mockRejectedValueOnce(new Error('expired')).mockResolvedValue(pdf())
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify(body({ documentUrl: URL })), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+    const { host, cleanup } = render()
+    await flush()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    const retry = [...host.querySelectorAll('button')].find((b) => b.textContent === 'Try again')!
+    act(() => { retry.click() })
+    await flush()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(host.querySelector('.sg-doc')).not.toBeNull()
+    cleanup()
+  })
+
+  it('waiting: no pages view (AC-C)', async () => {
+    stub(body({ state: 'waiting', waitingFor: 'first', documentUrl: null }))
+    const { host, cleanup } = render()
+    await flush()
+    expect(host.querySelector('.sg-doc')).toBeNull()
+    expect(openPdf).not.toHaveBeenCalled()
     cleanup()
   })
 })

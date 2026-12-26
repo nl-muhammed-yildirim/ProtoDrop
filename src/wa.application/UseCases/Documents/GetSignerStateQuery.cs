@@ -18,4 +18,5 @@ public sealed record GetSignerStateQuery(string? LinkId, string? Token, string? 
 /// <param name="WaitingFor">Waiting only: local part of the address of the signer whose turn it is; PII (TA-9.4).</param>
 /// <param name="SenderName">Voided only: the owner's display name, or the local part of their address.</param>
 /// <param name="SignedAtUtc">Signed only: UTC instant this signer signed.</param>
-public sealed record SignerStateResult(Guid DocumentId, string LinkId, string Title, SignerPageState State, string? WaitingFor, string? SenderName, DateTime? SignedAtUtc);
+/// <param name="DocumentUrl">Active only: 30-minute inline read SAS on the source PDF (D2); null in every other state. Never logged (TA-9.4).</param>
+public sealed record SignerStateResult(Guid DocumentId, string LinkId, string Title, SignerPageState State, string? WaitingFor, string? SenderName, DateTime? SignedAtUtc, Uri? DocumentUrl);

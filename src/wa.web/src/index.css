@@ -3391,6 +3391,9 @@ html[data-theme='dark'] .tb-dropdown {
 .es-sub.sg-signed-at { font-size: var(--fs-small); }
 /* US-032-03: the audit statement — visible, not loud. */
 .doc-audit-note { margin: 8px 0 0; font-size: var(--fs-tiny); color: var(--fg-muted); }
+/* T-031-01-02: the signer's PDF pages, full card width on phone and desktop. */
+.sg-doc { display: flex; flex-direction: column; gap: 12px; margin: 16px 0; }
+.sg-doc-page { display: block; width: 100%; height: auto; border: 1px solid var(--border); }
 .cd-tracking-at { display: block; font-size: var(--fs-small); }
 .cd-filter { display: flex; flex-wrap: wrap; gap: 8px; max-width: 640px; margin: 24px 0 12px; }
 .cd-filter-input { flex: 1 1 240px; min-width: 0; }
