@@ -51,8 +51,8 @@ public sealed class RedeemMagicLinkHandler(
         var tokenHashHex = ComputeSha256Hex(request.Token);
         var authToken = await _tokens.FindByHashAsync(tokenHashHex, cancellationToken);
 
-        // 3. EC-008-3: null (unknown hash), expired, OR already redeemed → same LinkExpiredException (don't leak which).
-        if (authToken is null || authToken.RedeemedAtUtc is not null || _timeProvider.GetUtcNow().UtcDateTime > authToken.ExpiresAtUtc)
+        // 3. EC-008-3: null (unknown hash), an org invite token (US-040-02: not a sign-in link), expired, OR already redeemed → same LinkExpiredException (don't leak which).
+        if (authToken is null || authToken.Purpose == AuthToken.OrgInvitePurpose || authToken.RedeemedAtUtc is not null || _timeProvider.GetUtcNow().UtcDateTime > authToken.ExpiresAtUtc)
             throw LinkExpiredException.ForLinkExpired();
 
         // 4. Mark the token redeemed (single-use, first redeem wins — AC-008-2).

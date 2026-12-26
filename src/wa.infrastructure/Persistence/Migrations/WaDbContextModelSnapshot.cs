@@ -262,6 +262,9 @@ namespace wa.infrastructure.Persistence.Migrations
                     b.Property<DateTime>("ExpiresAtUtc")
                         .HasColumnType("datetime2");
 
+                    b.Property<Guid?>("OrganizationId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<byte>("Purpose")
                         .HasColumnType("TINYINT");
 
@@ -278,6 +281,9 @@ namespace wa.infrastructure.Persistence.Migrations
                     b.HasIndex("TokenHash")
                         .IsUnique()
                         .HasDatabaseName("UQ_AuthToken_Hash");
+
+                    b.HasIndex("OrganizationId", "Email")
+                        .HasDatabaseName("IX_AuthToken_Org_Email");
 
                     b.ToTable("AuthToken", (string)null);
                 });
@@ -1717,6 +1723,15 @@ namespace wa.infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired()
                         .HasConstraintName("FK_Audit_Doc");
+                });
+
+            modelBuilder.Entity("wa.domain.AuthToken", b =>
+                {
+                    b.HasOne("wa.domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("FK_AuthToken_Org");
                 });
 
             modelBuilder.Entity("wa.domain.Collection", b =>

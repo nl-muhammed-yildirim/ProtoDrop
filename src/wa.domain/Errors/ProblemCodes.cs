@@ -91,6 +91,12 @@ public static class ProblemCodes
     public const string SignStateChanged = "SIGN_STATE_CHANGED";
     /// <summary>HTTP 409: US-040-01 (EC-040-5): the organization slug is already in use; the Problem carries up to three free suggestions as errors[] items.</summary>
     public const string OrgSlugTaken = "ORG_SLUG_TAKEN";
+    /// <summary>HTTP 409: US-040-02: the invite was already accepted by this user.</summary>
+    public const string InviteRedeemed = "INVITE_REDEEMED";
+    /// <summary>HTTP 400: US-040-02: an admin invited their own address.</summary>
+    public const string SelfInvite = "SELF_INVITE";
+    /// <summary>HTTP 409: US-040-02 (EC-040-2): the change would leave the organization without an active OrgAdmin.</summary>
+    public const string OrgLastAdmin = "ORG_LAST_ADMIN";
     /// <summary>HTTP 500: an unexpected server error; the body carries only the correlation id, never internals.</summary>
     public const string Internal = "INTERNAL";
 
@@ -127,6 +133,9 @@ public static class ProblemCodes
         [SignatureTooLarge] = (422, "Signature too large"), // US-031-01 (EC-031-3)
         [SignStateChanged] = (409, "Sign state changed"), // US-031-01 (EC-031-5), owner decision D1
         [OrgSlugTaken] = (409, "Organization slug taken"), // US-040-01 (EC-040-5)
+        [InviteRedeemed] = (409, "Invite already used"), // US-040-02
+        [SelfInvite] = (400, "You cannot invite yourself"), // US-040-02
+        [OrgLastAdmin] = (409, "Make someone else an admin first."), // US-040-02 (EC-040-2)
         [Internal] = (500, "Internal server error") // /health's component-unreachable variant writes an explicit 503 through the same writer
     };
 

@@ -90,9 +90,7 @@ public sealed class AppUserStore(IDbContextFactory<WaDbContext> factory) : IAppU
         // 2. Re-home owned transfers: Status IN (0,1,3) — drafts/active/download-limit go anonymous; expired (2) rows
         //    die via the f-delete-transfers job anyway (Status values verified verbatim in Transfer.cs). SenderName is
         //    a snapshot column — never touched here (FR-002-4).
-        var reHomed = await db.Set<Transfer>()
-            .Where(t => t.OwnerAppUserId == userId && t.Status != 2)
-            .ExecuteUpdateAsync(s => s.SetProperty(t => t.OwnerAppUserId, (Guid?)null), ct);
+        var reHomed = await TransferReHome.AnonymizeOwnedTransfersAsync(db, userId, orgId: null, ct);
 
         // 3. US-047-02 (FR-047-5): erasure marker, keyed on the userId — never the email (EC-047-5). Raw SQL bypasses the
         //    change tracker (ExpiryStore idiom); the guard keeps the first deletion's row in a concurrent-DELETE race (EC-047-3).

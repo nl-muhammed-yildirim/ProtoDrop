@@ -110,6 +110,25 @@ public class WorkerServicesTests
     }
 
     [Fact]
+    public void ExpireOrgInvitesHandler_Resolves() // US-040-02: f-org-invite-expire is composed
+    {
+        using var sp = Build(InMemory(BaseSettings()));
+
+        Assert.NotNull(sp.GetRequiredService<wa.application.UseCases.Organizations.ExpireOrgInvitesHandler>());
+    }
+
+    [Fact]
+    public void SendOrgInviteEmailHandler_Resolves() // US-040-02: the invite email handler is composed
+    {
+        var settings = BaseSettings();
+        settings["Wa:Email:Sender"] = "log";
+        settings["DOTNET_ENVIRONMENT"] = "Development"; // the log sender is allowed in dev only
+        using var sp = Build(InMemory(settings));
+
+        Assert.NotNull(sp.GetRequiredService<wa.application.UseCases.Organizations.SendOrgInviteEmailHandler>());
+    }
+
+    [Fact]
     public void ActivateScheduledTransfersHandler_Resolves() // US-022-04: f-expire schedule sub-step is composed
     {
         using var sp = Build(InMemory(BaseSettings()));

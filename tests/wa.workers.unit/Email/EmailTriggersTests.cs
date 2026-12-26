@@ -141,7 +141,7 @@ public class EmailTriggersTests
         var store = new RecordingSignerStore();
         var handler = new SendDocumentFinalEmailHandler(
             store, null!, null!, null!, null!, null!, null!, null!, NullLogger<SendDocumentFinalEmailHandler>.Instance, null!, root, TimeProvider.System);
-        var dispatcher = new EmailEnvelopeDispatcher(null!, null!, null!, null!, null!, null!, null!, null!, null!, handler, NullLogger<EmailEnvelopeDispatcher>.Instance);
+        var dispatcher = new EmailEnvelopeDispatcher(null!, null!, null!, null!, null!, null!, null!, null!, null!, handler, null!, NullLogger<EmailEnvelopeDispatcher>.Instance);
         var documentId = Guid.NewGuid();
 
         await dispatcher.DispatchAsync(JsonSerializer.Serialize(new EventEnvelope
@@ -161,7 +161,7 @@ public class EmailTriggersTests
     [Fact]
     public async Task Dispatcher_UnroutedEventType_AndNullEnvelope_CompleteWithoutHandlers()
     {
-        var dispatcher = new EmailEnvelopeDispatcher(null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, NullLogger<EmailEnvelopeDispatcher>.Instance);
+        var dispatcher = new EmailEnvelopeDispatcher(null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, NullLogger<EmailEnvelopeDispatcher>.Instance);
         var emailSent = JsonSerializer.Serialize(new EventEnvelope
         {
             EventId = Guid.NewGuid(),
@@ -187,7 +187,7 @@ public class EmailTriggersTests
         var store = new RecordingInviteStore();
         var handler = new SendAlbumContributorInviteEmailHandler(
             store, null!, null!, null!, null!, null!, null!, NullLogger<SendAlbumContributorInviteEmailHandler>.Instance, root, TimeProvider.System);
-        var dispatcher = new EmailEnvelopeDispatcher(null!, null!, null!, null!, null!, null!, handler, null!, null!, null!, NullLogger<EmailEnvelopeDispatcher>.Instance);
+        var dispatcher = new EmailEnvelopeDispatcher(null!, null!, null!, null!, null!, null!, handler, null!, null!, null!, null!, NullLogger<EmailEnvelopeDispatcher>.Instance);
         var tokenId = Guid.NewGuid();
 
         await dispatcher.DispatchAsync(JsonSerializer.Serialize(new EventEnvelope
@@ -215,7 +215,7 @@ public class EmailTriggersTests
         var store = new RecordingShareStore();
         var handler = new SendAlbumShareEmailHandler(
             store, null!, null!, null!, null!, null!, null!, NullLogger<SendAlbumShareEmailHandler>.Instance, null!, null!, root, TimeProvider.System);
-        var dispatcher = new EmailEnvelopeDispatcher(null!, null!, null!, null!, null!, null!, null!, handler, null!, null!, NullLogger<EmailEnvelopeDispatcher>.Instance);
+        var dispatcher = new EmailEnvelopeDispatcher(null!, null!, null!, null!, null!, null!, null!, handler, null!, null!, null!, NullLogger<EmailEnvelopeDispatcher>.Instance);
         var albumId = Guid.NewGuid();
 
         await dispatcher.DispatchAsync(JsonSerializer.Serialize(new EventEnvelope
@@ -243,7 +243,7 @@ public class EmailTriggersTests
         var store = new RecordingSignerStore();
         var handler = new SendDocumentSignerEmailHandler(
             store, null!, null!, null!, null!, null!, null!, NullLogger<SendDocumentSignerEmailHandler>.Instance, null!, null!, null!, root, TimeProvider.System);
-        var dispatcher = new EmailEnvelopeDispatcher(null!, null!, null!, null!, null!, null!, null!, null!, handler, null!, NullLogger<EmailEnvelopeDispatcher>.Instance);
+        var dispatcher = new EmailEnvelopeDispatcher(null!, null!, null!, null!, null!, null!, null!, null!, handler, null!, null!, NullLogger<EmailEnvelopeDispatcher>.Instance);
         var documentId = Guid.NewGuid();
 
         await dispatcher.DispatchAsync(JsonSerializer.Serialize(new EventEnvelope
@@ -271,7 +271,7 @@ public class EmailTriggersTests
         var store = new RecordingSignerStore();
         var handler = new SendDocumentSignerEmailHandler(
             store, null!, null!, null!, null!, null!, null!, NullLogger<SendDocumentSignerEmailHandler>.Instance, null!, null!, null!, root, TimeProvider.System);
-        var dispatcher = new EmailEnvelopeDispatcher(null!, null!, null!, null!, null!, null!, null!, null!, handler, null!, NullLogger<EmailEnvelopeDispatcher>.Instance);
+        var dispatcher = new EmailEnvelopeDispatcher(null!, null!, null!, null!, null!, null!, null!, null!, handler, null!, null!, NullLogger<EmailEnvelopeDispatcher>.Instance);
         var documentId = Guid.NewGuid();
 
         await dispatcher.DispatchAsync(JsonSerializer.Serialize(new EventEnvelope
