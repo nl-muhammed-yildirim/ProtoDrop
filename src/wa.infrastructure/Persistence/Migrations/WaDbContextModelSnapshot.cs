@@ -151,6 +151,9 @@ namespace wa.infrastructure.Persistence.Migrations
                     b.Property<Guid>("PlanId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("PrimaryOrgId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<DateTime?>("SessionsValidAfterUtc")
                         .HasColumnType("datetime2");
 
@@ -1234,6 +1237,130 @@ namespace wa.infrastructure.Persistence.Migrations
                     b.ToTable("JobRun", (string)null);
                 });
 
+            modelBuilder.Entity("wa.domain.OrgAuditEntry", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasColumnType("VARCHAR(64)");
+
+                    b.Property<Guid?>("ActorAppUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ActorEmail")
+                        .HasColumnType("VARCHAR(320)");
+
+                    b.Property<DateTime>("AtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DetailsJson")
+                        .HasColumnType("NVARCHAR(MAX)");
+
+                    b.Property<Guid?>("EntityId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("EntityType")
+                        .IsRequired()
+                        .HasColumnType("VARCHAR(64)");
+
+                    b.Property<string>("IpHash")
+                        .HasColumnType("VARCHAR(64)");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id")
+                        .HasName("PK_OrgAudit");
+
+                    b.HasIndex("OrganizationId", "AtUtc")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("IX_OrgAudit_Org_At");
+
+                    b.HasIndex("OrganizationId", "ActorAppUserId", "AtUtc")
+                        .IsDescending(false, false, true)
+                        .HasDatabaseName("IX_OrgAudit_Org_Actor");
+
+                    b.ToTable("OrgAuditEntry", (string)null);
+                });
+
+            modelBuilder.Entity("wa.domain.OrgMember", b =>
+                {
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AppUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("InvitedByEmail")
+                        .HasColumnType("VARCHAR(320)");
+
+                    b.Property<DateTime?>("JoinedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("LeftAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<byte>("Role")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TINYINT")
+                        .HasComment("0 Member, 1 OrgAdmin")
+                        .HasDefaultValue((byte)0, "DF_OM_Role");
+
+                    b.HasKey("OrganizationId", "AppUserId")
+                        .HasName("PK_OrgMember");
+
+                    b.ToTable("OrgMember", (string)null);
+                });
+
+            modelBuilder.Entity("wa.domain.Organization", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("NVARCHAR(80)");
+
+                    b.Property<Guid>("PlanId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Region")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("VARCHAR(16)")
+                        .HasDefaultValue("westeurope", "DF_Org_Region");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasColumnType("VARCHAR(32)");
+
+                    b.Property<string>("Subdomain")
+                        .HasColumnType("VARCHAR(64)");
+
+                    b.HasKey("Id")
+                        .HasName("PK_Org");
+
+                    b.HasIndex("Slug")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_Org_Slug");
+
+                    b.HasIndex("Subdomain")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_Org_Subdomain")
+                        .HasFilter("[Subdomain] IS NOT NULL");
+
+                    b.ToTable("Organization", (string)null);
+                });
+
             modelBuilder.Entity("wa.domain.Plan", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1492,6 +1619,47 @@ namespace wa.infrastructure.Persistence.Migrations
                     b.ToTable("Transfer", (string)null);
                 });
 
+            modelBuilder.Entity("wa.domain.Workspace", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("NVARCHAR(200)");
+
+                    b.Property<string>("LimitsOverrides")
+                        .HasColumnType("NVARCHAR(MAX)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("NVARCHAR(80)");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("PlanId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte>("Status")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TINYINT")
+                        .HasComment("0 Active, 1 Archived")
+                        .HasDefaultValue((byte)0, "DF_WS_Status");
+
+                    b.HasKey("Id")
+                        .HasName("PK_Workspace");
+
+                    b.HasIndex("OrganizationId", "Name")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_Workspace_Org_Name");
+
+                    b.ToTable("Workspace", (string)null);
+                });
+
             modelBuilder.Entity("wa.domain.Album", b =>
                 {
                     b.HasOne("wa.domain.BlobRef", null)
@@ -1533,6 +1701,12 @@ namespace wa.infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired()
                         .HasConstraintName("FK_AppUser_Plan");
+
+                    b.HasOne("wa.domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("PrimaryOrgId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("FK_AppUser_PrimaryOrg");
                 });
 
             modelBuilder.Entity("wa.domain.AuditEntry", b =>
@@ -1640,6 +1814,43 @@ namespace wa.infrastructure.Persistence.Migrations
                         .HasConstraintName("FK_FileItem_T");
                 });
 
+            modelBuilder.Entity("wa.domain.OrgAuditEntry", b =>
+                {
+                    b.HasOne("wa.domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_OA_Org");
+                });
+
+            modelBuilder.Entity("wa.domain.OrgMember", b =>
+                {
+                    b.HasOne("wa.domain.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("AppUserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_OM_User");
+
+                    b.HasOne("wa.domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_OM_Org");
+                });
+
+            modelBuilder.Entity("wa.domain.Organization", b =>
+                {
+                    b.HasOne("wa.domain.Plan", null)
+                        .WithMany()
+                        .HasForeignKey("PlanId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_Org_Plan");
+                });
+
             modelBuilder.Entity("wa.domain.Signature", b =>
                 {
                     b.HasOne("wa.domain.DocumentRecipient", null)
@@ -1678,6 +1889,23 @@ namespace wa.infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("SupersededBy")
                         .HasConstraintName("FK_T_Super");
+                });
+
+            modelBuilder.Entity("wa.domain.Workspace", b =>
+                {
+                    b.HasOne("wa.domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_WS_Org");
+
+                    b.HasOne("wa.domain.Plan", null)
+                        .WithMany()
+                        .HasForeignKey("PlanId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_WS_Plan");
                 });
 #pragma warning restore 612, 618
         }

@@ -66,6 +66,8 @@ public static class ApiServices
         services.AddSingleton<wa.application.UseCases.Transfers.ITransferSearchStore>(sp => new wa.infrastructure.Persistence.TransferSearchStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>())); // US-045-01
         // US-025-01 (F-COL-001): collection persistence port.
         services.AddSingleton<wa.application.UseCases.Collections.ICollectionStore>(sp => new wa.infrastructure.Persistence.CollectionStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
+        // US-040-01 (F-ENT-003): organization persistence port.
+        services.AddSingleton<wa.application.UseCases.Organizations.IOrganizationStore>(sp => new wa.infrastructure.Persistence.OrganizationStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
         services.AddSingleton<wa.application.UseCases.Albums.IAlbumStore>(sp => new wa.infrastructure.Persistence.AlbumStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
         services.AddSingleton<wa.application.UseCases.Documents.IDocumentStore>(sp => new wa.infrastructure.Persistence.DocumentStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
         services.AddSingleton<wa.application.UseCases.Documents.IDocumentFinalSource>(sp => new wa.infrastructure.Persistence.DocumentFinalSource(sp.GetRequiredService<IDbContextFactory<WaDbContext>>())); // US-033-01

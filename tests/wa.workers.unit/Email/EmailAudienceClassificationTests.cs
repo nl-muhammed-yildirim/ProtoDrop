@@ -84,6 +84,7 @@ public class EmailAudienceClassificationTests
         [EventType.DocumentSigned] = Recipient, // US-030-02: next signer in order
         [EventType.DocumentCompleted] = Owner, // US-033-02: final_ready to the sender (owner gate) and every signer
         [EventType.DocumentFinalFailed] = None,
+        [EventType.OrgCreated] = None, // US-040-01: no email
         [EventType.DocumentVoided] = None, // US-030-04: no email — pending links show the voided state
     };
 

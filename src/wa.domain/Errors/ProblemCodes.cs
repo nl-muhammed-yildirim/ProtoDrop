@@ -89,6 +89,8 @@ public static class ProblemCodes
     public const string SignatureTooLarge = "SIGNATURE_TOO_LARGE";
     /// <summary>HTTP 409: US-031-01 (EC-031-5): the signer's state is no longer active (voided, not their turn, declined); the client re-reads the state.</summary>
     public const string SignStateChanged = "SIGN_STATE_CHANGED";
+    /// <summary>HTTP 409: US-040-01 (EC-040-5): the organization slug is already in use; the Problem carries up to three free suggestions as errors[] items.</summary>
+    public const string OrgSlugTaken = "ORG_SLUG_TAKEN";
     /// <summary>HTTP 500: an unexpected server error; the body carries only the correlation id, never internals.</summary>
     public const string Internal = "INTERNAL";
 
@@ -124,6 +126,7 @@ public static class ProblemCodes
         [CollectionFull] = (409, "Collection full"), // D-37
         [SignatureTooLarge] = (422, "Signature too large"), // US-031-01 (EC-031-3)
         [SignStateChanged] = (409, "Sign state changed"), // US-031-01 (EC-031-5), owner decision D1
+        [OrgSlugTaken] = (409, "Organization slug taken"), // US-040-01 (EC-040-5)
         [Internal] = (500, "Internal server error") // /health's component-unreachable variant writes an explicit 503 through the same writer
     };
 

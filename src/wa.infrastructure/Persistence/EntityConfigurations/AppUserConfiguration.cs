@@ -47,5 +47,12 @@ public sealed class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
 
         // F-XCT-003 (FR-046-1): BIT NULL, no default — null = on; the three states stay distinguishable.
         b.Property(u => u.EmailNotificationsEnabled).HasColumnType("BIT");
+
+        // F-ENT-003 (EC-040-1): nullable FK to the user's first organization.
+        b.HasOne<Organization>()
+            .WithMany()
+            .HasForeignKey(u => u.PrimaryOrgId)
+            .HasConstraintName("FK_AppUser_PrimaryOrg")
+            .OnDelete(DeleteBehavior.NoAction);
     }
 }

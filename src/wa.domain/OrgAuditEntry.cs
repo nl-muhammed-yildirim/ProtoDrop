@@ -1,0 +1,61 @@
+using wa.domain.Privacy;
+
+namespace wa.domain;
+
+/// <summary>
+/// One append-only audit row of an organization (FR-040-5). TA-3.2 addition: dbo.OrgAuditEntry. EF treats every column as read-only after
+/// save; the API has no update or delete path. The create row is inserted in the same transaction as the organization.
+/// </summary>
+public class OrgAuditEntry
+{
+    /// <summary>Maximum length of <see cref="Action"/>.</summary>
+    public const int ActionMaxLength = 64;
+
+    /// <summary>Maximum length of <see cref="EntityType"/>.</summary>
+    public const int EntityTypeMaxLength = 64;
+
+    /// <summary>Maximum length of <see cref="ActorEmail"/>.</summary>
+    public const int ActorEmailMaxLength = 320;
+
+    /// <summary>Maximum length of <see cref="IpHash"/>.</summary>
+    public const int HashMaxLength = 64;
+
+    /// <summary>Action of the row written when an organization is created.</summary>
+    public const string OrgCreatedAction = "org.created";
+
+    /// <summary>Entity type of an organization row.</summary>
+    public const string OrganizationEntityType = "organization";
+
+    /// <summary>Primary key (BIGINT IDENTITY).</summary>
+    public long Id { get; set; }
+
+    /// <summary>The organization.</summary>
+    public Guid OrganizationId { get; set; }
+
+    /// <summary>The acting user.</summary>
+    public Guid? ActorAppUserId { get; set; }
+
+    /// <summary>Copy of the actor's email; null when the actor is identified by id. PII (TA-9.4).</summary>
+    [Pii]
+    public string? ActorEmail { get; set; }
+
+    /// <summary>Action name, for example <see cref="OrgCreatedAction"/>.</summary>
+    public string Action { get; set; } = null!;
+
+    /// <summary>Kind of entity the action touched.</summary>
+    public string EntityType { get; set; } = null!;
+
+    /// <summary>Id of the entity the action touched.</summary>
+    public Guid? EntityId { get; set; }
+
+    /// <summary>HMAC of the client IP; null when unknown.</summary>
+    [NotPii("HMAC-SHA256 of the IP keyed by Wa:Jwt:Secret (TA-9.4) - never the raw IP")]
+    public string? IpHash { get; set; }
+
+    /// <summary>UTC instant of the action (database clock).</summary>
+    public DateTime AtUtc { get; set; }
+
+    /// <summary>JSON details of the action; may carry names. PII (TA-9.4).</summary>
+    [Pii]
+    public string? DetailsJson { get; set; }
+}

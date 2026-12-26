@@ -38,6 +38,9 @@ public class AppUser
     /// <summary>F-PRF-001: blob path of the org logo (TA-3.5 avatars/{userId}/logo); set by US-021-04.</summary>
     public string? OrgLogoBlobPath { get; set; }
 
+    /// <summary>F-ENT-003 (EC-040-1): the user's first organization; set once on creating or joining, never overwritten (first-org-wins).</summary>
+    public Guid? PrimaryOrgId { get; set; }
+
     /// <summary>F-XCT-003 FR-046-1: owner notification emails. Null = never touched = on; false = off; true = explicitly on.</summary>
     public bool? EmailNotificationsEnabled { get; set; }
 

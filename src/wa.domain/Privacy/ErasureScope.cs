@@ -7,9 +7,10 @@ namespace wa.domain.Privacy;
 public static class ErasureScope
 {
     private const string SoftDelete = "soft-deleted by DELETE /auth/me (AppUserStore.SoftDeleteWithReHomeAsync); no hard delete exists yet";
+    private const string OrgRetained = "org data outlives a member's account; org deletion and audit scrub are later F-ENT-003 tasks";
     private const string ExpiryDelete = "row removed by f-delete-transfers (ExpiryDeletionStore.DeleteTransfersAsync)";
 
-    /// <summary>All 22 raw-PII columns with their erasure disposition as implemented today.</summary>
+    /// <summary>All 26 raw-PII columns with their erasure disposition as implemented today.</summary>
     public static IReadOnlyList<ErasureColumn> AllColumns { get; } =
     [
         new(typeof(AppUser), nameof(AppUser.Email), ErasureDisposition.AccountSoftDelete, SoftDelete),
@@ -34,5 +35,9 @@ public static class ErasureScope
         new(typeof(IdempotencyKey), nameof(IdempotencyKey.ResultJson), ErasureDisposition.Retained, "idempotency replay body carries file names; rows are not purged; scrub is a follow-up"),
         new(typeof(DocumentRecipient), nameof(DocumentRecipient.Address), ErasureDisposition.Retained, "deleted with the document 90 days after it ends (DOCUMENT_RETENTION_DAYS, D-40); a document still waiting for a signature keeps it; scrub is a follow-up"),
         new(typeof(AuditEntry), nameof(AuditEntry.ActorEmail), ErasureDisposition.Retained, "deleted with the document 90 days after it ends (DOCUMENT_RETENTION_DAYS, D-40); signer erasure (EC-032-4) is a later task"),
+        new(typeof(Organization), nameof(Organization.Name), ErasureDisposition.Retained, OrgRetained),
+        new(typeof(OrgMember), nameof(OrgMember.InvitedByEmail), ErasureDisposition.Retained, OrgRetained),
+        new(typeof(OrgAuditEntry), nameof(OrgAuditEntry.ActorEmail), ErasureDisposition.Retained, OrgRetained),
+        new(typeof(OrgAuditEntry), nameof(OrgAuditEntry.DetailsJson), ErasureDisposition.Retained, OrgRetained),
     ];
 }

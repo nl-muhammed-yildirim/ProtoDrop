@@ -8,6 +8,9 @@ public class Plan
     /// <summary>Code of the seeded default plan every new account starts on (FR-018-6, TA-3.4: never hardcoded elsewhere). Callers read this instead of a "free" literal.</summary>
     public const string DefaultCode = "free";
 
+    /// <summary>Code of the seeded Business plan, the only organization plan in Phase 3 (D-07). An identifier, not a limit.</summary>
+    public const string BusinessCode = "business";
+
     /// <summary>Primary key of the plan.</summary>
     public Guid Id { get; set; }
     /// <summary>Stable machine code of the plan (for example the default plan code); never contains a dot because it is a segment of the limits flag key.</summary>
