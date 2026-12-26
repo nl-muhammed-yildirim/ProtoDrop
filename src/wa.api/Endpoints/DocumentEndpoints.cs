@@ -161,6 +161,23 @@ internal static class DocumentEndpoints
             });
         }).RequireFeature(FeatureGates.Sign);
 
+        // GET /api/v1/sign/{linkId}/final/{token} — a party's signed document (US-033-02, D-40). Anonymous: the token is the permission; 200 { url } (fresh 30-minute SAS per click) | 202 { pollAfterSec } | 404 | 503.
+        endpoints.MapGet("/api/v1/sign/{linkId}/final/{token}", async (string linkId, string token, ISender sender, CancellationToken ct) =>
+        {
+            return await Guard(async () =>
+            {
+                var r = await sender.Send(new GetPartyFinalUrlQuery(linkId, token), ct)
+                    ?? throw new BusinessException(ProblemCodes.NotFound, ProblemCodes.TitleOf(ProblemCodes.NotFound));
+                return r.State switch
+                {
+                    DocumentFinalState.Ok => Results.Json(new { url = r.Url!.ToString() }, statusCode: 200),
+                    DocumentFinalState.Generating => Results.Json(new { pollAfterSec = r.PollAfterSec!.Value }, statusCode: 202),
+                    DocumentFinalState.StorageUnavailable => Results.Json(ProblemWriter.Build(503, ProblemCodes.Internal, "A required component is unreachable."), statusCode: 503),
+                    _ => throw new BusinessException(ProblemCodes.NotFound, ProblemCodes.TitleOf(ProblemCodes.NotFound))
+                };
+            });
+        }).RequireFeature(FeatureGates.Sign);
+
         // POST /api/v1/sign/{linkId}/sign/{token}/signature?method=draw|type|upload — the signer signs (US-031-01, TA-4.2 endpoint 37). Anonymous: the token is the permission.
         // The body is the raw image; the request Content-Type is ignored because the handler sniffs the bytes. 201 when stored, 200 when the signer had already signed (EC-031-1).
         endpoints.MapPost("/api/v1/sign/{linkId}/sign/{token}/signature", async (string linkId, string token, HttpContext ctx, ISender sender, CancellationToken ct) =>

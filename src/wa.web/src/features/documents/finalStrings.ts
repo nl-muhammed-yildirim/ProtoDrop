@@ -12,6 +12,8 @@ export const FINAL_STRINGS: Record<string, Record<string, string>> = {
     "documents.final.expired": "Expired",
     "documents.final.expiredNote": "The final document has expired.",
     "documents.final.failed": "Could not get the final document. Try again.",
+    "documents.final.partyHeading": "Your signed document",
+    "documents.final.partyNote": "Everyone has signed. Each click makes a new download link.",
     "documents.final.methodDraw": "Drawn signature",
     "documents.final.methodType": "Typed signature",
     "documents.final.methodUpload": "Uploaded signature"
@@ -23,6 +25,8 @@ export const FINAL_STRINGS: Record<string, Record<string, string>> = {
     "documents.final.expired": "Verlopen",
     "documents.final.expiredNote": "Het definitieve document is verlopen.",
     "documents.final.failed": "Het definitieve document kon niet worden opgehaald. Probeer het opnieuw.",
+    "documents.final.partyHeading": "Je ondertekende document",
+    "documents.final.partyNote": "Iedereen heeft getekend. Elke klik maakt een nieuwe downloadlink.",
     "documents.final.methodDraw": "Getekende handtekening",
     "documents.final.methodType": "Getypte handtekening",
     "documents.final.methodUpload": "Geüploade handtekening"
@@ -34,6 +38,8 @@ export const FINAL_STRINGS: Record<string, Record<string, string>> = {
     "documents.final.expired": "Expiré",
     "documents.final.expiredNote": "Le document final a expiré.",
     "documents.final.failed": "Impossible d'obtenir le document final. Réessayez.",
+    "documents.final.partyHeading": "Votre document signé",
+    "documents.final.partyNote": "Tout le monde a signé. Chaque clic crée un nouveau lien de téléchargement.",
     "documents.final.methodDraw": "Signature dessinée",
     "documents.final.methodType": "Signature saisie",
     "documents.final.methodUpload": "Signature importée"
@@ -45,6 +51,8 @@ export const FINAL_STRINGS: Record<string, Record<string, string>> = {
     "documents.final.expired": "Abgelaufen",
     "documents.final.expiredNote": "Das fertige Dokument ist abgelaufen.",
     "documents.final.failed": "Das fertige Dokument konnte nicht abgerufen werden. Versuche es erneut.",
+    "documents.final.partyHeading": "Ihr unterschriebenes Dokument",
+    "documents.final.partyNote": "Alle haben unterschrieben. Jeder Klick erzeugt einen neuen Download-Link.",
     "documents.final.methodDraw": "Gezeichnete Unterschrift",
     "documents.final.methodType": "Getippte Unterschrift",
     "documents.final.methodUpload": "Hochgeladene Unterschrift"
@@ -56,6 +64,8 @@ export const FINAL_STRINGS: Record<string, Record<string, string>> = {
     "documents.final.expired": "Caducado",
     "documents.final.expiredNote": "El documento final ha caducado.",
     "documents.final.failed": "No se pudo obtener el documento final. Inténtalo de nuevo.",
+    "documents.final.partyHeading": "Tu documento firmado",
+    "documents.final.partyNote": "Todos han firmado. Cada clic crea un nuevo enlace de descarga.",
     "documents.final.methodDraw": "Firma dibujada",
     "documents.final.methodType": "Firma escrita",
     "documents.final.methodUpload": "Firma subida"
@@ -67,6 +77,8 @@ export const FINAL_STRINGS: Record<string, Record<string, string>> = {
     "documents.final.expired": "Scaduto",
     "documents.final.expiredNote": "Il documento finale è scaduto.",
     "documents.final.failed": "Impossibile ottenere il documento finale. Riprova.",
+    "documents.final.partyHeading": "Il tuo documento firmato",
+    "documents.final.partyNote": "Tutti hanno firmato. Ogni clic crea un nuovo link di download.",
     "documents.final.methodDraw": "Firma disegnata",
     "documents.final.methodType": "Firma digitata",
     "documents.final.methodUpload": "Firma caricata"
@@ -78,6 +90,8 @@ export const FINAL_STRINGS: Record<string, Record<string, string>> = {
     "documents.final.expired": "Expirado",
     "documents.final.expiredNote": "O documento final expirou.",
     "documents.final.failed": "Não foi possível obter o documento final. Tente novamente.",
+    "documents.final.partyHeading": "O seu documento assinado",
+    "documents.final.partyNote": "Todos assinaram. Cada clique cria um novo link de transferência.",
     "documents.final.methodDraw": "Assinatura desenhada",
     "documents.final.methodType": "Assinatura escrita",
     "documents.final.methodUpload": "Assinatura carregada"
@@ -89,6 +103,8 @@ export const FINAL_STRINGS: Record<string, Record<string, string>> = {
     "documents.final.expired": "Süresi doldu",
     "documents.final.expiredNote": "Son belgenin süresi doldu.",
     "documents.final.failed": "Son belge alınamadı. Tekrar deneyin.",
+    "documents.final.partyHeading": "İmzalanmış belgeniz",
+    "documents.final.partyNote": "Herkes imzaladı. Her tıklama yeni bir indirme bağlantısı oluşturur.",
     "documents.final.methodDraw": "Çizilmiş imza",
     "documents.final.methodType": "Yazılmış imza",
     "documents.final.methodUpload": "Yüklenmiş imza"

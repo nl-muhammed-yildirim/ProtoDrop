@@ -35,6 +35,7 @@ namespace wa.workers;
 /// <param name="albumInviteHandler">Handler for the album contributor invite email.</param>
 /// <param name="albumShareHandler">Handler for the album invite email (US-035-01).</param>
 /// <param name="documentSignerHandler">Handler for the signing request email (US-030-01).</param>
+/// <param name="documentFinalHandler">Handler for the final-document email (US-033-02).</param>
 /// <param name="logger">Logger for the correlation scope and dispatch failures (never logs addresses).</param>
 public sealed partial class EmailEnvelopeDispatcher(
     SendNotificationEmailsHandler notificationHandler,
@@ -46,6 +47,7 @@ public sealed partial class EmailEnvelopeDispatcher(
     SendAlbumContributorInviteEmailHandler albumInviteHandler,
     SendAlbumShareEmailHandler albumShareHandler,
     SendDocumentSignerEmailHandler documentSignerHandler,
+    SendDocumentFinalEmailHandler documentFinalHandler,
     ILogger<EmailEnvelopeDispatcher> logger) : IEmailEnvelopeDispatcher
 {
     /// <summary>MaxDeliveryCount for the core/email subscription (TA-5.1) — broker-side; passed to the handler as a plain int so wa.application stays SB-free.</summary>
@@ -60,6 +62,7 @@ public sealed partial class EmailEnvelopeDispatcher(
     private readonly SendAlbumContributorInviteEmailHandler _albumInviteHandler = albumInviteHandler;
     private readonly SendAlbumShareEmailHandler _albumShareHandler = albumShareHandler;
     private readonly SendDocumentSignerEmailHandler _documentSignerHandler = documentSignerHandler;
+    private readonly SendDocumentFinalEmailHandler _documentFinalHandler = documentFinalHandler;
     private readonly ILogger<EmailEnvelopeDispatcher> _logger = logger;
 
     /// <inheritdoc />
@@ -90,6 +93,7 @@ public sealed partial class EmailEnvelopeDispatcher(
             EventType.AlbumInvited => _albumShareHandler, // US-035-01: album invite, recipient audience
             EventType.DocumentCreated => _documentSignerHandler, // US-030-01: signing request to the first signer, recipient audience
             EventType.DocumentSigned => _documentSignerHandler, // US-030-02: chain advance — the next signer, recipient audience
+            EventType.DocumentCompleted => _documentFinalHandler, // US-033-02: final_ready to the sender (owner gate) and every signer
             _ => null
         };
 

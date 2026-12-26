@@ -1,0 +1,13 @@
+Your signed document {{DocumentTitle}} is ready
+
+Everyone has signed. The signed PDF is ready.
+
+Signed by:
+{{SignerList}}
+This link is yours alone. It works until the document is deleted.
+
+Download the signed document:
+{{CtaUrl}}
+
+Unsubscribe:
+{{UnsubscribeUrl}}

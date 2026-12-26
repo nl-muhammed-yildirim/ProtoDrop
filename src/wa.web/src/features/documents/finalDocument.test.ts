@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { fetchFinalDocument, pollFinalDocument } from './finalDocument'
+import { fetchFinalDocument, partyFinalDocumentUrl, pollFinalDocument } from './finalDocument'
 
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers() })
 
@@ -22,6 +22,19 @@ describe('fetchFinalDocument (US-033-01)', () => {
   it('410 is expired', async () => {
     vi.stubGlobal('fetch', async () => json(410, {}))
     expect(await fetchFinalDocument('d1')).toEqual({ kind: 'expired' })
+  })
+
+  it('404 is expired (US-033-02: deleted, or a bad personal link)', async () => {
+    vi.stubGlobal('fetch', async () => json(404, {}))
+    expect(await fetchFinalDocument('d1')).toEqual({ kind: 'expired' })
+  })
+
+  it('reads the endpoint it is given', async () => {
+    const token = 'a'.repeat(64)
+    const fetchMock = vi.fn(async () => json(200, { url: 'u' }))
+    vi.stubGlobal('fetch', fetchMock)
+    await fetchFinalDocument('x', undefined, partyFinalDocumentUrl('abcd2345', token))
+    expect(String((fetchMock.mock.calls[0] as unknown[])[0])).toMatch(new RegExp(`/sign/abcd2345/final/${token}$`))
   })
 
   it('500, a missing url and a throw are errors', async () => {
