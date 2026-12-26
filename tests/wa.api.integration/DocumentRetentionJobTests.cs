@@ -46,11 +46,23 @@ public class DocumentRetentionJobTests : IAsyncLifetime
         Voided,
     }
 
-    private Task<int> RunAsync(int daysFromNow) =>
+    private Task<int> RunAsync(int daysFromNow) => RunAtAsync(DateTime.UtcNow.AddDays(daysFromNow));
+
+    private Task<int> RunAtAsync(DateTime nowUtc) =>
         new DeleteEndedDocumentsHandler(
             new DocumentRetentionStore(new WaDbContextFactory(_options), TimeProvider.System),
             _blobs,
-            NullLogger<DeleteEndedDocumentsHandler>.Instance).RunAsync(DateTime.UtcNow.AddDays(daysFromNow), CancellationToken.None);
+            NullLogger<DeleteEndedDocumentsHandler>.Instance).RunAsync(nowUtc, CancellationToken.None);
+
+    /// <summary>The stored end time: the last signature, or the Declined/Voided audit entry.</summary>
+    private async Task<DateTime> EndedAtAsync(End end, Guid documentId)
+    {
+        await using var fresh = new WaDbContext(_options);
+        if (end != End.Completed)
+            return await fresh.Set<AuditEntry>().Where(a => a.DocumentId == documentId).Select(a => a.AtUtc).SingleAsync();
+        var recipients = fresh.Set<DocumentRecipient>().Where(r => r.DocumentId == documentId);
+        return await fresh.Set<Signature>().Where(s => recipients.Any(r => r.Id == s.DocumentRecipientId)).MaxAsync(s => s.SignedAtUtc);
+    }
 
     private BlobRef AddBlob(string path)
     {
@@ -129,6 +141,20 @@ public class DocumentRetentionJobTests : IAsyncLifetime
         Assert.All(recipients, r => Assert.Contains(BlobPaths.DocumentSignature(doc.Id, r.Id), _blobs.Deleted));
         Assert.Contains(BlobPaths.DocumentFinal(doc.Id), _blobs.Deleted);
         Assert.Contains(BlobPaths.DocumentFinalFailedMarker(doc.Id), _blobs.Deleted);
+    }
+
+    [Theory]
+    [InlineData(End.Completed)]
+    [InlineData(End.Declined)]
+    [InlineData(End.Voided)]
+    public async Task EndedExactly90DaysAgo_Deleted(End end) // AC 1, boundary
+    {
+        var (doc, _) = await SeedEndedAsync(end, "abcd2345");
+        var endedAt = await EndedAtAsync(end, doc.Id);
+
+        Assert.Equal(1, await RunAtAsync(DateTime.SpecifyKind(endedAt, DateTimeKind.Utc).AddDays(DocumentRetention.Days)));
+
+        Assert.Equal(0, await RowsOfAsync(doc.Id));
     }
 
     [Fact]
