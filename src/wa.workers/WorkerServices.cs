@@ -266,12 +266,43 @@ public static class WorkerServices
             sp.GetRequiredService<ILogger<SendAlbumContributorInviteEmailHandler>>(),
             Path.Combine(AppContext.BaseDirectory, "Emails", "templates"), sp.GetRequiredService<TimeProvider>()));
 
+        // US-035-01: album invite email on album.invited — recipient audience, so no owner gate.
+        services.AddSingleton<IAlbumShareEmailStore>(sp => new AlbumShareEmailStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
+        services.AddSingleton<SendAlbumShareEmailHandler>(sp => new SendAlbumShareEmailHandler(
+            sp.GetRequiredService<IAlbumShareEmailStore>(),
+            sp.GetRequiredService<ICollectionEmailStore>(),
+            sp.GetRequiredService<IEmailStore>(),
+            sp.GetRequiredService<IEmailSender>(),
+            sp.GetRequiredService<IEventPublisher>(),
+            sp.GetRequiredService<IConfiguration>(),
+            sp.GetRequiredService<wa.application.Telemetry.WaTelemetryReporter>(),
+            sp.GetRequiredService<ILogger<SendAlbumShareEmailHandler>>(),
+            sp.GetRequiredService<ISenderBrandingStore>(), sp.GetRequiredService<IFeaturesProvider>(),
+            Path.Combine(AppContext.BaseDirectory, "Emails", "templates"), sp.GetRequiredService<TimeProvider>()));
+
+        // US-030-01: signing request email on document.created — recipient audience, so no owner gate. The link token is signed with the same secret as the API.
+        services.AddSingleton(_ => new wa.application.UseCases.Documents.SignerLinkTokens(System.Text.Encoding.UTF8.GetBytes(Require(configuration, JwtSecretKey))));
+        services.AddSingleton<wa.application.UseCases.Documents.IDocumentSignerEmailStore>(sp => new DocumentSignerEmailStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
+        services.AddSingleton<wa.application.UseCases.Documents.SendDocumentSignerEmailHandler>(sp => new wa.application.UseCases.Documents.SendDocumentSignerEmailHandler(
+            sp.GetRequiredService<wa.application.UseCases.Documents.IDocumentSignerEmailStore>(),
+            sp.GetRequiredService<ICollectionEmailStore>(),
+            sp.GetRequiredService<IEmailStore>(),
+            sp.GetRequiredService<IEmailSender>(),
+            sp.GetRequiredService<IEventPublisher>(),
+            sp.GetRequiredService<IConfiguration>(),
+            sp.GetRequiredService<wa.application.Telemetry.WaTelemetryReporter>(),
+            sp.GetRequiredService<ILogger<wa.application.UseCases.Documents.SendDocumentSignerEmailHandler>>(),
+            sp.GetRequiredService<ISenderBrandingStore>(), sp.GetRequiredService<IFeaturesProvider>(),
+            sp.GetRequiredService<wa.application.UseCases.Documents.SignerLinkTokens>(),
+            Path.Combine(AppContext.BaseDirectory, "Emails", "templates"), sp.GetRequiredService<TimeProvider>()));
+
         // CHORE-local-email: both email triggers (f-email Service Bus, f-email-handoff HTTP) share this one dispatch path.
         services.AddSingleton<IEmailEnvelopeDispatcher>(sp => new EmailEnvelopeDispatcher(
             sp.GetRequiredService<SendNotificationEmailsHandler>(), sp.GetRequiredService<SendMagicLinkEmailHandler>(),
             sp.GetRequiredService<SendForgotPasswordEmailHandler>(), sp.GetRequiredService<SendBillingEmailHandler>(),
             sp.GetRequiredService<SendCollectionStatusEmailHandler>(), sp.GetRequiredService<SendCollectionSubmissionEmailHandler>(),
-            sp.GetRequiredService<SendAlbumContributorInviteEmailHandler>(),
+            sp.GetRequiredService<SendAlbumContributorInviteEmailHandler>(), sp.GetRequiredService<SendAlbumShareEmailHandler>(),
+            sp.GetRequiredService<wa.application.UseCases.Documents.SendDocumentSignerEmailHandler>(),
             sp.GetRequiredService<ILogger<EmailEnvelopeDispatcher>>()));
 
         return services;

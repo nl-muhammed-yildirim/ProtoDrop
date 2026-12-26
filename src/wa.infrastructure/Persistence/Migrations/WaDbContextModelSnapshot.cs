@@ -170,6 +170,45 @@ namespace wa.infrastructure.Persistence.Migrations
                     b.ToTable("AppUser", (string)null);
                 });
 
+            modelBuilder.Entity("wa.domain.AuditEntry", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("ActorEmail")
+                        .HasColumnType("VARCHAR(320)");
+
+                    b.Property<DateTime>("AtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("IpHash")
+                        .HasColumnType("VARCHAR(64)");
+
+                    b.Property<string>("MetaJson")
+                        .HasColumnType("NVARCHAR(MAX)");
+
+                    b.Property<byte>("Type")
+                        .HasColumnType("TINYINT")
+                        .HasComment("0 Viewed, 1 Signed, 2 Declined, 3 Voided");
+
+                    b.Property<string>("UserAgentFamily")
+                        .HasColumnType("VARCHAR(64)");
+
+                    b.HasKey("Id")
+                        .HasName("PK_AuditEntry");
+
+                    b.HasIndex("DocumentId", "AtUtc")
+                        .HasDatabaseName("IX_Audit_Doc");
+
+                    b.ToTable("AuditEntry", (string)null);
+                });
+
             modelBuilder.Entity("wa.domain.AuditLog", b =>
                 {
                     b.Property<long>("Id")
@@ -439,6 +478,91 @@ namespace wa.infrastructure.Persistence.Migrations
                         .HasDatabaseName("IX_DataExport_Scan");
 
                     b.ToTable("DataExport", (string)null);
+                });
+
+            modelBuilder.Entity("wa.domain.Document", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("LinkId")
+                        .IsRequired()
+                        .HasColumnType("CHAR(8)");
+
+                    b.Property<Guid>("OwnerAppUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("PdfBlobRefId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int?>("SequenceIndex")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("SourceBlobRefId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte>("Status")
+                        .HasColumnType("TINYINT")
+                        .HasComment("0 Draft, 1 Sending, 2 Signed, 3 Completed, 4 Voided");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("NVARCHAR(80)");
+
+                    b.HasKey("Id")
+                        .HasName("PK_Document");
+
+                    b.HasIndex("LinkId")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_Document_LinkId");
+
+                    b.HasIndex("OwnerAppUserId", "CreatedAtUtc")
+                        .HasDatabaseName("IX_Document_Owner");
+
+                    b.ToTable("Document", (string)null);
+                });
+
+            modelBuilder.Entity("wa.domain.DocumentRecipient", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Address")
+                        .IsRequired()
+                        .HasColumnType("NVARCHAR(320)");
+
+                    b.Property<string>("DeclineReason")
+                        .HasColumnType("NVARCHAR(200)");
+
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Order")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("SignedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<byte>("Status")
+                        .HasColumnType("TINYINT")
+                        .HasComment("0 Pending, 1 Signed, 2 Declined");
+
+                    b.HasKey("Id")
+                        .HasName("PK_DocumentRecipient");
+
+                    b.HasIndex("DocumentId", "Order")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_DocumentRecipient_Order");
+
+                    b.ToTable("DocumentRecipient", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_DocumentRecipient_Order", "[Order] >= 1");
+                        });
                 });
 
             modelBuilder.Entity("wa.domain.DomainEvent", b =>
@@ -1155,7 +1279,7 @@ namespace wa.infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("11111111-0000-4000-8000-000000000001"),
                             Code = "free",
-                            FeaturesJson = "{\"ads\":true,\"scheduling\":false,\"analytics\":false,\"branding\":false,\"sso_scim\":false,\"collect\":false,\"albums\":false}",
+                            FeaturesJson = "{\"ads\":true,\"scheduling\":false,\"analytics\":false,\"branding\":false,\"sso_scim\":false,\"collect\":false,\"albums\":false,\"sign\":false}",
                             LimitsJson = "{\"maxTransferSize\":5368709120,\"maxSingleFile\":5368709120,\"maxZipSize\":4294967296,\"retentionDays\":7,\"graceDays\":3,\"maxDownloads\":100,\"maxEmails\":20,\"storageQuota\":5368709120,\"activeTransfersMax\":20,\"maxLogoSize\":1048576}",
                             Name = "Free",
                             PriceJson = "{\"currency\":\"USD\",\"monthly\":{\"amount\":0,\"stripePriceId\":null},\"annual\":{\"amount\":0,\"stripePriceId\":null},\"perSeatMonthly\":null}",
@@ -1165,7 +1289,7 @@ namespace wa.infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("11111111-0000-4000-8000-000000000002"),
                             Code = "pro",
-                            FeaturesJson = "{\"ads\":false,\"scheduling\":true,\"analytics\":true,\"branding\":true,\"sso_scim\":false,\"collect\":true,\"albums\":true}",
+                            FeaturesJson = "{\"ads\":false,\"scheduling\":true,\"analytics\":true,\"branding\":true,\"sso_scim\":false,\"collect\":true,\"albums\":true,\"sign\":true}",
                             LimitsJson = "{\"maxTransferSize\":21474836480,\"maxSingleFile\":21474836480,\"maxZipSize\":9223372036854775807,\"retentionDays\":30,\"graceDays\":3,\"maxDownloads\":1000,\"maxEmails\":100,\"storageQuota\":107374182400,\"activeTransfersMax\":200,\"maxLogoSize\":1048576}",
                             Name = "Pro",
                             PriceJson = "{\"currency\":\"USD\",\"monthly\":{\"amount\":900,\"stripePriceId\":null},\"annual\":{\"amount\":9000,\"stripePriceId\":null},\"perSeatMonthly\":null}",
@@ -1175,12 +1299,46 @@ namespace wa.infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("11111111-0000-4000-8000-000000000003"),
                             Code = "business",
-                            FeaturesJson = "{\"ads\":false,\"scheduling\":true,\"analytics\":true,\"branding\":true,\"sso_scim\":true,\"collect\":true,\"albums\":true}",
+                            FeaturesJson = "{\"ads\":false,\"scheduling\":true,\"analytics\":true,\"branding\":true,\"sso_scim\":true,\"collect\":true,\"albums\":true,\"sign\":true}",
                             LimitsJson = "{\"maxTransferSize\":107374182400,\"maxSingleFile\":107374182400,\"maxZipSize\":9223372036854775807,\"retentionDays\":90,\"graceDays\":3,\"maxDownloads\":-1,\"maxEmails\":500,\"storageQuota\":1099511627776,\"activeTransfersMax\":-1,\"maxLogoSize\":1048576}",
                             Name = "Business",
                             PriceJson = "{\"currency\":\"USD\",\"monthly\":{\"amount\":1900,\"stripePriceId\":null},\"annual\":{\"amount\":19000,\"stripePriceId\":null},\"perSeatMonthly\":1900}",
                             SortOrder = 3
                         });
+                });
+
+            modelBuilder.Entity("wa.domain.Signature", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("DocumentRecipientId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte>("Method")
+                        .HasColumnType("TINYINT")
+                        .HasComment("0 Draw, 1 Type, 2 Upload");
+
+                    b.Property<int>("PageNumber")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INT")
+                        .HasDefaultValue(1);
+
+                    b.Property<Guid>("SigBlobRefId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("SignedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id")
+                        .HasName("PK_Signature");
+
+                    b.HasIndex("DocumentRecipientId")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_Signature_Recipient");
+
+                    b.ToTable("Signature", (string)null);
                 });
 
             modelBuilder.Entity("wa.domain.StripeEvent", b =>
@@ -1377,6 +1535,16 @@ namespace wa.infrastructure.Persistence.Migrations
                         .HasConstraintName("FK_AppUser_Plan");
                 });
 
+            modelBuilder.Entity("wa.domain.AuditEntry", b =>
+                {
+                    b.HasOne("wa.domain.Document", null)
+                        .WithMany()
+                        .HasForeignKey("DocumentId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_Audit_Doc");
+                });
+
             modelBuilder.Entity("wa.domain.Collection", b =>
                 {
                     b.HasOne("wa.domain.AppUser", null)
@@ -1405,6 +1573,39 @@ namespace wa.infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired()
                         .HasConstraintName("FK_ContributorToken_Album");
+                });
+
+            modelBuilder.Entity("wa.domain.Document", b =>
+                {
+                    b.HasOne("wa.domain.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerAppUserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_Document_Owner");
+
+                    b.HasOne("wa.domain.BlobRef", null)
+                        .WithMany()
+                        .HasForeignKey("PdfBlobRefId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("FK_Document_Pdf");
+
+                    b.HasOne("wa.domain.BlobRef", null)
+                        .WithMany()
+                        .HasForeignKey("SourceBlobRefId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_Document_Source");
+                });
+
+            modelBuilder.Entity("wa.domain.DocumentRecipient", b =>
+                {
+                    b.HasOne("wa.domain.Document", null)
+                        .WithMany()
+                        .HasForeignKey("DocumentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("FK_DocumentRecipient_Document");
                 });
 
             modelBuilder.Entity("wa.domain.EmailRecipient", b =>
@@ -1437,6 +1638,23 @@ namespace wa.infrastructure.Persistence.Migrations
                         .HasForeignKey("TransferId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .HasConstraintName("FK_FileItem_T");
+                });
+
+            modelBuilder.Entity("wa.domain.Signature", b =>
+                {
+                    b.HasOne("wa.domain.DocumentRecipient", null)
+                        .WithMany()
+                        .HasForeignKey("DocumentRecipientId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("FK_Sig_Recip");
+
+                    b.HasOne("wa.domain.BlobRef", null)
+                        .WithMany()
+                        .HasForeignKey("SigBlobRefId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_Sig_Blob");
                 });
 
             modelBuilder.Entity("wa.domain.Subscription", b =>

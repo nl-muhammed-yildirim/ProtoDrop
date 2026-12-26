@@ -3,6 +3,9 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import AlbumPage from './AlbumPage'
+import * as publicAlbum from './publicAlbum'
+
+vi.mock('./publicAlbum', async (orig) => ({ ...(await orig<typeof import('./publicAlbum')>()), fetchAlbumItems: vi.fn() }))
 
 const LINK = 'abcd2345'
 
@@ -25,6 +28,7 @@ function passwordAlbum(input: RequestInfo | URL, init?: RequestInit): Promise<Re
 const posts = () => fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST').length
 
 beforeEach(() => {
+  vi.mocked(publicAlbum.fetchAlbumItems).mockResolvedValue({ kind: 'page', items: [], nextCursor: null })
   window.sessionStorage.clear()
   fetchMock.mockReset()
   fetchMock.mockImplementation(passwordAlbum)
@@ -42,6 +46,14 @@ async function typeAndOpen(password: string): Promise<void> {
 }
 
 describe('AlbumPage (US-034-02)', () => {
+  it('a closed public album still shows, with a closed note (EC-035-2)', async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(reply(200, { title: 'Holiday', status: 'closed', passwordRequired: false })))
+    render(<AlbumPage linkId={LINK} />)
+    expect(await screen.findByText('This album is closed.')).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Holiday' })).toBeTruthy()
+    await waitFor(() => expect(publicAlbum.fetchAlbumItems).toHaveBeenCalled())
+  })
+
   it('shows only the gate for a password album (AC-034-2)', async () => {
     render(<AlbumPage linkId={LINK} />)
     expect(await screen.findByRole('heading', { name: 'This album is password-protected.' })).toBeTruthy()
@@ -104,5 +116,31 @@ describe('AlbumPage (US-034-02)', () => {
     fireEvent.submit(form)
     expect(await screen.findByRole('heading', { name: 'Holiday' })).toBeTruthy()
     expect(posts()).toBe(1)
+  })
+
+  it('shows the grid under the title once the album is open (US-036-02)', async () => {
+    fetchMock.mockImplementation((input) => Promise.resolve(reply(200, { title: 'Holiday', status: 'active', passwordRequired: false, input: String(input) })))
+    vi.mocked(publicAlbum.fetchAlbumItems).mockResolvedValue({
+      kind: 'page', nextCursor: null, items: [{ id: 'i1', name: 'a.png', contentType: 'image/png', sizeBytes: 1, isCover: true, thumbUrl: 'https://blob.example/i1' }],
+    })
+    render(<AlbumPage linkId={LINK} />)
+    expect(await screen.findByRole('heading', { name: 'Holiday' })).toBeTruthy()
+    expect(await screen.findByRole('img')).toBeTruthy()
+    expect(screen.getByText('Cover')).toBeTruthy()
+  })
+
+  it('the open album has the title bar with the heading and the closed note (FR-037-4)', async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(reply(200, { title: 'Holiday', status: 'closed', passwordRequired: false })))
+    const { container } = render(<AlbumPage linkId={LINK} />)
+    await screen.findByText('This album is closed.')
+    expect(container.querySelector('header.al-bar h1')?.textContent).toBe('Holiday')
+    expect(container.querySelector('header.al-bar .rp-sub')).not.toBeNull()
+  })
+
+  it('pull-to-refresh is off while the album page is mounted (FR-037-4)', () => {
+    const { unmount } = render(<AlbumPage linkId={LINK} />)
+    expect(document.documentElement.classList.contains('al-no-pull')).toBe(true)
+    unmount()
+    expect(document.documentElement.classList.contains('al-no-pull')).toBe(false)
   })
 })

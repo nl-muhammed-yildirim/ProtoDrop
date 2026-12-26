@@ -3383,6 +3383,15 @@ html[data-theme='dark'] .tb-dropdown {
   display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px;
   margin: 0; padding: 0; list-style: none; font-size: var(--fs-small); color: var(--fg);
 }
+.doc-activity { margin: 8px 0 16px; padding: 0; list-style: none; font-size: var(--fs-small); }
+.doc-activity-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; padding: 4px 0; }
+.doc-activity-icon { width: 1.25em; text-align: center; }
+.doc-activity-time { color: var(--fg-muted); }
+/* US-031-02: the AgreedOn line — information, not hero. */
+.es-sub.sg-signed-at { font-size: var(--fs-small); }
+/* US-032-03: the audit statement — visible, not loud. */
+.doc-audit-note { margin: 8px 0 0; font-size: var(--fs-tiny); color: var(--fg-muted); }
+.cd-tracking-at { display: block; font-size: var(--fs-small); }
 .cd-filter { display: flex; flex-wrap: wrap; gap: 8px; max-width: 640px; margin: 24px 0 12px; }
 .cd-filter-input { flex: 1 1 240px; min-width: 0; }
 .cd-filter-select { max-width: 100%; }
@@ -3895,9 +3904,283 @@ html[data-theme='dark'] .cc-input[type='date'] {
   margin: 0;
 }
 
-.al-added {
+.al-added,
+.al-persistent {
   margin: 0;
   color: var(--fg-muted);
+}
+
+/* US-035-02 (FR-035-2): the persistence sentence under the album link — read, not hovered. */
+.al-persistent {
+  font-size: var(--fs-small);
+}
+
+/* US-036-02: the album grid. 3 columns, 2 up to 1024 px, 1 up to 640 px; square tiles, tokens only. */
+.al-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.al-tile {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  background: var(--bg-subtle);
+  border-radius: var(--radius-sm);
+}
+
+.al-tile-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.al-tile-file {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  padding: 12px;
+  box-sizing: border-box;
+  color: var(--fg-muted);
+  text-align: center;
+}
+
+.al-tile-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.al-cover-chip {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+}
+
+.al-grid-more {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.al-grid-more .btn-secondary {
+  min-height: 44px;
+}
+
+.al-empty {
+  margin: 0;
+  color: var(--fg-muted);
+}
+
+.al-tile-btn {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  touch-action: pan-y pinch-zoom; /* US-037-01: vertical scroll stays native, a sideways swipe reaches the handler, pinch-zoom stays enabled */
+}
+
+.al-tile-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* US-037-01 (FR-037-4): no pull-to-refresh on the album page (class set by AlbumPage). */
+html.al-no-pull,
+html.al-no-pull body {
+  overscroll-behavior-y: contain;
+}
+
+.al-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.al-lb {
+  position: fixed;
+  inset: 0;
+  height: 100dvh;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  background: color-mix(in srgb, var(--bg) 90%, transparent);
+  color: var(--fg);
+}
+
+.al-lb-top {
+  display: flex;
+  justify-content: flex-end;
+  padding: 8px;
+}
+
+.al-lb-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 8px;
+}
+
+.al-lb-media {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.al-lb-img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.al-lb-btn {
+  min-width: 44px;
+  min-height: 44px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--fg);
+  cursor: pointer;
+}
+
+.al-lb-file {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--fg-muted);
+}
+
+.al-lb-caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 8px 16px;
+  font-size: var(--fs-small);
+}
+
+.al-lb-size {
+  color: var(--fg-muted);
+}
+
+.al-lb-download {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* US-037-03: the short "Downloaded" state, one line in the small size. */
+.al-lb .al-lb-download-done {
+  font-size: var(--fs-small);
+}
+
+.al-lb-download-error {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--fg-muted);
+}
+
+@media (max-width: 1024px) {
+  .al-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .al-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* US-037-01 (FR-037-4): sticky 95 %-opaque title bar, below the lightbox (z 60). */
+  .al-bar {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    padding-block: 12px;
+    background: color-mix(in srgb, var(--bg) 95%, transparent);
+  }
+
+  .al-tile {
+    scroll-margin-top: 96px; /* a focused tile is not hidden under the bar (WCAG 2.4.11) */
+  }
+
+  /* US-037-02 (FR-037-2): full-bleed on the opaque page background; no native pan behind the dialog, pinch-zoom stays allowed (EC-037-3). */
+  .al-lb {
+    background: var(--bg);
+    touch-action: pinch-zoom;
+  }
+
+  /* Pinch is confined to the image area: the top row and the caption take no gestures. */
+  .al-lb-top,
+  .al-lb-caption {
+    touch-action: none;
+  }
+
+  .al-lb-stage {
+    padding: 0;
+  }
+
+  /* EC-037-3: the media box is its own scroll container, so native pinch-zoom works on the photo only. */
+  .al-lb-media {
+    overflow: auto;
+    overscroll-behavior: contain;
+    touch-action: manipulation;
+  }
+
+  /* F-ALB-004 UI notes: prev/next join Close in the top row; Download is the only control near the image. */
+  .al-lb-prev,
+  .al-lb-next {
+    position: absolute;
+    top: 8px;
+  }
+
+  .al-lb-prev {
+    left: 8px;
+  }
+
+  .al-lb-next {
+    left: 60px;
+  }
+
+  .al-lb-caption {
+    position: relative;
+  }
+
+  /* FR-037-2: Download always visible, overlaid bottom-right above the caption, elevated surface at 0.8 alpha. */
+  .al-lb .al-lb-download {
+    position: absolute;
+    right: 16px;
+    bottom: calc(100% + 12px);
+    min-width: 44px;
+    background: color-mix(in srgb, var(--bg-elevated) 80%, transparent);
+  }
 }
 
 /* T-061-03-01 shared controls (US-061-03, FR-061-3): mockup pd.css .b/.f/.in/.chip mapped to tokens.css.

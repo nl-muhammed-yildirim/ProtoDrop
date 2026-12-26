@@ -13,9 +13,9 @@ afterEach(() => {
 })
 
 describe('featureGates (US-044-02)', () => {
-  it('all eight gates are off before any load', () => {
+  it('all nine gates are off before any load', () => {
     const state = useFeatureGateStore.getState()
-    expect(FEATURE_GATE_KEYS).toHaveLength(8)
+    expect(FEATURE_GATE_KEYS).toHaveLength(9)
     for (const key of FEATURE_GATE_KEYS) expect(state[key]).toBe(false)
   })
 

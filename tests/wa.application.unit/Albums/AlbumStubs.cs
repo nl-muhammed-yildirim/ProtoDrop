@@ -20,6 +20,7 @@ internal sealed class StubContributionStore : IAlbumContributionStore
     public AlbumInviteOutcome InviteOutcome { get; set; } = AlbumInviteOutcome.Issued;
     public AlbumSaveOutcome SaveOutcome { get; set; } = AlbumSaveOutcome.Saved;
     public bool ThrowOnSave { get; set; }
+    public List<(Guid AlbumId, byte Status)> StatusWrites { get; } = [];
 
     public Task<Album?> FindAlbumAsync(Guid albumId, CancellationToken ct) => Task.FromResult(Albums.FirstOrDefault(a => a.Id == albumId));
 
@@ -39,6 +40,19 @@ internal sealed class StubContributionStore : IAlbumContributionStore
         if (ThrowOnSave) throw new InvalidOperationException("save failed");
         if (SaveOutcome == AlbumSaveOutcome.Saved) Saved.Add(items);
         return Task.FromResult(SaveOutcome);
+    }
+
+    public Task<byte?> SetStatusAsync(Guid albumId, Guid ownerId, byte status, CancellationToken ct)
+    {
+        var a = Albums.FirstOrDefault(x => x.Id == albumId);
+        if (a is null || a.OwnerAppUserId != ownerId) return Task.FromResult<byte?>(null);
+        var prev = a.Status;
+        if (prev != status)
+        {
+            a.Status = status;
+            StatusWrites.Add((albumId, status));
+        }
+        return Task.FromResult<byte?>(prev);
     }
 }
 
@@ -79,9 +93,13 @@ internal sealed class StubMinter : IBlobSasMinter
 internal sealed class StubBlobs : IBlobStore
 {
     private readonly Dictionary<string, long> _sizes = [];
+    private readonly Dictionary<string, byte[]> _contents = [];
 
     public List<string> Copied { get; } = [];
     public List<string> Deleted { get; } = [];
+
+    /// <summary>Stages a thumbnail blob at its draft path.</summary>
+    public void SeedContent(Guid draftId, Guid thumbFileId, byte[] bytes) => _contents[BlobPaths.StagingFile(draftId, thumbFileId)] = bytes;
 
     public void Seed(Guid draftId, FinalizeFile file, long actualSize) => _sizes[BlobPaths.StagingFile(draftId, file.FileId)] = actualSize;
 
@@ -101,8 +119,62 @@ internal sealed class StubBlobs : IBlobStore
     }
 
     public Task UploadAsync(string path, Stream content, CancellationToken cancellationToken = default) => throw new NotSupportedException();
-    public Task<Stream> DownloadAsync(string path, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    public Task<Stream> DownloadAsync(string path, CancellationToken cancellationToken = default) =>
+        _contents.TryGetValue(path, out var bytes) ? Task.FromResult<Stream>(new MemoryStream(bytes)) : throw new FileNotFoundException(path);
     public Task<bool> ExistsAsync(string path, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+}
+
+/// <summary>Records what the thumbnail step writes: path, bytes and Content-Type.</summary>
+internal sealed class StubContentWriter : IBlobContentWriter
+{
+    public List<(string Path, byte[] Bytes, string ContentType)> Written { get; } = [];
+
+    public Task UploadAsync(string path, Stream content, string contentType, CancellationToken cancellationToken = default)
+    {
+        using var ms = new MemoryStream();
+        content.CopyTo(ms);
+        Written.Add((path, ms.ToArray(), contentType));
+        return Task.CompletedTask;
+    }
+}
+
+internal sealed class StubItemStore(List<AlbumItem> items) : IAlbumItemStore
+{
+    public int Calls { get; private set; }
+
+    public Task<AlbumItem?> FindCoverAsync(Guid albumId, Guid? coverBlobRefId, CancellationToken ct)
+    {
+        Calls++;
+        var all = items.Where(i => i.AlbumId == albumId).ToList();
+        var cover = coverBlobRefId is { } id ? all.FirstOrDefault(i => i.BlobRefId == id) : null;
+        return Task.FromResult(cover ?? all.OrderBy(i => i.SortOrder).FirstOrDefault());
+    }
+
+    public Task<List<AlbumItem>> ListAsync(Guid albumId, Guid? excludeItemId, int? afterSortOrder, int take, CancellationToken ct)
+    {
+        Calls++;
+        return Task.FromResult(items.Where(i => i.AlbumId == albumId && i.Id != excludeItemId && (afterSortOrder is null || i.SortOrder > afterSortOrder))
+            .OrderBy(i => i.SortOrder).Take(take).ToList());
+    }
+
+    public Task<AlbumItem?> FindAsync(Guid albumId, Guid itemId, CancellationToken ct)
+    {
+        Calls++;
+        return Task.FromResult(items.FirstOrDefault(i => i.AlbumId == albumId && i.Id == itemId));
+    }
+}
+
+internal sealed class StubAlbumSasMinter : IAlbumSasMinter
+{
+    public string? LastDisposition { get; private set; }
+
+    public Uri MintAlbumThumb(Guid albumId, Guid itemId) => new($"https://blob.test/albums/{albumId:N}/thumbs/{itemId:N}?sig=x");
+
+    public Uri MintAlbumFile(Guid albumId, Guid itemId, string respContentDisposition)
+    {
+        LastDisposition = respContentDisposition;
+        return new($"https://blob.test/albums/{albumId:N}/files/{itemId:N}?sig=x");
+    }
 }
 
 internal sealed class AlbumEvents : IEventPublisher

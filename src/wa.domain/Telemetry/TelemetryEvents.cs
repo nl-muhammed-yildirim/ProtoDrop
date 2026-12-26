@@ -72,6 +72,29 @@ public static class TelemetryEvents
     public const string AlbumUnlockFailed = "album_unlock_failed";
     /// <summary>Event <c>album_uploaded</c> (US-036-01, F-ALB-003): files were added to an album; server-emitted with sizeBytes, durationMs and retries.</summary>
     public const string AlbumUploaded = "album_uploaded";
+    /// <summary>Event <c>album_item_viewed</c> (US-036-03, F-ALB-003): an album item was opened in the lightbox; server-emitted with albumId and isVideo.</summary>
+    public const string AlbumItemViewed = "album_item_viewed";
+    /// <summary>Event <c>album_shared</c> (US-035-01, F-ALB-002): an owner sent album invites; server-only, carries no properties.</summary>
+    public const string AlbumShared = "album_shared";
+    /// <summary>Event <c>album_opened</c> (US-037-01, F-ALB-004): a guest opened an album that is not gated; server-emitted with albumId and isMobile.</summary>
+    public const string AlbumOpened = "album_opened";
+    /// <summary>Event <c>album_download</c> (US-037-03, F-ALB-004): a guest tapped Download on an album item; server-emitted with albumId and platform (ios, android or other).</summary>
+    public const string AlbumDownload = "album_download";
+
+    /// <summary>Event <c>document_sent</c> (US-030-01, F-SGN-001): an owner sent a document for signature; server-only, carries no properties.</summary>
+    public const string DocumentSent = "document_sent";
+
+    /// <summary>Event <c>sign_state_viewed</c> (US-031-04, F-SGN-002): a signer opened their link; server-emitted with the resolved state only.</summary>
+    public const string SignStateViewed = "sign_state_viewed";
+
+    /// <summary>Event <c>signature_created</c> (US-031-01, F-SGN-002): a signer signed; server-emitted with documentId and the method (draw, type or upload).</summary>
+    public const string SignatureCreated = "signature_created";
+
+    /// <summary>Event <c>document_declined</c> (US-031-03, F-SGN-002): a signer declined; server-emitted with documentId only, never the reason.</summary>
+    public const string DocumentDeclined = "document_declined";
+
+    /// <summary>Event <c>document_voided</c> (US-030-04, F-SGN-001): the owner voided a document; server-emitted with documentId only.</summary>
+    public const string DocumentVoided = "document_voided";
 
     // ---- Metrics (TA-10.2 line 818) — same pipeline, no separate metrics SDK ----
 
@@ -96,7 +119,7 @@ public static class TelemetryEvents
         DownloadStarted, DownloadCompleted, ZipGenerated, ZipFailed, EmailSent, EmailFailed, UserCreated, LoginSuccess,
         LoginFailed, AccountDeleted, PlanChanged, TranslationMissing, AdminAction, DlqCount,
         EmailTemplateFallback, TemplateRenderError, BrandingLogoMissing,
-        AdImpression, AdError, CollectionCreated, CollectionSubmitted, CollectionStatusChanged, AlbumCreated, AlbumUnlockFailed, AlbumUploaded
+        AdImpression, AdError, CollectionCreated, CollectionSubmitted, CollectionStatusChanged, AlbumCreated, AlbumUnlockFailed, AlbumUploaded, AlbumItemViewed, AlbumShared, AlbumOpened, AlbumDownload, DocumentSent, SignStateViewed, SignatureCreated, DocumentDeclined, DocumentVoided
     ];
 
     private static readonly string[] Metrics =
@@ -104,7 +127,7 @@ public static class TelemetryEvents
         UploadSuccessRate, LinkToDownloadSeconds, ExpiryJobLagSeconds, EmailFailures1h, ActiveTransfers, StorageBytesActive, ApiRequestsByStatus
     ];
 
-    /// <summary>Every closed-set name — events then metrics (39 total). Used by the T-056-04 exit-check test to assert a 1:1 map against the TA-10.2 literals.</summary>
+    /// <summary>Every closed-set name — events then metrics (46 total). Used by the T-056-04 exit-check test to assert a 1:1 map against the TA-10.2 literals.</summary>
     /// <returns>All event names followed by all metric names, as a new array.</returns>
     public static IReadOnlyList<string> AllNames() => Events.Concat(Metrics).ToArray();
 

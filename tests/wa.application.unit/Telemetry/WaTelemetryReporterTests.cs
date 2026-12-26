@@ -111,7 +111,58 @@ public class WaTelemetryReporterTests
 
         // Closed-set gate: storage_bytes_active stays a metric (same pipeline), not an event.
         Assert.False(TelemetryEvents.IsEvent(TelemetryEvents.StorageBytesActive));
-        Assert.Equal(39, TelemetryEvents.AllNames().Count); // closed-set count — matches wa.domain.unit ConstMembers pin (32 events + 7 metrics)
+        Assert.Equal(48, TelemetryEvents.AllNames().Count); // closed-set count — matches wa.domain.unit ConstMembers pin (41 events + 7 metrics)
+    }
+
+    [Fact]
+    public void SignStateViewed_RendersTheWireStateOnly()
+    {
+        var logger = new RecordingLogger();
+
+        new WaTelemetryReporter(logger, Key).SignStateViewed(wa.domain.SignerPageState.Waiting);
+
+        var entry = Assert.Single(logger.Entries);
+        Assert.Equal("sign_state_viewed waiting", entry.RenderedText);
+        Assert.Equal(new object[] { "waiting" }, entry.Args);
+    }
+
+    [Fact]
+    public void DocumentDeclined_LogsDocumentIdOnly()
+    {
+        var logger = new RecordingLogger();
+        var documentId = Guid.NewGuid();
+
+        new WaTelemetryReporter(logger, Key).DocumentDeclined(documentId);
+
+        var entry = Assert.Single(logger.Entries);
+        Assert.Equal($"document_declined {documentId:n}", entry.RenderedText);
+        Assert.Equal(new object[] { documentId.ToString("n") }, entry.Args); // no reason, no email
+    }
+
+    [Fact]
+    public void DocumentVoided_LogsDocumentIdOnly()
+    {
+        var logger = new RecordingLogger();
+        var documentId = Guid.NewGuid();
+
+        new WaTelemetryReporter(logger, Key).DocumentVoided(documentId);
+
+        var entry = Assert.Single(logger.Entries);
+        Assert.Equal($"document_voided {documentId:n}", entry.RenderedText);
+        Assert.Equal(new object[] { documentId.ToString("n") }, entry.Args);
+    }
+
+    [Fact]
+    public void SignatureCreated_RendersTheNameDocumentIdAndMethod()
+    {
+        var logger = new RecordingLogger();
+        var documentId = Guid.NewGuid();
+
+        new WaTelemetryReporter(logger, Key).SignatureCreated(documentId, wa.domain.SignMethod.Upload);
+
+        var entry = Assert.Single(logger.Entries);
+        Assert.Equal($"signature_created {documentId:n} upload", entry.RenderedText);
+        Assert.Equal(new object[] { documentId.ToString("n"), "upload" }, entry.Args);
     }
 
     [Fact]
@@ -137,6 +188,45 @@ public class WaTelemetryReporterTests
         var entry = Assert.Single(logger.Entries);
         Assert.Equal($"album_unlock_failed {albumId:n}", entry.RenderedText);
         Assert.Equal(new object[] { albumId.ToString("n") }, entry.Args);
+    }
+
+    [Fact]
+    public void AlbumOpened_RendersTheNameAlbumIdAndIsMobile()
+    {
+        var logger = new RecordingLogger();
+        var albumId = Guid.NewGuid();
+
+        new WaTelemetryReporter(logger, Key).AlbumOpened(albumId, true);
+
+        var entry = Assert.Single(logger.Entries);
+        Assert.Equal($"album_opened {albumId:n} True", entry.RenderedText);
+        Assert.Equal(new object[] { albumId.ToString("n"), true }, entry.Args);
+    }
+
+    [Fact]
+    public void AlbumDownload_RendersTheNameAlbumIdAndPlatform()
+    {
+        var logger = new RecordingLogger();
+        var albumId = Guid.NewGuid();
+
+        new WaTelemetryReporter(logger, Key).AlbumDownload(albumId, "ios");
+
+        var entry = Assert.Single(logger.Entries);
+        Assert.Equal($"album_download {albumId:n} ios", entry.RenderedText);
+        Assert.Equal(new object[] { albumId.ToString("n"), "ios" }, entry.Args);
+    }
+
+    [Fact]
+    public void AlbumItemViewed_RendersTheNameAlbumIdAndIsVideo()
+    {
+        var logger = new RecordingLogger();
+        var albumId = Guid.NewGuid();
+
+        new WaTelemetryReporter(logger, Key).AlbumItemViewed(albumId, true);
+
+        var entry = Assert.Single(logger.Entries);
+        Assert.Equal($"album_item_viewed {albumId:n} True", entry.RenderedText);
+        Assert.Equal(new object[] { albumId.ToString("n"), true }, entry.Args);
     }
 
     [Fact]
@@ -170,7 +260,7 @@ public class WaTelemetryReporterTests
             .OrderBy(s => s, StringComparer.Ordinal)
             .ToArray();
 
-        // EC-012-3: a new string-typed reporter parameter is a potential raw-PII property. Route PII through FileNameSlot/IpSlot (TA-9.4) and update STRING_SLOT_METHODS in scripts/check-telemetry-pii.mjs.
-        Assert.Equal(new[] { "FileNameSlot.fileName", "IpSlot.ip", "LogEvent.eventName", "TransferPageViewed.linkIdHash" }, actual);
+        // EC-012-3: a new string-typed reporter parameter is a potential raw-PII property. Route PII through FileNameSlot/IpSlot (TA-9.4) and update STRING_SLOT_METHODS in scripts/check-telemetry-pii.mjs. AlbumDownload.platform is the closed ios|android|other enum (US-037-03), not PII.
+        Assert.Equal(new[] { "AlbumDownload.platform", "FileNameSlot.fileName", "IpSlot.ip", "LogEvent.eventName", "TransferPageViewed.linkIdHash" }, actual);
     }
 }

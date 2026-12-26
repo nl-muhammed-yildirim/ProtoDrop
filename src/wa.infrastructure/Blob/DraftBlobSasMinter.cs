@@ -3,7 +3,7 @@ using wa.application.Ports;
 namespace wa.infrastructure.Blob;
 
 /// <summary>TA-3.6 — DI adapter over <see cref="BlobSasMinter"/>: the only production implementation of <see cref="IBlobSasMinter"/>.</summary>
-public sealed class DraftBlobSasMinter : IBlobSasMinter, IExportSasMinter, IOrgLogoSasMinter, ICollectionZipSasMinter
+public sealed class DraftBlobSasMinter : IBlobSasMinter, IExportSasMinter, IOrgLogoSasMinter, ICollectionZipSasMinter, IAlbumSasMinter
 {
     private readonly BlobSasMinter _inner;
 
@@ -43,4 +43,17 @@ public sealed class DraftBlobSasMinter : IBlobSasMinter, IExportSasMinter, IOrgL
     /// <param name="userId">The user who owns the logo.</param>
     /// <returns>An absolute read-only inline SAS URL for the logo, valid for 30 minutes.</returns>
     public Uri MintOrgLogo(Guid userId) => _inner.MintOrgLogo(userId);
+
+    /// <summary>US-036-02: 30-minute inline read SAS on one album thumbnail (albums container).</summary>
+    /// <param name="albumId">The album that holds the item.</param>
+    /// <param name="itemId">The album item.</param>
+    /// <returns>An absolute read-only inline SAS URL for the thumbnail, valid for 30 minutes.</returns>
+    public Uri MintAlbumThumb(Guid albumId, Guid itemId) => _inner.MintAlbumThumb(albumId, itemId);
+
+    /// <summary>US-036-03: 30-minute attachment read SAS on one album item original (albums container).</summary>
+    /// <param name="albumId">The album that holds the item.</param>
+    /// <param name="itemId">The album item.</param>
+    /// <param name="respContentDisposition">Value signed into the SAS <c>rscd</c>.</param>
+    /// <returns>An absolute read-only SAS URL for the original, valid for 30 minutes.</returns>
+    public Uri MintAlbumFile(Guid albumId, Guid itemId, string respContentDisposition) => _inner.MintAlbumFile(albumId, itemId, respContentDisposition);
 }

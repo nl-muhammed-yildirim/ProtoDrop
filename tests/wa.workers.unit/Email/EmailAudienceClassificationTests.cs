@@ -5,6 +5,7 @@ using wa.application.UseCases.Auth;
 using wa.application.UseCases.Albums;
 using wa.application.UseCases.Billing;
 using wa.application.UseCases.Collections;
+using wa.application.UseCases.Documents;
 using wa.application.UseCases.EmailSettings;
 using wa.application.UseCases.Transfers;
 using wa.domain;
@@ -32,6 +33,8 @@ public class EmailAudienceClassificationTests
         [typeof(SendCollectionStatusEmailHandler)] = Recipient,
         [typeof(SendCollectionSubmissionEmailHandler)] = Owner,
         [typeof(SendAlbumContributorInviteEmailHandler)] = Recipient,
+        [typeof(SendAlbumShareEmailHandler)] = Recipient,
+        [typeof(SendDocumentSignerEmailHandler)] = Recipient,
     };
 
     private static readonly Dictionary<string, string> TemplateFolders = new()
@@ -46,6 +49,8 @@ public class EmailAudienceClassificationTests
         ["collection-done"] = Recipient,
         ["collection-new-submission"] = Owner,
         ["album-contributor-invite"] = Recipient,
+        ["album-invite"] = Recipient,
+        ["document-sign-request"] = Recipient,
     };
 
     // Tripwire: EmailEnvelopeDispatcher.DispatchAsync's switch is private — this table forces a decision per new EventType member.
@@ -71,6 +76,11 @@ public class EmailAudienceClassificationTests
         [EventType.AlbumCreated] = None, // US-034-01: no consumer yet
         [EventType.AlbumContributorInvited] = Recipient, // US-036-01: contributor invite email
         [EventType.AlbumItemAdded] = None, // US-036-01: no email
+        [EventType.AlbumInvited] = Recipient, // US-035-01: album invite email
+        [EventType.AlbumStatusChanged] = None, // US-036-04: no email (close notification is Phase 3)
+        [EventType.DocumentCreated] = Recipient, // US-030-01: signing request to the first signer
+        [EventType.DocumentSigned] = Recipient, // US-030-02: next signer in order
+        [EventType.DocumentVoided] = None, // US-030-04: no email — pending links show the voided state
     };
 
     [Fact]

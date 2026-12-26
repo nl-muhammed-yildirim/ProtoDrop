@@ -10,6 +10,7 @@ import { matchProfilePath } from './features/profile/profileRoute'
 import { matchPlanPath } from './features/billing/planRoute'
 import { matchFilesPath } from './features/files/filesRoute'
 import { matchAlbumDetailPath, matchAlbumPath, matchContributePath, matchNewAlbumPath } from './features/albums/albumsRoute'
+import { matchDocumentTrackingPath, matchNewDocumentPath, matchSignerPath } from './features/documents/documentsRoute'
 import { matchCollectPath, matchCollectionDashboardPath, matchNewCollectionPath } from './features/collections/collectionsRoute'
 import { matchResendPath } from './features/sender/resendRoute'
 import { matchAdminPath, type AdminScreen } from './features/admin/adminRoute'
@@ -35,6 +36,9 @@ export const ROUTE_TITLE_KEYS = [
   'app.title.collect',
   'app.title.album',
   'app.title.albumDetail',
+  'app.title.newDocument',
+  'app.title.documentTracking',
+  'app.title.sign',
   'app.title.contribute',
   'app.title.recipient',
   'app.title.unsubscribe',
@@ -65,6 +69,9 @@ export function titleKeyForRoute(pathname: string, search: string, signedIn: boo
   if (matchNewCollectionPath(pathname)) return signedIn ? 'app.title.newCollection' : 'app.title.signIn'
   if (matchNewAlbumPath(pathname)) return signedIn ? 'app.title.newAlbum' : 'app.title.signIn'
   if (matchAlbumDetailPath(pathname) !== null) return signedIn ? 'app.title.albumDetail' : 'app.title.signIn'
+  if (matchNewDocumentPath(pathname)) return signedIn ? 'app.title.newDocument' : 'app.title.signIn'
+  if (matchSignerPath(pathname) !== null) return 'app.title.sign'
+  if (matchDocumentTrackingPath(pathname) !== null) return signedIn ? 'app.title.documentTracking' : 'app.title.signIn'
   if (matchCollectionDashboardPath(pathname) !== null) return signedIn ? 'app.title.collection' : 'app.title.signIn'
   if (matchAccountPath(pathname)) return 'app.title.signIn'
   if (matchCollectPath(pathname) !== null) return 'app.title.collect'

@@ -11,7 +11,7 @@ public class CreateContributionDraftHandlerTests
     private const long Mb = 1024 * 1024;
     private readonly AlbumWorld _w = new();
 
-    private Task<CreateDraftResult> Draft(string? token, Guid? user, params long[] sizes) =>
+    private Task<ContributionDraftResult> Draft(string? token, Guid? user, params long[] sizes) =>
         new CreateContributionDraftHandler(_w.Store, _w.Tokens, _w.Limits, _w.Usage, new StubMinter(), _w.Time).Handle(
             new CreateContributionDraftCommand(_w.Album.Id, token, user, sizes.Select((s, i) => new CreateDraftFile { Name = $"f{i}", SizeBytes = s, ContentType = "text/plain" }).ToList()),
             CancellationToken.None);
@@ -21,6 +21,20 @@ public class CreateContributionDraftHandlerTests
     {
         Assert.Equal(2, (await Draft(_w.Link, null, 1, 2)).Files.Count);
         Assert.Single((await Draft(null, _w.Album.OwnerAppUserId, 1)).Files);
+    }
+
+    [Fact]
+    public async Task Draft_MintsDistinctThumbSlotPerFile_AndThumbMaxBytes()
+    {
+        var r = await Draft(_w.Link, null, 1, 2);
+
+        Assert.Equal(AlbumItem.ThumbMaxBytes, r.ThumbMaxBytes);
+        Assert.All(r.Files, f =>
+        {
+            Assert.NotEqual(f.FileId, f.ThumbFileId);
+            Assert.Contains($"/staging/{r.DraftId:N}/f/{f.ThumbFileId:N}", f.ThumbUploadUrl.AbsolutePath, StringComparison.Ordinal);
+        });
+        Assert.Equal(4, r.Files.Select(f => f.FileId).Concat(r.Files.Select(f => f.ThumbFileId)).Distinct().Count());
     }
 
     [Fact]

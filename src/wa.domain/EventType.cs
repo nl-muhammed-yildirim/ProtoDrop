@@ -11,6 +11,9 @@ namespace wa.domain;
 /// The 16th (CollectionEntryStatusChanged) added for US-027-03 (F-COL-003).
 /// The 17th (CollectionStatusChanged) added for US-028-01 (F-COL-004).
 /// The 18th (AlbumCreated) added for US-034-01 (F-ALB-001).
+/// The 19th–20th (AlbumContributorInvited, AlbumItemAdded) for US-036-01; the 21st (AlbumStatusChanged) for US-036-04.
+/// The 23rd (DocumentCreated) added for US-030-01 (F-SGN-001).
+/// The 24th (DocumentSigned) added for US-030-02 (F-SGN-001; published by F-SGN-002).
 /// </summary>
 [JsonConverter(typeof(EventTypeConverter))]
 public enum EventType
@@ -111,5 +114,35 @@ public enum EventType
     /// US-036-01 (F-ALB-003): a file was added to an album; the wire name is <c>album.item_added</c>. 20th member.
     /// </summary>
     [JsonPropertyName("album.item_added")]
-    AlbumItemAdded
+    AlbumItemAdded,
+
+    /// <summary>
+    /// US-036-04 (F-ALB-003, FR-036-6): an owner closed or re-opened an album; the wire name is <c>album.status_changed</c>. 21st member.
+    /// </summary>
+    [JsonPropertyName("album.status_changed")]
+    AlbumStatusChanged,
+
+    /// <summary>
+    /// US-035-01 (F-ALB-002): an owner invited people to an album by email; the wire name is <c>album.invited</c>. 22nd (AlbumInvited) for US-035-01.
+    /// </summary>
+    [JsonPropertyName("album.invited")]
+    AlbumInvited,
+
+    /// <summary>
+    /// US-030-01 (F-SGN-001): an owner sent a document for signature; the wire name is <c>document.created</c>. 23rd member.
+    /// </summary>
+    [JsonPropertyName("document.created")]
+    DocumentCreated,
+
+    /// <summary>
+    /// US-030-02 (F-SGN-001) consumer, F-SGN-002 publisher: a signer signed; payload { documentId, recipientId }. 24th member.
+    /// </summary>
+    [JsonPropertyName("document.signed")]
+    DocumentSigned,
+
+    /// <summary>
+    /// US-030-04 (F-SGN-001): the owner voided a document; payload { documentId }. 25th member.
+    /// </summary>
+    [JsonPropertyName("document.voided")]
+    DocumentVoided
 }

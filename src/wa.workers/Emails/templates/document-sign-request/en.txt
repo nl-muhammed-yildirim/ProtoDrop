@@ -1,0 +1,13 @@
+{{SenderName}} asked you to sign {{DocumentTitle}}
+
+Review the document and add your signature.
+
+No account is needed.
+
+This link is yours alone. It works until you sign or the sender cancels the request.
+
+Review and sign:
+{{CtaUrl}}
+
+Unsubscribe:
+{{UnsubscribeUrl}}

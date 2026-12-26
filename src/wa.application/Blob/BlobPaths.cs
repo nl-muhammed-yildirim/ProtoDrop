@@ -25,6 +25,26 @@ public static class BlobPaths
     /// <summary>Albums container name (US-036-01, TA-3.5 albums row); no lifecycle rule.</summary>
     public const string AlbumsContainer = "albums";
 
+    /// <summary>Documents container name (US-030-01, TA-3.5 documents row); no lifecycle rule.</summary>
+    public const string DocumentsContainer = "documents";
+
+    /// <summary>
+    /// TA-3.5 documents row (US-030-01): the PDF sent for signature, copied from staging by the server-side blob copy on create. Lifetime: with the document (no lifecycle rule).
+    /// </summary>
+    /// <param name="documentId">The document that owns the file.</param>
+    /// <returns>The blob path <c>documents/{documentId}/source.pdf</c> (GUID in compact "N" form).</returns>
+    public static string DocumentSource(Guid documentId)
+        => $"{DocumentsContainer}/{documentId:N}/source.pdf";
+
+    /// <summary>
+    /// TA-3.5 documents row (US-031-01): the signature image of one signer. Draw and Type are PNG; an upload keeps its own bytes and Content-Type under the same name. Lifetime: with the document.
+    /// </summary>
+    /// <param name="documentId">The signed document.</param>
+    /// <param name="recipientId">The signer row.</param>
+    /// <returns>The blob path <c>documents/{documentId}/signatures/{recipientId}.png</c> (GUIDs in compact "N" form).</returns>
+    public static string DocumentSignature(Guid documentId, Guid recipientId)
+        => $"{DocumentsContainer}/{documentId:N}/signatures/{recipientId:N}.png";
+
     /// <summary>
     /// TA-3.5 albums row (US-036-01): a file copied from staging into an album by the server-side blob copy on contribution finalize. Lifetime: with the album (no lifecycle rule).
     /// </summary>
@@ -59,6 +79,15 @@ public static class BlobPaths
     /// <returns>The blob path <c>transfers/{transferId}/files/{fileId}</c> (GUIDs in compact "N" form).</returns>
     public static string TransferFile(Guid transferId, Guid fileId)
         => $"transfers/{transferId:N}/files/{fileId:N}";
+
+    /// <summary>
+    /// TA-3.5 albums row (US-036-02, D-39): the 300 px thumbnail of one album item, written by the server after it checked size and type. Lifetime: with the album (no lifecycle rule).
+    /// </summary>
+    /// <param name="albumId">The album that holds the item.</param>
+    /// <param name="itemId">The album item the thumbnail belongs to.</param>
+    /// <returns>The blob path <c>albums/{albumId}/thumbs/{itemId}</c> (GUIDs in compact "N" form).</returns>
+    public static string AlbumThumb(Guid albumId, Guid itemId)
+        => $"albums/{albumId:N}/thumbs/{itemId:N}";
 
     /// <summary>
     /// TA-3.5 collections row (US-026-01): a file copied from staging into a collection entry by the server-side blob copy on submission finalize. Lifetime: until the collection lifecycle removes it (no lifecycle rule).

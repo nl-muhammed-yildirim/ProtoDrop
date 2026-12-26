@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 
 import { API_BASE } from './core/config/apiBase'
 import TopBar from './core/TopBar'
@@ -36,6 +36,7 @@ import AlbumPage from './features/albums/AlbumPage'
 import ContributePage from './features/albums/ContributePage'
 import AlbumDetailPage from './features/albums/AlbumDetailPage'
 import { matchAlbumDetailPath, matchAlbumPath, matchContributePath, matchNewAlbumPath } from './features/albums/albumsRoute'
+import { matchDocumentTrackingPath, matchNewDocumentPath, matchSignerPath } from './features/documents/documentsRoute'
 import CreateCollectionPage from './features/collections/CreateCollectionPage'
 import CollectPage from './features/collections/CollectPage'
 import CollectionDashboardPage from './features/collections/CollectionDashboardPage'
@@ -52,9 +53,14 @@ import { RouteTitle } from './routeTitle'
 import AppErrorBoundary from './features/errors/AppErrorBoundary'
 import ErrorScreen from './features/errors/ErrorScreen'
 
+// US-030-01: the document pages load on demand to keep the landing payload inside its budget (TA-8.4).
+const CreateDocumentPage = lazy(() => import('./features/documents/CreateDocumentPage'))
+const DocumentTrackingPage = lazy(() => import('./features/documents/DocumentTrackingPage'))
+const SignerPage = lazy(() => import('./features/documents/SignerPage')) // US-031-04
+
 /** Pages that empty the shared upload store on mount (collect, album contribute, album detail). */
 const emptiesUploadStore = (pathname: string): boolean =>
-  matchCollectPath(pathname) !== null || matchContributePath(pathname) !== null || matchAlbumDetailPath(pathname) !== null
+  matchCollectPath(pathname) !== null || matchContributePath(pathname) !== null || matchAlbumDetailPath(pathname) !== null || matchNewDocumentPath(pathname)
 
 /**
  * T-003-02 (FR-003-1): pathname routing — /t/{linkId} → recipient page; landing unchanged at /.
@@ -128,6 +134,8 @@ export default function App() {
   const albumLinkId = matchAlbumPath(pathname) // US-034-02
   const contribute = matchContributePath(pathname) // US-036-01
   const albumDetailId = matchAlbumDetailPath(pathname) // US-036-01
+  const documentTrackingLinkId = matchDocumentTrackingPath(pathname) // US-030-01
+  const signer = matchSignerPath(pathname) // US-031-04
   const dashboardCollectionId = matchCollectionDashboardPath(pathname) // US-027-01
   const unsubscribeToken = matchUnsubscribePath(pathname)
   const magicLinkToken = matchMagicLinkRedeem(pathname, search)
@@ -179,7 +187,7 @@ export default function App() {
   // US-062-03 (AC-062-3.2): a guest who chose a plan on the landing stays on /account/plan after signing in.
   const handleSignedIn = useCallback((p: StoredProfile) => {
     setSession(p)
-    if (!matchNewCollectionPath(window.location.pathname) && !matchNewAlbumPath(window.location.pathname) && !matchAlbumDetailPath(window.location.pathname) && !matchPlanPath(window.location.pathname)) goHome()
+    if (!matchNewCollectionPath(window.location.pathname) && !matchNewAlbumPath(window.location.pathname) && !matchAlbumDetailPath(window.location.pathname) && !matchNewDocumentPath(window.location.pathname) && matchDocumentTrackingPath(window.location.pathname) === null && !matchPlanPath(window.location.pathname)) goHome()
   }, [])
 
   // Emailed-link redeem: MagicLinkRedeemPage has already REPLACED the /auth?ml=<token> entry with '/' (no push, so Back
@@ -283,6 +291,15 @@ export default function App() {
           ) : albumDetailId !== null ? (
             // US-036-01: the owner's album page; a signed-out visitor gets the sign-in card.
             session ? <AlbumDetailPage key={albumDetailId} id={albumDetailId} /> : <AuthPage onSignedIn={handleSignedIn} />
+          ) : matchNewDocumentPath(pathname) ? (
+            // US-030-01 (F-SGN-001): send-a-document screen; a signed-out visitor gets the sign-in card.
+            session ? <Suspense fallback={null}><CreateDocumentPage /></Suspense> : <AuthPage onSignedIn={handleSignedIn} />
+          ) : signer !== null ? (
+            // US-031-04: the signer's page — no session needed, the token in the path is the permission.
+            <Suspense fallback={null}><SignerPage key={signer.token} linkId={signer.linkId} token={signer.token} /></Suspense>
+          ) : documentTrackingLinkId !== null ? (
+            // US-030-01: the sender's tracking page; a signed-out visitor gets the sign-in card.
+            session ? <Suspense fallback={null}><DocumentTrackingPage key={documentTrackingLinkId} linkId={documentTrackingLinkId} /></Suspense> : <AuthPage onSignedIn={handleSignedIn} />
           ) : dashboardCollectionId !== null ? (
             // US-027-01 (F-COL-003): the owner's submissions dashboard; a signed-out visitor gets the sign-in card.
             session ? <CollectionDashboardPage collectionId={dashboardCollectionId} /> : <AuthPage onSignedIn={handleSignedIn} />

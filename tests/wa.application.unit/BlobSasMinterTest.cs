@@ -94,6 +94,29 @@ public class BlobSasMinterTest : IDisposable
     }
 
     [Fact]
+    public void AlbumFile_SAS_pins_r_scope_30min_no_st_and_attachment_rscd()
+    {
+        var albumId = Guid.Parse("3c4d5e6f-7a8b-9c0d-1e2f-3a4b5c6d7e8f");
+        var itemId = Guid.Parse(FldId);
+        var disposition = $"attachment;filename*=UTF-8''{Uri.EscapeDataString("Q4 (final).jpg")}";
+        var q = Query(_minter.MintAlbumFile(albumId, itemId, disposition).ToString());
+
+        Assert.Equal("r", q["sp"]);
+        Assert.Equal("b", q["sr"]);
+        Assert.Equal("2024", q["sv"]);
+        Assert.Equal(Now.AddMinutes(30).ToString("yyyy-MM-ddTHH:mm:ssZ"), q["se"]);
+        Assert.False(q.ContainsKey("st"));
+        Assert.Equal(disposition, q["rscd"]);
+
+        var sst = Sign(
+            permissions: q["sp"], start: "", expiry: q["se"],
+            path: $"/blob/blob.local.test.example/albums/{albumId:N}/files/{itemId:N}",
+            ipRange: q.GetValueOrDefault("sip", ""), protocol: "https", resourceType: "b",
+            accountKey: _accountKey, respContentDisposition: q["rscd"]);
+        Assert.Equal(Convert.ToBase64String(sst), q["sig"]);
+    }
+
+    [Fact]
     public void RecipientZip_SAS_pins_r_scope_30min_window_no_st_and_attachment_rscd()
     {
         var url = _minter.MintRecipientZip(TrnId).ToString();

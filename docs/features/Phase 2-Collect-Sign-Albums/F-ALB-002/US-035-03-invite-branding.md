@@ -14,7 +14,7 @@
 
 ## Happy path
 
-1. Invite emails render the sender line from the owner's branding: "From {ownerName}" — and, when org branding is set (F-PRF-001), the org name + logo in the email header/footer (the US-021-02 template slot, reused verbatim).
+1. Invite emails render the sender line from the owner's branding: "From {ownerName}" — and, when org branding is set (F-PRF-001), the org name in the sender line (the US-021-02 `SenderBranding.ComposeEmailSenderLine` slot, reused verbatim). Logo: out of scope (see Edge cases).
 2. The CTA button links to `{origin}/album/{linkId}`; the subject is "You're invited to {album}" (FR-035-3).
 
 ## Alternative flows
@@ -27,7 +27,7 @@
 ```gherkin
 Given I have org branding set
 When I invite someone
-Then the email header shows my org name and logo and the body is "You're invited to {album}"
+Then the email sender line shows my org name and the body is "You're invited to {album}" (logo deferred — see F-PRF-001 gap, DECISION 2026-12-23 option A)
 
 Given I have no org branding
 When I invite someone
@@ -37,7 +37,7 @@ Then the email uses my personal display name only
 ## Edge cases
 
 - Branding changed after an invite: later invites use the new branding; already-sent emails keep the old one (email is a snapshot — documented).
-- Logo missing/broken: the template falls back to name-only (the F-PRF-001-4 managed-logo rules apply).
+- Logo: not in the invite email in this story (option A). Logos are readable only via a 30-min read SAS (TA-3.6); embedding one would break after 30 min. Email logo is a follow-up, out of scope here.
 
 ## UI notes
 

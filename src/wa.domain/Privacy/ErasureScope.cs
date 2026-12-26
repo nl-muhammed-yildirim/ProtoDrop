@@ -9,7 +9,7 @@ public static class ErasureScope
     private const string SoftDelete = "soft-deleted by DELETE /auth/me (AppUserStore.SoftDeleteWithReHomeAsync); no hard delete exists yet";
     private const string ExpiryDelete = "row removed by f-delete-transfers (ExpiryDeletionStore.DeleteTransfersAsync)";
 
-    /// <summary>All 20 raw-PII columns with their erasure disposition as implemented today.</summary>
+    /// <summary>All 22 raw-PII columns with their erasure disposition as implemented today.</summary>
     public static IReadOnlyList<ErasureColumn> AllColumns { get; } =
     [
         new(typeof(AppUser), nameof(AppUser.Email), ErasureDisposition.AccountSoftDelete, SoftDelete),
@@ -32,5 +32,7 @@ public static class ErasureScope
         new(typeof(AlbumItem), nameof(AlbumItem.ContributorName), ErasureDisposition.Retained, "album items are not purged yet; scrub is a follow-up"),
         new(typeof(ContributorToken), nameof(ContributorToken.Name), ErasureDisposition.Retained, "album items are not purged yet; scrub is a follow-up"),
         new(typeof(IdempotencyKey), nameof(IdempotencyKey.ResultJson), ErasureDisposition.Retained, "idempotency replay body carries file names; rows are not purged; scrub is a follow-up"),
+        new(typeof(DocumentRecipient), nameof(DocumentRecipient.Address), ErasureDisposition.Retained, "documents are not purged yet; DOCUMENT_RETENTION_DAYS is a later task; scrub is a follow-up"),
+        new(typeof(AuditEntry), nameof(AuditEntry.ActorEmail), ErasureDisposition.Retained, "document audit rows are not purged yet; DOCUMENT_RETENTION_DAYS (D-40) and signer erasure (EC-032-4) are later tasks"),
     ];
 }

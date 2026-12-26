@@ -2,7 +2,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { useUploadEngine } from '../../core/upload/UploadEngine'
-import { inviteContributor, loadContributeState, loadMyAlbum, resetPendingContribution, sendContribution } from './contribution'
+import * as thumbnails from './albumThumbnail'
+import { inviteContributor, inviteToAlbum, loadContributeState, loadMyAlbum, resetPendingContribution, sendContribution, setAlbumStatus } from './contribution'
+
+// The real function by default (jsdom makes no thumbnail); the thumbnail facts replace it once.
+vi.mock('./albumThumbnail', async (orig) => {
+  const actual = await orig<typeof import('./albumThumbnail')>()
+  return { ...actual, uploadThumbnails: vi.fn(actual.uploadThumbnails) }
+})
 
 const TOKEN = 't'.repeat(64)
 const realStart = useUploadEngine.getState().start
@@ -63,6 +70,63 @@ describe('contribution reads (US-036-01)', () => {
   })
 })
 
+describe('inviteToAlbum (US-035-01)', () => {
+  it.each([[202, 'invited'], [400, 'invalid'], [404, 'notFound'], [500, 'error']] as const)('invite %i -> %s', async (status, kind) => {
+    stub(() => json(status, { invited: 2 }))
+    expect((await inviteToAlbum('al1', ['a@x.com', 'b@x.com'])).kind).toBe(kind)
+  })
+
+  it('a 400 on the emails field about too many addresses is tooMany with the server limit', async () => {
+    stub(() => json(400, { code: 'VALIDATION', errors: [{ field: 'emails', message: 'You can invite at most 20 people at once.' }] }))
+    expect(await inviteToAlbum('al1', ['a@x.com'])).toEqual({ kind: 'tooMany', max: 20 })
+  })
+
+  it('a 400 on the emails field about a bad address stays invalid', async () => {
+    stub(() => json(400, { code: 'VALIDATION', errors: [{ field: 'emails', message: 'Enter full email addresses, separated by commas.' }] }))
+    expect((await inviteToAlbum('al1', ['a@x.com'])).kind).toBe('invalid')
+  })
+
+  it('posts the list with the session and reads the accepted count', async () => {
+    const calls = stub(() => json(202, { id: 'al1', invited: 2 }))
+    expect(await inviteToAlbum('al1', ['a@x.com', 'b@x.com'])).toEqual({ kind: 'invited', count: 2 })
+    expect(calls[0].url.endsWith('/albums/al1/invite')).toBe(true)
+    expect(calls[0].init.method).toBe('POST')
+    expect(calls[0].init.credentials).toBe('include')
+    expect(calls[0].init.body).toBe('{"emails":["a@x.com","b@x.com"]}')
+  })
+
+  it('a thrown fetch is an error', async () => {
+    vi.stubGlobal('fetch', async () => { throw new Error('offline') })
+    expect((await inviteToAlbum('al1', ['a@x.com'])).kind).toBe('error')
+  })
+
+  it('loadMyAlbum reads limits.maxEmails, null when absent', async () => {
+    const dto = { id: 'al1', linkId: 'abcd2345', title: 'S', status: 'active', itemCount: 0, sizeBytes: 0, maxSizeBytes: null }
+    stub(() => json(200, { ...dto, limits: { maxEmails: 20 } }))
+    expect(await loadMyAlbum('al1')).toMatchObject({ kind: 'found', album: { maxEmails: 20 } })
+    stub(() => json(200, { ...dto, limits: {} }))
+    expect(await loadMyAlbum('al1')).toMatchObject({ kind: 'found', album: { maxEmails: null } })
+  })
+})
+
+describe('setAlbumStatus (US-036-04)', () => {
+  it('the status change sends PATCH with the session and maps 200, 404 and errors (US-036-04)', async () => {
+    const calls = stub(() => json(200, { id: 'al1', status: 'closed' }))
+    expect(await setAlbumStatus('al1', 'closed')).toEqual({ kind: 'ok', status: 'closed' })
+    expect(calls[0].url.endsWith('/albums/al1')).toBe(true)
+    expect(calls[0].init.method).toBe('PATCH')
+    expect(calls[0].init.credentials).toBe('include')
+    expect(calls[0].init.body).toBe('{"status":"closed"}')
+
+    stub(() => json(404, {}))
+    expect(await setAlbumStatus('al1', 'closed')).toEqual({ kind: 'notFound' })
+    stub(() => json(500, {}))
+    expect(await setAlbumStatus('al1', 'active')).toEqual({ kind: 'error' })
+    vi.stubGlobal('fetch', async () => { throw new Error('offline') })
+    expect(await setAlbumStatus('al1', 'active')).toEqual({ kind: 'error' })
+  })
+})
+
 describe('sendContribution (US-036-01)', () => {
   it('a contributor sends the token and name, no credentials, keyed by the draft', async () => {
     stageOne()
@@ -105,5 +169,29 @@ describe('sendContribution (US-036-01)', () => {
     refuse = false
     expect((await sendContribution({ albumId: 'al1', token: TOKEN }, { name: 'Ann' })).kind).toBe('added')
     expect(calls.filter((c) => c.url.endsWith('/draft'))).toHaveLength(1)
+  })
+
+  it('names the thumbnail of a row in the finalize body, and replays a byte-identical body (US-036-02, EC-002-1)', async () => {
+    stageOne()
+    const upload = vi.mocked(thumbnails.uploadThumbnails)
+    upload.mockClear()
+    upload.mockImplementationOnce(async () => ({ f1: 'th1' }))
+    let uncertain = true
+    const calls = stub((url) => (url.endsWith('/draft') ? draft() : uncertain ? new Response('', { status: 502 }) : json(201, { items: [{ id: 'i1' }] })))
+    expect((await sendContribution({ albumId: 'al1', token: TOKEN }, { name: 'Ann' })).kind).toBe('error')
+    uncertain = false
+    expect((await sendContribution({ albumId: 'al1', token: TOKEN }, { name: 'Ann' })).kind).toBe('added')
+    const finalizes = calls.filter((c) => c.url.endsWith('/finalize'))
+    expect(finalizes).toHaveLength(2)
+    expect(JSON.parse(String(finalizes[0].init.body)).files[0].thumbFileId).toBe('th1')
+    expect(finalizes[1].init.body).toBe(finalizes[0].init.body)
+    expect(upload).toHaveBeenCalledTimes(1) // the thumbnails of a draft are made once
+  })
+
+  it('a row without a thumbnail has no thumbFileId (D-39)', async () => {
+    stageOne()
+    const calls = stub((url) => (url.endsWith('/draft') ? draft() : json(201, { items: [{ id: 'i1' }] })))
+    await sendContribution({ albumId: 'al1', token: null }, { name: '' })
+    expect(JSON.parse(String(calls[1].init.body)).files[0]).not.toHaveProperty('thumbFileId')
   })
 })

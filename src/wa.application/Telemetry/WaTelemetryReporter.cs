@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using wa.domain;
 using wa.domain.Telemetry;
 
 namespace wa.application.Telemetry;
@@ -86,6 +87,45 @@ public sealed class WaTelemetryReporter(ILogger<WaTelemetryReporter> logger, byt
     /// <param name="albumId">Row id of the album whose password was wrong.</param>
     public void AlbumUnlockFailed(Guid albumId) =>
         _logger.LogInformation("album_unlock_failed {albumId}", albumId.ToString("n"));
+
+    /// <summary>Emit album_item_viewed (US-036-03): an album item was opened; the internal album row id and whether the item is a video (neither is PII).</summary>
+    /// <param name="albumId">Row id of the album.</param>
+    /// <param name="isVideo">True when the item's stored content type is video.</param>
+    public void AlbumItemViewed(Guid albumId, bool isVideo) =>
+        _logger.LogInformation("album_item_viewed {albumId} {isVideo}", albumId.ToString("n"), isVideo);
+
+    /// <summary>Emit album_opened (US-037-01): a guest opened an album that is not gated; the internal album row id and whether the client reported a phone viewport (neither is PII).</summary>
+    /// <param name="albumId">Row id of the album.</param>
+    /// <param name="isMobile">True when the client sent the phone-viewport flag.</param>
+    public void AlbumOpened(Guid albumId, bool isMobile) =>
+        _logger.LogInformation("album_opened {albumId} {isMobile}", albumId.ToString("n"), isMobile);
+
+    /// <summary>Emit album_download (US-037-03): a guest tapped Download; the internal album row id and the coarse platform ios, android or other (neither is PII).</summary>
+    /// <param name="albumId">Row id of the album.</param>
+    /// <param name="platform">The normalized platform: ios, android or other.</param>
+    public void AlbumDownload(Guid albumId, string platform) =>
+        _logger.LogInformation("album_download {albumId} {platform}", albumId.ToString("n"), platform);
+
+    /// <summary>Emit sign_state_viewed (US-031-04): a signer opened their link; only the resolved state, never an identity.</summary>
+    /// <param name="state">The state the signer page showed.</param>
+    public void SignStateViewed(SignerPageState state) =>
+        _logger.LogInformation("sign_state_viewed {state}", SignerPageStates.WireName(state));
+
+    /// <summary>Emit signature_created (US-031-01): a signer signed; the internal document id and the method (draw, type or upload), neither is PII.</summary>
+    /// <param name="documentId">Row id of the document.</param>
+    /// <param name="method">The stored <see cref="SignMethod"/> byte.</param>
+    public void SignatureCreated(Guid documentId, byte method) =>
+        _logger.LogInformation("signature_created {documentId} {method}", documentId.ToString("n"), SignMethod.WireName(method));
+
+    /// <summary>Emit document_declined (US-031-03): a signer declined; the internal document id only, never the reason (TA-9.4).</summary>
+    /// <param name="documentId">Row id of the document.</param>
+    public void DocumentDeclined(Guid documentId) =>
+        _logger.LogInformation("document_declined {documentId}", documentId.ToString("n"));
+
+    /// <summary>Emit document_voided (US-030-04): the owner voided a document; the internal document id only (TA-9.4).</summary>
+    /// <param name="documentId">Row id of the document.</param>
+    public void DocumentVoided(Guid documentId) =>
+        _logger.LogInformation("document_voided {documentId}", documentId.ToString("n"));
 
     // ---- TA-9.4 PII slots — "the reporter's property slots are where those transforms live" ----
 

@@ -19,6 +19,14 @@ internal sealed record CreateAlbumRequest(string? Title, string? Password, long?
 /// <param name="Email">Address of the person to invite.</param>
 internal sealed record InviteContributorRequest(string? Email);
 
+/// <summary>Body of POST /api/v1/albums/{id}/invite (US-035-01).</summary>
+/// <param name="Emails">The typed addresses; each item may hold several, separated by commas, semicolons or whitespace.</param>
+internal sealed record InviteToAlbumRequest(List<string?>? Emails);
+
+/// <summary>Body of PATCH /api/v1/albums/{id} (US-036-04).</summary>
+/// <param name="Status">The new status: <c>active</c> or <c>closed</c>.</param>
+internal sealed record SetAlbumStatusRequest(string? Status);
+
 /// <summary>Body of POST /api/v1/albums/{id}/contributions/draft (TA-4.2 #42).</summary>
 /// <param name="ContributorToken">The contributor link token; absent when the owner uploads.</param>
 /// <param name="Files">The selected files.</param>
@@ -28,6 +36,8 @@ internal sealed record ContributionDraftRequest(string? ContributorToken, List<C
 /// US-034-01 (F-ALB-001): the album routes — create (TA-4.2 #39, session user, Pro+), My Albums list (TA-4.2 #40) and the anonymous public read and password unlock.
 /// US-036-01 (F-ALB-003): the owner's album detail and contributor invite, the contribute page state, and the contribution draft and finalize (TA-4.2 #42/#43), which take a
 /// contributor link token from the body or the owner's session.
+/// US-036-04: the owner's status change (close / re-open).
+/// US-035-01 (F-ALB-002): the owner's invite by email (TA-4.2 #41).
 /// All sit behind the <c>feature.albums</c> phase gate (404 FEATURE_DISABLED while it is off).
 /// </summary>
 internal static class AlbumEndpoints
@@ -94,12 +104,50 @@ internal static class AlbumEndpoints
             }, statusCode: 200);
         }).RequireFeature(FeatureGates.Albums);
 
-        // GET /api/v1/public/albums/{linkId}?t= — anonymous; malformed and unknown links share one 404 (AC-034-1: no expiry). A password album answers gated, title null, until ?t= carries its unlock token (US-034-02).
+        // GET /api/v1/public/albums/{linkId}?t= — anonymous; malformed and unknown links share one 404 (AC-034-1: no expiry). A password album answers gated, title null, until ?t= carries its unlock token (US-034-02). ?m=1 marks a phone viewport for album_opened (US-037-01).
         endpoints.MapGet("/api/v1/public/albums/{linkId}", async (string linkId, HttpRequest request, ISender sender, CancellationToken ct) =>
         {
-            var r = await sender.Send(new GetPublicAlbumQuery(linkId, request.Query["t"].FirstOrDefault()), ct);
+            var r = await sender.Send(new GetPublicAlbumQuery(linkId, request.Query["t"].FirstOrDefault(), request.Query["m"].FirstOrDefault() == "1"), ct);
             if (r is null) throw new BusinessException(ProblemCodes.NotFound, ProblemCodes.TitleOf(ProblemCodes.NotFound));
             return Results.Json(new { title = r.Title, status = AlbumStatus.WireName(r.Status), passwordRequired = r.PasswordRequired }, statusCode: 200);
+        }).RequireFeature(FeatureGates.Albums);
+
+        // GET /api/v1/public/albums/{linkId}/items?t=&cursor=&limit= (US-036-02, TA-4.1.4) — anonymous, under the /api/v1/public/* WAF rate rule (TA-9.5). Cover first, then upload order; a password album without a valid ?t= answers 401.
+        endpoints.MapGet("/api/v1/public/albums/{linkId}/items", async (string linkId, HttpRequest request, ISender sender, CancellationToken ct) =>
+        {
+            var limitParam = request.Query["limit"].FirstOrDefault() ?? "25";
+            if (!int.TryParse(limitParam, out var limit) || limit is <= 0 or > 25)
+                throw new BusinessException(ProblemCodes.Validation, "limit must be a positive integer at most 25.");
+
+            ListAlbumItemsResult? r;
+            try { r = await sender.Send(new ListAlbumItemsQuery(linkId, request.Query["t"].FirstOrDefault(), request.Query["cursor"].FirstOrDefault(), limit), ct); }
+            catch (wa.domain.Transfers.CursorFormatException ex) { throw new BusinessException(ProblemCodes.Validation, ex.Message, ex); }
+
+            if (r is null) throw NotFound();
+            if (r.Gated) return Unauthenticated();
+            return Results.Json(new
+            {
+                items = r.Items.Select(i => new
+                {
+                    id = i.Id.ToString("n"),
+                    name = i.Name,
+                    contentType = i.ContentType,
+                    sizeBytes = i.SizeBytes,
+                    isCover = i.IsCover,
+                    thumbUrl = i.ThumbUrl?.ToString()
+                }),
+                nextCursor = r.NextCursor
+            }, statusCode: 200);
+        }).RequireFeature(FeatureGates.Albums);
+
+        // GET /api/v1/public/albums/{linkId}/items/{itemId}/download-url?t= (US-036-03, TA-4.2#6 pattern) — anonymous, under the /api/v1/public/* WAF rate rule (TA-9.5).
+        // One 30-minute attachment read SAS on the original; the lightbox shows it via <img>/<video> and links it as Download. Unknown item = unknown link (TA-9.6). `?platform=` marks a Download tap (album_download, US-037-03).
+        endpoints.MapGet("/api/v1/public/albums/{linkId}/items/{itemId}/download-url", async (string linkId, string itemId, HttpRequest request, ISender sender, CancellationToken ct) =>
+        {
+            var r = await sender.Send(new GetAlbumItemUrlQuery(linkId, itemId, request.Query["t"].FirstOrDefault(), request.Query["platform"].FirstOrDefault()), ct);
+            if (r is null) throw NotFound();
+            if (r.Gated) return Unauthenticated();
+            return Results.Json(new { url = r.Url!.ToString(), expiresAt = r.ExpiresAt!.Value }, statusCode: 200);
         }).RequireFeature(FeatureGates.Albums);
 
         // POST /api/v1/public/albums/{linkId}/unlock (US-034-02, D-38) — anonymous; under the /api/v1/public/* WAF rate rule (TA-9.5).
@@ -144,6 +192,18 @@ internal static class AlbumEndpoints
             });
         }).RequireFeature(FeatureGates.Albums);
 
+        // US-035-01 (TA-4.2 #41, FR-035-1): POST /api/v1/albums/{id}/invite — owner only; body { emails[] } -> 202 { id, invited }. Open or closed album (closed = no new uploads).
+        endpoints.MapPost("/api/v1/albums/{id}/invite", async (string id, InviteToAlbumRequest? req, HttpContext ctx, ISender sender, CancellationToken ct) =>
+        {
+            if (SessionUser(ctx) is not { } userId) return Unauthenticated();
+            var albumId = AlbumIdOf(id);
+            return await Guard(async () =>
+            {
+                var r = await sender.Send(new InviteToAlbumCommand(userId, albumId, req?.Emails ?? []), ct);
+                return Results.Json(new { id = r.AlbumId.ToString("n"), invited = r.Invited }, statusCode: 202);
+            });
+        }).RequireFeature(FeatureGates.Albums);
+
         // US-036-01: GET /api/v1/albums/{id} — the owner's album detail. The guid constraint keeps it apart from the 8-char link id routes.
         endpoints.MapGet("/api/v1/albums/{id:guid}", async (Guid id, HttpContext ctx, ISender sender, CancellationToken ct) =>
         {
@@ -160,8 +220,21 @@ internal static class AlbumEndpoints
                     itemCount = r.ItemCount,
                     sizeBytes = r.SizeBytes,
                     maxSizeBytes = r.MaxSizeBytes,
-                    limits = new { maxTransferSize = r.MaxTransferSize, maxSingleFile = r.MaxSingleFile }
+                    limits = new { maxTransferSize = r.MaxTransferSize, maxSingleFile = r.MaxSingleFile, maxEmails = r.MaxEmails }
                 }, statusCode: 200);
+            });
+        }).RequireFeature(FeatureGates.Albums);
+
+        // US-036-04 (FR-036-6, AC-036-4): PATCH /api/v1/albums/{id} — owner only; body { status: "active" | "closed" } -> 200 { id, status }.
+        // Same status = 200 no-op without an event; unknown/foreign/malformed id = 404; links are not revoked, so a re-open brings them back.
+        endpoints.MapPatch("/api/v1/albums/{id}", async (string id, SetAlbumStatusRequest? req, HttpContext ctx, ISender sender, CancellationToken ct) =>
+        {
+            if (SessionUser(ctx) is not { } userId) return Unauthenticated();
+            var albumId = AlbumIdOf(id);
+            return await Guard(async () =>
+            {
+                var r = await sender.Send(new SetAlbumStatusCommand(userId, albumId, req?.Status), ct);
+                return Results.Json(new { id = r.AlbumId.ToString("n"), status = AlbumStatus.WireName(r.Status) }, statusCode: 200);
             });
         }).RequireFeature(FeatureGates.Albums);
 
@@ -188,7 +261,7 @@ internal static class AlbumEndpoints
             return await Guard(async () =>
             {
                 var r = await sender.Send(command, ct);
-                return Results.Json(new { draftId = r.DraftId.ToString("n"), expiresInSec = r.ExpiresInSec, files = r.Files.Select(f => new { fileId = f.FileId.ToString("n"), uploadUrl = f.UploadUrl.ToString() }) }, statusCode: 201);
+                return Results.Json(new { draftId = r.DraftId.ToString("n"), expiresInSec = r.ExpiresInSec, thumbMaxBytes = r.ThumbMaxBytes, files = r.Files.Select(f => new { fileId = f.FileId.ToString("n"), uploadUrl = f.UploadUrl.ToString(), thumbFileId = f.ThumbFileId.ToString("n"), thumbUploadUrl = f.ThumbUploadUrl.ToString() }) }, statusCode: 201);
             }, contributor: !string.IsNullOrEmpty(command.ContributorToken));
         }).RequireFeature(FeatureGates.Albums);
 
@@ -202,7 +275,7 @@ internal static class AlbumEndpoints
             await ctx.Request.Body.CopyToAsync(ms, CancellationToken.None);
             var userId = SessionUser(ctx);
             var command = RequestJson.Parse(ms, root => // unreadable body -> 400 VALIDATION (TA-4.1.3)
-                new FinalizeContributionCommand(albumId, draft, OptionalString(root, "contributorToken"), userId, OptionalString(root, "contributorName"), RequestJson.FinalizeFiles(root)));
+                new FinalizeContributionCommand(albumId, draft, OptionalString(root, "contributorToken"), userId, OptionalString(root, "contributorName"), RequestJson.FinalizeFiles(root), ThumbsOf(root)));
 
             return await Guard(async () =>
             {
@@ -210,6 +283,20 @@ internal static class AlbumEndpoints
                 return Results.Json(new { items = r.ItemIds.Select(i => new { id = i.ToString("n") }) }, statusCode: 201);
             }, contributor: !string.IsNullOrEmpty(command.ContributorToken));
         }).RequireFeature(FeatureGates.Albums);
+    }
+
+    /// <summary>Reads the optional <c>files[i].thumbFileId</c> (US-036-02). A row without a valid pair is skipped: a thumbnail never blocks its original (D-39).</summary>
+    private static Dictionary<Guid, Guid> ThumbsOf(JsonElement root)
+    {
+        var thumbs = new Dictionary<Guid, Guid>();
+        foreach (var e in root.GetProperty("files").EnumerateArray())
+        {
+            if (e.TryGetProperty("fileId", out var f) && f.ValueKind == JsonValueKind.String && Guid.TryParse(f.GetString(), out var fileId)
+                && e.TryGetProperty("thumbFileId", out var t) && t.ValueKind == JsonValueKind.String && Guid.TryParse(t.GetString(), out var thumbFileId))
+                thumbs[fileId] = thumbFileId;
+        }
+
+        return thumbs;
     }
 
     private static Guid? SessionUser(HttpContext ctx) => ctx.Items[SessionMiddleware.SessionUserIdKey] as Guid?;

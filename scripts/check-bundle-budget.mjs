@@ -18,8 +18,8 @@ import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
 
-/** TA-8.4: "index.html + JS < 300 KB gz". KB = 1000 bytes (the stricter reading; 1024 would give 307,200). */
-const BUDGET_BYTES = 300_000
+/** TA-8.4: "index.html + JS < 310 KB gz" (raised from 305 KB by the owner, 2026-12-25, T-030-01; 300 KB before T-036-04). KB = 1000 bytes (the stricter reading; 1024 would give 317,440). */
+const BUDGET_BYTES = 310_000
 
 const DIST = fileURLToPath(new URL('../src/wa.web/dist/', import.meta.url))
 

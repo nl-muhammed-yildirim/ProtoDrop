@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.Extensions.Logging.Abstractions;
+using wa.application.Blob;
 using wa.application.Telemetry;
 using wa.application.unit.Telemetry;
 using wa.application.UseCases.Albums;
@@ -13,6 +14,7 @@ public class FinalizeContributionHandlerTests
 {
     private readonly AlbumWorld _w = new();
     private readonly StubBlobs _blobs = new();
+    private readonly StubContentWriter _writer = new();
     private readonly CapturingLogger<WaTelemetryReporter> _telemetry = new();
     private readonly Guid _draftId = Guid.NewGuid();
 
@@ -25,11 +27,11 @@ public class FinalizeContributionHandlerTests
         return files;
     }
 
-    private Task<FinalizeContributionResult> Finalize(string? token, string? name, List<FinalizeFile> files, Guid? user = null) =>
+    private Task<FinalizeContributionResult> Finalize(string? token, string? name, List<FinalizeFile> files, Guid? user = null, IReadOnlyDictionary<Guid, Guid>? thumbs = null) =>
         new FinalizeContributionHandler(
-                _w.Store, _w.Tokens, _w.Limits, _w.Usage, _blobs, _w.Events, new WaTelemetryReporter(_telemetry, [1, 2, 3]), _w.Time,
+                _w.Store, _w.Tokens, _w.Limits, _w.Usage, _blobs, _writer, _w.Events, new WaTelemetryReporter(_telemetry, [1, 2, 3]), _w.Time,
                 NullLogger<FinalizeContributionHandler>.Instance)
-            .Handle(new FinalizeContributionCommand(_w.Album.Id, _draftId, token, user, name, files), CancellationToken.None);
+            .Handle(new FinalizeContributionCommand(_w.Album.Id, _draftId, token, user, name, files, thumbs), CancellationToken.None);
 
     [Fact]
     public async Task Contributor_SavesItems_NewIds_OneEventEach_TokenIdNeverName()
@@ -138,5 +140,79 @@ public class FinalizeContributionHandlerTests
     public async Task NoFiles_Refused()
     {
         await Assert.ThrowsAsync<AlbumValidationException>(() => Finalize(_w.Link, null, []));
+    }
+
+    private static readonly byte[] Png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3];
+
+    private (List<FinalizeFile> Files, Guid Thumb, Dictionary<Guid, Guid> Map) WithThumb(byte[]? staged)
+    {
+        var files = Files();
+        var thumb = Guid.NewGuid();
+        if (staged is not null) _blobs.SeedContent(_draftId, thumb, staged);
+        return (files, thumb, new Dictionary<Guid, Guid> { [files[0].FileId] = thumb });
+    }
+
+    [Fact]
+    public async Task Thumb_ValidPng_WrittenWithSniffedType_UnderItemPath()
+    {
+        var (files, _, map) = WithThumb(Png);
+
+        var result = await Finalize(_w.Link, null, files, thumbs: map);
+
+        var written = Assert.Single(_writer.Written);
+        Assert.Equal(BlobPaths.AlbumThumb(_w.Album.Id, result.ItemIds[0]), written.Path);
+        Assert.Equal("image/png", written.ContentType);
+        Assert.Equal(Png, written.Bytes);
+        Assert.Equal(2, _w.Store.Saved.Single().Blobs.Count); // the thumbnail is no BlobRef: no cap or quota effect
+    }
+
+    [Fact]
+    public async Task Thumb_OverMaxBytes_Skipped_OriginalSaved()
+    {
+        var big = new byte[AlbumItem.ThumbMaxBytes + 1];
+        Png.CopyTo(big, 0);
+        var (files, _, map) = WithThumb(big);
+
+        var result = await Finalize(_w.Link, null, files, thumbs: map);
+
+        Assert.Empty(_writer.Written);
+        Assert.Equal(2, result.ItemIds.Count);
+    }
+
+    [Theory]
+    [InlineData("<svg xmlns=\"http://www.w3.org/2000/svg\"><script>alert(1)</script></svg>")]
+    [InlineData("<html><body>hi</body></html>")]
+    public async Task Thumb_SvgOrHtml_Skipped_ClientTypeIgnored(string content)
+    {
+        var (files, _, map) = WithThumb(System.Text.Encoding.UTF8.GetBytes(content));
+
+        await Finalize(_w.Link, null, files, thumbs: map);
+
+        Assert.Empty(_writer.Written);
+        Assert.Single(_w.Store.Saved);
+    }
+
+    [Fact]
+    public async Task Thumb_Missing_Skipped_OriginalSaved()
+    {
+        var (files, _, map) = WithThumb(null);
+
+        var result = await Finalize(_w.Link, null, files, thumbs: map);
+
+        Assert.Empty(_writer.Written);
+        Assert.Equal(2, result.ItemIds.Count);
+    }
+
+    [Fact]
+    public async Task Thumb_SaveRefused_ThumbDeletedWithOriginals()
+    {
+        _w.Store.SaveOutcome = AlbumSaveOutcome.Closed;
+        var (files, _, map) = WithThumb(Png);
+
+        await Assert.ThrowsAsync<AlbumContributionException>(() => Finalize(_w.Link, null, files, thumbs: map));
+
+        var thumbPath = Assert.Single(_writer.Written).Path;
+        Assert.Contains(thumbPath, _blobs.Deleted);
+        Assert.All(_blobs.Copied, c => Assert.Contains(c, _blobs.Deleted));
     }
 }

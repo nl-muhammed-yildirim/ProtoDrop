@@ -9,6 +9,7 @@ using Microsoft.Azure.Functions.Worker.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using wa.application.UseCases.Albums;
+using wa.application.UseCases.Documents;
 using wa.domain;
 using wa.infrastructure.Events;
 using Xunit;
@@ -132,7 +133,7 @@ public class EmailTriggersTests
     [Fact]
     public async Task Dispatcher_UnroutedEventType_AndNullEnvelope_CompleteWithoutHandlers()
     {
-        var dispatcher = new EmailEnvelopeDispatcher(null!, null!, null!, null!, null!, null!, null!, NullLogger<EmailEnvelopeDispatcher>.Instance);
+        var dispatcher = new EmailEnvelopeDispatcher(null!, null!, null!, null!, null!, null!, null!, null!, null!, NullLogger<EmailEnvelopeDispatcher>.Instance);
         var emailSent = JsonSerializer.Serialize(new EventEnvelope
         {
             EventId = Guid.NewGuid(),
@@ -158,7 +159,7 @@ public class EmailTriggersTests
         var store = new RecordingInviteStore();
         var handler = new SendAlbumContributorInviteEmailHandler(
             store, null!, null!, null!, null!, null!, null!, NullLogger<SendAlbumContributorInviteEmailHandler>.Instance, root, TimeProvider.System);
-        var dispatcher = new EmailEnvelopeDispatcher(null!, null!, null!, null!, null!, null!, handler, NullLogger<EmailEnvelopeDispatcher>.Instance);
+        var dispatcher = new EmailEnvelopeDispatcher(null!, null!, null!, null!, null!, null!, handler, null!, null!, NullLogger<EmailEnvelopeDispatcher>.Instance);
         var tokenId = Guid.NewGuid();
 
         await dispatcher.DispatchAsync(JsonSerializer.Serialize(new EventEnvelope
@@ -175,7 +176,113 @@ public class EmailTriggersTests
         Assert.Equal(tokenId, store.Asked);
     }
 
+    [Fact]
+    public async Task Dispatcher_AlbumInvited_ReachesTheShareHandler()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "wa-album-share-route-" + Guid.NewGuid().ToString("n"));
+        var dir = Path.Combine(root, SendAlbumShareEmailHandler.Folder);
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "en.html"), "x");
+        File.WriteAllText(Path.Combine(dir, "en.txt"), "x");
+        var store = new RecordingShareStore();
+        var handler = new SendAlbumShareEmailHandler(
+            store, null!, null!, null!, null!, null!, null!, NullLogger<SendAlbumShareEmailHandler>.Instance, null!, null!, root, TimeProvider.System);
+        var dispatcher = new EmailEnvelopeDispatcher(null!, null!, null!, null!, null!, null!, null!, handler, null!, NullLogger<EmailEnvelopeDispatcher>.Instance);
+        var albumId = Guid.NewGuid();
+
+        await dispatcher.DispatchAsync(JsonSerializer.Serialize(new EventEnvelope
+        {
+            EventId = Guid.NewGuid(),
+            Type = EventType.AlbumInvited,
+            OccurredAtUtc = new DateTime(2026, 12, 23, 10, 0, 0, DateTimeKind.Utc),
+            CorrelationId = Guid.NewGuid(),
+            PartitionKey = "p",
+            Payload = new { albumId, emails = new[] { "maria@example.com" } }
+        }), 1, CancellationToken.None);
+
+        Directory.Delete(root, true);
+        Assert.Equal(albumId, store.Asked);
+    }
+
+    [Fact]
+    public async Task Dispatcher_DocumentCreated_ReachesTheSignerHandler()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "wa-document-signer-route-" + Guid.NewGuid().ToString("n"));
+        var dir = Path.Combine(root, SendDocumentSignerEmailHandler.Folder);
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "en.html"), "x");
+        File.WriteAllText(Path.Combine(dir, "en.txt"), "x");
+        var store = new RecordingSignerStore();
+        var handler = new SendDocumentSignerEmailHandler(
+            store, null!, null!, null!, null!, null!, null!, NullLogger<SendDocumentSignerEmailHandler>.Instance, null!, null!, null!, root, TimeProvider.System);
+        var dispatcher = new EmailEnvelopeDispatcher(null!, null!, null!, null!, null!, null!, null!, null!, handler, NullLogger<EmailEnvelopeDispatcher>.Instance);
+        var documentId = Guid.NewGuid();
+
+        await dispatcher.DispatchAsync(JsonSerializer.Serialize(new EventEnvelope
+        {
+            EventId = Guid.NewGuid(),
+            Type = EventType.DocumentCreated,
+            OccurredAtUtc = new DateTime(2026, 12, 24, 10, 0, 0, DateTimeKind.Utc),
+            CorrelationId = Guid.NewGuid(),
+            PartitionKey = "p",
+            Payload = new { documentId, linkId = "abcd2345", signerCount = 2 }
+        }), 1, CancellationToken.None);
+
+        Directory.Delete(root, true);
+        Assert.Equal(documentId, store.Asked);
+    }
+
+    [Fact]
+    public async Task Dispatcher_DocumentSigned_ReachesTheSignerHandler()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "wa-document-signed-route-" + Guid.NewGuid().ToString("n"));
+        var dir = Path.Combine(root, SendDocumentSignerEmailHandler.Folder);
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "en.html"), "x");
+        File.WriteAllText(Path.Combine(dir, "en.txt"), "x");
+        var store = new RecordingSignerStore();
+        var handler = new SendDocumentSignerEmailHandler(
+            store, null!, null!, null!, null!, null!, null!, NullLogger<SendDocumentSignerEmailHandler>.Instance, null!, null!, null!, root, TimeProvider.System);
+        var dispatcher = new EmailEnvelopeDispatcher(null!, null!, null!, null!, null!, null!, null!, null!, handler, NullLogger<EmailEnvelopeDispatcher>.Instance);
+        var documentId = Guid.NewGuid();
+
+        await dispatcher.DispatchAsync(JsonSerializer.Serialize(new EventEnvelope
+        {
+            EventId = Guid.NewGuid(),
+            Type = EventType.DocumentSigned,
+            OccurredAtUtc = new DateTime(2026, 12, 24, 10, 0, 0, DateTimeKind.Utc),
+            CorrelationId = Guid.NewGuid(),
+            PartitionKey = "p",
+            Payload = new { documentId, recipientId = Guid.NewGuid() }
+        }), 1, CancellationToken.None);
+
+        Directory.Delete(root, true);
+        Assert.Equal(documentId, store.Asked);
+    }
+
     // ---- Hand stubs (no Moq) ----
+
+    private sealed class RecordingSignerStore : IDocumentSignerEmailStore
+    {
+        public Guid Asked { get; private set; }
+
+        public Task<DocumentSignerEmailContext?> GetAsync(Guid documentId, CancellationToken ct)
+        {
+            Asked = documentId;
+            return Task.FromResult<DocumentSignerEmailContext?>(null);
+        }
+    }
+
+    private sealed class RecordingShareStore : IAlbumShareEmailStore
+    {
+        public Guid Asked { get; private set; }
+
+        public Task<AlbumShareEmailContext?> GetAsync(Guid albumId, CancellationToken ct)
+        {
+            Asked = albumId;
+            return Task.FromResult<AlbumShareEmailContext?>(null);
+        }
+    }
 
     private sealed class RecordingInviteStore : IAlbumInviteEmailStore
     {

@@ -11,12 +11,12 @@ public class GetFeatureGatesQueryTests
     private static readonly TimeSpan Ttl = TimeSpan.FromSeconds(30);
 
     [Fact]
-    public async Task ReturnsExactlyEightKeys_InGateOrder()
+    public async Task ReturnsExactlyNineKeys_InGateOrder()
     {
         var result = await Run();
 
         Assert.Equal(FeatureGates.All, result.Keys.ToList());
-        Assert.Equal(8, result.Count);
+        Assert.Equal(9, result.Count);
     }
 
     [Fact]
@@ -42,7 +42,7 @@ public class GetFeatureGatesQueryTests
         var result = await Run(new FeatureFlag { Key = "feature.resend", Value = "true" });
 
         Assert.False(result.ContainsKey("feature.resend"));
-        Assert.Equal(8, result.Count);
+        Assert.Equal(9, result.Count);
     }
 
     private static async Task<IReadOnlyDictionary<string, bool>> Run(params FeatureFlag[] rows)

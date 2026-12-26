@@ -1,10 +1,14 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactElement } from 'react'
 
 import i18n from '../../core/i18n/init'
 import ErrorScreen from '../errors/ErrorScreen'
 import { fetchPublicAlbum, unlockAlbum } from './publicAlbum'
 import type { PublicAlbumOutcome } from './publicAlbum'
+
+// Loaded on demand: the grid is only needed once the album is open, and the landing payload has a budget (TA-8.4).
+const loadGrid = (): Promise<typeof import('./AlbumGrid')> => import('./AlbumGrid')
+const AlbumGrid = lazy(loadGrid)
 
 type Phase = { kind: 'loading' } | PublicAlbumOutcome
 
@@ -15,7 +19,8 @@ function navigate(path: string): void {
 
 /**
  * US-034-02 (F-ALB-001): the guest page at /album/{linkId}. A password album shows only the gate (same classes as the
- * transfer gate) until the right password; the album grid comes with US-036-02.
+ * transfer gate) until the right password; then the album grid (US-036-02, AlbumGrid.tsx). On a phone (US-037-01) the title bar sticks
+ * to the top, pull-to-refresh is off, and the grid chunk loads in parallel with the album fetch.
  */
 export default function AlbumPage({ linkId }: { linkId: string }): ReactElement {
   const [phase, setPhase] = useState<Phase>({ kind: 'loading' })
@@ -27,6 +32,12 @@ export default function AlbumPage({ linkId }: { linkId: string }): ReactElement 
   const inputRef = useRef<HTMLInputElement>(null)
   const sendingRef = useRef(false)
   const sectionRef = useRef<HTMLElement>(null)
+
+  useEffect(() => { // US-037-01: start the grid chunk now (not after the album reply) and turn pull-to-refresh off for this page
+    void loadGrid().catch(() => undefined)
+    document.documentElement.classList.add('al-no-pull')
+    return () => document.documentElement.classList.remove('al-no-pull')
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -76,7 +87,13 @@ export default function AlbumPage({ linkId }: { linkId: string }): ReactElement 
   if (!phase.passwordRequired) {
     return (
       <section className="rp rp-album" ref={sectionRef} tabIndex={-1}>
-        <h1 className="rp-heading">{phase.title}</h1>
+        <header className="al-bar">
+          <h1 className="rp-heading">{phase.title}</h1>
+          {phase.status === 'closed' && <p className="rp-sub">{i18n.t('albums.page.closed')}</p>}
+        </header>
+        <Suspense fallback={null}>
+          <AlbumGrid key={attempt} linkId={linkId} onGated={() => setAttempt((n) => n + 1)} />
+        </Suspense>
       </section>
     )
   }

@@ -17,7 +17,7 @@ using wa.infrastructure.Persistence;
 namespace wa.api.integration;
 
 /// <summary>
-/// US-034-01 (AC-034-1, AC-034-3, FR-034-1, EC-034-4): POST/GET /api/v1/albums and the public album read over a real host.
+/// US-035-02 (AC-035-2, FR-034-2) and US-034-01 (AC-034-1, AC-034-3, FR-034-1, EC-034-4): POST/GET /api/v1/albums and the public album read over a real host.
 /// Fresh Azurite + SQL 2022 per fact (cold FlagsCache); the host starts after the feature.albums gate row is set.
 /// </summary>
 public class AlbumEndpointTests : IAsyncLifetime
@@ -302,6 +302,58 @@ public class AlbumEndpointTests : IAsyncLifetime
         Assert.Equal("NOT_FOUND", (await JsonOf(malformed)).GetProperty("code").GetString());
         Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
         Assert.Equal("NOT_FOUND", (await JsonOf(unknown)).GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task Schema_AlbumTable_HasNoExpiryColumn() // US-035-02, FR-034-2: "persistent" cannot regress silently
+    {
+        var columns = await _db.Database
+            .SqlQueryRaw<string>("SELECT COLUMN_NAME AS [Value] FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'Album'")
+            .ToListAsync();
+
+        Assert.Contains("LinkId", columns); // guard: the migrated table is really there
+        Assert.DoesNotContain(columns, c => c.Contains("Expire", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task PublicGet_AlbumShared31DaysAgo_StillLoads_ClosedStillResolves() // AC-035-2, EC-035-2
+    {
+        var createdAt = DateTime.UtcNow.AddDays(-31); // past the story's 30 days and the 7-day transfer clock
+        _db.Set<Album>().AddRange(
+            new Album { Id = Guid.NewGuid(), OwnerAppUserId = _proUserId, Title = "Kept", LinkId = "keep2345", Status = AlbumStatus.Active, CreatedAtUtc = createdAt },
+            new Album { Id = Guid.NewGuid(), OwnerAppUserId = _proUserId, Title = "Shut", LinkId = "shtd2345", Status = AlbumStatus.Closed, CreatedAtUtc = createdAt });
+        await _db.SaveChangesAsync();
+        await StartAsync(gateOn: true);
+
+        using var open = await _client!.GetAsync("/api/v1/public/albums/keep2345"); // no cookie
+        Assert.Equal(HttpStatusCode.OK, open.StatusCode);
+        var openBody = await JsonOf(open);
+        Assert.Equal("Kept", openBody.GetProperty("title").GetString());
+        Assert.Equal("active", openBody.GetProperty("status").GetString());
+        Assert.False(openBody.GetProperty("passwordRequired").GetBoolean());
+        Assert.False(openBody.TryGetProperty("expiresAt", out _));
+
+        using var closed = await _client.GetAsync("/api/v1/public/albums/shtd2345");
+        Assert.Equal(HttpStatusCode.OK, closed.StatusCode); // the link works; the state says closed
+        Assert.Equal("closed", (await JsonOf(closed)).GetProperty("status").GetString());
+    }
+
+    [Fact]
+    public async Task PublicGet_MobileFlag_SameBody() // US-037-01: ?m only feeds album_opened, the reply never changes
+    {
+        _db.Set<Album>().Add(new Album { Id = Guid.NewGuid(), OwnerAppUserId = _proUserId, Title = "Phone", LinkId = "mbkd2345", Status = AlbumStatus.Active, CreatedAtUtc = DateTime.UtcNow });
+        await _db.SaveChangesAsync();
+        await StartAsync(gateOn: true);
+
+        foreach (var query in new[] { "?m=1", "?m=junk", "" })
+        {
+            using var res = await _client!.GetAsync($"/api/v1/public/albums/mbkd2345{query}");
+            Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+            var body = await JsonOf(res);
+            Assert.Equal("Phone", body.GetProperty("title").GetString());
+            Assert.Equal("active", body.GetProperty("status").GetString());
+            Assert.False(body.GetProperty("passwordRequired").GetBoolean());
+        }
     }
 
     private sealed class TestFactory : WebApplicationFactory<Program>

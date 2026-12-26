@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace wa.domain;
 
-/// <summary>Shape contract for <see cref="Plan.FeaturesJson"/> (F-BIL-001): seven boolean feature flags. <see cref="PlanDefinition"/> uses the JsonPropertyName set as the exact key contract.</summary>
+/// <summary>Shape contract for <see cref="Plan.FeaturesJson"/> (F-BIL-001): eight boolean feature flags. <see cref="PlanDefinition"/> uses the JsonPropertyName set as the exact key contract.</summary>
 public class PlanFeatures
 {
     /// <summary>True when the plan's downloads show advertising.</summary>
@@ -32,4 +32,8 @@ public class PlanFeatures
     /// <summary>True when the plan may create shared albums (F-ALB-001, D-38).</summary>
     [JsonPropertyName("albums")]
     public bool Albums { get; set; }
+
+    /// <summary>True when the plan may send documents for signature (F-SGN-001, D-40).</summary>
+    [JsonPropertyName("sign")]
+    public bool Sign { get; set; }
 }
