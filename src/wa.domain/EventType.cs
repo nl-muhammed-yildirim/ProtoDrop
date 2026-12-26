@@ -156,5 +156,11 @@ public enum EventType
     /// US-033-01 (F-SGN-004, EC-033-1): the final PDF could not be generated; payload { documentId, reason }. 27th member.
     /// </summary>
     [JsonPropertyName("document.final_failed")]
-    DocumentFinalFailed
+    DocumentFinalFailed,
+
+    /// <summary>
+    /// US-040-01 (F-ENT-003): an organization was created; payload { orgId, slug, region }. 28th member.
+    /// </summary>
+    [JsonPropertyName("org.created")]
+    OrgCreated
 }

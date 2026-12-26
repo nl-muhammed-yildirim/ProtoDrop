@@ -246,6 +246,7 @@ CREATE TABLE dbo.AppUser (
     OrgName        NVARCHAR(60)   NULL,   -- F-PRF-001 (FR-021-5)
     OrgLogoBlobPath VARCHAR(400)  NULL,   -- F-PRF-001 (avatars/{userId:N}/logo, TA-3.5)
     EmailNotificationsEnabled BIT NULL,   -- F-XCT-003 (FR-046-1): NULL=on, 0=off, 1=explicit on; no default constraint
+    PrimaryOrgId   UNIQUEIDENTIFIER NULL CONSTRAINT FK_AppUser_PrimaryOrg REFERENCES dbo.Organization(Id), -- F-ENT-003 (EC-040-1): first-org-wins
     CreatedAtUtc   DATETIME2      NOT NULL,
     DeletedAtUtc   DATETIME2      NULL
 );
@@ -427,6 +428,54 @@ CREATE TABLE dbo.IdempotencyKey (
 );
 ```
 
+**TA-3.2 addition (F-ENT-003 / F-ENT-006, US-040-01, ADR-022)** — organizations; one migration `AddOrganization`. The DDL below is the mapped schema; `UQ_Org_Subdomain` is a **filtered unique index** (`WHERE Subdomain IS NOT NULL`) because a SQL Server UNIQUE constraint allows only one NULL, and the column stays NULL until F-ENT-005. `Workspace` holds only the General workspace, one per organization (D-41).
+
+```sql
+CREATE TABLE dbo.Organization (
+    Id UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_Org PRIMARY KEY,
+    Slug VARCHAR(32) NOT NULL CONSTRAINT UQ_Org_Slug UNIQUE,
+    Name NVARCHAR(80) NOT NULL,
+    PlanId UNIQUEIDENTIFIER NOT NULL CONSTRAINT FK_Org_Plan REFERENCES dbo.Plan(Id),
+    Region VARCHAR(16) NOT NULL CONSTRAINT DF_Org_Region DEFAULT 'westeurope',
+    Subdomain VARCHAR(64) NULL,           -- UQ_Org_Subdomain: unique index WHERE Subdomain IS NOT NULL
+    CreatedAtUtc DATETIME2 NOT NULL
+);
+CREATE TABLE dbo.Workspace (
+    Id UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_Workspace PRIMARY KEY,
+    OrganizationId UNIQUEIDENTIFIER NOT NULL CONSTRAINT FK_WS_Org REFERENCES dbo.Organization(Id),
+    Name NVARCHAR(80) NOT NULL,
+    Description NVARCHAR(200) NULL,
+    PlanId UNIQUEIDENTIFIER NOT NULL CONSTRAINT FK_WS_Plan REFERENCES dbo.Plan(Id),
+    LimitsOverrides NVARCHAR(MAX) NULL,
+    Status TINYINT NOT NULL CONSTRAINT DF_WS_Status DEFAULT 0,   -- 0 Active, 1 Archived
+    CreatedAtUtc DATETIME2 NOT NULL,
+    CONSTRAINT UQ_Workspace_Org_Name UNIQUE (OrganizationId, Name)
+);
+CREATE TABLE dbo.OrgMember (
+    OrganizationId UNIQUEIDENTIFIER NOT NULL CONSTRAINT FK_OM_Org REFERENCES dbo.Organization(Id),
+    AppUserId UNIQUEIDENTIFIER NOT NULL CONSTRAINT FK_OM_User REFERENCES dbo.AppUser(Id),
+    Role TINYINT NOT NULL CONSTRAINT DF_OM_Role DEFAULT 0,       -- 0 Member, 1 OrgAdmin
+    InvitedByEmail VARCHAR(320) NULL,
+    JoinedAtUtc DATETIME2 NULL,
+    LeftAtUtc DATETIME2 NULL,
+    CONSTRAINT PK_OrgMember PRIMARY KEY (OrganizationId, AppUserId)
+);
+CREATE TABLE dbo.OrgAuditEntry (          -- append-only
+    Id BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_OrgAudit PRIMARY KEY,
+    OrganizationId UNIQUEIDENTIFIER NOT NULL CONSTRAINT FK_OA_Org REFERENCES dbo.Organization(Id),
+    ActorAppUserId UNIQUEIDENTIFIER NULL,
+    ActorEmail VARCHAR(320) NULL,
+    Action VARCHAR(64) NOT NULL,
+    EntityType VARCHAR(64) NOT NULL,
+    EntityId UNIQUEIDENTIFIER NULL,
+    IpHash VARCHAR(64) NULL,
+    AtUtc DATETIME2 NOT NULL,
+    DetailsJson NVARCHAR(MAX) NULL
+);
+CREATE INDEX IX_OrgAudit_Org_At ON dbo.OrgAuditEntry (OrganizationId, AtUtc DESC);
+CREATE INDEX IX_OrgAudit_Org_Actor ON dbo.OrgAuditEntry (OrganizationId, ActorAppUserId, AtUtc DESC);
+```
+
 ### TA-3.3 Hot queries → required indexes (verify with `SET STATISTICS` during load test)
 
 | Query (owner) | Index |
@@ -510,13 +559,13 @@ CREATE TABLE dbo.IdempotencyKey (
 ```
 
 Machine `code` values (all of them, no others in MVP):
-`VALIDATION`, `UNAUTHENTICATED`, `FORBIDDEN`, `NOT_FOUND`, `TRANSFER_NOT_FINALIZED`, `TRANSFER_SIZE_EXCEEDED`, `STORAGE_QUOTA_EXCEEDED`, `MAX_DOWNLOADS_REACHED`, `WRONG_PASSWORD`, `TRANSFER_EXPIRED`, `TRANSFER_DELETED`, `FILES_GONE`, `IDEMPOTENCY_CONFLICT`, `RATE_LIMITED`, `STRIPE_WEBHOOK_MISMATCH`, `EMAIL_UNSUBSCRIBED`, `BILLING_UNAVAILABLE`, `LINK_EXPIRED`, `ACTIVE_TRANSFERS_EXCEEDED`, `FLAG_INVALID`, `FLAG_UNKNOWN`, `FEATURE_DISABLED`, `EXPORT_IN_FLIGHT`, `LOGO_TOO_LARGE`, `LOGO_TYPE_INVALID`, `SCHEDULE_OUT_OF_WINDOW`, `Q_TOO_LONG`, `INTERNAL`.
+`VALIDATION`, `UNAUTHENTICATED`, `FORBIDDEN`, `NOT_FOUND`, `TRANSFER_NOT_FINALIZED`, `TRANSFER_SIZE_EXCEEDED`, `STORAGE_QUOTA_EXCEEDED`, `MAX_DOWNLOADS_REACHED`, `WRONG_PASSWORD`, `TRANSFER_EXPIRED`, `TRANSFER_DELETED`, `FILES_GONE`, `IDEMPOTENCY_CONFLICT`, `RATE_LIMITED`, `STRIPE_WEBHOOK_MISMATCH`, `EMAIL_UNSUBSCRIBED`, `BILLING_UNAVAILABLE`, `LINK_EXPIRED`, `ACTIVE_TRANSFERS_EXCEEDED`, `FLAG_INVALID`, `FLAG_UNKNOWN`, `FEATURE_DISABLED`, `EXPORT_IN_FLIGHT`, `LOGO_TOO_LARGE`, `LOGO_TYPE_INVALID`, `SCHEDULE_OUT_OF_WINDOW`, `Q_TOO_LONG`, `ORG_SLUG_TAKEN` (409, US-040-01: the organization slug is taken; free suggestions ride `errors[]` as `{ field: "slug", message }`), `INTERNAL`.
 
 A request the API cannot read (malformed JSON, wrong type, missing required body, unbindable route value, wrong content type, body over the server limit) is always 400 `VALIDATION` with a constant `details` text, in every environment; the parser message reaches neither the response nor the log.
 
 **TA-4.1.4 Pagination** — cursor: `?cursor={base64(created_at:id)}&limit=25`; response includes `nextCursor` (null when done).
 
-**TA-4.1.5 Idempotency** — `Idempotency-Key` header on `POST .../finalize` (transfer finalize #2 and, since US-026-01, collection submission finalize #29) and `POST .../send`. Stored in `IdempotencyKey` (24 h TTL); replay returns stored `ResultJson`. Key is SHA-256 hex. **Lock protocol (#863):** the middleware claims the key before the pipeline runs by inserting a pending row (`ResultJson` null; `PK_Idem` is the lock). A same-key request that finds a fresh pending row waits up to 5 s, then gets `500 INTERNAL` (clients treat a 5xx as unknown and retry); a pending row older than 10 min is taken over; a non-2xx outcome, an exception, or a 2xx whose store failed releases the claim (only a pending row is ever deleted). A 2xx is stored with `CancellationToken.None`, so a vanished client does not lose the replay. Transfer finalize (#2) and send write their completed wire-form row (the exact 201 body, status 201) in their own transaction, so a crash after commit still replays; collection submission finalize (#29) relies on the middleware store only.
+**TA-4.1.5 Idempotency** — `Idempotency-Key` header on `POST .../finalize` (transfer finalize #2 and, since US-026-01, collection submission finalize #29) and `POST .../send`, and (since US-040-01) `POST /api/v1/orgs` (#50). Stored in `IdempotencyKey` (24 h TTL); replay returns stored `ResultJson`. Key is SHA-256 hex. **Lock protocol (#863):** the middleware claims the key before the pipeline runs by inserting a pending row (`ResultJson` null; `PK_Idem` is the lock). A same-key request that finds a fresh pending row waits up to 5 s, then gets `500 INTERNAL` (clients treat a 5xx as unknown and retry); a pending row older than 10 min is taken over; a non-2xx outcome, an exception, or a 2xx whose store failed releases the claim (only a pending row is ever deleted). A 2xx is stored with `CancellationToken.None`, so a vanished client does not lose the replay. Transfer finalize (#2) and send write their completed wire-form row (the exact 201 body, status 201) in their own transaction, so a crash after commit still replays; collection submission finalize (#29) relies on the middleware store only.
 
 **TA-4.1.6 CORS** — allow only `https://www.{env-domain}` (config `Wa:Cors:AllowedOrigins`). Preflight cached 1 h.
 
@@ -557,6 +606,7 @@ A request the API cannot read (malformed JSON, wrong type, missing required body
 | 34 | `GET /api/v1/plans` | none | public plan catalogue (`GetPlanCatalogQuery`, F-UXR-007 US-066-01, D-33): `{ plans: [{ code, name, price { currency, monthly, annual, perSeatMonthly, billedPer: plan|seat }, limits { maxTransferSize, maxSingleFile, storageQuota, retentionDays, maxDownloads, maxEmails, activeTransfersMax } }] }` in Plan.SortOrder; prices only via PlanPrice.Read (no price → amounts and currency null), limits from the Limits Registry (null = unlimited); never a Stripe id or user data; cache: server-side PlansCache/FlagsCache (Wa:Flags:TtlSeconds), HTTP `Cache-Control: no-store` (a renewed session cookie may ride any response) | — |
 | 35 | `PATCH /api/v1/albums/{id}` | cookie, owner | close or re-open my album to new uploads (`SetAlbumStatusCommand`, F-ALB-003 US-036-04, FR-036-6): body `{ status: "active" \| "closed" }` → 200 `{ id, status }`; other values 400 `VALIDATION` (field `status`); non-owner or unknown id 404; same status is a no-op (200, no event); `feature.albums` gate; existing contributor links stay valid but uploads are refused with 403 `FORBIDDEN` while closed; emits `album.status_changed` | `album.status_changed` |
 | 41 | `POST /api/v1/albums/{id}/invite` | cookie, owner | invite people to my album by email (`InviteToAlbumCommand`, F-ALB-002 US-035-01, FR-035-1): body `{ emails: string[] }`, each item may hold several addresses split on `[\r\n,;\s]+`, trimmed, lowercased, de-duplicated → 202 `{ id, invited }` (`invited` = unique addresses accepted; the answer never reveals suppression); an empty list or an invalid address 400 `VALIDATION` (field `emails`; one bad address refuses the whole send), more than the owner's plan `MAX_EMAILS` 400 `VALIDATION` (field `emails`, EC-035-4); no session 401; foreign, unknown or malformed id 404; open or closed albums both accepted (EC-035-2); the owner's own address is accepted (EC-035-1); `feature.albums` gate; `GET /api/v1/albums/{id}` also returns `limits.maxEmails`; emits `album.invited` and telemetry `album_shared` | `album.invited` |
+| 50 | `POST /api/v1/orgs` | cookie, Business plan (`Idempotency-Key`, TA-4.1.5) | create my organization (`CreateOrganizationCommand`, F-ENT-003 US-040-01, FR-040-1/5): body `{ name, slug?, region? }`; name trimmed (line breaks to a space, emoji kept), 1-80 chars; slug 3-32 chars `a-z0-9-` (derived from the name when absent); region optional, only `westeurope` (D-41) → 201 `{ id, slug, name, region, plan: "business", role: "orgAdmin", generalWorkspaceId, createdAt }`; one transaction writes Organization, the General workspace, the creator as OrgAdmin, the `org.created` audit row (`AtUtc` from the database clock) and `AppUser.PrimaryOrgId` (first-org-wins); 401 no session; 403 FORBIDDEN (plan is not Business, or the user already belongs to an organization); 400 VALIDATION (field `name` / `slug` / `region`); 409 ORG_SLUG_TAKEN with up to three free suggestions as `errors[]` items `{ field: "slug", message }` | `org.created`, `org_created` |
 | 20 | `GET /api/v1/admin/overview` | admin | counts (5-min cached) | — |
 | 21 | `GET /api/v1/admin/transfers?q=&status=&cursor=` · `DELETE .../{id}` | admin | search/kill | `admin.action` |
 | 22 | `GET /api/v1/admin/users?q=&cursor=` · `PATCH .../{id}` | admin | list / set plan | `admin.action` |
@@ -671,6 +721,7 @@ Producers: `wa-api` via the `IEventPublisher` adapter (in tests: in-memory fake)
 | `collection.status_changed` | collectionId | `{ collectionId, from, to, reason }` — `from`/`to` are collection status wire names (open/pastDue/closed, `CollectionStatus.WireName`), `reason` `due_reached` (T-028-01) / `grace_ended` / `reopened` (T-028-03); no address; f-email ignores it (audience None) | `MarkCollectionsPastDueHandler` (f-expire `collection-due` sub-step, F-COL-004 US-028-01/03), `ReopenCollectionHandler` (#32, US-028-03); 17th member |
 | `album.status_changed` | albumId | `{ albumId, from, to }` — `from`/`to` are album status wire names (active/closed); no address; f-email ignores it (audience None) | `SetAlbumStatusHandler` (F-ALB-003 US-036-04, #35); 21st member |
 | `album.invited` | albumId | `{ albumId, emails[] }` — normalized, de-duplicated, at most MAX_EMAILS; addresses are PII; f-email audience Recipient, one email per address, dedup marker `album-invite:{eventId}:{index}` (a suppressed address is skipped, FR-035-5) | `InviteToAlbumHandler` (F-ALB-002 US-035-01, #41); 22nd member |
+| `org.created` | orgId | `{ orgId, slug, region }` — no consumer yet; f-email completes it unrouted | `POST /api/v1/orgs` (US-040-01) |
 | `admin.action` | actor | `{ actor, action, entityType, entityId, details }` | admin endpoints |
 
 ---
@@ -891,7 +942,7 @@ Admin endpoints reject non-admins with `FORBIDDEN`.
 
 ### TA-10.2 Telemetry contract (only these; names are code)
 
-**Events** (App Insights, custom): `upload_started`, `upload_completed` (bytes, durationMs, retries), `upload_failed`, `growth_cta_shown`, `growth_cta_clicked`, `transfer_page_viewed`, `transfer_not_found`, `password_correct`, `password_wrong`, `download_started`, `download_completed`, `zip_generated`, `zip_failed`, `email_sent`, `email_failed`, `user_created`, `login_success`, `login_failed`, `account_deleted`, `plan_changed`, `translation_missing`, `admin_action`, `dlq_count`, `branding_logo_missing` (F-PRF-001, property-free), `ad_impression`, `ad_error` (F-PRF-004, client-only; props slotId, reason), `collection_created` (F-COL-001 US-025-01, server-only, property-free), `collection_submitted`, `collection_status_changed` (server-only, property-free; submission status US-027-03, collection status US-028-03), (F-COL-002 US-026-01, server-only; sizeBytes, durationMs, retries), `album_shared` (F-ALB-002 US-035-01, server-only, property-free), `album_opened` (F-ALB-004 US-037-01, server-emitted; albumId, isMobile; decision A 2026-12-24).
+**Events** (App Insights, custom): `upload_started`, `upload_completed` (bytes, durationMs, retries), `upload_failed`, `growth_cta_shown`, `growth_cta_clicked`, `transfer_page_viewed`, `transfer_not_found`, `password_correct`, `password_wrong`, `download_started`, `download_completed`, `zip_generated`, `zip_failed`, `email_sent`, `email_failed`, `user_created`, `login_success`, `login_failed`, `account_deleted`, `plan_changed`, `translation_missing`, `admin_action`, `dlq_count`, `branding_logo_missing` (F-PRF-001, property-free), `ad_impression`, `ad_error` (F-PRF-004, client-only; props slotId, reason), `collection_created` (F-COL-001 US-025-01, server-only, property-free), `collection_submitted`, `collection_status_changed` (server-only, property-free; submission status US-027-03, collection status US-028-03), (F-COL-002 US-026-01, server-only; sizeBytes, durationMs, retries), `album_shared` (F-ALB-002 US-035-01, server-only, property-free), `album_opened` (F-ALB-004 US-037-01, server-emitted; albumId, isMobile; decision A 2026-12-24), `org_created` (F-ENT-003 US-040-01, server-only, property-free).
 
 **Metrics** (custom): `upload.success_rate` (5-min), `link_to_download_seconds`, `expiry_job_lag_seconds`, `email_failures_1h`, `active_transfers`, `storage_bytes_active`, `api.requests{status}`.
 
@@ -1120,6 +1171,7 @@ The table below is canonical. Full ADR files land in `docs/adr/` when an ADR is 
 | ADR-019 | `BILLING_UNAVAILABLE` (503) added to the closed TA-4.1.3 Problem code list (US-019-01, AC-019-5): Stripe Checkout/Portal timeout or 5xx maps to it | Reuse `INTERNAL` (500); retry inside the API | Stable code the plan screen can show as "billing is temporarily unavailable" without hiding real 500s; written 2026-11-26, closing the Open-Decisions 2026-11-18 follow-up |
 | ADR-020 | **PDFsharp** (MIT) writes signatures and date stamps into the final PDF (F-SGN-004, D-40); the task that adds it pins the version | iText (AGPL or paid licence) | Free for commercial use; written 2026-12-22 |
 | ADR-021 | **pdfjs-dist** (Apache 2.0) shows document pages in the browser (F-SGN-002, D-40); loaded only on document pages, outside the landing bundle (TA-8.4); pinned at 5.6.205 exact by T-031-01-02 (legacy build, for older phone browsers; Node ≥ 20.19 matches CI) | The browser's built-in PDF viewer | Same page view on desktop and phone; written 2026-12-22 |
+| ADR-022 | Organizations land in shared SQL (`Organization`, `OrgMember`, `OrgAuditEntry`, `Workspace` with the General workspace only, `AppUser.PrimaryOrgId`), EU region only (D-41); `UQ_Org_Subdomain` is a filtered unique index (a plain UNIQUE allows one NULL) | Per-organization database; US region now | One migration `AddOrganization`; region is a stored string, no regional storage yet (F-ENT-004); written 2026-12-26 |
 
 ---
 
