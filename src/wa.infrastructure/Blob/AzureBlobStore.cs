@@ -13,7 +13,7 @@ namespace wa.infrastructure.Blob;
 /// <see cref="wa.application.Blob.BlobPaths"/> — the first segment is the
 /// container, the rest the blob name.
 /// </summary>
-public sealed partial class AzureBlobStore : IBlobStore, IBlobContentWriter
+public sealed partial class AzureBlobStore : IBlobStore, IBlobContentWriter, IBlobIfAbsentWriter
 {
     private readonly BlobServiceClient _svc;
 
@@ -78,6 +78,28 @@ public sealed partial class AzureBlobStore : IBlobStore, IBlobContentWriter
                 content,
                 new BlobUploadOptions { HttpHeaders = new BlobHttpHeaders { ContentType = contentType } },
                 cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> TryUploadIfAbsentAsync(
+        string path, Stream content, CancellationToken cancellationToken = default)
+    {
+        var (container, blobName) = SplitPath(path);
+        try
+        {
+            // If-None-Match: * — the service rejects the write with 409/412 when the blob already exists, so concurrent writers cannot overwrite each other.
+            await _svc.GetBlobContainerClient(container)
+                .GetBlobClient(blobName)
+                .UploadAsync(
+                    content,
+                    new BlobUploadOptions { Conditions = new BlobRequestConditions { IfNoneMatch = Azure.ETag.All } },
+                    cancellationToken);
+            return true;
+        }
+        catch (Azure.RequestFailedException ex) when (ex.Status is 409 or 412)
+        {
+            return false;
+        }
     }
 
     /// <inheritdoc />

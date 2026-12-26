@@ -54,6 +54,14 @@ public static class BlobPaths
         => $"{DocumentsContainer}/{documentId:N}/final.pdf";
 
     /// <summary>
+    /// TA-3.5 documents row (US-033-01): zero-byte marker that records the final-document failure was already published, so repeat polls do not flood <c>document.final_failed</c>. Lifetime: with the document.
+    /// </summary>
+    /// <param name="documentId">The completed document.</param>
+    /// <returns>The blob path <c>documents/{documentId}/final.failed</c> (GUID in compact "N" form).</returns>
+    public static string DocumentFinalFailedMarker(Guid documentId)
+        => $"{DocumentsContainer}/{documentId:N}/final.failed";
+
+    /// <summary>
     /// TA-3.5 albums row (US-036-01): a file copied from staging into an album by the server-side blob copy on contribution finalize. Lifetime: with the album (no lifecycle rule).
     /// </summary>
     /// <param name="albumId">The album that received the file.</param>

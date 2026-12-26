@@ -20,6 +20,7 @@ namespace wa.workers;
 /// signature is missing or unreadable (EC-033-1). The worker never writes the database, so the sign rows are preserved by construction.
 /// </summary>
 /// <param name="blobStore">Blob store that holds the source and signatures and receives the final PDF.</param>
+/// <param name="ifAbsentWriter">Create-only upload: only the run that creates <c>final.pdf</c> publishes <c>document.completed</c>.</param>
 /// <param name="source">Source of the document's status, source path and signers.</param>
 /// <param name="composer">Merges the images into the PDF.</param>
 /// <param name="events">Publishes the TA-5.3 events.</param>
@@ -29,6 +30,7 @@ namespace wa.workers;
 /// <param name="logger">Logger for the run (carries the correlation ids).</param>
 public partial class DocumentFinalFunction(
     IBlobStore blobStore,
+    IBlobIfAbsentWriter ifAbsentWriter,
     IDocumentFinalSource source,
     IFinalPdfComposer composer,
     IEventPublisher events,
@@ -38,6 +40,7 @@ public partial class DocumentFinalFunction(
     ILogger<DocumentFinalFunction> logger)
 {
     private readonly IBlobStore _blobStore = blobStore;
+    private readonly IBlobIfAbsentWriter _ifAbsentWriter = ifAbsentWriter;
     private readonly IDocumentFinalSource _source = source;
     private readonly IFinalPdfComposer _composer = composer;
     private readonly IEventPublisher _events = events;
@@ -87,6 +90,7 @@ public partial class DocumentFinalFunction(
         }
 
         var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+        var created = false;
         try
         {
             var inputs = new List<FinalSignatureInput>(src.Signers.Count);
@@ -105,7 +109,10 @@ public partial class DocumentFinalFunction(
             }
 
             output.Position = 0;
-            await _blobStore.UploadAsync(finalPath, output, default);
+            // Create-only: a run that loses the race neither overwrites the winner's file nor publishes a second document.completed.
+            if (!await _ifAbsentWriter.TryUploadIfAbsentAsync(finalPath, output, default))
+                return req.CreateResponse(HttpStatusCode.OK);
+            created = true;
 
             stopwatch.Stop();
             await _events.PublishAsync(new EventEnvelope
@@ -130,13 +137,17 @@ public partial class DocumentFinalFunction(
         catch (Exception ex)
         {
             LogFinalFailed(_logger, ex, id);
-            try
+            if (created)
             {
-                await _blobStore.DeleteAsync(finalPath, default);
-            }
-            catch (Exception deleteEx)
-            {
-                LogPartialDeleteFailed(_logger, deleteEx, id);
+                // Only the file this run created is removed (the completed event was not published), so a retry can publish it.
+                try
+                {
+                    await _blobStore.DeleteAsync(finalPath, default);
+                }
+                catch (Exception deleteEx)
+                {
+                    LogPartialDeleteFailed(_logger, deleteEx, id);
+                }
             }
 
             return ZipFunction.CreateProblemResponse(req, 500, ProblemCodes.Internal, "Failed to generate final document.");
@@ -148,7 +159,13 @@ public partial class DocumentFinalFunction(
         => tp.TraceId is { Length: 32 } t && t.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f') ? new Guid(t) : Guid.NewGuid();
 
     private async Task PublishFailedAsync(Guid id, string reason, TraceParent tp)
-        => await _events.PublishAsync(new EventEnvelope
+    {
+        // The tracking page re-fires the trigger on every poll; publish document.final_failed once per document.
+        using var marker = new MemoryStream();
+        if (!await _ifAbsentWriter.TryUploadIfAbsentAsync(BlobPaths.DocumentFinalFailedMarker(id), marker, default))
+            return;
+
+        await _events.PublishAsync(new EventEnvelope
         {
             EventId = Guid.NewGuid(),
             Type = EventType.DocumentFinalFailed,
@@ -158,6 +175,7 @@ public partial class DocumentFinalFunction(
             PartitionKey = id.ToString("n"),
             Payload = new { documentId = id, reason }
         }, default);
+    }
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Signature image missing for document {DocumentId}")]
     private static partial void LogSignatureMissing(ILogger logger, Guid documentId);

@@ -36,7 +36,7 @@ public class DocumentFinalFunctionTests
     {
         _context = Completed();
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Wa:Zip:SignKey"] = Sign }).Build();
-        _fn = new DocumentFinalFunction(_store, new Source(() => _context), new PdfSharpFinalPdfComposer(), _events,
+        _fn = new DocumentFinalFunction(_store, _store, new Source(() => _context), new PdfSharpFinalPdfComposer(), _events,
             new WaTelemetryReporter(_log, [0]), TimeProvider.System, config, NullLogger<DocumentFinalFunction>.Instance);
         _store.Blobs[SourcePath] = DocumentFinalTestData.Pdf(2);
         _store.Blobs[SigPath] = DocumentFinalTestData.Png;
@@ -118,6 +118,43 @@ public class DocumentFinalFunctionTests
     }
 
     [Fact]
+    public async Task SecondRun_AfterSuccess_PublishesNoSecondCompleted() // finding 2: at-most-once document.completed
+    {
+        await _fn.Run(null!, new TestHttpRequest(Sign), Id.ToString("n"));
+
+        var r = await _fn.Run(null!, new TestHttpRequest(Sign), Id.ToString("n"));
+
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        Assert.Single(_events.Published);
+    }
+
+    [Fact]
+    public async Task LostRace_FinalCreatedByOtherRun_NoOverwrite_NoSecondCompleted()
+    {
+        // The other run creates final.pdf between this run's exists check and its upload.
+        _store.OnBeforeTryUpload = path => _store.Blobs[path] = [9, 9, 9];
+
+        var r = await _fn.Run(null!, new TestHttpRequest(Sign), Id.ToString("n"));
+
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        Assert.Equal(new byte[] { 9, 9, 9 }, _store.Blobs[BlobPaths.DocumentFinal(Id)]);
+        Assert.Empty(_events.Published);
+        Assert.Empty(_store.Deletes);
+    }
+
+    [Fact]
+    public async Task RepeatedMissingSignature_PublishesFinalFailedOnce()
+    {
+        _store.Blobs.Remove(SigPath);
+
+        await _fn.Run(null!, new TestHttpRequest(Sign), Id.ToString("n"));
+        var r = await _fn.Run(null!, new TestHttpRequest(Sign), Id.ToString("n"));
+
+        Assert.Equal(HttpStatusCode.InternalServerError, r.StatusCode);
+        Assert.Single(_events.Published);
+    }
+
+    [Fact]
     public async Task MissingSignature_500_PublishesFinalFailed_NoFinal() // EC-033-1
     {
         _store.Blobs.Remove(SigPath);
@@ -178,6 +215,9 @@ public class DocumentFinalFunctionTests
 internal static class DocumentFinalTestData
 {
     public static readonly byte[] Png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==");
+
+    /// <summary>A second, different 1x1 PNG — PDFsharp stores identical image bytes once, so two signers need distinct images to get two XObjects.</summary>
+    public static readonly byte[] RedPng = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC");
 
     public static readonly byte[] NotAnImage = [0x52, 0x49, 0x46, 0x46, 0x00, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50]; // RIFF....WEBP
 

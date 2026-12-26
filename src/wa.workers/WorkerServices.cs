@@ -55,6 +55,8 @@ public static class WorkerServices
         services.AddSingleton<IBlobStore>(sp => new AzureBlobStore(
             new Uri(blobAccountUrl), blobAccountKey, sp.GetRequiredService<ILogger<AzureBlobStore>>()));
 
+        services.AddSingleton<IBlobIfAbsentWriter>(sp => (AzureBlobStore)sp.GetRequiredService<IBlobStore>()); // US-033-01: create-only upload
+
         // Blob SAS minter
         services.AddSingleton<IBlobSasMinter>(new DraftBlobSasMinter(new Uri(blobAccountUrl), blobAccountKey));
 
