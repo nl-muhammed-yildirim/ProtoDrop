@@ -32,7 +32,7 @@ public static class ErasureScope
         new(typeof(AlbumItem), nameof(AlbumItem.ContributorName), ErasureDisposition.Retained, "album items are not purged yet; scrub is a follow-up"),
         new(typeof(ContributorToken), nameof(ContributorToken.Name), ErasureDisposition.Retained, "album items are not purged yet; scrub is a follow-up"),
         new(typeof(IdempotencyKey), nameof(IdempotencyKey.ResultJson), ErasureDisposition.Retained, "idempotency replay body carries file names; rows are not purged; scrub is a follow-up"),
-        new(typeof(DocumentRecipient), nameof(DocumentRecipient.Address), ErasureDisposition.Retained, "documents are not purged yet; DOCUMENT_RETENTION_DAYS is a later task; scrub is a follow-up"),
-        new(typeof(AuditEntry), nameof(AuditEntry.ActorEmail), ErasureDisposition.Retained, "document audit rows are not purged yet; DOCUMENT_RETENTION_DAYS (D-40) and signer erasure (EC-032-4) are later tasks"),
+        new(typeof(DocumentRecipient), nameof(DocumentRecipient.Address), ErasureDisposition.Retained, "deleted with the document 90 days after it ends (DOCUMENT_RETENTION_DAYS, D-40); a document still waiting for a signature keeps it; scrub is a follow-up"),
+        new(typeof(AuditEntry), nameof(AuditEntry.ActorEmail), ErasureDisposition.Retained, "deleted with the document 90 days after it ends (DOCUMENT_RETENTION_DAYS, D-40); signer erasure (EC-032-4) is a later task"),
     ];
 }

@@ -361,6 +361,46 @@ public class DocumentFinalEndpointTests : IAsyncLifetime
             Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
     }
 
+    [Fact]
+    public async Task AfterRetention_OwnerAndPartyLink_410_FinalDocumentHasExpired() // EC-033-3
+    {
+        await StartAsync();
+        var (linkId, doc, recipients) = await CreateDocumentAsync();
+        await CompleteAsync(linkId, recipients);
+        var path = BlobPaths.DocumentFinal(doc.Id);
+        var cut = path.IndexOf('/');
+        using (var ms = new MemoryStream(Pdf))
+            await Blobs().GetBlobContainerClient(path[..cut]).GetBlobClient(path[(cut + 1)..]).UploadAsync(ms, true, default);
+        var token = FinalToken(doc.Id, recipients[0].Id);
+        var other = Guid.NewGuid();
+        var planId = await _db.Set<Plan>().Where(p => p.Code == "pro").Select(p => p.Id).FirstAsync();
+        _db.Set<AppUser>().Add(new AppUser { Id = other, Email = "final-other@x.com", DisplayName = "Other", PlanId = planId, Theme = "system", CreatedAtUtc = DateTime.UtcNow });
+        await _db.SaveChangesAsync();
+
+        var handler = new DeleteEndedDocumentsHandler(
+            new DocumentRetentionStore(_factory!.Services.GetRequiredService<IDbContextFactory<WaDbContext>>(), TimeProvider.System),
+            _factory.Services.GetRequiredService<IBlobStore>(),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<DeleteEndedDocumentsHandler>.Instance);
+        Assert.Equal(1, await handler.RunAsync(DateTime.UtcNow.AddDays(91), default));
+
+        foreach (var response in new[] { await FinalAsync(doc.Id.ToString("n"), _proUserId), await PartyFinalAsync(linkId, token) })
+        {
+            using (response)
+            {
+                Assert.Equal(HttpStatusCode.Gone, response.StatusCode);
+                var problem = await JsonOf(response);
+                Assert.Equal("LINK_EXPIRED", problem.GetProperty("code").GetString());
+                Assert.Equal("The final document has expired.", problem.GetProperty("details").GetString());
+            }
+        }
+
+        Assert.False(await BlobExistsAsync(path));
+        using (var foreign = await FinalAsync(doc.Id.ToString("n"), other))
+            Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
+        using (var wrongToken = await PartyFinalAsync(linkId, FinalToken(Guid.NewGuid(), recipients[0].Id)))
+            Assert.Equal(HttpStatusCode.NotFound, wrongToken.StatusCode);
+    }
+
     private sealed class TestFactory : WebApplicationFactory<Program>
     {
         public RecordingPublisher Publisher { get; } = new();

@@ -18,11 +18,12 @@ public class GetPartyFinalUrlHandlerTests
     private readonly StubBlobs _blobs = new();
     private readonly StubMinter _minter = new();
     private readonly RecordingFinalTrigger _trigger = new();
+    private readonly StubExpiry _expiry = new();
 
     public GetPartyFinalUrlHandlerTests() => _store.Found = new DocumentWithRecipients(_doc, [_signed, _pending]);
 
     private Task<DocumentFinalUrlResult?> Run(string? token, string linkId = LinkId) =>
-        new GetPartyFinalUrlHandler(_store, _tokens, _blobs, _minter, _trigger)
+        new GetPartyFinalUrlHandler(_store, _tokens, _blobs, _minter, _trigger, _expiry)
             .Handle(new GetPartyFinalUrlQuery(linkId, token ?? "x"), CancellationToken.None);
 
     [Fact]
@@ -89,6 +90,28 @@ public class GetPartyFinalUrlHandlerTests
         Assert.Empty(_minter.Minted);
     }
 
+    [Fact]
+    public async Task Deleted_ValidToken_Expired_NoTrigger() // EC-033-3
+    {
+        _store.Found = null;
+        _expiry.Linked = (LinkId, _doc.Id);
+
+        var r = await Run(_tokens.CreateFinal(_doc.Id, _signed.Id));
+
+        Assert.Equal(DocumentFinalState.Expired, r!.State);
+        Assert.Empty(_trigger.Fired);
+    }
+
+    [Fact]
+    public async Task Deleted_BadToken_ReturnsNull()
+    {
+        _store.Found = null;
+        _expiry.Linked = (LinkId, _doc.Id);
+
+        Assert.Null(await Run(_tokens.CreateFinal(Guid.NewGuid(), _signed.Id)));
+        Assert.Null(await Run(null));
+    }
+
     private sealed class StubBlobs : IBlobStore
     {
         public bool Exists { get; set; }
@@ -105,6 +128,16 @@ public class GetPartyFinalUrlHandlerTests
         public Task CopyAsync(string sourcePath, string destinationPath, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<long> GetSizeAsync(string path, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task DeleteAsync(string path, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    }
+
+    private sealed class StubExpiry : IDocumentExpirySource
+    {
+        public (string LinkId, Guid Document)? Linked { get; set; }
+
+        public Task<bool> IsExpiredForOwnerAsync(Guid documentId, Guid ownerId, CancellationToken ct) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<Guid>> FindExpiredByLinkAsync(string linkId, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<Guid>>(Linked is { } l && l.LinkId == linkId ? [l.Document] : []);
     }
 
     private sealed class StubMinter : IDocumentFinalSasMinter

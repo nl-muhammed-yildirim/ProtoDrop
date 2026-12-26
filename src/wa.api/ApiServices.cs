@@ -69,6 +69,7 @@ public static class ApiServices
         services.AddSingleton<wa.application.UseCases.Albums.IAlbumStore>(sp => new wa.infrastructure.Persistence.AlbumStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
         services.AddSingleton<wa.application.UseCases.Documents.IDocumentStore>(sp => new wa.infrastructure.Persistence.DocumentStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
         services.AddSingleton<wa.application.UseCases.Documents.IDocumentFinalSource>(sp => new wa.infrastructure.Persistence.DocumentFinalSource(sp.GetRequiredService<IDbContextFactory<WaDbContext>>())); // US-033-01
+        services.AddSingleton<wa.application.UseCases.Documents.IDocumentExpirySource>(sp => new wa.infrastructure.Persistence.DocumentExpirySource(sp.GetRequiredService<IDbContextFactory<WaDbContext>>())); // T-033-01-02 (EC-033-3)
         services.AddSingleton<wa.application.UseCases.Documents.IDocumentFinalTrigger, wa.application.UseCases.Documents.DocumentFinalTrigger>(); // US-033-01: fire-and-forget f-zip final-document trigger
         // US-032-01 (F-SGN-003): audit trail port + the view recorder the signer page read calls.
         services.AddSingleton<wa.application.UseCases.Documents.IDocumentAuditStore>(sp => new wa.infrastructure.Persistence.DocumentAuditStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));

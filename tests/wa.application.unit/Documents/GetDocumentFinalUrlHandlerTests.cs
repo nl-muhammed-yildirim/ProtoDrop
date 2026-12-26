@@ -15,12 +15,13 @@ public class GetDocumentFinalUrlHandlerTests
     private readonly StubBlobs _blobs = new();
     private readonly StubMinter _minter = new();
     private readonly RecordingFinalTrigger _trigger = new();
+    private readonly StubExpiry _expiry = new();
     private bool _sign = true;
 
     public GetDocumentFinalUrlHandlerTests() => _source.Context = new DocumentFinalContext(_owner, DocumentStatus.Completed, "documents/x/source.pdf", []);
 
     private Task<DocumentFinalUrlResult?> Run(Guid? user = null, string? id = null) =>
-        new GetDocumentFinalUrlHandler(_source, _blobs, _minter, _trigger, new StubSignPlan(_sign))
+        new GetDocumentFinalUrlHandler(_source, _blobs, _minter, _trigger, new StubSignPlan(_sign), _expiry)
             .Handle(new GetDocumentFinalUrlQuery(user ?? _owner, id ?? _docId.ToString("n")), CancellationToken.None);
 
     [Fact]
@@ -84,6 +85,27 @@ public class GetDocumentFinalUrlHandlerTests
         Assert.Equal(DocumentFinalState.StorageUnavailable, r!.State);
     }
 
+    [Fact]
+    public async Task Deleted_OwnerGetsExpired_NoTrigger() // EC-033-3
+    {
+        _source.Context = null;
+        _expiry.Owned = (_docId, _owner);
+
+        var r = await Run();
+
+        Assert.Equal(DocumentFinalState.Expired, r!.State);
+        Assert.Empty(_trigger.Fired);
+    }
+
+    [Fact]
+    public async Task Deleted_ForeignUser_ReturnsNull()
+    {
+        _source.Context = null;
+        _expiry.Owned = (_docId, _owner);
+
+        Assert.Null(await Run(user: Guid.NewGuid()));
+    }
+
     private sealed class StubSource : IDocumentFinalSource
     {
         public DocumentFinalContext? Context { get; set; }
@@ -109,6 +131,15 @@ public class GetDocumentFinalUrlHandlerTests
         public Task CopyAsync(string sourcePath, string destinationPath, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<long> GetSizeAsync(string path, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task DeleteAsync(string path, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    }
+
+    private sealed class StubExpiry : IDocumentExpirySource
+    {
+        public (Guid Document, Guid Owner)? Owned { get; set; }
+
+        public Task<bool> IsExpiredForOwnerAsync(Guid documentId, Guid ownerId, CancellationToken ct) => Task.FromResult(Owned == (documentId, ownerId));
+
+        public Task<IReadOnlyList<Guid>> FindExpiredByLinkAsync(string linkId, CancellationToken ct) => throw new NotSupportedException();
     }
 
     private sealed class StubMinter : IDocumentFinalSasMinter
