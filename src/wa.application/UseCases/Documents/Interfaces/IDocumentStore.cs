@@ -25,6 +25,12 @@ public interface IDocumentStore
     /// <returns>The document with its signers ordered by <see cref="DocumentRecipient.Order"/>; null when no document has this link ID.</returns>
     Task<DocumentWithRecipients?> FindByLinkIdAsync(string linkId, CancellationToken ct);
 
+    /// <summary>Reads the signature method of every signer of a document that has a Signature row (US-033-03 tracking manifest).</summary>
+    /// <param name="documentId">The document.</param>
+    /// <param name="ct">Token that cancels the operation.</param>
+    /// <returns>Recipient id to <see cref="SignMethod"/> byte; empty when nobody has signed.</returns>
+    Task<IReadOnlyDictionary<Guid, byte>> ListSignMethodsAsync(Guid documentId, CancellationToken ct);
+
     /// <summary>
     /// Signs for one signer in one transaction (US-031-01): document status, signer status, blob reference, signature row and audit entry.
     /// <paramref name="writeBlob"/> runs only after the row locks are held, so a losing double-click never overwrites the winner's blob.

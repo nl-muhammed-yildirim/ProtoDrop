@@ -44,6 +44,18 @@ public sealed class DocumentStore(IDbContextFactory<WaDbContext> factory) : IDoc
     }
 
     /// <inheritdoc />
+    public async Task<IReadOnlyDictionary<Guid, byte>> ListSignMethodsAsync(Guid documentId, CancellationToken ct)
+    {
+        await using var db = await _factory.CreateDbContextAsync(ct);
+        return await (
+            from r in db.Set<DocumentRecipient>().AsNoTracking()
+            join s in db.Set<Signature>().AsNoTracking() on r.Id equals s.DocumentRecipientId
+            where r.DocumentId == documentId
+            select new { r.Id, s.Method })
+            .ToDictionaryAsync(x => x.Id, x => x.Method, ct);
+    }
+
+    /// <inheritdoc />
     public async Task<SignOutcome> TrySignAsync(SignAttempt attempt, Func<CancellationToken, Task> writeBlob, CancellationToken ct)
     {
         await using (var db = await _factory.CreateDbContextAsync(ct))

@@ -50,6 +50,11 @@ internal sealed class StubDocumentStore(params bool[] existsAnswers) : IDocument
     public Task<DocumentWithRecipients?> FindByLinkIdAsync(string linkId, CancellationToken ct) =>
         Task.FromResult(Found is not null && Found.Document.LinkId == linkId ? Found : null);
 
+    public Dictionary<Guid, byte> SignMethods { get; } = [];
+
+    public Task<IReadOnlyDictionary<Guid, byte>> ListSignMethodsAsync(Guid documentId, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyDictionary<Guid, byte>>(SignMethods);
+
     public async Task<SignOutcome> TrySignAsync(SignAttempt attempt, Func<CancellationToken, Task> writeBlob, CancellationToken ct)
     {
         SignAttempts.Add(attempt);

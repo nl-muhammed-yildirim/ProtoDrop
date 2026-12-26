@@ -44,6 +44,30 @@ public class GetDocumentTrackingHandlerTests
     }
 
     [Fact]
+    public async Task SignedSigner_CarriesMethod_PendingGhostRowIgnored() // US-033-03 UI note
+    {
+        var store = StoreWithDocument();
+        var order1 = store.Found!.Recipients.Single(r => r.Order == 1);
+        var order2 = store.Found.Recipients.Single(r => r.Order == 2);
+        store.SignMethods[order1.Id] = SignMethod.Upload;
+        store.SignMethods[order2.Id] = SignMethod.Draw;
+
+        var result = await Run(store, Owner, "abcd2345");
+
+        Assert.NotNull(result);
+        Assert.Equal(["upload", null], result.Signers.Select(s => s.Method));
+    }
+
+    [Fact]
+    public async Task NoSignatures_MethodNull()
+    {
+        var result = await Run(StoreWithDocument(), Owner, "abcd2345");
+
+        Assert.NotNull(result);
+        Assert.All(result.Signers, s => Assert.Null(s.Method));
+    }
+
+    [Fact]
     public async Task DeclinedFirst_LaterSignersStopped()
     {
         var result = await Run(StoreWithDocument(DocumentRecipientStatus.Declined), Owner, "abcd2345");

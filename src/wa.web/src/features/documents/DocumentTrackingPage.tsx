@@ -26,6 +26,7 @@ function navigate(path: string): void {
 const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1)
 const DOCUMENT_STATUSES = ['draft', 'sending', 'signed', 'completed', 'voided']
 const SIGNER_STATUSES = ['pending', 'signed', 'declined']
+const SIGN_METHODS = ['draw', 'type', 'upload']
 
 function signerLabel(s: TrackedSigner): string {
   if (s.status === 'pending' && s.turn === 'active') return i18n.t('documents.track.signerActive')
@@ -35,7 +36,7 @@ function signerLabel(s: TrackedSigner): string {
 
 /**
  * US-030-01 (F-SGN-001): the sender's tracking page at /sign/{linkId}: the title, the document status and each signer in order with
- * their status and whose turn it is (US-030-02), then the activity timeline (US-032-01) and the audit statement under it (US-032-03); a signed signer shows the localized sign time (US-031-02). An unknown or foreign link reads as not found. App keys this page by link id, so a link change remounts it.
+ * their status and whose turn it is (US-030-02), then the activity timeline (US-032-01) and the audit statement under it (US-032-03); a signed signer shows the localized sign time (US-031-02) and the signature method (US-033-03: drawn, typed or uploaded; never a "verified" claim). An unknown or foreign link reads as not found. App keys this page by link id, so a link change remounts it.
  */
 export default function DocumentTrackingPage({ linkId }: { linkId: string }): ReactElement | null {
   const [state, setState] = useState<State>({ kind: 'loading' })
@@ -99,6 +100,7 @@ export default function DocumentTrackingPage({ linkId }: { linkId: string }): Re
                 </span>
               )}
               {s.signedAt && <time className="cd-tracking-at doc-activity-time" dateTime={s.signedAt}>{i18n.t('documents.sign.signedOn', { date: formatSignedAt(s.signedAt) })}</time>}
+              {s.status === 'signed' && s.method && SIGN_METHODS.includes(s.method) && <span className="doc-activity-time">{' '}{i18n.t(`documents.final.method${cap(s.method)}`)}</span>}
             </li>
           ))}
         </ol>

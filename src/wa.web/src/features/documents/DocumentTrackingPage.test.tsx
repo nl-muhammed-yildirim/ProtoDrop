@@ -344,6 +344,45 @@ describe('DocumentTrackingPage final document (US-033-01)', () => {
     cleanup()
   })
 
+  const doc2 = (m1: string | undefined, m2: string | undefined) => ({
+    id: 'i', linkId: 'abcd2345', title: 'NDA', status: 'completed', createdAt: 'x',
+    signers: [
+      { order: 1, email: 's1@example.com', status: 'signed', turn: 'signed', signedAt: '2026-12-25T10:00:00Z', method: m1 },
+      { order: 2, email: 's2@example.com', status: 'signed', turn: 'signed', signedAt: '2026-12-26T11:30:00Z', method: m2 },
+    ],
+  })
+
+  it('completed lists each signer with date and method, no verified badge (US-033-03)', async () => {
+    stubFinal(doc2('draw', 'upload'), [new Response(JSON.stringify({ pollAfterSec: 60 }), { status: 202 })])
+    const { host, cleanup } = render()
+    await flush()
+    const rows = host.querySelectorAll('.cd-tracking-row')
+    expect(rows[0].textContent).toContain('Drawn signature')
+    expect(rows[0].textContent).toContain('Signed on')
+    expect(rows[1].textContent).toContain('Uploaded signature')
+    expect(host.textContent).not.toMatch(/verif/i)
+    cleanup()
+  })
+
+  it('an unknown or missing method shows no method label', async () => {
+    stubFinal(doc2('unknown', undefined), [new Response(JSON.stringify({ pollAfterSec: 60 }), { status: 202 })])
+    const { host, cleanup } = render()
+    await flush()
+    const rows = host.querySelectorAll('.cd-tracking-row')
+    expect(rows[0].textContent).not.toMatch(/signature/i)
+    expect(rows[1].textContent).not.toMatch(/signature/i)
+    cleanup()
+  })
+
+  it('voided shows no final button and makes no final request (EC-033-4)', async () => {
+    const { finalCalls } = stubFinal(doc('voided'), [new Response('{}', { status: 200 })])
+    const { host, cleanup } = render()
+    await flush()
+    expect(finalCalls).toHaveLength(0)
+    expect(buttons(host)).toHaveLength(0)
+    cleanup()
+  })
+
   it('sending shows no final button and makes no final request', async () => {
     const { finalCalls } = stubFinal(doc('sending'), [new Response('{}', { status: 200 })])
     const { host, cleanup } = render()

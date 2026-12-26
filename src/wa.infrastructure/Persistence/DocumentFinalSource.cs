@@ -26,7 +26,7 @@ public sealed class DocumentFinalSource(IDbContextFactory<WaDbContext> factory) 
             from r in db.Set<DocumentRecipient>().AsNoTracking()
             join s in db.Set<Signature>().AsNoTracking() on r.Id equals s.DocumentRecipientId
             join sb in db.Set<BlobRef>().AsNoTracking() on s.SigBlobRefId equals sb.Id
-            where r.DocumentId == documentId
+            where r.DocumentId == documentId && r.Status == DocumentRecipientStatus.Signed
             orderby r.Order
             select new FinalSigner(r.Order, sb.BlobPath, s.PageNumber, s.SignedAtUtc))
             .ToListAsync(ct);

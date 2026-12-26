@@ -106,6 +106,55 @@ public class DocumentFinalFunctionTests
     }
 
     [Fact]
+    public async Task TwoSignatureRows_BurnExactlyTwoSignaturesAndTwoStamps() // US-033-03 AC 1, FR-033-2
+    {
+        const string SigPath2 = "documents/x/signatures/b.png";
+        var at1 = new DateTime(2026, 12, 25, 10, 0, 0, DateTimeKind.Utc);
+        var at2 = new DateTime(2026, 12, 26, 11, 30, 0, DateTimeKind.Utc);
+        _context = Completed() with { Signers = [new FinalSigner(1, SigPath, 1, at1), new FinalSigner(2, SigPath2, 1, at2)] };
+        _store.Blobs[SigPath2] = DocumentFinalTestData.RedPng; // differs: PDFsharp de-duplicates identical images
+
+        var r = await _fn.Run(null!, new TestHttpRequest(Sign), Id.ToString("n"));
+
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        using var doc = DocumentFinalTestData.Open(_store.Blobs[BlobPaths.DocumentFinal(Id)]);
+        var xobjects = doc.Pages[0].Resources.Elements.GetDictionary("/XObject")!;
+        Assert.Equal(2, xobjects.Elements.Count);
+        var content = string.Concat(doc.Pages[0].Contents.Elements.Items.Select(i => System.Text.Encoding.Latin1.GetString(((PdfSharp.Pdf.Advanced.PdfContent)((PdfSharp.Pdf.Advanced.PdfReference)i).Value).Stream.UnfilteredValue)));
+        Assert.Contains($"({FinalDocumentLayout.FormatStamp(at1)}) Tj", content);
+        Assert.Contains($"({FinalDocumentLayout.FormatStamp(at2)}) Tj", content);
+        Assert.Equal(2, Regex.Matches(content, @"\bTj\b|\bTJ\b").Count);
+    }
+
+    [Fact]
+    public async Task HappyPath_SourceUntouched_CompletedCarriesExactFinalPath() // US-033-03: never alias
+    {
+        var before = _store.Blobs[SourcePath].ToArray();
+
+        var r = await _fn.Run(null!, new TestHttpRequest(Sign), Id.ToString("n"));
+
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        Assert.True(before.SequenceEqual(_store.Blobs[SourcePath]));
+        var e = Assert.Single(_events.Published);
+        var payload = System.Text.Json.JsonSerializer.SerializeToElement(e.Payload);
+        Assert.Equal(BlobPaths.DocumentFinal(Id), payload.GetProperty("finalBlobPath").GetString());
+    }
+
+    [Fact]
+    public void SourceFinalMarkerSignaturePaths_NeverAlias() // TA-3.5
+    {
+        var paths = new HashSet<string>
+        {
+            BlobPaths.DocumentSource(Id),
+            BlobPaths.DocumentFinal(Id),
+            BlobPaths.DocumentFinalFailedMarker(Id),
+            BlobPaths.DocumentSignature(Id, Guid.NewGuid())
+        };
+
+        Assert.Equal(4, paths.Count);
+    }
+
+    [Fact]
     public async Task FinalExists_200_NoUploadNoEvent()
     {
         _store.Blobs[BlobPaths.DocumentFinal(Id)] = [1];
