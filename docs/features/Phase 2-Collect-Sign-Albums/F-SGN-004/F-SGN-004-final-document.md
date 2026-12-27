@@ -21,7 +21,7 @@ When the last signer signs, the **merged signed PDF is generated async** — the
 | FR-033-2 | Merge: each `Signature.SigBlobRefId` placed at `PageNumber` (default 1), bottom-left (MVP placement, F-SGN-002); date stamp `AgreedOn` next to each signature. |
 | FR-033-3 | On success: all parties emailed the final (per-address, F-TRF-006 pipeline, `final_ready` template), sender's tracking view shows **Download final** (30-min SAS, TA-3.6). |
 | FR-033-4 | Generation failure: `document_final_failed` telemetry + sender sees "Your final document is being prepared — we'll email it." (retry via the same 202 pattern; 3 attempts → admin alert). |
-| FR-033-5 | Final PDF lifetime: kept with the document (deleted at `DOCUMENT_RETENTION_DAYS`, F-SGN-003-6 — same clock as the audit). |
+| FR-033-5 | Final PDF lifetime: kept with the document; built T-033-01-02: `f-document-retention` deletes it 90 d after the document ends (D-40), same clock as the audit. |
 | FR-033-6 | Events (TA-5.3 extension): `document.completed { documentId, finalBlobPath }`, `document.final_failed { documentId, reason }`. |
 
 ## Acceptance criteria
