@@ -73,7 +73,7 @@ Typography/shape: `--fs-display 40px`, `--fs-h1 28px`, `--fs-body 16px`, `--fs-s
 | | `/api/v1/public/collections/{linkId}/submissions/draft/{draftId}/finalize` (anonymous, `feature.collect` gate, `Idempotency-Key`; 201 `collectorName` is nullable) | POST |
 | Organizations | `/api/v1/orgs` (cookie, Business plan, `Idempotency-Key`; body `{ name, slug?, region? }`; 201 `{ id, slug, name, region, plan, role, generalWorkspaceId, createdAt }`; 409 ORG_SLUG_TAKEN with suggestions in `errors[]`; US-040-01) | POST |
 |  | `/api/v1/orgs/{orgId}/members/invite` (cookie; body `{ emails }`; T-040-02) | POST |
-|  | `/api/v1/orgs/{orgId}/members/{userId}` (cookie; body `{ role }`; T-040-02) | PATCH · DELETE |
+|  | `/api/v1/orgs/{orgId}/members/{userId}` (cookie; PATCH body `{ role }`, DELETE no body; T-040-02) | PATCH · DELETE |
 |  | `/api/v1/orgs/invites/accept` (cookie; T-040-02) | POST |
 | Email | `/unsubscribe/{token}` | GET |
 | Auth | `/api/v1/auth/signup` · `/magic-link` · `/magic-link/redeem` · `/forgot-password` · `/login` · `/logout` | POST (each) |

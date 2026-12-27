@@ -512,7 +512,7 @@ CREATE INDEX IX_OrgAudit_Org_Actor ON dbo.OrgAuditEntry (OrganizationId, ActorAp
 | `documents/{documentId:N}/signatures/{recipientId:N}.png` (sign, `documents` container) | same as `source.pdf` | API (`SignDocumentHandler`) |
 | `documents/{documentId:N}/final.pdf` and `documents/{documentId:N}/final.failed` (sign, `documents` container) | same as `source.pdf` | worker (`DocumentFinalFunction`) |
 
-- One storage account, containers: `staging`, `transfers`, `exports` (F-XCT-004), `avatars` (F-PRF-001, no lifecycle rule), `collections` (F-COL-002, no lifecycle rule), `documents` (sign, no lifecycle rule; deleted by `f-document-retention`) — created by `BlobContainerBootstrap` and `infra/bicep/modules/storage.bicep` (which also holds `deploy` for the Flex package). Container-level **lifecycle rules**: `staging/*` delete 24 h; `transfers/*` delete 30 d (safety net only — jobs are primary, F-TRF-005-8).
+- One storage account, containers: `staging`, `transfers`, `exports` (F-XCT-004), `avatars` (F-PRF-001, no lifecycle rule), `collections` (F-COL-002, no lifecycle rule), `albums` (F-ALB-003, no lifecycle rule), `documents` (sign, no lifecycle rule; deleted by `f-document-retention`) — created by `BlobContainerBootstrap` and `infra/bicep/modules/storage.bicep` (which also holds `deploy` for the Flex package). Container-level **lifecycle rules**: `staging/*` delete 24 h; `transfers/*` delete 30 d (safety net only — jobs are primary, F-TRF-005-8).
 - `transfers` container: versioning OFF, GRS in prod, soft-delete 14 d ON.
 
 ### TA-3.6 SAS strategy
