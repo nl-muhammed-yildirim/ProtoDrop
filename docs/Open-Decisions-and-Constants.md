@@ -101,7 +101,7 @@ These are the *current* values of the Limits Registry (TA-3.4 / Feature Plan App
 | `SIGNATURE_MAX_BYTES` | 1048576 | Largest uploaded signature image (1 MB); `Signature.MaxImageBytes` domain constant. Over the cap: `SIGNATURE_TOO_LARGE` (422). US-031-01, EC-031-3. D3, 2026-12-25
 | `ALBUM_CONTRIBUTOR_LINK_DAYS` | 30 | Days a contributor upload link for an album stays valid, unless revoked or re-issued earlier; same for all plans. D-38, 2026-12-22 |
 | `ALBUM_THUMB_MAX_SIZE` | 100 KB | Largest thumbnail the server accepts for one album item; same for all plans. D-39, 2026-12-22 |
-| `DOCUMENT_RETENTION_DAYS` | 90 | Days after a document is completed, declined or voided until the document, its signatures, the final PDF and its audit entries are deleted; a document still waiting for a signature is not deleted by this rule; same for all plans. D-40, 2026-12-22 |
+| `DOCUMENT_RETENTION_DAYS` | 90 | Days after a document is completed, declined or voided until the document, its signatures, the final PDF and its audit entries are deleted; a document still waiting for a signature is not deleted by this rule; same for all plans. D-40, 2026-12-22. Built (T-033-01-02, merge 44bf143b): `DocumentRetention.Days`, `DeleteEndedDocumentsHandler`, `f-document-retention` (03:00 UTC nightly) |
 | `ORG_INVITE_DAYS` | 7 | Days an organization invite and its link stay valid, unless revoked or sent again earlier; same for all plans. D-42, 2026-12-26 |
 | Logo read SAS | 1800 s, permission `r`, inline `Content-Disposition` | `RecipientTtl`; `BlobSasMinter.MintOrgLogo`; TA-3.6 (F-PRF-001) |
 | Signer document read SAS | 1800 s, permission `r`, inline `Content-Disposition`, active state only | `RecipientTtl`; `BlobSasMinter.MintDocumentSource`; TA-3.6 (F-SGN-002, D2) |

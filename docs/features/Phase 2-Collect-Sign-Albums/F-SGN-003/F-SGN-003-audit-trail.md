@@ -22,7 +22,7 @@ The trust layer: an **immutable log** of what happened to the document — viewe
 | FR-032-3 | IP: `HMAC-SHA256(ip, Key Vault key)` — **no raw IP persisted** (TA-9.4, same pattern as F-PRF-003). UA: family only. |
 | FR-032-4 | The plain-language statement (shown on the sender's tracking view + in the sign email, link target): "We log each view and signature with a hashed IP and a timestamp. No raw IP is kept." (i18n string, F-TRF-014). |
 | FR-032-5 | View: sender's tracking view shows a per-document timeline (type, actor email, time) — **IP hash not shown** in MVP (it's for the export/erasure path; showing a hash to a non-expert is noise, documented). |
-| FR-032-6 | Lifetime: audit rows live with the document (deleted when the document's blobs are GC'd — F-SGN-004 keeps the final PDF; audit deleted at `DOCUMENT_RETENTION_DAYS`, proposed 90, pending D-22). |
+| FR-032-6 | Lifetime: audit rows live with the document (deleted when the document's blobs are GC'd — F-SGN-004 keeps the final PDF; audit deleted at `DOCUMENT_RETENTION_DAYS` = 90, decided D-40, built T-033-01-02: `f-document-retention` deletes audit rows with the document, 90 d after it ends). |
 
 ## Acceptance criteria
 
