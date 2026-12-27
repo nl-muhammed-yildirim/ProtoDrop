@@ -189,13 +189,101 @@ public class PlanContextAccessorTests
         Assert.Throws<InvalidOperationException>(() => accessor.Bind(Guid.NewGuid()));
     }
 
+    // ── US-040-04: workspace resolution ──────────────────────────────────────
+
+    [Fact]
+    public async Task GetForWorkspace_Null_IsPersonalPlan()
+    {
+        var userId = Guid.NewGuid();
+        var (accessor, _, _) = Create(u => u.Codes[userId] = "free");
+        accessor.Bind(userId);
+
+        var context = await accessor.GetForWorkspaceAsync(null);
+
+        Assert.Equal("free", context.PlanCode);
+    }
+
+    [Fact]
+    public async Task GetForWorkspace_ActiveWorkspace_UsesWorkspacePlan() // FR-040-8
+    {
+        var userId = Guid.NewGuid();
+        var wsId = Guid.NewGuid();
+        var ws = new FakeWorkspaceStore();
+        ws.Codes[wsId] = new WorkspacePlanCodes("pro", "free", WorkspaceActive: true);
+        var (accessor, _, limits) = Create(u => u.Codes[userId] = "free", workspaces: ws);
+        accessor.Bind(userId);
+
+        var context = await accessor.GetForWorkspaceAsync(wsId);
+
+        Assert.Equal("pro", context.PlanCode);
+        Assert.Equal(JsonSerializer.Serialize(await limits.Resolve("pro")), JsonSerializer.Serialize(context.Limits));
+    }
+
+    [Fact]
+    public async Task GetForWorkspace_ArchivedWorkspace_FallsBackToOrgPlan()
+    {
+        var userId = Guid.NewGuid();
+        var wsId = Guid.NewGuid();
+        var ws = new FakeWorkspaceStore();
+        ws.Codes[wsId] = new WorkspacePlanCodes("free", "pro", WorkspaceActive: false);
+        var (accessor, _, _) = Create(u => u.Codes[userId] = "free", workspaces: ws);
+        accessor.Bind(userId);
+
+        Assert.Equal("pro", (await accessor.GetForWorkspaceAsync(wsId)).PlanCode);
+    }
+
+    [Fact]
+    public async Task GetForWorkspace_UnknownWorkspace_IsPersonalPlan()
+    {
+        var userId = Guid.NewGuid();
+        var (accessor, _, _) = Create(u => u.Codes[userId] = "free");
+        accessor.Bind(userId);
+
+        Assert.Equal("free", (await accessor.GetForWorkspaceAsync(Guid.NewGuid())).PlanCode);
+    }
+
+    [Fact]
+    public async Task GetSendingWorkspace_Guest_IsNullWithoutStoreCall()
+    {
+        var ws = new FakeWorkspaceStore();
+        var (accessor, _, _) = Create(workspaces: ws);
+        accessor.Bind(null);
+
+        Assert.Null(await accessor.GetSendingWorkspaceAsync());
+        Assert.Empty(ws.SendingCalls);
+    }
+
+    [Fact]
+    public async Task GetSendingWorkspace_SignedIn_AsksStoreWithSessionUser()
+    {
+        var userId = Guid.NewGuid();
+        var wsId = Guid.NewGuid();
+        var ws = new FakeWorkspaceStore { Sending = new SendingWorkspace(wsId, "General") };
+        var (accessor, _, _) = Create(workspaces: ws);
+        accessor.Bind(userId);
+
+        var result = await accessor.GetSendingWorkspaceAsync();
+
+        Assert.Equal(new SendingWorkspace(wsId, "General"), result);
+        Assert.Equal([userId], ws.SendingCalls);
+    }
+
+    [Fact]
+    public async Task NewMembers_BeforeBind_Throw()
+    {
+        var (accessor, _, _) = Create();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => accessor.GetSendingWorkspaceAsync());
+        await Assert.ThrowsAsync<InvalidOperationException>(() => accessor.GetForWorkspaceAsync(Guid.NewGuid()));
+    }
+
     // ── builders ──────────────────────────────────────────────────────────────
 
     private static List<FeatureFlag> AllGatesOn() =>
         FeaturesProvider.GlobalGateKeys.Select(k => new FeatureFlag { Key = k, Value = "true" }).ToList();
 
     private static (PlanContextAccessor Accessor, FakeUserPlanStore Users, ILimitsProvider Limits) Create(
-        Action<FakeUserPlanStore>? seed = null, IReadOnlyList<FeatureFlag>? flags = null, FakeUserPlanStore? sharedUsers = null)
+        Action<FakeUserPlanStore>? seed = null, IReadOnlyList<FeatureFlag>? flags = null, FakeUserPlanStore? sharedUsers = null, FakeWorkspaceStore? workspaces = null)
     {
         var users = sharedUsers ?? new FakeUserPlanStore();
         seed?.Invoke(users);
@@ -204,7 +292,7 @@ public class PlanContextAccessorTests
         var flagsCache = new FlagsCache(new StubFlagsStore(flags ?? []), Ttl, () => now);
         var limits = new LimitsProvider(plans, flagsCache);
         var features = new FeaturesProvider(plans, flagsCache);
-        return (new PlanContextAccessor(users, limits, features), users, limits);
+        return (new PlanContextAccessor(users, limits, features, workspaces ?? new FakeWorkspaceStore()), users, limits);
     }
 
     private sealed class FakeUserPlanStore : IUserPlanStore
@@ -217,6 +305,22 @@ public class PlanContextAccessorTests
             Calls++;
             return Task.FromResult(Codes.TryGetValue(userId, out var code) ? code : null);
         }
+    }
+
+    private sealed class FakeWorkspaceStore : IWorkspacePlanStore
+    {
+        public Dictionary<Guid, WorkspacePlanCodes> Codes { get; } = new();
+        public SendingWorkspace? Sending { get; set; }
+        public List<Guid> SendingCalls { get; } = [];
+
+        public Task<SendingWorkspace?> GetSendingWorkspaceAsync(Guid userId, CancellationToken cancellationToken)
+        {
+            SendingCalls.Add(userId);
+            return Task.FromResult(Sending);
+        }
+
+        public Task<WorkspacePlanCodes?> GetPlanCodesAsync(Guid workspaceId, CancellationToken cancellationToken) =>
+            Task.FromResult(Codes.TryGetValue(workspaceId, out var c) ? c : null);
     }
 
     private sealed class StubPlansStore : IPlansStore

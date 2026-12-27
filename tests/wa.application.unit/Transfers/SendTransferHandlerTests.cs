@@ -1126,6 +1126,64 @@ public class SendTransferHandlerTests
         Assert.Single(store.OutboxRows);
     }
 
+    // ---- US-040-04 (FR-040-8, AC-040-5): workspace attribution at send ----
+
+    [Fact]
+    public async Task Handle_OrgMember_StampsWorkspace_PayloadAttributionOrg()
+    {
+        var general = new SendingWorkspace(Guid.NewGuid(), "General");
+        _limits.Workspace = general;
+        var transferId = Guid.NewGuid();
+        _store.Transfer = NewDraftTransfer(transferId);
+
+        await _handler.Handle(new SendTransferCommand(transferId, null, null, null, ["a@x.com"], OwnerAppUserId: Guid.NewGuid()), CancellationToken.None);
+
+        Assert.Equal(general.WorkspaceId, _store.Transfer.WorkspaceId);
+        Assert.Equal("org", PayloadField(Assert.Single(_eventPublisher.Published), "attribution"));
+    }
+
+    [Fact]
+    public async Task Handle_Personal_ClearsWorkspace_PayloadAttributionPersonal()
+    {
+        _limits.Workspace = new SendingWorkspace(Guid.NewGuid(), "General");
+        var transferId = Guid.NewGuid();
+        _store.Transfer = NewDraftTransfer(transferId);
+        _store.Transfer.WorkspaceId = Guid.NewGuid(); // stamped at finalize; the personal toggle at send wins
+
+        await _handler.Handle(new SendTransferCommand(transferId, null, null, null, ["a@x.com"], OwnerAppUserId: Guid.NewGuid(), Personal: true), CancellationToken.None);
+
+        Assert.Null(_store.Transfer.WorkspaceId);
+        Assert.Equal("personal", PayloadField(Assert.Single(_eventPublisher.Published), "attribution"));
+    }
+
+    [Fact]
+    public async Task Handle_Personal_OverPersonalLimit_ThrowsTransferSizeExceeded() // US AC2
+    {
+        _limits.Workspace = new SendingWorkspace(Guid.NewGuid(), "General");
+        _limits.WorkspaceRecord = new LimitsRecord { MaxEmails = 20, RetentionDays = 30, MaxTransferSize = 1_000_000, MaxSingleFile = 1_000_000, ActiveTransfersMax = 20 };
+        _limits.Record = new LimitsRecord { MaxEmails = 20, RetentionDays = 30, MaxTransferSize = 50, MaxSingleFile = 50, ActiveTransfersMax = 20 };
+        var transferId = Guid.NewGuid();
+        _store.Transfer = NewDraftTransfer(transferId); // TotalBytes 100: fits the org plan, not the personal one
+
+        await Assert.ThrowsAsync<TransferSizeExceededException>(() =>
+            _handler.Handle(new SendTransferCommand(transferId, null, null, null, ["a@x.com"], OwnerAppUserId: Guid.NewGuid(), Personal: true), CancellationToken.None));
+
+        var orgSend = new SendTransferCommand(transferId, null, null, null, ["a@x.com"], OwnerAppUserId: Guid.NewGuid());
+        Assert.NotNull(await _handler.Handle(orgSend, CancellationToken.None)); // same transfer, org attribution → passes
+    }
+
+    [Fact]
+    public async Task Handle_OrgMember_UsesWorkspaceActiveCount()
+    {
+        _limits.Workspace = new SendingWorkspace(Guid.NewGuid(), "General");
+        _meterStore.WorkspaceActiveCount = 20; // at the plan's ActiveTransfersMax (20); the personal count stays 0
+        var transferId = Guid.NewGuid();
+        _store.Transfer = NewDraftTransfer(transferId);
+
+        await Assert.ThrowsAsync<ActiveTransfersExceededException>(() =>
+            _handler.Handle(new SendTransferCommand(transferId, null, null, null, ["a@x.com"], OwnerAppUserId: Guid.NewGuid()), CancellationToken.None));
+    }
+
     private sealed class CancelAfterSaveStore(CancellationTokenSource cts) : ISendStore
     {
         public Transfer? Transfer { get; set; }
@@ -1213,8 +1271,20 @@ public class SendTransferHandlerTests
 
         public PlanFeatures Features { get; set; } = new();   // US-022-01: Scheduling defaults false (Free/guest)
 
+        // US-040-04: an org member's sending workspace + the workspace plan's limits (null workspace = personal / guest; null record = same as personal).
+        public SendingWorkspace? Workspace { get; set; }
+        public LimitsRecord? WorkspaceRecord { get; set; }
+
         public Task<PlanContext> GetAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult(new PlanContext(ILimitsProvider.GuestPlanCode, Record, Features));
+
+        public Task<SendingWorkspace?> GetSendingWorkspaceAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(Workspace);
+
+        public Task<PlanContext> GetForWorkspaceAsync(Guid? workspaceId, CancellationToken cancellationToken = default) =>
+            workspaceId is null
+                ? GetAsync(cancellationToken)
+                : Task.FromResult(new PlanContext("business", WorkspaceRecord ?? Record, Features));
     }
 
     private sealed class StubEventPublisher : IEventPublisher
@@ -1232,6 +1302,11 @@ public class SendTransferHandlerTests
 
     private sealed class StubTransferStore : ITransferStore
     {
+        // US-040-04: workspace meter reads — set per scenario.
+        public long WorkspaceActiveBytes { get; set; }
+        public int WorkspaceActiveCount { get; set; }
+        public Task<long> GetWorkspaceActiveStorageBytesAsync(Guid workspaceId, CancellationToken ct) => Task.FromResult(WorkspaceActiveBytes);
+        public Task<int> GetWorkspaceActiveTransferCountAsync(Guid workspaceId, CancellationToken ct) => Task.FromResult(WorkspaceActiveCount);
         public List<Guid> Calls { get; } = []; // owner ids in call order — tests pin exactly one call with the right owner
         /// <summary>What the FR-007-4 SUM expression returns — set per scenario; the handler must emit exactly this.</summary>
         public long ActiveStorageBytes { get; set; } = 0;

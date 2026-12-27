@@ -72,6 +72,8 @@ internal sealed class StubOwnerLimits : IOwnerPlanLimits
 
 internal sealed class StubUsage : ITransferStore
 {
+    public Task<long> GetWorkspaceActiveStorageBytesAsync(Guid workspaceId, CancellationToken ct) => throw new NotSupportedException();
+    public Task<int> GetWorkspaceActiveTransferCountAsync(Guid workspaceId, CancellationToken ct) => throw new NotSupportedException();
     public long Bytes { get; set; }
     public Task<long> GetActiveStorageBytesAsync(Guid ownerId, CancellationToken ct) => Task.FromResult(Bytes);
 

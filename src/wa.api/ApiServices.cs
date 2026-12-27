@@ -138,6 +138,7 @@ public static class ApiServices
         services.AddSingleton<IFeaturesProvider>(sp => new FeaturesProvider(sp.GetRequiredService<PlansCache>(), sp.GetRequiredService<FlagsCache>()));
         // US-020-01 (FR-020-1): per-request PlanContext — user→plan-code port (singleton) + scoped accessor bound by PlanContextMiddleware.
         services.AddSingleton<IUserPlanStore>(sp => new wa.infrastructure.Persistence.UserPlanStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
+        services.AddSingleton<IWorkspacePlanStore>(sp => new wa.infrastructure.Persistence.WorkspacePlanStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>())); // US-040-04
         services.AddScoped<PlanContextAccessor>();
         services.AddScoped<IPlanContextAccessor>(sp => sp.GetRequiredService<PlanContextAccessor>());
         // TA-3.6 — minting is pure HMAC (no network at request time); §5.2 account values already read above (T-055-02).

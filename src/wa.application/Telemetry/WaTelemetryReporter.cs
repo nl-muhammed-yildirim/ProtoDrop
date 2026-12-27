@@ -33,6 +33,11 @@ public sealed class WaTelemetryReporter(ILogger<WaTelemetryReporter> logger, byt
         _logger.LogInformation(eventName); // plain-string overload → template text is exactly the event name, nothing else in it
     }
 
+    /// <summary>Emit upload_started with its one PII-safe enum property <c>attribution</c> ("org" | "personal", US-040-04).</summary>
+    /// <param name="orgAttributed">True when the draft is attributed to an org workspace.</param>
+    public void UploadStarted(bool orgAttributed) =>
+        _logger.LogInformation("upload_started {attribution}", TransferAttribution.Of(orgAttributed));
+
     /// <summary>Emit upload_completed with its three contract-named properties — the only event TA-10.2 names properties for (line 816).</summary>
     /// <param name="bytes">Total bytes uploaded.</param>
     /// <param name="durationMs">Elapsed upload time in milliseconds.</param>

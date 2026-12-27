@@ -67,6 +67,34 @@ public class WaTelemetryReporterTests
         Assert.Equal(new object[] { "deadbeef" }, entry.Args); // the hash is the only property — never the raw 8-char id (TA-9.4 style)
     }
 
+    // ---- US-040-04: upload_started carries the attribution enum ----
+
+    [Fact]
+    public void UploadStarted_Org_RendersAttributionOrg()
+    {
+        var logger = new RecordingLogger();
+        var reporter = new WaTelemetryReporter(logger, Key);
+
+        reporter.UploadStarted(true);
+
+        var entry = Assert.Single(logger.Entries);
+        Assert.Equal("upload_started org", entry.RenderedText);
+        Assert.Equal(new object[] { "org" }, entry.Args);
+    }
+
+    [Fact]
+    public void UploadStarted_Personal_RendersAttributionPersonal()
+    {
+        var logger = new RecordingLogger();
+        var reporter = new WaTelemetryReporter(logger, Key);
+
+        reporter.UploadStarted(false);
+
+        var entry = Assert.Single(logger.Entries);
+        Assert.Equal("upload_started personal", entry.RenderedText);
+        Assert.Equal(new object[] { "personal" }, entry.Args);
+    }
+
     // ---- Closed-set gate (EC-056-4: ad-hoc names fail here, not silently later in App Insights) ----
 
     [Fact]

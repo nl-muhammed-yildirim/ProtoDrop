@@ -8,6 +8,7 @@ using wa.application.Telemetry;
 using wa.application.UseCases.Auth;
 using wa.domain;
 using wa.domain.Correlation;
+using wa.domain.Telemetry;
 using wa.domain.Transfers;
 
 namespace wa.application.UseCases.Transfers;
@@ -73,7 +74,9 @@ public sealed partial class SendTransferHandler : IRequestHandler<SendTransferCo
             throw new InvalidOperationException($"Transfer {transfer.Id} already sent (status={transfer.Status}).");
 
         // 3. Limits of the session user's current plan at send time — never a literal (TA-3.4, FR-020-2).
-        var plan = await _planContext.GetAsync(cancellationToken);
+        // FR-040-8 / US-040-04: re-resolved from the session at send time — a personal toggle made after finalize wins; guests are never org-scoped.
+        var workspace = request.Personal || request.OwnerAppUserId is null ? null : await _planContext.GetSendingWorkspaceAsync(cancellationToken);
+        var plan = await _planContext.GetForWorkspaceAsync(workspace?.WorkspaceId, cancellationToken);
         var limits = plan.Limits;
 
         // 3b. T-007-04 / AC-007-1: send-time re-check — a flag may have changed since finalize; checks precede mutation.
@@ -85,7 +88,9 @@ public sealed partial class SendTransferHandler : IRequestHandler<SendTransferCo
         //     Checks precede mutation; existing active transfers are never touched (they finish their natural life).
         if (request.OwnerAppUserId is { } owner && !limits.IsActiveTransfersMaxInfinite())
         {
-            var activeCount = await _transferStore.GetActiveTransferCountAsync(owner, cancellationToken);
+            var activeCount = workspace is { } ws
+                ? await _transferStore.GetWorkspaceActiveTransferCountAsync(ws.WorkspaceId, cancellationToken)
+                : await _transferStore.GetActiveTransferCountAsync(owner, cancellationToken);
             if (activeCount >= limits.ActiveTransfersMax)
                 throw new ActiveTransfersExceededException(activeCount, limits.ActiveTransfersMax);
         }
@@ -128,6 +133,7 @@ public sealed partial class SendTransferHandler : IRequestHandler<SendTransferCo
         // T-008-08 (FR-008-7): send-time attribution — the session user id IS the owner (guest → null).
         // A guest-created draft sent while signed in becomes attributed. Lands ahead of T-022's My Files list.
         transfer.OwnerAppUserId = request.OwnerAppUserId;
+        transfer.WorkspaceId = workspace?.WorkspaceId; // US-040-04: re-stamped from the session at send
 
         // T-008-08 (US-008-04 happy path step 2): "From" defaults to the display name. The per-transfer override
         // (request.SenderName) still wins (exit check d); else the signed-in user's display name with the T-008-06
@@ -167,7 +173,8 @@ public sealed partial class SendTransferHandler : IRequestHandler<SendTransferCo
             fileCount = transfer.FileCount,
             emails = addresses,
             senderEmail = transfer.SenderEmail,
-            scheduledSendAt = transfer.ScheduledSendAtUtc
+            scheduledSendAt = transfer.ScheduledSendAtUtc,
+            attribution = TransferAttribution.Of(workspace is not null) // US-040-04: additive key; consumers ignore unknown keys
         };
 
         var envelope = new EventEnvelope
@@ -221,7 +228,9 @@ public sealed partial class SendTransferHandler : IRequestHandler<SendTransferCo
         // T-007-05 / AC-007-2 (meter): storage_bytes_active — re-run the FR-007-4 SUM expression after commit;
         // Status 0→1 puts this row into the expression at send time, so the recomputed value IS FR-007-4's read.
         if (transfer.OwnerAppUserId is not null)
-            _telemetry.StorageBytesActive(await _transferStore.GetActiveStorageBytesAsync(transfer.OwnerAppUserId.Value, cancellationToken));
+            _telemetry.StorageBytesActive(transfer.WorkspaceId is { } wsId
+                ? await _transferStore.GetWorkspaceActiveStorageBytesAsync(wsId, cancellationToken)
+                : await _transferStore.GetActiveStorageBytesAsync(transfer.OwnerAppUserId.Value, cancellationToken));
 
         return result;
     }

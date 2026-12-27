@@ -45,7 +45,8 @@ internal static class TransferWriteEndpoints
             var idempotencyKey = request.Headers["Idempotency-Key"].FirstOrDefault() ?? string.Empty;
             using var ms = new MemoryStream();
             await request.Body.CopyToAsync(ms, CancellationToken.None);
-            var files = RequestJson.Parse(ms, RequestJson.FinalizeFiles); // unreadable body -> 400 VALIDATION (TA-4.1.3)
+            // US-040-04: optional "personal": true = personal send instead of the org workspace; the client never sends a workspace id.
+            var (files, personal) = RequestJson.Parse(ms, root => (Files: RequestJson.FinalizeFiles(root), Personal: root.TryGetProperty("personal", out var p) && p.ValueKind == System.Text.Json.JsonValueKind.True)); // unreadable body -> 400 VALIDATION (TA-4.1.3)
 
             // T-008-02 (TA-9.1): read owner AppUserId from the session middleware's Items (single parsing site — SessionMiddleware).
             // Missing/invalid/expired → guest (item null); same wire behavior as before, no inline HMAC decode.
@@ -53,7 +54,7 @@ internal static class TransferWriteEndpoints
 
             try
             {
-                var result = await sender.Send(new FinalizeTransferCommand(draftId, idempotencyKey, files, ownerAppUserId), ct);
+                var result = await sender.Send(new FinalizeTransferCommand(draftId, idempotencyKey, files, ownerAppUserId, personal), ct);
                 if (result is null)
                     throw new BusinessException(ProblemCodes.TransferNotFinalized, "Draft has no completed files.");
                 return Results.Content(TransferWireBodies.Finalize(result), "application/json", Encoding.UTF8, 201); // same string the handler stored in the key row: the replay is byte-identical (TA-4.1.5)
@@ -98,7 +99,10 @@ internal static class TransferWriteEndpoints
                     scheduledSendAt = parsedSchedule;
                 }
 
-                return new SendTransferCommand(id, senderName, senderEmail, note, emails, password, ownerAppUserId, scheduledSendAt?.UtcDateTime, request.Headers["Idempotency-Key"].FirstOrDefault());
+                // US-040-04: "personal": true opts this send out of the org workspace attribution.
+                var personal = root.TryGetProperty("personal", out var pe) && pe.ValueKind == System.Text.Json.JsonValueKind.True;
+
+                return new SendTransferCommand(id, senderName, senderEmail, note, emails, password, ownerAppUserId, scheduledSendAt?.UtcDateTime, request.Headers["Idempotency-Key"].FirstOrDefault(), Personal: personal);
             });
 
             try

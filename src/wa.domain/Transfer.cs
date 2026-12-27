@@ -39,6 +39,9 @@ public class Transfer
     public Guid? SupersededBy { get; set; }
     /// <summary>The original transfer this row was re-sent from (T-010-01); null for a fresh draft. Read by SendStore.SaveSendAsync to set SupersededBy on the original.</summary>
     public Guid? SourcedFrom { get; set; }
+
+    /// <summary>F-ENT-006 / US-040-04: the org workspace the send is attributed to; null = personal or guest send. Set at finalize and re-stamped at send from the session.</summary>
+    public Guid? WorkspaceId { get; set; }
     /// <summary>UTC instant the draft was created.</summary>
     public DateTime CreatedAtUtc { get; set; }
     /// <summary>UTC instant the expiry job actually marked the transfer expired; null while it has not run.</summary>

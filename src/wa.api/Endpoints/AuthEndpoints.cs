@@ -161,7 +161,7 @@ internal static class AuthEndpoints
 
         // T-008-06 (FR-008-4 / TA-4.2#13): GET /api/v1/auth/me — the session user's profile DTO.
         // Wire shape = login's minus sessionToken (the cookie already carries the session; no re-mint).
-        endpoints.MapGet("/api/v1/auth/me", async (HttpContext ctx, ISender sender, CancellationToken ct) =>
+        endpoints.MapGet("/api/v1/auth/me", async (HttpContext ctx, ISender sender, IPlanContextAccessor planContext, CancellationToken ct) =>
         {
             // Shared session-read idiom (T-008-02): SessionMiddleware.SessionUserIdKey as Guid? — null for guests.
             if (ctx.Items[SessionMiddleware.SessionUserIdKey] is not Guid userId)
@@ -185,6 +185,9 @@ internal static class AuthEndpoints
                 };
                 if (roleField is not null)
                     meBody["role"] = roleField;
+                // US-040-04 (D7): additive 'workspace' key, present ONLY when the session has a sending workspace (org member with a General workspace) — absent, not null.
+                if (await planContext.GetSendingWorkspaceAsync(ct) is { } ws)
+                    meBody["workspace"] = new { id = ws.WorkspaceId.ToString("n"), name = ws.Name };
                 return Results.Json(meBody, statusCode: 200);
             }
             catch (MeProfileException ex) when (ex.Message == ProblemCodes.TitleOf(ProblemCodes.NotFound))

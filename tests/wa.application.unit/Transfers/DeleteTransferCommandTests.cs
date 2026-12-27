@@ -209,6 +209,8 @@ public class DeleteTransferCommandTests
 
     private sealed class StubDeleteStore : ITransferStore
     {
+        public Task<long> GetWorkspaceActiveStorageBytesAsync(Guid workspaceId, CancellationToken ct) => throw new NotSupportedException();
+        public Task<int> GetWorkspaceActiveTransferCountAsync(Guid workspaceId, CancellationToken ct) => throw new NotSupportedException();
         public List<Transfer> Transfers { get; } = [];
         public List<BlobRef> BlobRefs { get; } = [];
         public List<FileItem> FileItems { get; } = [];

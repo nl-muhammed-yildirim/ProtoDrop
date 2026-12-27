@@ -130,6 +130,8 @@ public class SearchMyTransfersTests
     // ---- Stubs (T-008-06 style — hand-written, no Moq; copied from ListMyTransfersTests with a call counter added) ----
     private sealed class StubTransferStore : ITransferStore
     {
+        public Task<long> GetWorkspaceActiveStorageBytesAsync(Guid workspaceId, CancellationToken ct) => throw new NotSupportedException();
+        public Task<int> GetWorkspaceActiveTransferCountAsync(Guid workspaceId, CancellationToken ct) => throw new NotSupportedException();
         public int ListCalls { get; private set; }
 
         // ITransferStore members the handler doesn't need.

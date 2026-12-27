@@ -15,8 +15,8 @@ internal static class TransferReHome
     /// </summary>
     /// <param name="db">The context of the caller's transaction.</param>
     /// <param name="userId">The user whose transfers go anonymous.</param>
-    /// <param name="orgId">Null re-homes every personal transfer (account deletion). A value limits the pass to that organization's transfers;
-    /// a transfer has no organization attribution yet (F-ENT-006 / US-040-04 adds the filter here), so the result is 0 without a query.</param>
+    /// <param name="orgId">Null re-homes every personal transfer (account deletion). A value is a member removal: transfers carry a WorkspaceId since US-040-04,
+    /// but re-homing org transfers on removal is deferred by ADR-023, so the scoped pass stays 0 without a query (the column is NOT used as a filter here).</param>
     /// <param name="ct">Token that cancels the operation.</param>
     /// <returns>The number of transfers made anonymous.</returns>
     internal static async Task<int> AnonymizeOwnedTransfersAsync(WaDbContext db, Guid userId, Guid? orgId, CancellationToken ct)
