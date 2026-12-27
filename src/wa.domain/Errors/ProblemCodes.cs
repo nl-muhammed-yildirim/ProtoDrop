@@ -97,6 +97,8 @@ public static class ProblemCodes
     public const string SelfInvite = "SELF_INVITE";
     /// <summary>HTTP 409: US-040-02 (EC-040-2): the change would leave the organization without an active OrgAdmin.</summary>
     public const string OrgLastAdmin = "ORG_LAST_ADMIN";
+    /// <summary>HTTP 406: US-040-03 (FR-040-7): the audit export would hold more rows than the cap; the Problem carries the real count in errors[].</summary>
+    public const string AuditExportTooLarge = "AUDIT_EXPORT_TOO_LARGE";
     /// <summary>HTTP 500: an unexpected server error; the body carries only the correlation id, never internals.</summary>
     public const string Internal = "INTERNAL";
 
@@ -136,6 +138,7 @@ public static class ProblemCodes
         [InviteRedeemed] = (409, "Invite already used"), // US-040-02
         [SelfInvite] = (400, "You cannot invite yourself"), // US-040-02
         [OrgLastAdmin] = (409, "Make someone else an admin first."), // US-040-02 (EC-040-2)
+        [AuditExportTooLarge] = (406, "Audit export too large"), // US-040-03 (FR-040-7)
         [Internal] = (500, "Internal server error") // /health's component-unreachable variant writes an explicit 503 through the same writer
     };
 

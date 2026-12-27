@@ -130,6 +130,10 @@ public sealed class WaTelemetryReporter(ILogger<WaTelemetryReporter> logger, byt
     public void DocumentFinalGenerated(Guid documentId, long sizeBytes, long durationMs) =>
         _logger.LogInformation("document_final_generated {documentId} {sizeBytes} bytes in {durationMs} ms", documentId.ToString("n"), sizeBytes, durationMs);
 
+    /// <summary>US-040-03: an org admin exported the audit log (TA-10.2 <c>org_audit_export</c>); the row count only, never an address or filter value.</summary>
+    /// <param name="rows">Number of rows in the export.</param>
+    public void OrgAuditExport(long rows) => _logger.LogInformation("org_audit_export {count} rows", rows);
+
     // ---- TA-9.4 PII slots — "the reporter's property slots are where those transforms live" ----
 
     /// <summary>TA-9.4: file name → SHA-256 (deterministic). Call this before putting a file name into an event property.</summary>

@@ -44,6 +44,15 @@ public class OrgAuditEntry
     /// <summary>Entity type of a member row; the entity id is the user id.</summary>
     public const string MemberEntityType = "org_member";
 
+    /// <summary>Action of the row written when an admin exports the audit log as CSV (US-040-03).</summary>
+    public const string AuditExportedAction = "org.audit_exported";
+
+    /// <summary>Page size of the audit query (TA-4.1.4 pin).</summary>
+    public const int PageSize = 25;
+
+    /// <summary>Largest number of rows one CSV export may hold; one more is refused with 406 (FR-040-7).</summary>
+    public const int ExportMaxRows = 10_000;
+
     /// <summary>Primary key (BIGINT IDENTITY).</summary>
     public long Id { get; set; }
 
