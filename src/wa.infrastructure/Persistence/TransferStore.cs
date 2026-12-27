@@ -40,7 +40,23 @@ public sealed class TransferStore(IDbContextFactory<WaDbContext> factory) : ITra
     {
         await using var db = await _factory.CreateDbContextAsync(ct);
         return await db.Set<Transfer>()
-            .Where(t => t.OwnerAppUserId == ownerId && (t.Status == 1 || t.Status == 3 || t.Status == TransferStatus.Scheduled))
+            .Where(t => t.OwnerAppUserId == ownerId && t.WorkspaceId == null && (t.Status == 1 || t.Status == 3 || t.Status == TransferStatus.Scheduled))
+            .CountAsync(ct);
+    }
+
+    /// <inheritdoc />
+    public async Task<long> GetWorkspaceActiveStorageBytesAsync(Guid workspaceId, CancellationToken ct)
+    {
+        await using var db = await _factory.CreateDbContextAsync(ct);
+        return await StorageMeter.WorkspaceActiveBytesAsync(db, workspaceId, ct);
+    }
+
+    /// <inheritdoc />
+    public async Task<int> GetWorkspaceActiveTransferCountAsync(Guid workspaceId, CancellationToken ct)
+    {
+        await using var db = await _factory.CreateDbContextAsync(ct);
+        return await db.Set<Transfer>()
+            .Where(t => t.WorkspaceId == workspaceId && (t.Status == 1 || t.Status == 3 || t.Status == TransferStatus.Scheduled))
             .CountAsync(ct);
     }
 

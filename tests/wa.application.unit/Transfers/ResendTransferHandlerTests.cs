@@ -253,6 +253,8 @@ public class ResendTransferHandlerTests
 
     private sealed class StubTransferStore : ITransferStore
     {
+        public Task<long> GetWorkspaceActiveStorageBytesAsync(Guid workspaceId, CancellationToken ct) => throw new NotSupportedException();
+        public Task<int> GetWorkspaceActiveTransferCountAsync(Guid workspaceId, CancellationToken ct) => throw new NotSupportedException();
         // LinkId mint collision check — never a collision in these tests (once-and-retry passes on the first mint).
         public Task<bool> TransferExistsByLinkIdAsync(string linkId, CancellationToken ct) => Task.FromResult(false);
 

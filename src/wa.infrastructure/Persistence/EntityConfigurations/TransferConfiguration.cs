@@ -4,7 +4,7 @@ using wa.domain;
 
 namespace wa.infrastructure.Persistence.EntityConfigurations;
 
-/// <summary>TA-3.2: dbo.Transfer + IX_Transfer_Expiry / IX_Transfer_Owner / IX_Transfer_Sched.</summary>
+/// <summary>TA-3.2: dbo.Transfer + IX_Transfer_Expiry / IX_Transfer_Owner / IX_Transfer_Sched / IX_Transfer_WS.</summary>
 public sealed class TransferConfiguration : IEntityTypeConfiguration<Transfer>
 {
     /// <inheritdoc />
@@ -68,5 +68,9 @@ public sealed class TransferConfiguration : IEntityTypeConfiguration<Transfer>
         // (Status, ScheduledSendAtUtc) — scheduler picks due Scheduled rows (US-022-04).
         b.HasIndex(t => new { t.Status, t.ScheduledSendAtUtc })
             .HasDatabaseName("IX_Transfer_Sched");
+
+        // F-ENT-006 DDL / US-040-04 (ADR-024): FK_T_WS -> dbo.Workspace(Id), NO ACTION; IX_Transfer_WS (WorkspaceId, Status, CreatedAtUtc DESC).
+        b.HasOne<Workspace>().WithMany().HasForeignKey(t => t.WorkspaceId).HasConstraintName("FK_T_WS").OnDelete(DeleteBehavior.NoAction);
+        b.HasIndex(t => new { t.WorkspaceId, t.Status, t.CreatedAtUtc }).IsDescending([false, false, true]).HasDatabaseName("IX_Transfer_WS");
     }
 }

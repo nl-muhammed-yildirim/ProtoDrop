@@ -105,7 +105,7 @@ public class CreateDraftHandlerTests
 
         await f.Handler.Handle(new CreateDraftCommand([new CreateDraftFile { Name = "a.txt", SizeBytes = 1 }]), CancellationToken.None);
 
-        Assert.Single(f.Logger.Entries, e => e.RenderedText == TelemetryEvents.UploadStarted);
+        Assert.Single(f.Logger.Entries, e => e.RenderedText == "upload_started personal"); // template "upload_started {attribution}"; a stub session has no workspace
     }
 
     [Fact]
@@ -116,7 +116,7 @@ public class CreateDraftHandlerTests
         await Assert.ThrowsAsync<TransferSizeExceededException>(async () =>
             await f.Handler.Handle(new CreateDraftCommand([new CreateDraftFile { Name = "big.bin", SizeBytes = FreeMax + 1 }]), CancellationToken.None));
 
-        Assert.DoesNotContain(f.Logger.Entries, e => e.RenderedText == TelemetryEvents.UploadStarted);
+        Assert.DoesNotContain(f.Logger.Entries, e => e.RenderedText.StartsWith(TelemetryEvents.UploadStarted));
     }
 
     [Fact]
@@ -163,7 +163,7 @@ public class CreateDraftHandlerTests
 
         await f.Handler.Handle(new CreateDraftCommand([new CreateDraftFile { Name = "a.txt", SizeBytes = 1 }], Guid.NewGuid().ToString("n")), CancellationToken.None);
 
-        Assert.DoesNotContain(f.Logger.Entries, e => e.RenderedText == TelemetryEvents.UploadStarted);
+        Assert.DoesNotContain(f.Logger.Entries, e => e.RenderedText.StartsWith(TelemetryEvents.UploadStarted));
     }
 
     [Fact]
@@ -200,16 +200,60 @@ public class CreateDraftHandlerTests
         Assert.Equal(draftId, result.DraftId);
     }
 
+    // ---- US-040-04 (FR-040-8, AC-040-5): workspace → org → personal limits ----
+
+    private static readonly SendingWorkspace General = new(Guid.NewGuid(), "General");
+
+    [Fact]
+    public async Task Handle_OrgMember_UsesOrgLimits_AllowsWhatPersonalRejects() // AC-040-5, US AC1
+    {
+        var f = CreateFixture(FreeLimits(), accessor: new OrgPlanContext(FreeLimits(), new LimitsRecord { MaxTransferSize = FreeMax * 20, MaxSingleFile = FreeMax * 20 }, General));
+
+        var result = await f.Handler.Handle(new CreateDraftCommand([new CreateDraftFile { Name = "big.bin", SizeBytes = FreeMax * 10 }]), CancellationToken.None);
+
+        Assert.Single(result.Files);
+    }
+
+    [Fact]
+    public async Task Handle_PersonalFlag_UsesPersonalLimits_Rejects() // US AC2
+    {
+        var f = CreateFixture(FreeLimits(), accessor: new OrgPlanContext(FreeLimits(), new LimitsRecord { MaxTransferSize = FreeMax * 20, MaxSingleFile = FreeMax * 20 }, General));
+
+        await Assert.ThrowsAsync<TransferSizeExceededException>(async () =>
+            await f.Handler.Handle(new CreateDraftCommand([new CreateDraftFile { Name = "big.bin", SizeBytes = FreeMax * 10 }], Personal: true), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Handle_OrgMember_UploadStartedAttributionOrg()
+    {
+        var f = CreateFixture(FreeLimits(), accessor: new OrgPlanContext(FreeLimits(), FreeLimits(), General));
+
+        await f.Handler.Handle(new CreateDraftCommand([new CreateDraftFile { Name = "a.txt", SizeBytes = 1 }]), CancellationToken.None);
+
+        Assert.Single(f.Logger.Entries, e => e.RenderedText == "upload_started org");
+    }
+
+    private sealed class OrgPlanContext(LimitsRecord personal, LimitsRecord org, SendingWorkspace? workspace) : IPlanContextAccessor
+    {
+        public Task<PlanContext> GetAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(new PlanContext("free", personal, new PlanFeatures()));
+
+        public Task<SendingWorkspace?> GetSendingWorkspaceAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(workspace);
+
+        public Task<PlanContext> GetForWorkspaceAsync(Guid? workspaceId, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new PlanContext(workspaceId is null ? "free" : "business", workspaceId is null ? personal : org, new PlanFeatures()));
+    }
 
     private sealed record Fixture(CreateDraftHandler Handler, StubMinter Minter, RecordingLogger Logger);
 
-    private static Fixture CreateFixture(LimitsRecord limits, string planCode = "free")
+    private static Fixture CreateFixture(LimitsRecord limits, string planCode = "free", IPlanContextAccessor? accessor = null)
     {
         var logger = new RecordingLogger();
         var minter = new StubMinter();
         // Real reporter over the recording logger — PII slots + closed-name gate are exercised for real.
         var handler = new CreateDraftHandler(
-            new StubLimitsProvider(limits, planCode),
+            accessor ?? new StubLimitsProvider(limits, planCode),
             minter,
             new WaTelemetryReporter(logger, System.Text.Encoding.UTF8.GetBytes("test-key")),
             Microsoft.Extensions.Logging.Abstractions.NullLogger<CreateDraftHandler>.Instance);

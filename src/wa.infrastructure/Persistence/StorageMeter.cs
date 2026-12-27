@@ -19,9 +19,9 @@ internal static class StorageMeter
     /// <returns>Total live bytes of the owner.</returns>
     internal static async Task<long> ActiveBytesAsync(WaDbContext db, Guid ownerId, CancellationToken ct)
     {
-        // (a) active transfer ids for this owner — Status IN (1,3,5): a Scheduled transfer is live and holds its blobs (US-022-01, D-5).
+        // (a) active personal transfer ids for this owner (US-040-04: workspace-attributed transfers sit on the workspace meter) — Status IN (1,3,5): a Scheduled transfer is live and holds its blobs (US-022-01, D-5).
         var activeIds = db.Set<Transfer>()
-            .Where(t => t.OwnerAppUserId == ownerId && (t.Status == 1 || t.Status == 3 || t.Status == TransferStatus.Scheduled))
+            .Where(t => t.OwnerAppUserId == ownerId && t.WorkspaceId == null && (t.Status == 1 || t.Status == 3 || t.Status == TransferStatus.Scheduled))
             .Select(t => t.Id);
 
         // (b) distinct blob ids those transfers' FileItems reference.
@@ -53,6 +53,25 @@ internal static class StorageMeter
         // (c) sum each physical blob once — transfer, collection and album blobs never share a BlobRef, so OR-ing the sets cannot double-count.
         return await db.Set<BlobRef>()
             .Where(b => blobIds.Contains(b.Id) || (b.RefCount > 0 && (collectionBlobIds.Contains(b.Id) || albumBlobIds.Contains(b.Id))))
+            .SumAsync(b => b.SizeBytes, ct);
+    }
+
+    /// <summary>US-040-04 (FR-043-4): the workspace meter — unique BlobRefs of the workspace's active transfers (Status IN (1,3,5)); no collection or album sets (those stay personal).</summary>
+    /// <param name="db">Context to run the query on.</param>
+    /// <param name="workspaceId">The workspace.</param>
+    /// <param name="ct">Token that cancels the operation.</param>
+    /// <returns>Total live bytes of the workspace.</returns>
+    internal static async Task<long> WorkspaceActiveBytesAsync(WaDbContext db, Guid workspaceId, CancellationToken ct)
+    {
+        var activeIds = db.Set<Transfer>()
+            .Where(t => t.WorkspaceId == workspaceId && (t.Status == 1 || t.Status == 3 || t.Status == TransferStatus.Scheduled))
+            .Select(t => t.Id);
+        var blobIds = db.Set<FileItem>()
+            .Where(f => f.TransferId != null && activeIds.Contains(f.TransferId.Value))
+            .Select(f => f.BlobRefId)
+            .Distinct();
+        return await db.Set<BlobRef>()
+            .Where(b => blobIds.Contains(b.Id))
             .SumAsync(b => b.SizeBytes, ct);
     }
 }

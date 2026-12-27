@@ -148,6 +148,8 @@ public class GetPlanUsageHandlerTests
 
     private sealed class StubTransferStore : ITransferStore
     {
+        public Task<long> GetWorkspaceActiveStorageBytesAsync(Guid workspaceId, CancellationToken ct) => throw new NotSupportedException();
+        public Task<int> GetWorkspaceActiveTransferCountAsync(Guid workspaceId, CancellationToken ct) => throw new NotSupportedException();
         public long Bytes { get; set; }
         public int Count { get; set; }
         public Guid? BytesOwner { get; private set; }

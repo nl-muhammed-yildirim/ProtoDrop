@@ -1603,6 +1603,9 @@ namespace wa.infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasDefaultValue(0L, "DF_T_Bytes");
 
+                    b.Property<Guid?>("WorkspaceId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.HasKey("Id")
                         .HasName("PK_Transfer");
 
@@ -1621,6 +1624,10 @@ namespace wa.infrastructure.Persistence.Migrations
 
                     b.HasIndex("Status", "ScheduledSendAtUtc")
                         .HasDatabaseName("IX_Transfer_Sched");
+
+                    b.HasIndex("WorkspaceId", "Status", "CreatedAtUtc")
+                        .IsDescending(false, false, true)
+                        .HasDatabaseName("IX_Transfer_WS");
 
                     b.ToTable("Transfer", (string)null);
                 });
@@ -1904,6 +1911,12 @@ namespace wa.infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("SupersededBy")
                         .HasConstraintName("FK_T_Super");
+
+                    b.HasOne("wa.domain.Workspace", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("FK_T_WS");
                 });
 
             modelBuilder.Entity("wa.domain.Workspace", b =>

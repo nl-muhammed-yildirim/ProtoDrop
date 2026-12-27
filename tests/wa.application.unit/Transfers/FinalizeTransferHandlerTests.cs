@@ -18,6 +18,7 @@ public class FinalizeTransferHandlerTests
     private readonly StubBlobStore _blobStore;
     private readonly RecordingLogger _logger;
     private readonly FinalizeTransferHandler _handler;
+    private readonly StubLimitsProvider _limits = new();
 
     public FinalizeTransferHandlerTests()
     {
@@ -33,7 +34,7 @@ public class FinalizeTransferHandlerTests
         _handler = new FinalizeTransferHandler(
             _store,
             _blobStore,
-            new StubLimitsProvider(),
+            _limits,
             config,
             telemetry,
             Microsoft.Extensions.Logging.Abstractions.NullLogger<FinalizeTransferHandler>.Instance, TimeProvider.System);
@@ -361,10 +362,101 @@ public class FinalizeTransferHandlerTests
         Assert.DoesNotContain(_logger.Entries, e => e.RenderedText.StartsWith("storage_bytes_active"));
     }
 
+    // ---- US-040-04 (FR-040-8, FR-043-4): workspace attribution + workspace meter ----
+
+    private static FinalizeFile SeedFile(StubBlobStore blobs, Guid draftId, long size)
+    {
+        var file = new FinalizeFile { FileId = Guid.NewGuid(), Name = "a.bin", SizeBytes = size, Retries = 0 };
+        blobs.Blobs[BlobPaths.StagingFile(draftId, file.FileId)] = new byte[size];
+        return file;
+    }
+
+    [Fact]
+    public async Task Handle_OrgMember_StampsWorkspace_UsesWorkspaceMeter()
+    {
+        var general = new SendingWorkspace(Guid.NewGuid(), "General");
+        _limits.Workspace = general;
+        _store.WorkspaceActiveBytes = 7;
+        var draftId = Guid.NewGuid();
+        var file = SeedFile(_blobStore, draftId, 100);
+
+        var result = await _handler.Handle(new FinalizeTransferCommand(draftId, "key-org", [file], Guid.NewGuid()), CancellationToken.None);
+
+        Assert.NotNull(result);
+        Assert.Equal(general.WorkspaceId, _store.SavedTransfer!.WorkspaceId);
+        Assert.Equal(0, _store.OwnerMeterCalls); // the personal meter must not be read for an org-attributed send
+        Assert.Equal(2, _store.WorkspaceMeterCalls); // bytes + count
+        Assert.Contains(_logger.Entries, e => e.RenderedText == "storage_bytes_active 107"); // meter = workspace bytes + this transfer
+    }
+
+    [Fact]
+    public async Task Handle_Personal_NullWorkspace_UsesOwnerMeter()
+    {
+        _limits.Workspace = new SendingWorkspace(Guid.NewGuid(), "General");
+        var draftId = Guid.NewGuid();
+        var file = SeedFile(_blobStore, draftId, 100);
+
+        var result = await _handler.Handle(new FinalizeTransferCommand(draftId, "key-personal", [file], Guid.NewGuid(), Personal: true), CancellationToken.None);
+
+        Assert.NotNull(result);
+        Assert.Null(_store.SavedTransfer!.WorkspaceId);
+        Assert.Equal(0, _store.WorkspaceMeterCalls);
+        Assert.Equal(2, _store.OwnerMeterCalls);
+        Assert.Equal(0, _limits.SendingWorkspaceCalls); // the personal flag skips the lookup
+    }
+
+    [Fact]
+    public async Task Handle_OrgMember_WorkspaceQuotaFull_Throws_StorageQuotaExceeded()
+    {
+        _limits.Workspace = new SendingWorkspace(Guid.NewGuid(), "General");
+        _limits.WorkspaceRecord = new LimitsRecord { MaxTransferSize = 1000, MaxSingleFile = 1000, StorageQuota = 1000, ActiveTransfersMax = 20 };
+        _store.WorkspaceActiveBytes = 950;
+        var draftId = Guid.NewGuid();
+        var file = SeedFile(_blobStore, draftId, 100);
+
+        var ex = await Assert.ThrowsAsync<StorageQuotaExceededException>(() =>
+            _handler.Handle(new FinalizeTransferCommand(draftId, "key-ws-full", [file], Guid.NewGuid()), CancellationToken.None));
+
+        Assert.NotNull(ex);
+        Assert.Null(_store.SavedTransfer);
+    }
+
+    [Fact]
+    public async Task Handle_Guest_NoAttributionLookup()
+    {
+        _limits.Workspace = new SendingWorkspace(Guid.NewGuid(), "General"); // would attribute if asked
+        var draftId = Guid.NewGuid();
+        var file = SeedFile(_blobStore, draftId, 100);
+
+        var result = await _handler.Handle(new FinalizeTransferCommand(draftId, "key-guest-ws", [file]), CancellationToken.None);
+
+        Assert.NotNull(result);
+        Assert.Equal(0, _limits.SendingWorkspaceCalls);
+        Assert.Null(_store.SavedTransfer!.WorkspaceId);
+    }
+
     // ---- Stubs ----
 
     private sealed class StubTransferStore : ITransferStore
     {
+        // US-040-04: workspace meter reads (settable) and owner-meter call counter (to prove which meter a finalize used).
+        public long WorkspaceActiveBytes { get; set; }
+        public int WorkspaceActiveCount { get; set; }
+        public int WorkspaceMeterCalls { get; private set; }
+        public int OwnerMeterCalls { get; private set; }
+
+        public Task<long> GetWorkspaceActiveStorageBytesAsync(Guid workspaceId, CancellationToken ct)
+        {
+            WorkspaceMeterCalls++;
+            return Task.FromResult(WorkspaceActiveBytes);
+        }
+
+        public Task<int> GetWorkspaceActiveTransferCountAsync(Guid workspaceId, CancellationToken ct)
+        {
+            WorkspaceMeterCalls++;
+            return Task.FromResult(WorkspaceActiveCount);
+        }
+
         public List<Transfer> SavedTransfers { get; } = [];
         public List<BlobRef> SavedBlobRefs { get; } = [];
         public List<FileItem> SavedFileItems { get; } = [];
@@ -401,11 +493,17 @@ public class FinalizeTransferHandlerTests
             return Task.CompletedTask;
         }
 
-        public Task<long> GetActiveStorageBytesAsync(Guid ownerId, CancellationToken ct) =>
-            Task.FromResult(ActiveStorageBytes);
+        public Task<long> GetActiveStorageBytesAsync(Guid ownerId, CancellationToken ct)
+        {
+            OwnerMeterCalls++;
+            return Task.FromResult(ActiveStorageBytes);
+        }
 
-        public Task<int> GetActiveTransferCountAsync(Guid ownerId, CancellationToken ct) =>
-            Task.FromResult(ActiveTransferCount);
+        public Task<int> GetActiveTransferCountAsync(Guid ownerId, CancellationToken ct)
+        {
+            OwnerMeterCalls++;
+            return Task.FromResult(ActiveTransferCount);
+        }
 
         public Task<(List<MyTransferRow> Items, string? NextCursor)> ListByOwnerAsync(Guid ownerId, DateTime? afterUtc, Guid? afterIdExcluded, int limit, IReadOnlyCollection<byte>? statuses, CancellationToken ct) =>
             Task.FromResult<(List<MyTransferRow>, string?)>(([], null)); // T-009-01: not exercised by finalize tests — empty page (T-009-02: signature-only).
@@ -428,12 +526,30 @@ public class FinalizeTransferHandlerTests
             ActiveTransfersMax = 20
         };
 
+        // US-040-04: an org member's sending workspace + the workspace plan's limits (null workspace = personal / guest).
+        public SendingWorkspace? Workspace { get; set; }
+        public LimitsRecord? WorkspaceRecord { get; set; }
+        public int SendingWorkspaceCalls { get; private set; }
+
         public Task<PlanContext> GetAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult(new PlanContext(ILimitsProvider.GuestPlanCode, Record, new PlanFeatures()));
+
+        public Task<SendingWorkspace?> GetSendingWorkspaceAsync(CancellationToken cancellationToken = default)
+        {
+            SendingWorkspaceCalls++;
+            return Task.FromResult(Workspace);
+        }
+
+        public Task<PlanContext> GetForWorkspaceAsync(Guid? workspaceId, CancellationToken cancellationToken = default) =>
+            workspaceId is null
+                ? GetAsync(cancellationToken)
+                : Task.FromResult(new PlanContext("business", WorkspaceRecord ?? Record, new PlanFeatures()));
     }
 
     private sealed class ThrowingTransferStore : ITransferStore
     {
+        public Task<long> GetWorkspaceActiveStorageBytesAsync(Guid workspaceId, CancellationToken ct) => throw new NotSupportedException();
+        public Task<int> GetWorkspaceActiveTransferCountAsync(Guid workspaceId, CancellationToken ct) => throw new NotSupportedException();
         public Task<bool> TransferExistsByLinkIdAsync(string linkId, CancellationToken ct) =>
             Task.FromResult(false);
 

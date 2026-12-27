@@ -44,7 +44,7 @@ public class ApplyAtFinalizeIntegrationTests : IAsyncLifetime
     // US-020-02: one bound accessor per "request" (the real one is scoped + memoized) — a reused handler would pin the first resolution.
     private SendTransferHandler NewHandler()
     {
-        var accessor = new PlanContextAccessor(new UserPlanStore(_factory), _limits, _features);
+        var accessor = new PlanContextAccessor(new UserPlanStore(_factory), _limits, _features, new WorkspacePlanStore(_factory));
         accessor.Bind(null); // guest -> Free, as before
         return new SendTransferHandler(
             new SendStore(_factory, new ThrowingBlobStore()),

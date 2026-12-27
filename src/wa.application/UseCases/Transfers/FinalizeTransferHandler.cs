@@ -76,15 +76,22 @@ public sealed class FinalizeTransferHandler : IRequestHandler<FinalizeTransferCo
         // T-007-03: account-level checks (guests skip — EC-007-3 / FR-020-4).
         // T-007-05: activeBytes is the quota law's read and the meter's source — same value, no second query.
         long? activeBytes = null;
+        SendingWorkspace? workspace = null;
         if (request.OwnerAppUserId is not null)
         {
-            var limits = (await _planContext.GetAsync(cancellationToken)).Limits; // US-020-02 (FR-020-2): the session user's current plan
+            // FR-040-8 / US-040-04: an org member's send is attributed to the General workspace of the primary org unless personal; guests skip the lookup.
+            workspace = request.Personal ? null : await _planContext.GetSendingWorkspaceAsync(cancellationToken);
+            var limits = (await _planContext.GetForWorkspaceAsync(workspace?.WorkspaceId, cancellationToken)).Limits; // US-020-02 (FR-020-2): the plan that applies to this send
 
-            activeBytes = await _store.GetActiveStorageBytesAsync(request.OwnerAppUserId.Value, cancellationToken);
+            activeBytes = workspace is { } ws
+                ? await _store.GetWorkspaceActiveStorageBytesAsync(ws.WorkspaceId, cancellationToken)
+                : await _store.GetActiveStorageBytesAsync(request.OwnerAppUserId.Value, cancellationToken);
             if (activeBytes.Value + totalBytes > limits.StorageQuota)
                 throw new StorageQuotaExceededException(activeBytes.Value, totalBytes, limits.StorageQuota);
 
-            int activeCount = await _store.GetActiveTransferCountAsync(request.OwnerAppUserId.Value, cancellationToken);
+            int activeCount = workspace is { } wsc
+                ? await _store.GetWorkspaceActiveTransferCountAsync(wsc.WorkspaceId, cancellationToken)
+                : await _store.GetActiveTransferCountAsync(request.OwnerAppUserId.Value, cancellationToken);
             if (!limits.IsActiveTransfersMaxInfinite() && activeCount >= limits.ActiveTransfersMax)
                 throw new ActiveTransfersExceededException(activeCount, limits.ActiveTransfersMax);
         }
@@ -120,6 +127,7 @@ public sealed class FinalizeTransferHandler : IRequestHandler<FinalizeTransferCo
             SenderName = "Guest",
             MaxDownloads = 1,
             OwnerAppUserId = request.OwnerAppUserId, // T-055-02 (TA-9.1) / FR-008-7: owned rows must carry their owner from finalize — SendTransferHandler (SendTransfer.cs L164-L165) reads transfer.OwnerAppUserId for the storage meter; lands ahead of T-008-08 which assumes rows already have it.
+            WorkspaceId = workspace?.WorkspaceId, // US-040-04: attribution stamped at finalize; send re-stamps it from the session
             CreatedAtUtc = now
         };
 

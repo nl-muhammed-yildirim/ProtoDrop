@@ -21,17 +21,29 @@ public interface ITransferStore
     /// <param name="ct">Token that cancels the operation.</param>
     Task SaveFinalizeAsync(Transfer transfer, IReadOnlyList<BlobRef> blobRefs, IReadOnlyList<FileItem> fileItems, IdempotencyKey idempotencyKey, CancellationToken ct);
 
-    /// <summary>Bytes held by the user: unique BlobRefs of active transfers (Status IN (1,3,5)) plus BlobRefs of the user's collection entries that are still referenced (RefCount > 0) (D-37). Returns 0 when none.</summary>
+    /// <summary>Bytes held by the user: unique BlobRefs of active transfers (Status IN (1,3,5)) plus BlobRefs of the user's collection entries that are still referenced (RefCount > 0) (D-37). Returns 0 when none. Personal meter: workspace-attributed transfers (US-040-04) are excluded.</summary>
     /// <param name="ownerId">The user whose storage is summed.</param>
     /// <param name="ct">Token that cancels the operation.</param>
     /// <returns>The total bytes held by the user's active transfers and collection entries; zero when there are none.</returns>
     Task<long> GetActiveStorageBytesAsync(Guid ownerId, CancellationToken ct);
 
-    /// <summary>COUNT(*) WHERE OwnerAppUserId=@ownerId AND Status IN (1,3).</summary>
+    /// <summary>COUNT(*) WHERE OwnerAppUserId=@ownerId AND Status IN (1,3,5) AND WorkspaceId IS NULL (personal meter: workspace-attributed transfers excluded, US-040-04).</summary>
     /// <param name="ownerId">The user whose transfers are counted.</param>
     /// <param name="ct">Token that cancels the operation.</param>
     /// <returns>The number of the user's active transfers.</returns>
     Task<int> GetActiveTransferCountAsync(Guid ownerId, CancellationToken ct);
+
+    /// <summary>US-040-04 (FR-043-4): workspace meter — bytes of the unique BlobRefs of active transfers (Status IN (1,3,5)) attributed to the workspace. Returns 0 when none.</summary>
+    /// <param name="workspaceId">The workspace whose storage is summed.</param>
+    /// <param name="ct">Token that cancels the operation.</param>
+    /// <returns>The total bytes held by the workspace's active transfers.</returns>
+    Task<long> GetWorkspaceActiveStorageBytesAsync(Guid workspaceId, CancellationToken ct);
+
+    /// <summary>US-040-04: COUNT(*) of active transfers (Status IN (1,3,5)) attributed to the workspace.</summary>
+    /// <param name="workspaceId">The workspace whose transfers are counted.</param>
+    /// <param name="ct">Token that cancels the operation.</param>
+    /// <returns>The number of the workspace's active transfers.</returns>
+    Task<int> GetWorkspaceActiveTransferCountAsync(Guid workspaceId, CancellationToken ct);
 
     /// <summary>
     /// T-009-01 (TA-4.1.4): owner-scoped My Files page — non-deleted transfers where OwnerAppUserId=@ownerId, ordered by

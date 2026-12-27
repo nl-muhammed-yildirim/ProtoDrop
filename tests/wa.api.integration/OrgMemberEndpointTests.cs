@@ -362,6 +362,39 @@ public class OrgMemberEndpointTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Remove_OrgAttributedTransfer_NotReHomed_CountZero() // D8 / ADR-023: the WorkspaceId column is not a re-home filter
+    {
+        var planId = await _db.Set<Plan>().Where(p => p.Code == Plan.BusinessCode).Select(p => p.Id).FirstAsync();
+        var workspace = new Workspace { Id = Guid.NewGuid(), OrganizationId = _orgId, Name = Workspace.GeneralName, PlanId = planId, Status = Workspace.ActiveStatus, CreatedAtUtc = DateTime.UtcNow };
+        _db.Set<Workspace>().Add(workspace);
+        await _db.SaveChangesAsync();
+        var transferId = Guid.NewGuid();
+        _db.Set<Transfer>().Add(new Transfer
+        {
+            Id = transferId,
+            LinkId = "ORGATTR1",
+            Status = 1,
+            ExpiresAtUtc = DateTime.UtcNow.AddDays(1),
+            MaxDownloads = 5,
+            SenderName = "Member",
+            OwnerAppUserId = _memberId,
+            WorkspaceId = workspace.Id,
+            TotalBytes = 0,
+            FileCount = 0,
+            CreatedAtUtc = DateTime.UtcNow
+        });
+        await _db.SaveChangesAsync();
+
+        var response = await _client!.SendAsync(Req(HttpMethod.Delete, $"/api/v1/orgs/{_orgId}/members/{_memberId}", _adminId));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(0, (await JsonOf(response)).GetProperty("reHomedTransfers").GetInt32());
+        var transfer = await _db.Set<Transfer>().AsNoTracking().SingleAsync(t => t.Id == transferId);
+        Assert.Equal(_memberId, transfer.OwnerAppUserId);
+        Assert.Equal(workspace.Id, transfer.WorkspaceId);
+    }
+
+    [Fact]
     public async Task Remove_LastAdmin_409_NonAdmin_403_Unknown_404()
     {
         var last = await _client!.SendAsync(Req(HttpMethod.Delete, $"/api/v1/orgs/{_orgId}/members/{_adminId}", _adminId));

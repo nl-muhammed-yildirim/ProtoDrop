@@ -3,7 +3,6 @@ using wa.application.Limits;
 using Microsoft.Extensions.Logging;
 using wa.application.Ports;
 using wa.application.Telemetry;
-using wa.domain.Telemetry;
 
 namespace wa.application.UseCases.Transfers;
 
@@ -37,7 +36,9 @@ public sealed partial class CreateDraftHandler(
             joinedDraft = parsed;
         }
 
-        var free = (await _planContext.GetAsync(cancellationToken)).Limits; // FR-020-1: the session's plan (guests resolve to Free via the accessor); DB failure / unknown plan propagate (AC-053-4, EC-053-3).
+        // FR-040-8 / US-040-04: an org member's draft gets the workspace plan's limits unless the sender picked a personal send.
+        var workspace = request.Personal ? null : await _planContext.GetSendingWorkspaceAsync(cancellationToken);
+        var free = (await _planContext.GetForWorkspaceAsync(workspace?.WorkspaceId, cancellationToken)).Limits; // FR-020-1: the session's plan (guests resolve to Free via the accessor); DB failure / unknown plan propagate (AC-053-4, EC-053-3).
 
         long totalBytes = 0;
         foreach (var file in request.Files)
@@ -75,9 +76,9 @@ public sealed partial class CreateDraftHandler(
             files.Add(new DraftFile(fileId, _minter.MintDraftUpload(draftId.ToString("n"), fileId.ToString("n"))));
         }
 
-        // TA-10.2 closed name — the only event this use case emits (T-056's pipeline pins its template).
+        // TA-10.2 closed name upload_started with the PII-safe attribution enum — the only event this use case emits (T-056's pipeline pins LogEvent's template).
         if (joinedDraft is null)
-            _telemetry.LogEvent(TelemetryEvents.UploadStarted);
+            _telemetry.UploadStarted(workspace is not null);
 
         return new CreateDraftResult(draftId, 7200, files); // 7200 = TA-3.6's 2 h draft-upload TTL in seconds (constant, not a plan limit).
     }

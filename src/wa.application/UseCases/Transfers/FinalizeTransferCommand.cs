@@ -7,4 +7,5 @@ namespace wa.application.UseCases.Transfers;
 /// <param name="IdempotencyKey">Client key that makes a repeated finalize return the first result.</param>
 /// <param name="Files">The staged files with their declared sizes.</param>
 /// <param name="OwnerAppUserId">The signed-in owner; null for guests, who skip account-level limits.</param>
-public sealed record FinalizeTransferCommand(Guid DraftId, string IdempotencyKey, IReadOnlyList<FinalizeFile> Files, Guid? OwnerAppUserId = null) : IRequest<FinalizeTransferResult?>;
+/// <param name="Personal">US-040-04: true = personal send instead of the org workspace; default false.</param>
+public sealed record FinalizeTransferCommand(Guid DraftId, string IdempotencyKey, IReadOnlyList<FinalizeFile> Files, Guid? OwnerAppUserId = null, bool Personal = false) : IRequest<FinalizeTransferResult?>;

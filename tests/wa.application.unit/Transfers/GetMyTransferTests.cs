@@ -162,6 +162,8 @@ public class GetMyTransferTests
 
     private sealed class StubTransferStore : ITransferStore
     {
+        public Task<long> GetWorkspaceActiveStorageBytesAsync(Guid workspaceId, CancellationToken ct) => throw new NotSupportedException();
+        public Task<int> GetWorkspaceActiveTransferCountAsync(Guid workspaceId, CancellationToken ct) => throw new NotSupportedException();
         public List<Transfer> Transfers { get; } = [];
         public List<FileItem> FileItems { get; } = [];
         public List<EmailRecipient> EmailRecipients { get; } = [];
