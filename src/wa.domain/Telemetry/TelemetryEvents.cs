@@ -139,7 +139,7 @@ public static class TelemetryEvents
         UploadSuccessRate, LinkToDownloadSeconds, ExpiryJobLagSeconds, EmailFailures1h, ActiveTransfers, StorageBytesActive, ApiRequestsByStatus
     ];
 
-    /// <summary>Every closed-set name — events then metrics (47 total). Used by the T-056-04 exit-check test to assert a 1:1 map against the TA-10.2 literals.</summary>
+    /// <summary>Every closed-set name — events then metrics (52 total). Used by the T-056-04 exit-check test to assert a 1:1 map against the TA-10.2 literals.</summary>
     /// <returns>All event names followed by all metric names, as a new array.</returns>
     public static IReadOnlyList<string> AllNames() => Events.Concat(Metrics).ToArray();
 

@@ -40,8 +40,9 @@ public sealed class OrgAuditStore(IDbContextFactory<WaDbContext> factory) : IOrg
         await using var db = await _factory.CreateDbContextAsync(ct);
         var slug = await db.Set<Organization>().AsNoTracking().Where(o => o.Id == orgId).Select(o => o.Slug).FirstAsync(ct);
         var q = Filtered(db, orgId, filter);
-        var count = await q.LongCountAsync(ct);
+        // Max id first, then count bounded by it: a row inserted in between is neither counted nor streamed.
         var maxId = await q.MaxAsync(a => (long?)a.Id, ct) ?? 0;
+        var count = await q.Where(a => a.Id <= maxId).LongCountAsync(ct);
         return new OrgAuditSnapshot(slug, count, maxId);
     }
 
