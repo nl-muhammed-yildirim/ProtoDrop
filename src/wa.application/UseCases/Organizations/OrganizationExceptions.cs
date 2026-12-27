@@ -65,6 +65,11 @@ public sealed class OrganizationValidationException : Exception
     /// <summary>The invite token is missing or malformed (US-040-02).</summary>
     /// <returns>A new exception for the <c>token</c> field.</returns>
     public static OrganizationValidationException ForTokenInvalid() => new("token", "The invite token is not valid.");
+
+    /// <summary>An audit filter (<c>actor</c>, <c>action</c>, <c>entityType</c>, <c>from</c>, <c>to</c>) is not valid (US-040-03).</summary>
+    /// <param name="field">The request field that failed.</param>
+    /// <returns>A new exception for <paramref name="field"/>.</returns>
+    public static OrganizationValidationException ForAuditFilter(string field) => new(field, $"The {field} filter is not valid.");
 }
 
 /// <summary>EC-040-5: the slug is taken. The endpoint maps it to 409 ORG_SLUG_TAKEN with the suggestions as errors[] items.</summary>
@@ -111,4 +116,16 @@ public sealed class OrgNotFoundException : Exception
 {
     /// <summary>Initializes a new instance of the <see cref="OrgNotFoundException"/> class.</summary>
     public OrgNotFoundException() : base("Not found.") { }
+}
+
+/// <summary>US-040-03 (FR-040-7): the audit export would hold more rows than <see cref="OrgAuditEntry.ExportMaxRows"/>. The endpoint maps it to 406 AUDIT_EXPORT_TOO_LARGE.</summary>
+public sealed class OrgAuditExportTooLargeException : Exception
+{
+    /// <summary>Initializes a new instance of the <see cref="OrgAuditExportTooLargeException"/> class.</summary>
+    /// <param name="rows">Number of rows the filter matches.</param>
+    public OrgAuditExportTooLargeException(long rows)
+        : base($"The export has {rows} rows; the limit is {OrgAuditEntry.ExportMaxRows}. Narrow the date range.") => Rows = rows;
+
+    /// <summary>Number of rows the filter matches.</summary>
+    public long Rows { get; }
 }

@@ -1,12 +1,15 @@
+using System.Globalization;
 using MediatR;
 using wa.api.Middleware;
 using wa.application.UseCases.Auth;
 using wa.application.UseCases.Organizations;
+using wa.domain;
 using wa.domain.Errors;
+using wa.domain.Transfers;
 
 namespace wa.api.Endpoints;
 
-/// <summary>US-040-01 / US-040-02 (F-ENT-003): the organization routes — create (TA-4.2 #50, session user, Business plan), invite (#53), change role (#54), remove (#55) and accept an invite.</summary>
+/// <summary>US-040-01 / US-040-02 (F-ENT-003): the organization routes — create (TA-4.2 #50, session user, Business plan), invite (#53), change role (#54), remove (#55), accept an invite, and the audit log: query (#56) and CSV export (#57).</summary>
 internal static class OrganizationEndpoints
 {
     /// <summary>Maps the organization routes.</summary>
@@ -82,6 +85,46 @@ internal static class OrganizationEndpoints
                 return Results.Json(new { orgId = r.OrgId.ToString("n"), role = r.Role });
             }));
 
+        // US-040-03 (FR-040-6, TA-4.2 #56): GET /api/v1/orgs/{orgId}/audit — OrgAdmin only; newest first, cursor paging (TA-4.1.4), filters actor/action/entityType/from/to.
+        endpoints.MapGet("/api/v1/orgs/{orgId:guid}/audit", (Guid orgId, HttpRequest request, HttpContext ctx, ISender sender, CancellationToken ct) =>
+            RunAsync(ctx, async userId =>
+            {
+                var pageSize = OrgAuditEntry.PageSize;
+                var limitParam = request.Query["limit"].FirstOrDefault() ?? pageSize.ToString(CultureInfo.InvariantCulture);
+                if (!int.TryParse(limitParam, NumberStyles.None, CultureInfo.InvariantCulture, out var limit) || limit <= 0 || limit > pageSize)
+                    throw new BusinessException(ProblemCodes.Validation, $"limit must be a positive integer at most {pageSize}.");
+                var r = await sender.Send(new QueryOrgAuditQuery(orgId, userId, request.Query["actor"].FirstOrDefault(), request.Query["action"].FirstOrDefault(),
+                    request.Query["entityType"].FirstOrDefault(), request.Query["from"].FirstOrDefault(), request.Query["to"].FirstOrDefault(),
+                    request.Query["cursor"].FirstOrDefault(), limit), ct);
+                return Results.Json(new
+                {
+                    items = r.Items.Select(i => new
+                    {
+                        id = i.Id,
+                        atUtc = EndpointFormatting.AsUtc(i.AtUtc),
+                        actorId = i.ActorId?.ToString("n"),
+                        actorName = i.ActorName,
+                        actorEmail = i.ActorEmail,
+                        action = i.Action,
+                        entityType = i.EntityType,
+                        entityId = i.EntityId?.ToString("n"),
+                        ipHash = i.IpHash,
+                        details = i.DetailsJson
+                    }),
+                    nextCursor = r.NextCursor
+                });
+            }));
+
+        // US-040-03 (FR-040-7, TA-4.2 #57): GET /api/v1/orgs/{orgId}/audit/export.csv — OrgAdmin only; the same filters; at most ExportMaxRows rows (else 406); itself audited as org.audit_exported.
+        endpoints.MapGet("/api/v1/orgs/{orgId:guid}/audit/export.csv", (Guid orgId, HttpRequest request, HttpContext ctx, ISender sender, CancellationToken ct) =>
+            RunAsync(ctx, async userId =>
+            {
+                var r = await sender.Send(new ExportOrgAuditQuery(orgId, userId, request.Query["actor"].FirstOrDefault(), request.Query["action"].FirstOrDefault(),
+                    request.Query["entityType"].FirstOrDefault(), request.Query["from"].FirstOrDefault(), request.Query["to"].FirstOrDefault(),
+                    ctx.Connection.RemoteIpAddress?.ToString()), ct);
+                return Results.Stream(stream => OrgAuditCsv.WriteAsync(stream, r.Stream, ctx.RequestAborted), "text/csv; charset=utf-8", r.FileName);
+            }));
+
         return endpoints;
     }
 
@@ -102,6 +145,11 @@ internal static class OrganizationEndpoints
         }
         catch (OrgSelfInviteException ex) { throw new BusinessException(ProblemCodes.SelfInvite, ex.Message, ex); }
         catch (OrgInviteRedeemedException ex) { throw new BusinessException(ProblemCodes.InviteRedeemed, ex.Message, ex); }
+        catch (OrgAuditExportTooLargeException ex)
+        {
+            throw new BusinessException(ProblemCodes.AuditExportTooLarge, ex.Message, ex) { Errors = [new ProblemFieldError("rows", ex.Rows.ToString(CultureInfo.InvariantCulture))] };
+        }
+        catch (CursorFormatException ex) { throw new BusinessException(ProblemCodes.Validation, ex.Message, ex); }
         catch (OrgLastAdminException ex) { throw new BusinessException(ProblemCodes.OrgLastAdmin, ex.Message, ex); }
         catch (LinkExpiredException ex) { throw new BusinessException(ProblemCodes.LinkExpired, ex.Message, ex); }
         catch (OrganizationUserMissingException ex) { throw new BusinessException(ProblemCodes.Unauthenticated, ex.Message, ex); }

@@ -40,6 +40,25 @@ public class OrgClosedSetTests
     public void OrgInviteExpired_Telemetry_Value() => Assert.Equal("org_invite_expired", TelemetryEvents.OrgInviteExpired);
 
     [Fact]
+    public void AuditExportTooLarge_Is406()
+    {
+        Assert.Equal("AUDIT_EXPORT_TOO_LARGE", ProblemCodes.AuditExportTooLarge);
+        Assert.Equal(406, ProblemCodes.StatusOf(ProblemCodes.AuditExportTooLarge));
+        Assert.Equal("Audit export too large", ProblemCodes.TitleOf(ProblemCodes.AuditExportTooLarge));
+    }
+
+    [Fact]
+    public void OrgAuditExport_Telemetry_Value() => Assert.Equal("org_audit_export", TelemetryEvents.OrgAuditExport);
+
+    [Fact]
+    public void AuditConstants_MatchSpec()
+    {
+        Assert.Equal("org.audit_exported", OrgAuditEntry.AuditExportedAction);
+        Assert.Equal(25, OrgAuditEntry.PageSize);
+        Assert.Equal(10_000, OrgAuditEntry.ExportMaxRows);
+    }
+
+    [Fact]
     public void MemberAuditActions_AndInviteValidity()
     {
         Assert.Equal("org.member.invited", OrgAuditEntry.MemberInvitedAction);
