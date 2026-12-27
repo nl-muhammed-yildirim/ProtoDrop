@@ -430,7 +430,6 @@ CREATE TABLE dbo.IdempotencyKey (
 
 **TA-3.2 addition (F-ENT-003 / F-ENT-006, US-040-01, ADR-022)** — organizations; one migration `AddOrganization`. The DDL below is the mapped schema; `UQ_Org_Subdomain` is a **filtered unique index** (`WHERE Subdomain IS NOT NULL`) because a SQL Server UNIQUE constraint allows only one NULL, and the column stays NULL until F-ENT-005. `Workspace` holds only the General workspace, one per organization (D-41).
 
-**TA-3.2 addition (US-040-04, ADR-024)** — `ALTER TABLE dbo.Transfer ADD WorkspaceId UNIQUEIDENTIFIER NULL CONSTRAINT FK_T_WS REFERENCES dbo.Workspace(Id);` and `CREATE INDEX IX_Transfer_WS ON dbo.Transfer (WorkspaceId, Status, CreatedAtUtc DESC);` in migration `AddTransferWorkspace`. Null = personal or guest send.
 
 ```sql
 CREATE TABLE dbo.Organization (
@@ -477,6 +476,8 @@ CREATE TABLE dbo.OrgAuditEntry (          -- append-only
 CREATE INDEX IX_OrgAudit_Org_At ON dbo.OrgAuditEntry (OrganizationId, AtUtc DESC);
 CREATE INDEX IX_OrgAudit_Org_Actor ON dbo.OrgAuditEntry (OrganizationId, ActorAppUserId, AtUtc DESC);
 ```
+
+**TA-3.2 addition (US-040-04, ADR-024)** — `ALTER TABLE dbo.Transfer ADD WorkspaceId UNIQUEIDENTIFIER NULL CONSTRAINT FK_T_WS REFERENCES dbo.Workspace(Id);` and `CREATE INDEX IX_Transfer_WS ON dbo.Transfer (WorkspaceId, Status, CreatedAtUtc DESC);` in migration `AddTransferWorkspace`. Null = personal or guest send.
 
 ### TA-3.3 Hot queries → required indexes (verify with `SET STATISTICS` during load test)
 
