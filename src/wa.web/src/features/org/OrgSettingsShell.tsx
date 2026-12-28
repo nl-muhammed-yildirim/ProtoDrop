@@ -3,14 +3,16 @@ import type { MouseEvent, ReactElement, ReactNode } from 'react'
 import i18n from '../../core/i18n/init'
 import { isPlainLeftClick } from '../../core/ui/linkClick'
 import type { CreatedOrg } from './orgApi'
-import { orgSettingsPath } from './orgRoute'
+import './memberStrings'
+import { orgMembersPath, orgSettingsPath } from './orgRoute'
 
-/** The settings sections. Members, Audit and Workspaces add their entry when they ship. */
-export type OrgSection = 'overview'
+/** The settings sections. Audit and Workspaces add their entry when they ship. */
+export type OrgSection = 'overview' | 'members'
 
-/** Nav entries, in render order. */
-export const ORG_SECTIONS: { section: OrgSection; labelKey: string; path: (orgId: string) => string }[] = [
-  { section: 'overview', labelKey: 'org.settings.overview', path: orgSettingsPath },
+/** Nav entries, in render order. `adminOnly` entries are hidden from a plain member (cosmetic; the server is the authority). */
+export const ORG_SECTIONS: { section: OrgSection; labelKey: string; path: (orgId: string) => string; adminOnly: boolean }[] = [
+  { section: 'overview', labelKey: 'org.settings.overview', path: orgSettingsPath, adminOnly: false },
+  { section: 'members', labelKey: 'org.settings.members', path: orgMembersPath, adminOnly: true },
 ]
 
 interface OrgSettingsShellProps {
@@ -35,7 +37,7 @@ export default function OrgSettingsShell({ org, section, onNavigate, children }:
   return (
     <div className="og-layout">
       <nav className="og-nav" aria-label={i18n.t('org.settings.navLabel')}>
-        {ORG_SECTIONS.map((s) => {
+        {ORG_SECTIONS.filter((s) => !s.adminOnly || org.role === 'orgAdmin').map((s) => {
           const path = s.path(org.id)
           return (
             <a key={s.section} className="og-nav-item" href={path} aria-current={s.section === section ? 'page' : undefined} onClick={follow(path)}>

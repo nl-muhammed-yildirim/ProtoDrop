@@ -4283,6 +4283,71 @@ html.al-no-pull body {
   padding: 0;
 }
 
+.og-section-heading {
+  margin: 0 0 12px;
+  font-size: var(--fs-h3, 1.125rem);
+}
+
+.og-members {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.og-members-caption {
+  text-align: left;
+  font-weight: 600;
+  padding: 8px 0;
+}
+
+.og-members th,
+.og-members td {
+  padding: 8px 12px 8px 0;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.og-members th {
+  font-size: var(--fs-small);
+  color: var(--fg-muted);
+}
+
+.og-role-select {
+  min-height: 44px;
+}
+
+.og-invite {
+  margin: 0 0 16px;
+}
+
+.og-invite-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.og-invite-row .cc-input {
+  flex: 1 1 240px;
+}
+
+.og-invite-help {
+  margin: 4px 0 0;
+  font-size: var(--fs-small);
+  color: var(--fg-muted);
+}
+
+.og-members-note {
+  margin: 8px 0;
+  font-size: var(--fs-small);
+  color: var(--fg-muted);
+}
+
+.og-row-error {
+  margin: 4px 0 0;
+  font-size: var(--fs-small);
+  color: var(--danger);
+}
+
 /* T-061-03-01 shared controls (US-061-03, FR-061-3): mockup pd.css .b/.f/.in/.chip mapped to tokens.css.
    Existing component classes are grouped here (markup unchanged); their own rules keep layout only. Keep this block last. */
 .btn,

@@ -47,7 +47,7 @@ import ReSendScreen from './features/sender/ReSendScreen'
 import { matchResendPath } from './features/sender/resendRoute'
 import AdminShell from './features/admin/AdminShell'
 import { matchAdminPath } from './features/admin/adminRoute'
-import { matchNewOrgPath, matchOrgSettingsPath } from './features/org/orgRoute'
+import { matchNewOrgPath, matchOrgInvitePath, matchOrgMembersPath, matchOrgSettingsPath } from './features/org/orgRoute'
 import { matchLinkPath } from './features/recipient/recipientRoute'
 import { matchUnsubscribePath } from './features/unsubscribe/unsubscribeRoute'
 import { RouteTitle } from './routeTitle'
@@ -57,6 +57,8 @@ import ErrorScreen from './features/errors/ErrorScreen'
 // US-030-01: the document pages load on demand to keep the landing payload inside its budget (TA-8.4).
 const CreateOrgPage = lazy(() => import('./features/org/CreateOrgPage')) // T-040-01-02: off the landing path (TA-8.4)
 const OrgSettingsPage = lazy(() => import('./features/org/OrgSettingsPage'))
+const OrgMembersPage = lazy(() => import('./features/org/OrgMembersPage')) // T-040-02-02
+const OrgInvitePage = lazy(() => import('./features/org/OrgInvitePage'))
 const CreateDocumentPage = lazy(() => import('./features/documents/CreateDocumentPage'))
 const DocumentTrackingPage = lazy(() => import('./features/documents/DocumentTrackingPage'))
 const SignerPage = lazy(() => import('./features/documents/SignerPage')) // US-031-04
@@ -150,6 +152,7 @@ export default function App() {
   const adminScreen = matchAdminPath(pathname)
   // T-040-01-02 (F-ENT-003): organization create + settings — /org/new, /org/{orgId}; session-gated.
   const orgSettingsId = matchOrgSettingsPath(pathname)
+  const orgMembersId = matchOrgMembersPath(pathname) // T-040-02-02: /org/{orgId}/members; /orgs/invite is the invite email target
   // T-060-04-01 (FR-060-4): a signed-in visitor on the account root is sent on to the profile.
   const redirectAccountRoot = session !== null && matchAccountRoot(pathname)
   // T-060-04-01 (AC-060-4.1, EC-060-4.2): signed-in /account → /account/profile in place (replaceState: no extra
@@ -194,7 +197,7 @@ export default function App() {
   // US-062-03 (AC-062-3.2): a guest who chose a plan on the landing stays on /account/plan after signing in.
   const handleSignedIn = useCallback((p: StoredProfile) => {
     setSession(p)
-    if (!matchNewCollectionPath(window.location.pathname) && !matchNewAlbumPath(window.location.pathname) && !matchAlbumDetailPath(window.location.pathname) && !matchNewDocumentPath(window.location.pathname) && matchDocumentTrackingPath(window.location.pathname) === null && !matchPlanPath(window.location.pathname) && !matchNewOrgPath(window.location.pathname)) goHome()
+    if (!matchNewCollectionPath(window.location.pathname) && !matchNewAlbumPath(window.location.pathname) && !matchAlbumDetailPath(window.location.pathname) && !matchNewDocumentPath(window.location.pathname) && matchDocumentTrackingPath(window.location.pathname) === null && !matchPlanPath(window.location.pathname) && !matchNewOrgPath(window.location.pathname) && !matchOrgInvitePath(window.location.pathname)) goHome()
   }, [])
 
   // Emailed-link redeem: MagicLinkRedeemPage has already REPLACED the /auth?ml=<token> entry with '/' (no push, so Back
@@ -294,6 +297,11 @@ export default function App() {
             session ? <Suspense fallback={null}><CreateOrgPage userId={session.userId} onNavigate={navigate} /></Suspense> : <AuthPage onSignedIn={handleSignedIn} />
           ) : orgSettingsId !== null ? (
             session ? <Suspense fallback={null}><OrgSettingsPage key={orgSettingsId} userId={session.userId} orgId={orgSettingsId} onNavigate={navigate} /></Suspense> : <AuthPage onSignedIn={handleSignedIn} />
+          ) : orgMembersId !== null ? (
+            session ? <Suspense fallback={null}><OrgMembersPage key={orgMembersId} profile={session} orgId={orgMembersId} onNavigate={navigate} onSessionExpired={handleSessionExpired} /></Suspense> : <AuthPage onSignedIn={handleSignedIn} />
+          ) : matchOrgInvitePath(pathname) ? (
+            // T-040-02-02: the invite email target; a guest signs in inside the page so the in-memory token survives.
+            <Suspense fallback={null}><OrgInvitePage session={session} onSignedIn={handleSignedIn} onSessionExpired={handleSessionExpired} onNavigate={navigate} /></Suspense>
           ) : matchNewCollectionPath(pathname) ? (
             // US-025-01 (F-COL-001): create-collection screen; a signed-out visitor gets the sign-in card.
             session ? <CreateCollectionPage /> : <AuthPage onSignedIn={handleSignedIn} />

@@ -973,6 +973,7 @@
   "topbar.menu.organization": "Organisation",
   "app.title.newOrg": "Neue Organisation",
   "app.title.org": "Organisationseinstellungen",
+  "app.title.orgInvite": "Organisation beitreten",
   "org.create.heading": "Richte deine Organisation ein.",
   "org.create.nameLabel": "Bezeichnung",
   "org.create.slugLabel": "Linkname",

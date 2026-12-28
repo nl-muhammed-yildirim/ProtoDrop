@@ -22,3 +22,24 @@ export function matchOrgSettingsPath(pathname: string): string | null {
 export function orgSettingsPath(id: string): string {
   return `/org/${id}`
 }
+
+export const ORG_MEMBERS_RE = /^\/org\/([0-9a-f]{32})\/members$/
+
+/** The org id of an /org/{id}/members path; null for anything else. */
+export function matchOrgMembersPath(pathname: string): string | null {
+  const m = pathname.match(ORG_MEMBERS_RE)
+  return m?.[1] ?? null
+}
+
+/** The Members section path of one organization. */
+export function orgMembersPath(id: string): string {
+  return `/org/${id}/members`
+}
+
+/** T-040-02-02: the path of the invite email CTA ({Wa:Url:Public}/orgs/invite?token=). Plural "orgs", unlike the settings path. */
+export const ORG_INVITE_PATH = '/orgs/invite'
+
+/** Exact match only (the token lives in the query, which is not part of the pathname). */
+export function matchOrgInvitePath(pathname: string): boolean {
+  return pathname === ORG_INVITE_PATH
+}

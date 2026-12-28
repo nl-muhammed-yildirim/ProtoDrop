@@ -71,16 +71,29 @@ describe('OrgSettingsPage (T-040-01-02)', () => {
     } finally { cleanup() }
   })
 
-  it('the nav has exactly one item, current page; a plain click navigates in-app', () => {
+  it('the nav has two items for an admin (Overview current, Members); a plain click navigates in-app', () => {
     rememberOrg('u1', ORG)
     const { host, onNavigate, cleanup } = render()
     try {
       const items = host.querySelectorAll('nav a')
-      expect(items).toHaveLength(1)
+      expect(items).toHaveLength(2)
       expect(items[0]!.getAttribute('aria-current')).toBe('page')
       expect(items[0]!.textContent).toBe('Overview')
+      expect(items[1]!.textContent).toBe('Members')
+      expect(items[1]!.getAttribute('href')).toBe(`/org/${ID}/members`)
+      expect(items[1]!.getAttribute('aria-current')).toBeNull()
       act(() => { items[0]!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 })) })
       expect(onNavigate).toHaveBeenCalledWith(`/org/${ID}`)
+    } finally { cleanup() }
+  })
+
+  it('a member sees only Overview in the nav', () => {
+    rememberOrg('u1', { ...ORG, role: 'member' })
+    const { host, cleanup } = render()
+    try {
+      const items = host.querySelectorAll('nav a')
+      expect(items).toHaveLength(1)
+      expect(items[0]!.textContent).toBe('Overview')
     } finally { cleanup() }
   })
 })
