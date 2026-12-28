@@ -4285,11 +4285,20 @@ html.al-no-pull body {
 
 .og-section-heading {
   margin: 0 0 12px;
-  font-size: var(--fs-h3, 1.125rem);
+  font-size: var(--fs-body);
+}
+
+.og-members-scroll {
+  overflow-x: auto;
+}
+
+.og-members-email {
+  overflow-wrap: anywhere;
 }
 
 .og-members {
   width: 100%;
+  min-width: 640px;
   border-collapse: collapse;
 }
 

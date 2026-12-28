@@ -114,6 +114,7 @@ export default function OrgMembersTable({ orgId, rows, onRowsChange, onSessionEx
 
   return (
     <>
+      <div className="og-members-scroll">
       <table className="og-members">
         <caption className="og-members-caption">{i18n.t('org.members.caption')}</caption>
         <thead>
@@ -134,7 +135,7 @@ export default function OrgMembersTable({ orgId, rows, onRowsChange, onSessionEx
             return (
               <tr key={r.key}>
                 <td>{r.name ?? i18n.t('org.members.unknown')}</td>
-                <td>{r.email}</td>
+                <td className="og-members-email">{r.email}</td>
                 <td>
                   {r.status === 'active' && r.role !== null ? (
                     <select className="cc-input og-role-select" aria-label={i18n.t('org.members.roleFor', { email: r.email })} value={r.role}
@@ -165,6 +166,7 @@ export default function OrgMembersTable({ orgId, rows, onRowsChange, onSessionEx
           })}
         </tbody>
       </table>
+      </div>
       {statusLine !== null && <p className="og-members-note" role="status">{statusLine}</p>}
       {target !== null && (
         <ConfirmDialog titleId="og-remove-title" title={i18n.t('org.members.removeTitle', { name: displayName(target) })} error={dialogError}
