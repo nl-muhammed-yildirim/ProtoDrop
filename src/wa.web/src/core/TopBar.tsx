@@ -3,6 +3,8 @@ import { useEffect, useRef, useState, type FocusEvent, type MouseEvent } from 'r
 import { ADMIN_OVERVIEW_PATH } from '../features/admin/adminRoute'
 import { PLAN_PATH } from '../features/billing/planRoute'
 import { FILES_PATH } from '../features/files/filesRoute'
+import { knownOrg } from '../features/org/orgMemory'
+import { NEW_ORG_PATH, orgSettingsPath } from '../features/org/orgRoute'
 import { PROFILE_PATH } from '../features/profile/profileRoute'
 import type { StoredProfile } from './auth/session'
 import { useAdminRole } from './auth/useAdminRole'
@@ -91,7 +93,8 @@ function AccountMenu({ profile, pathname, onNavigate, onThemeChange, onSignOut }
   const [open, setOpen] = useState(false)
   const wrapRef = useRef<HTMLDivElement>(null)
   const avatarRef = useRef<HTMLButtonElement>(null)
-  const { isAdmin, load } = useAdminRole(profile.userId)
+  const { isAdmin, canCreateOrg, load } = useAdminRole(profile.userId)
+  const org = knownOrg(profile.userId) // T-040-01-02: the organization this tab created, if any
 
   const close = (options?: FocusOptions) => {
     setOpen(false)
@@ -151,6 +154,11 @@ function AccountMenu({ profile, pathname, onNavigate, onThemeChange, onSignOut }
             <p className="tb-menu-name">{name}</p>
             <a className="tb-dropdown-row" href={PROFILE_PATH} aria-current={current(PROFILE_PATH)} onClick={follow(PROFILE_PATH)}>{i18n.t('profile.page.heading')}</a>
             <a className="tb-dropdown-row" href={PLAN_PATH} aria-current={current(PLAN_PATH)} onClick={follow(PLAN_PATH)}>{i18n.t('topbar.menu.planBilling')}</a>
+            {org !== null ? (
+              <a className="tb-dropdown-row" href={orgSettingsPath(org.id)} aria-current={current(orgSettingsPath(org.id))} onClick={follow(orgSettingsPath(org.id))}>{i18n.t('topbar.menu.organization')}</a>
+            ) : canCreateOrg && (
+              <a className="tb-dropdown-row" href={NEW_ORG_PATH} aria-current={current(NEW_ORG_PATH)} onClick={follow(NEW_ORG_PATH)}>{i18n.t('org.create.submit')}</a>
+            )}
             {isAdmin && (
               <a className="tb-dropdown-row" href={ADMIN_OVERVIEW_PATH} aria-current={current(ADMIN_OVERVIEW_PATH)} onClick={follow(ADMIN_OVERVIEW_PATH)}>{i18n.t('topbar.menu.admin')}</a>
             )}

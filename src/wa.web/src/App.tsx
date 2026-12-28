@@ -47,6 +47,7 @@ import ReSendScreen from './features/sender/ReSendScreen'
 import { matchResendPath } from './features/sender/resendRoute'
 import AdminShell from './features/admin/AdminShell'
 import { matchAdminPath } from './features/admin/adminRoute'
+import { matchNewOrgPath, matchOrgSettingsPath } from './features/org/orgRoute'
 import { matchLinkPath } from './features/recipient/recipientRoute'
 import { matchUnsubscribePath } from './features/unsubscribe/unsubscribeRoute'
 import { RouteTitle } from './routeTitle'
@@ -54,6 +55,8 @@ import AppErrorBoundary from './features/errors/AppErrorBoundary'
 import ErrorScreen from './features/errors/ErrorScreen'
 
 // US-030-01: the document pages load on demand to keep the landing payload inside its budget (TA-8.4).
+const CreateOrgPage = lazy(() => import('./features/org/CreateOrgPage')) // T-040-01-02: off the landing path (TA-8.4)
+const OrgSettingsPage = lazy(() => import('./features/org/OrgSettingsPage'))
 const CreateDocumentPage = lazy(() => import('./features/documents/CreateDocumentPage'))
 const DocumentTrackingPage = lazy(() => import('./features/documents/DocumentTrackingPage'))
 const SignerPage = lazy(() => import('./features/documents/SignerPage')) // US-031-04
@@ -145,6 +148,8 @@ export default function App() {
   const resendTransferId = matchResendPath(pathname)
   // T-011-10 (FR-011-2): admin console — /admin/{screen}; role gating happens inside AdminShell via /auth/me.
   const adminScreen = matchAdminPath(pathname)
+  // T-040-01-02 (F-ENT-003): organization create + settings — /org/new, /org/{orgId}; session-gated.
+  const orgSettingsId = matchOrgSettingsPath(pathname)
   // T-060-04-01 (FR-060-4): a signed-in visitor on the account root is sent on to the profile.
   const redirectAccountRoot = session !== null && matchAccountRoot(pathname)
   // T-060-04-01 (AC-060-4.1, EC-060-4.2): signed-in /account → /account/profile in place (replaceState: no extra
@@ -189,7 +194,7 @@ export default function App() {
   // US-062-03 (AC-062-3.2): a guest who chose a plan on the landing stays on /account/plan after signing in.
   const handleSignedIn = useCallback((p: StoredProfile) => {
     setSession(p)
-    if (!matchNewCollectionPath(window.location.pathname) && !matchNewAlbumPath(window.location.pathname) && !matchAlbumDetailPath(window.location.pathname) && !matchNewDocumentPath(window.location.pathname) && matchDocumentTrackingPath(window.location.pathname) === null && !matchPlanPath(window.location.pathname)) goHome()
+    if (!matchNewCollectionPath(window.location.pathname) && !matchNewAlbumPath(window.location.pathname) && !matchAlbumDetailPath(window.location.pathname) && !matchNewDocumentPath(window.location.pathname) && matchDocumentTrackingPath(window.location.pathname) === null && !matchPlanPath(window.location.pathname) && !matchNewOrgPath(window.location.pathname)) goHome()
   }, [])
 
   // Emailed-link redeem: MagicLinkRedeemPage has already REPLACED the /auth?ml=<token> entry with '/' (no push, so Back
@@ -284,6 +289,11 @@ export default function App() {
           ) : session && adminScreen !== null ? (
             // T-011-10 (FR-011-2): admin console — gated on session like files/profile; role gating inside AdminShell via /auth/me.
             <AdminShell screen={adminScreen} onSessionExpired={handleSessionExpired} />
+          ) : matchNewOrgPath(pathname) ? (
+            // T-040-01-02: "Create organization" — a guest gets the sign-in page first.
+            session ? <Suspense fallback={null}><CreateOrgPage userId={session.userId} onNavigate={navigate} /></Suspense> : <AuthPage onSignedIn={handleSignedIn} />
+          ) : orgSettingsId !== null ? (
+            session ? <Suspense fallback={null}><OrgSettingsPage key={orgSettingsId} userId={session.userId} orgId={orgSettingsId} onNavigate={navigate} /></Suspense> : <AuthPage onSignedIn={handleSignedIn} />
           ) : matchNewCollectionPath(pathname) ? (
             // US-025-01 (F-COL-001): create-collection screen; a signed-out visitor gets the sign-in card.
             session ? <CreateCollectionPage /> : <AuthPage onSignedIn={handleSignedIn} />

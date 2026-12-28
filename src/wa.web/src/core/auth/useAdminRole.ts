@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { API_BASE } from '../config/apiBase'
 import { getTraceParent } from '../traceparent'
+import { readOrgEligibility } from '../../features/org/orgEligibility'
 
 const RETRY_AFTER_MS = 60_000 // the auth rate limiter's window; not a product limit
 
@@ -14,15 +15,17 @@ export function isAdminRole(role: unknown): boolean {
 }
 
 /**
- * Lazy, single-flight "is this signed-in user staff?" probe for the account menu's Admin link (cosmetic only: the
- * server's AdminGate and AdminShell stay the authority). `load()` is called from the avatar click, never on render.
+ * Lazy, single-flight probe for the account menu (cosmetic only: the server's AdminGate, AdminShell and org endpoints stay
+ * the authority). One GET /auth/me gives two answers: "is this signed-in user staff?" (Admin link) and, T-040-01-02,
+ * "may this user create an organization?" (Business plan, not yet in an organization). `load()` is called from the avatar click, never on render.
  * The caller must key the component that uses this hook by `userId`, so a sign-out or user switch unmounts it, drops
  * the answer and aborts the request. Admin is true only for a 2xx body whose userId equals `userId` and whose role
- * passes {@link isAdminRole}; everything else (pending, errors, wrong user, unknown role) is false. Nothing is
+ * passes {@link isAdminRole}; canCreateOrg is true only for a same-user body per readOrgEligibility; everything else (pending, errors, wrong user, unknown role) is false. Nothing is
  * persisted. A failure may be retried on a later `load()`, at least 60 s after it (the auth rate limiter window).
  */
-export function useAdminRole(userId: string): { isAdmin: boolean; load: () => void } {
+export function useAdminRole(userId: string): { isAdmin: boolean; canCreateOrg: boolean; load: () => void } {
   const [isAdmin, setIsAdmin] = useState(false)
+  const [canCreateOrg, setCanCreateOrg] = useState(false)
   const status = useRef<'idle' | 'pending' | 'settled'>('idle')
   const retryAt = useRef(0)
   const controller = useRef<AbortController | null>(null)
@@ -42,6 +45,7 @@ export function useAdminRole(userId: string): { isAdmin: boolean; load: () => vo
         if (ac.signal.aborted) return
         status.current = 'settled'
         setIsAdmin(body?.userId === userId && isAdminRole(body?.role))
+        setCanCreateOrg(readOrgEligibility(body, userId) === 'create')
       } catch {
         if (ac.signal.aborted) return
         status.current = 'idle'
@@ -70,5 +74,5 @@ export function useAdminRole(userId: string): { isAdmin: boolean; load: () => vo
     }
   }, [load])
 
-  return { isAdmin, load }
+  return { isAdmin, canCreateOrg, load }
 }
