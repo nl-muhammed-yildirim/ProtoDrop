@@ -71,9 +71,9 @@ public sealed class SignDocumentHandler(
 
         var type = LogoContentSniffer.Sniff(buffer.AsSpan(0, Math.Min(length, SniffBytes)));
         var allowed = method == SignMethod.Upload
-            ? type is LogoImageType.Png or LogoImageType.Jpeg or LogoImageType.WebP
+            ? type is LogoImageType.Png or LogoImageType.Jpeg
             : type is LogoImageType.Png;
-        if (!allowed) throw DocumentValidationException.ForField("image", "Use a PNG, JPEG or WebP image.");
+        if (!allowed) throw DocumentValidationException.ForField("image", "Use a PNG or JPEG image.");
         var contentType = LogoContentSniffer.ContentTypeOf(type!.Value);
 
         var now = _time.GetUtcNow().UtcDateTime;

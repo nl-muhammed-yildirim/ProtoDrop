@@ -54,6 +54,18 @@ public class PdfSharpFinalPdfComposerTests
     }
 
     [Fact]
+    public async Task JpegSignature_IsDrawnWithStamp() // AC-033-1
+    {
+        var result = await Compose(DocumentFinalTestData.Pdf(1), new FinalSignatureInput(0, 1, DocumentFinalTestData.Jpeg, At));
+
+        using var doc = DocumentFinalTestData.Open(result);
+        var xobjects = doc.Pages[0].Resources.Elements.GetDictionary("/XObject")!;
+        Assert.Single(xobjects.Elements);
+        var content = string.Concat(doc.Pages[0].Contents.Elements.Items.Select(i => System.Text.Encoding.Latin1.GetString(((PdfSharp.Pdf.Advanced.PdfContent)((PdfSharp.Pdf.Advanced.PdfReference)i).Value).Stream.UnfilteredValue)));
+        Assert.Contains($"({FinalDocumentLayout.FormatStamp(At)}) Tj", content);
+    }
+
+    [Fact]
     public async Task SameInput_GivesEqualByteLengths()
     {
         var source = DocumentFinalTestData.Pdf(2);

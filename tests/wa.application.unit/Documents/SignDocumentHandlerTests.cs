@@ -15,6 +15,7 @@ public class SignDocumentHandlerTests
     private static readonly DateTimeOffset Now = new(2026, 12, 25, 10, 0, 0, TimeSpan.Zero);
     private static readonly byte[] PngHead = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
     private static readonly byte[] JpegHead = [0xFF, 0xD8, 0xFF, 0xE0];
+    private static readonly byte[] WebPHead = [0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50]; // RIFF....WEBP
 
     private readonly RecordingLogger _logger = new();
     private readonly StubContentWriter _writer = new();
@@ -112,6 +113,19 @@ public class SignDocumentHandlerTests
 
         Assert.Equal(SignMethod.Upload, Assert.Single(_store.SignAttempts).Signature.Method);
         Assert.Equal("image/jpeg", Assert.Single(_writer.Written).ContentType);
+    }
+
+    [Fact]
+    public async Task Upload_WebP_ThrowsValidation_NothingStored()
+    {
+        var ex = await Assert.ThrowsAsync<DocumentValidationException>(() => Run(_first, "upload", Image(WebPHead, 64)));
+
+        Assert.Equal("image", ex.Field);
+        Assert.Equal("Use a PNG or JPEG image.", ex.Message);
+        Assert.Empty(_writer.Written);
+        Assert.Empty(_store.SignAttempts);
+        Assert.Empty(_events.Published);
+        Assert.Empty(_finalTrigger.Fired);
     }
 
     [Fact]
