@@ -115,6 +115,35 @@ describe('SignaturePad (US-031-01)', () => {
     cleanup()
   })
 
+  it('upload: the picker accepts only PNG and JPEG', async () => {
+    stubCanvas()
+    const { host, cleanup } = render(async () => null)
+    await act(async () => { button(host, 'Upload').click() })
+    const input = host.querySelector('input[type="file"]') as HTMLInputElement
+
+    expect(input.getAttribute('accept')).toBe('image/png,image/jpeg')
+    cleanup()
+  })
+
+  it('upload: a WebP file shows the wrong-type error and does not sign', async () => {
+    stubCanvas()
+    const onSign = vi.fn(async () => null)
+    const { host, cleanup } = render(onSign)
+    await act(async () => { button(host, 'Upload').click() })
+    const input = host.querySelector('input[type="file"]') as HTMLInputElement
+    const webp = new File([new Uint8Array(100)], 'sig.webp', { type: 'image/webp' })
+
+    await act(async () => {
+      Object.defineProperty(input, 'files', { value: [webp], configurable: true })
+      input.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe('Use a PNG or JPEG image.')
+    expect(button(host, 'Sign').disabled).toBe(true)
+    expect(onSign).not.toHaveBeenCalled()
+    cleanup()
+  })
+
   it('no canvas: only Upload is offered with a note (EC-031-2)', () => {
     const { host, cleanup } = render(async () => null)
 

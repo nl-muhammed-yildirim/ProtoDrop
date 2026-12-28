@@ -30,6 +30,8 @@ public class SignDocumentEndpointTests : IAsyncLifetime
 
     // A valid 1x1 PNG.
     private static readonly byte[] Png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==");
+    // RIFF....WEBP head padded to 64 bytes: the sniffer reads only the head.
+    private static readonly byte[] WebP = [0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50, .. new byte[52]];
     private static readonly byte[] Pdf = Encoding.ASCII.GetBytes("%PDF-1.7\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n");
 
     private SharedAzurite _azurite = null!;
@@ -499,6 +501,26 @@ public class SignDocumentEndpointTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
         Assert.Equal("VALIDATION", (await JsonOf(r)).GetProperty("code").GetString());
         Assert.Equal(0, await _db.Set<Signature>().CountAsync());
+    }
+
+    [Fact]
+    public async Task WebpUpload_400_Validation_NothingStored()
+    {
+        await StartAsync();
+        var (linkId, doc, recipients) = await CreateDocumentAsync();
+
+        using var r = await SignAsync(linkId, recipients[0].Id, "upload", WebP);
+
+        Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
+        var body = await JsonOf(r);
+        Assert.Equal("VALIDATION", body.GetProperty("code").GetString());
+        var error = body.GetProperty("errors")[0];
+        Assert.Equal("image", error.GetProperty("field").GetString());
+        Assert.Equal("Use a PNG or JPEG image.", error.GetProperty("message").GetString());
+        Assert.Equal(0, await _db.Set<Signature>().CountAsync());
+        var path = BlobPaths.DocumentSignature(doc.Id, recipients[0].Id);
+        var cut = path.IndexOf('/');
+        Assert.False((await Blobs().GetBlobContainerClient(path[..cut]).GetBlobClient(path[(cut + 1)..]).ExistsAsync()).Value);
     }
 
     private sealed class TestFactory : WebApplicationFactory<Program>

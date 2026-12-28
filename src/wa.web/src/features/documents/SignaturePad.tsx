@@ -11,7 +11,7 @@ const DRAW_WIDTH = 300
 const DRAW_HEIGHT = 150
 const TYPE_WIDTH = 600
 const TYPE_HEIGHT = 150
-const UPLOAD_TYPES = ['image/png', 'image/jpeg', 'image/webp']
+const UPLOAD_TYPES = ['image/png', 'image/jpeg']
 const INK = '#111111'
 /** Fixed signature paper: the dark ink must stay legible in every theme, so the pad does not follow the theme tokens. */
 export const PAD_PAPER = '#FFFFFF'
@@ -52,7 +52,7 @@ interface Props {
 
 /**
  * US-031-01 (FR-031-1, AC-031-1/2, EC-031-2/3/4): the signature pad. Three tabs: Draw (canvas, pointer events), Type (live preview,
- * rendered to PNG on Sign) and Upload (PNG, JPEG or WebP up to 1 MB). One form: Enter in the Type field signs, so the keyboard is enough.
+ * rendered to PNG on Sign) and Upload (PNG or JPEG up to 1 MB). One form: Enter in the Type field signs, so the keyboard is enough.
  */
 export default function SignaturePad({ onSign, onDecline }: Props): ReactElement {
   const canvasOk = useRef(hasCanvas()).current
@@ -199,7 +199,7 @@ export default function SignaturePad({ onSign, onDecline }: Props): ReactElement
         <div role="tabpanel" id="sign-pad-panel-upload" aria-labelledby="sign-pad-tab-upload">
           <label>
             {i18n.t('documents.signPad.uploadLabel')}
-            <input className="input" type="file" accept="image/png,image/jpeg,image/webp" onChange={onFile} aria-invalid={fileError ? true : undefined} />
+            <input className="input" type="file" accept="image/png,image/jpeg" onChange={onFile} aria-invalid={fileError ? true : undefined} />
           </label>
           {fileError && <p className="field-error" role="alert">{fileError}</p>}
           {preview && <img src={preview} alt="" style={{ maxWidth: '100%', maxHeight: DRAW_HEIGHT }} />}
