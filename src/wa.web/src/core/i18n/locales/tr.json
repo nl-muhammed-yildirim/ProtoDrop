@@ -991,5 +991,13 @@
   "org.settings.roleOrgAdmin": "Kuruluş yöneticisi",
   "org.settings.roleMember": "Üye",
   "org.settings.unavailable": "Bu kuruluşun ayrıntıları burada henüz gösterilemiyor.",
-  "org.overview.planLabel": "Paket"
+  "org.overview.planLabel": "Paket",
+  "topbar.menu.createOrg": "Kuruluş oluştur",
+  "org.create.regionNote": "Oluşturma sırasında seçilir. Daha sonra değiştirilemez.",
+  "org.create.nameTooLong": "En fazla {{max}} karakter kullanın.",
+  "org.create.seePlans": "Planlara bak",
+  "org.settings.navLabel": "Kuruluş ayarları",
+  "org.overview.nameLabel": "Ad",
+  "org.overview.slugLabel": "Bağlantı adı",
+  "org.overview.regionLabel": "Bölge"
 }

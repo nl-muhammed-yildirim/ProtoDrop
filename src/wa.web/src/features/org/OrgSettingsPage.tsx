@@ -34,13 +34,13 @@ export default function OrgSettingsPage({ userId, orgId, onNavigate }: OrgSettin
   return (
     <OrgSettingsShell org={org} section="overview" onNavigate={onNavigate}>
       <dl className="og-overview">
-        <dt>{i18n.t('org.create.nameLabel')}</dt>
+        <dt>{i18n.t('org.overview.nameLabel')}</dt>
         <dd>{org.name}</dd>
-        <dt>{i18n.t('org.create.slugLabel')}</dt>
+        <dt>{i18n.t('org.overview.slugLabel')}</dt>
         <dd>{org.slug}</dd>
         <dt>{i18n.t('org.overview.planLabel')}</dt>
         <dd>{planKey ? i18n.t(planKey) : org.plan}</dd>
-        <dt>{i18n.t('org.create.regionLabel')}</dt>
+        <dt>{i18n.t('org.overview.regionLabel')}</dt>
         <dd>{regionText}</dd>
       </dl>
     </OrgSettingsShell>

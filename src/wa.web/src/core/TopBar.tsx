@@ -157,7 +157,7 @@ function AccountMenu({ profile, pathname, onNavigate, onThemeChange, onSignOut }
             {org !== null ? (
               <a className="tb-dropdown-row" href={orgSettingsPath(org.id)} aria-current={current(orgSettingsPath(org.id))} onClick={follow(orgSettingsPath(org.id))}>{i18n.t('topbar.menu.organization')}</a>
             ) : canCreateOrg && (
-              <a className="tb-dropdown-row" href={NEW_ORG_PATH} aria-current={current(NEW_ORG_PATH)} onClick={follow(NEW_ORG_PATH)}>{i18n.t('org.create.submit')}</a>
+              <a className="tb-dropdown-row" href={NEW_ORG_PATH} aria-current={current(NEW_ORG_PATH)} onClick={follow(NEW_ORG_PATH)}>{i18n.t('topbar.menu.createOrg')}</a>
             )}
             {isAdmin && (
               <a className="tb-dropdown-row" href={ADMIN_OVERVIEW_PATH} aria-current={current(ADMIN_OVERVIEW_PATH)} onClick={follow(ADMIN_OVERVIEW_PATH)}>{i18n.t('topbar.menu.admin')}</a>

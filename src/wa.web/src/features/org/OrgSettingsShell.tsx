@@ -34,7 +34,7 @@ export default function OrgSettingsShell({ org, section, onNavigate, children }:
 
   return (
     <div className="og-layout">
-      <nav className="og-nav" aria-label={i18n.t('app.title.org')}>
+      <nav className="og-nav" aria-label={i18n.t('org.settings.navLabel')}>
         {ORG_SECTIONS.map((s) => {
           const path = s.path(org.id)
           return (

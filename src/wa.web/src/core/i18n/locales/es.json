@@ -991,5 +991,13 @@
   "org.settings.roleOrgAdmin": "Administrador de la organización",
   "org.settings.roleMember": "Miembro",
   "org.settings.unavailable": "Los detalles de esta organización todavía no se pueden mostrar aquí.",
-  "org.overview.planLabel": "Suscripción"
+  "org.overview.planLabel": "Suscripción",
+  "topbar.menu.createOrg": "Crear organización",
+  "org.create.regionNote": "Se elige al crearla. No se puede cambiar después.",
+  "org.create.nameTooLong": "Usa como máximo {{max}} caracteres.",
+  "org.create.seePlans": "Ver planes",
+  "org.settings.navLabel": "Ajustes de la organización",
+  "org.overview.nameLabel": "Nombre",
+  "org.overview.slugLabel": "Nombre del enlace",
+  "org.overview.regionLabel": "Región"
 }

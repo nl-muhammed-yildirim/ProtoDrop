@@ -101,7 +101,7 @@ export default function CreateOrgPage({ userId, onNavigate }: CreateOrgPageProps
       setSuggestions(outcome.suggestions)
       setFieldError({ field: 'slug', message: i18n.t('org.create.slugTaken') })
     } else if (outcome.kind === 'invalid' && outcome.field === 'name') {
-      setFieldError({ field: 'name', message: i18n.t('org.create.failed') })
+      setFieldError({ field: 'name', message: i18n.t('org.create.nameTooLong', { max: ORG_NAME_MAX }) })
     } else if (outcome.kind === 'invalid' && outcome.field === 'slug') {
       setFieldError({ field: 'slug', message: i18n.t('org.create.slugInvalid') })
     } else if (outcome.kind === 'forbidden') {
@@ -119,7 +119,7 @@ export default function CreateOrgPage({ userId, onNavigate }: CreateOrgPageProps
         <div className="cc-card">
           <h1 className="cc-heading">{i18n.t('org.create.heading')}</h1>
           <p className="cc-gate">{i18n.t(phase === 'member' ? 'org.create.alreadyMember' : 'org.create.notBusiness')}</p>
-          {phase === 'notBusiness' && <a className="pf-plan-link" href={PLAN_PATH}>{i18n.t('collect.gate.seePlans')}</a>}
+          {phase === 'notBusiness' && <a className="pf-plan-link" href={PLAN_PATH}>{i18n.t('org.create.seePlans')}</a>}
         </div>
       </div>
     )
@@ -161,6 +161,7 @@ export default function CreateOrgPage({ userId, onNavigate }: CreateOrgPageProps
         <div>
           <span className="pf-label">{i18n.t('org.create.regionLabel')}</span>
           <p className="og-region">{i18n.t('org.region.westeurope')}</p>
+          <p className="cc-helper">{i18n.t('org.create.regionNote')}</p>
         </div>
 
         {formError && <p className="pf-error" role="alert">{formError}</p>}

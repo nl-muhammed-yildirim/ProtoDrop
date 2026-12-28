@@ -991,5 +991,13 @@
   "org.settings.roleOrgAdmin": "Organisationsadmin",
   "org.settings.roleMember": "Mitglied",
   "org.settings.unavailable": "Die Details dieser Organisation können hier noch nicht angezeigt werden.",
-  "org.overview.planLabel": "Tarif"
+  "org.overview.planLabel": "Tarif",
+  "topbar.menu.createOrg": "Organisation erstellen",
+  "org.create.regionNote": "Wird bei der Erstellung gewählt. Kann später nicht geändert werden.",
+  "org.create.nameTooLong": "Verwende höchstens {{max}} Zeichen.",
+  "org.create.seePlans": "Tarife ansehen",
+  "org.settings.navLabel": "Organisationseinstellungen",
+  "org.overview.nameLabel": "Bezeichnung",
+  "org.overview.slugLabel": "Linkname",
+  "org.overview.regionLabel": "Standort"
 }

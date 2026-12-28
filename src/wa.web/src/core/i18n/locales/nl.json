@@ -991,5 +991,13 @@
   "org.settings.roleOrgAdmin": "Organisatiebeheerder",
   "org.settings.roleMember": "Lid",
   "org.settings.unavailable": "De gegevens van deze organisatie kunnen hier nog niet worden getoond.",
-  "org.overview.planLabel": "Abonnement"
+  "org.overview.planLabel": "Abonnement",
+  "topbar.menu.createOrg": "Organisatie aanmaken",
+  "org.create.regionNote": "Wordt bij het aanmaken gekozen. Kan later niet worden gewijzigd.",
+  "org.create.nameTooLong": "Gebruik maximaal {{max}} tekens.",
+  "org.create.seePlans": "Bekijk abonnementen",
+  "org.settings.navLabel": "Organisatie-instellingen",
+  "org.overview.nameLabel": "Naam",
+  "org.overview.slugLabel": "Linknaam",
+  "org.overview.regionLabel": "Regio"
 }
