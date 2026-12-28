@@ -973,6 +973,7 @@
   "topbar.menu.organization": "Organisatie",
   "app.title.newOrg": "Nieuwe organisatie",
   "app.title.org": "Organisatie-instellingen",
+  "app.title.orgInvite": "Lid worden van organisatie",
   "org.create.heading": "Richt je organisatie in.",
   "org.create.nameLabel": "Naam",
   "org.create.slugLabel": "Linknaam",

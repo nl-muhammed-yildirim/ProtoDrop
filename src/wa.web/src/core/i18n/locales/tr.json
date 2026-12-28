@@ -973,6 +973,7 @@
   "topbar.menu.organization": "Kuruluş",
   "app.title.newOrg": "Yeni kuruluş",
   "app.title.org": "Kuruluş ayarları",
+  "app.title.orgInvite": "Kuruluşa katıl",
   "org.create.heading": "Kuruluşunu kur.",
   "org.create.nameLabel": "Ad",
   "org.create.slugLabel": "Bağlantı adı",
