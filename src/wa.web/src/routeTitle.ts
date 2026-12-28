@@ -14,6 +14,7 @@ import { matchDocumentTrackingPath, matchNewDocumentPath, matchSignerPath } from
 import { matchCollectPath, matchCollectionDashboardPath, matchNewCollectionPath } from './features/collections/collectionsRoute'
 import { matchResendPath } from './features/sender/resendRoute'
 import { matchAdminPath, type AdminScreen } from './features/admin/adminRoute'
+import { matchNewOrgPath, matchOrgSettingsPath } from './features/org/orgRoute'
 import { matchLinkPath } from './features/recipient/recipientRoute'
 import { matchUnsubscribePath } from './features/unsubscribe/unsubscribeRoute'
 
@@ -30,6 +31,8 @@ export const ROUTE_TITLE_KEYS = [
   'app.title.adminFlags',
   'app.title.adminSuppressions',
   'app.title.adminErasures',
+  'app.title.newOrg',
+  'app.title.org',
   'app.title.newCollection',
   'app.title.newAlbum',
   'app.title.collection',
@@ -66,6 +69,8 @@ export function titleKeyForRoute(pathname: string, search: string, signedIn: boo
   if (signedIn && matchResendPath(pathname) !== null) return 'app.title.resend'
   const adminScreen = matchAdminPath(pathname)
   if (signedIn && adminScreen !== null) return ADMIN_TITLE_KEYS[adminScreen]
+  if (matchNewOrgPath(pathname)) return signedIn ? 'app.title.newOrg' : 'app.title.signIn'
+  if (matchOrgSettingsPath(pathname) !== null) return signedIn ? 'app.title.org' : 'app.title.signIn'
   if (matchNewCollectionPath(pathname)) return signedIn ? 'app.title.newCollection' : 'app.title.signIn'
   if (matchNewAlbumPath(pathname)) return signedIn ? 'app.title.newAlbum' : 'app.title.signIn'
   if (matchAlbumDetailPath(pathname) !== null) return signedIn ? 'app.title.albumDetail' : 'app.title.signIn'

@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { StoredProfile } from './auth/session'
 import i18n from './i18n/init'
 import TopBar from './TopBar'
+import { forgetOrgs, rememberOrg } from '../features/org/orgMemory'
 
 ;(globalThis as unknown as Record<string, boolean>).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -446,6 +447,52 @@ describe('Account menu (T-060-02-01)', () => {
     await openMenu(r.host)
     r.rerender({ ...profile }, '/')
     expect(panelOf(r.host)).not.toBeNull()
+  })
+
+  describe('Organization row (T-040-01-02)', () => {
+    afterEach(() => { forgetOrgs() })
+    const hasRow = (host: HTMLElement, text: string) => Array.from(host.querySelectorAll('.tb-dropdown a')).some((e) => e.textContent === text)
+
+    it('Business without a workspace shows Create organization after Plan and billing; click navigates', async () => {
+      setup()
+      stubMe({ userId: 'u1', planCode: 'business' })
+      const { host, onNavigate } = render(profile, '/')
+      await openMenu(host)
+      const row = rowByText(host, 'Create organization')
+      expect(row.previousElementSibling?.textContent).toBe('Plan and billing')
+      click(row)
+      expect(onNavigate).toHaveBeenCalledWith('/org/new')
+    })
+
+    it('Business with a workspace (already a member) shows no organization row', async () => {
+      setup()
+      stubMe({ userId: 'u1', planCode: 'business', workspace: { id: 'w', name: 'W' } })
+      const { host } = render(profile, '/')
+      await openMenu(host)
+      expect(hasRow(host, 'Create organization')).toBe(false)
+      expect(hasRow(host, 'Organization')).toBe(false)
+    })
+
+    it('Pro shows no organization row', async () => {
+      setup()
+      stubMe({ userId: 'u1', planCode: 'pro' })
+      const { host } = render(profile, '/')
+      await openMenu(host)
+      expect(hasRow(host, 'Create organization')).toBe(false)
+    })
+
+    it('a remembered organization shows Organization linking to its settings', async () => {
+      setup()
+      const id = 'a'.repeat(32)
+      rememberOrg('u1', { id, slug: 'acme', name: 'Acme', region: 'westeurope', plan: 'business', role: 'orgAdmin' })
+      const { host, onNavigate } = render(profile, '/')
+      await openMenu(host)
+      const row = rowByText(host, 'Organization')
+      expect(row.getAttribute('href')).toBe(`/org/${id}`)
+      expect(hasRow(host, 'Create organization')).toBe(false)
+      click(row)
+      expect(onNavigate).toHaveBeenCalledWith(`/org/${id}`)
+    })
   })
 
   describe('Admin link (AC-060-2.3, EC-060-2.2)', () => {

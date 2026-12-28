@@ -22,6 +22,7 @@ const bundles: Record<string, Record<string, string>> = {
 const UUID = '0a1b2c3d-0a1b-0a1b-0a1b-0a1b2c3d4e5f'
 const COLLECTION_ID = '0a1b2c3d0a1b0a1b0a1b0a1b2c3d4e5f'
 const LINK = 'ab3def5g'
+const ORG_ID = '0a1b2c3d0a1b0a1b0a1b0a1b2c3d4e5f'
 
 afterEach(async () => { await i18n.changeLanguage('en') })
 
@@ -49,6 +50,10 @@ const MATRIX: Array<[string, string, boolean, RouteTitleKey]> = [
   ['/admin/overview', '', false, 'app.title.notFound'],
   ['/admin/erasures', '', false, 'app.title.notFound'],
   ['/admin', '', true, 'app.title.notFound'],
+  ['/org/new', '', true, 'app.title.newOrg'],
+  ['/org/new', '', false, 'app.title.signIn'],
+  [`/org/${ORG_ID}`, '', true, 'app.title.org'],
+  [`/org/${ORG_ID}`, '', false, 'app.title.signIn'],
   ['/collections/new', '', true, 'app.title.newCollection'],
   ['/albums/new', '', true, 'app.title.newAlbum'],
   ['/albums/new', '', false, 'app.title.signIn'],

@@ -4186,6 +4186,103 @@ html.al-no-pull body {
   }
 }
 
+/* ===== T-040-01-02 (F-ENT-003): organization create + settings — og- prefix, existing tokens only ===== */
+
+.og-layout {
+  display: flex;
+  flex-wrap: wrap;
+  align-self: stretch;
+  width: 100%;
+  min-height: 100%;
+}
+
+.og-nav {
+  flex: 1 1 200px;
+  padding: 24px 16px;
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.og-nav-item {
+  display: flex;
+  align-items: center;
+  text-decoration: none;
+  min-height: 44px;
+  padding: 8px 16px;
+  color: var(--fg-muted);
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-small);
+}
+
+.og-nav-item:hover {
+  color: var(--fg);
+  background: var(--bg-subtle);
+}
+
+.og-nav-item[aria-current='page'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.og-content {
+  flex: 999 1 560px;
+  min-width: 0;
+  padding: 32px 24px;
+}
+
+.og-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.og-role {
+  padding: 4px 12px;
+  background: var(--bg-subtle);
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-small);
+  color: var(--fg-muted);
+}
+
+.og-overview {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 12px 24px;
+  margin: 0;
+}
+
+.og-overview dt {
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+
+.og-overview dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.og-unavailable {
+  text-align: center;
+}
+
+.og-region {
+  margin: 4px 0 0;
+}
+
+.og-suggestions {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+}
+
 /* T-061-03-01 shared controls (US-061-03, FR-061-3): mockup pd.css .b/.f/.in/.chip mapped to tokens.css.
    Existing component classes are grouped here (markup unchanged); their own rules keep layout only. Keep this block last. */
 .btn,
