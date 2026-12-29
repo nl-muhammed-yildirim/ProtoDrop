@@ -4357,6 +4357,39 @@ html.al-no-pull body {
   color: var(--danger);
 }
 
+/* T-040-03-02: Audit log screen (filters, actions row, table). Existing tokens only. */
+.og-audit-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-end;
+}
+
+.og-audit-field {
+  display: flex;
+  flex-direction: column;
+  min-width: 160px;
+}
+
+.og-audit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.og-audit-sub {
+  display: block;
+  font-size: var(--fs-small);
+  color: var(--fg-muted);
+}
+
+.og-audit-table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--bg-elevated);
+}
+
 /* T-061-03-01 shared controls (US-061-03, FR-061-3): mockup pd.css .b/.f/.in/.chip mapped to tokens.css.
    Existing component classes are grouped here (markup unchanged); their own rules keep layout only. Keep this block last. */
 .btn,

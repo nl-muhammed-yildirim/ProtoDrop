@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { matchNewOrgPath, matchOrgInvitePath, matchOrgMembersPath, matchOrgSettingsPath, orgMembersPath, orgSettingsPath } from './orgRoute'
+import { matchNewOrgPath, matchOrgAuditPath, matchOrgInvitePath, matchOrgMembersPath, matchOrgSettingsPath, orgAuditPath, orgMembersPath, orgSettingsPath } from './orgRoute'
 
 const ID = '0a1b2c3d0a1b0a1b0a1b0a1b2c3d4e5f'
 
@@ -51,5 +51,27 @@ describe('orgRoute members and invite (T-040-02-02)', () => {
     expect(matchOrgInvitePath('/orgs/invite/x')).toBe(false)
     expect(matchOrgInvitePath('/orgs/invite/')).toBe(false)
     expect(matchOrgInvitePath('/org/invite')).toBe(false)
+  })
+})
+
+describe('orgRoute audit (T-040-03-02)', () => {
+  it('matches /org/{id}/audit exactly', () => {
+    expect(matchOrgAuditPath(`/org/${ID}/audit`)).toBe(ID)
+    expect(orgAuditPath(ID)).toBe(`/org/${ID}/audit`)
+  })
+
+  it.each([
+    ['new', '/org/new/audit'],
+    ['uppercase', `/org/${ID.toUpperCase()}/audit`],
+    ['trailing slash', `/org/${ID}/audit/`],
+    ['settings path', `/org/${ID}`],
+    ['members path', `/org/${ID}/members`],
+  ])('%s is not an audit path', (_name, p) => {
+    expect(matchOrgAuditPath(p)).toBeNull()
+  })
+
+  it('an audit path is neither a settings nor a members path', () => {
+    expect(matchOrgSettingsPath(`/org/${ID}/audit`)).toBeNull()
+    expect(matchOrgMembersPath(`/org/${ID}/audit`)).toBeNull()
   })
 })
