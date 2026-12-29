@@ -22,12 +22,11 @@ public sealed class ListWorkspacesHandler(IOrgMemberStore members, IWorkspaceSto
         await OrgAdminAccess.RequireAdminAsync(_members, request.OrgId, request.UserId, cancellationToken);
 
         var rows = await _workspaces.ListAsync(request.OrgId, cancellationToken);
-        var activeMembers = await _workspaces.CountActiveMembersAsync(request.OrgId, cancellationToken);
+        var memberCounts = await _workspaces.CountActiveMembersByWorkspaceAsync(request.OrgId, cancellationToken);
         var items = new List<WorkspaceSummary>(rows.Count);
         foreach (var row in rows.OrderByDescending(IsGeneral)) // stable sort: General first, the rest stay in name order
         {
-            // OrgMember has no workspace column yet, so every active member is in General (FR-043-2).
-            var memberCount = IsGeneral(row) ? activeMembers : 0;
+            var memberCount = memberCounts.GetValueOrDefault(row.Id);
             items.Add(new WorkspaceSummary(row.Id, row.Name, row.Description, row.PlanCode, row.Status, memberCount,
                 await _transfers.GetWorkspaceActiveStorageBytesAsync(row.Id, cancellationToken),
                 await _transfers.GetWorkspaceActiveTransferCountAsync(row.Id, cancellationToken), row.CreatedAtUtc));

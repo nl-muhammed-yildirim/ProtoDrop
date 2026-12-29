@@ -141,6 +141,22 @@ internal static class OrganizationEndpoints
                 return Results.Json(new { items = items.Select(WorkspaceBody) });
             }));
 
+        // US-043-03 (FR-043-7, TA-4.2 #70): POST .../workspaces/{wsId}/archive — OrgAdmin only; sends stop, members return to General, transfers keep working.
+        endpoints.MapPost("/api/v1/orgs/{orgId:guid}/workspaces/{wsId:guid}/archive", (Guid orgId, Guid wsId, HttpContext ctx, ISender sender, CancellationToken ct) =>
+            RunAsync(ctx, async userId =>
+            {
+                var r = await sender.Send(new ArchiveWorkspaceCommand(orgId, userId, wsId, ctx.Connection.RemoteIpAddress?.ToString()), ct);
+                return Results.Json(new { id = wsId.ToString("n"), status = "archived", reHomedMembers = r.ReHomedMembers });
+            }));
+
+        // US-043-03 (FR-043-2, TA-4.2 #71): PATCH .../workspaces/{wsId}/members/{userId} — OrgAdmin only; moves one member into the workspace (General stores null).
+        endpoints.MapPatch("/api/v1/orgs/{orgId:guid}/workspaces/{wsId:guid}/members/{userId:guid}", (Guid orgId, Guid wsId, Guid userId, HttpContext ctx, ISender sender, CancellationToken ct) =>
+            RunAsync(ctx, async actorId =>
+            {
+                var r = await sender.Send(new AssignWorkspaceMemberCommand(orgId, actorId, wsId, userId, ctx.Connection.RemoteIpAddress?.ToString()), ct);
+                return Results.Json(new { userId = userId.ToString("n"), workspaceId = wsId.ToString("n"), workspaceName = r.WorkspaceName });
+            }));
+
         return endpoints;
     }
 

@@ -1317,6 +1317,9 @@ namespace wa.infrastructure.Persistence.Migrations
                         .HasComment("0 Member, 1 OrgAdmin")
                         .HasDefaultValue((byte)0, "DF_OM_Role");
 
+                    b.Property<Guid?>("WorkspaceId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.HasKey("OrganizationId", "AppUserId")
                         .HasName("PK_OrgMember");
 
@@ -1861,6 +1864,12 @@ namespace wa.infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired()
                         .HasConstraintName("FK_OM_Org");
+
+                    b.HasOne("wa.domain.Workspace", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("FK_OM_WS");
                 });
 
             modelBuilder.Entity("wa.domain.Organization", b =>

@@ -18,20 +18,21 @@ public class ListWorkspacesHandlerTests
     private static WorkspaceRow Row(string name, byte status = Workspace.ActiveStatus) => new(Guid.NewGuid(), name, null, "business", status, Created);
 
     [Fact]
-    public async Task GeneralFirst_HoldsAllActiveMembers_UsagePerWorkspace()
+    public async Task GeneralFirst_MemberCountsAndUsagePerWorkspace()
     {
         var alpha = Row("Alpha");
         var general = Row(Workspace.GeneralName);
         var zulu = Row("Zulu", status: 1);
         _workspaces.Rows.AddRange([alpha, general, zulu]);
-        _workspaces.ActiveMembers = 3;
+        _workspaces.MemberCounts[general.Id] = 3;
+        _workspaces.MemberCounts[alpha.Id] = 2;
         _usage.Bytes[alpha.Id] = 500;
         _usage.Counts[alpha.Id] = 2;
 
         var items = await Send();
 
         Assert.Equal(["General", "Alpha", "Zulu"], items.Select(i => i.Name));
-        Assert.Equal([3, 0, 0], items.Select(i => i.MemberCount));
+        Assert.Equal([3, 2, 0], items.Select(i => i.MemberCount));
         Assert.Equal([0L, 500L, 0L], items.Select(i => i.StorageBytes));
         Assert.Equal([0, 2, 0], items.Select(i => i.ActiveTransfers));
         Assert.Equal(1, items[2].Status);
@@ -56,11 +57,13 @@ public class ListWorkspacesHandlerTests
     private sealed class StubWorkspaceStore : IWorkspaceStore
     {
         public List<WorkspaceRow> Rows { get; } = [];
-        public int ActiveMembers { get; set; }
+        public Dictionary<Guid, int> MemberCounts { get; } = [];
 
         public Task<WorkspaceCreateResult> CreateAsync(WorkspaceDraft draft, CancellationToken ct) => throw new NotSupportedException();
         public Task<IReadOnlyList<WorkspaceRow>> ListAsync(Guid orgId, CancellationToken ct) => Task.FromResult<IReadOnlyList<WorkspaceRow>>(Rows);
-        public Task<int> CountActiveMembersAsync(Guid orgId, CancellationToken ct) => Task.FromResult(ActiveMembers);
+        public Task<IReadOnlyDictionary<Guid, int>> CountActiveMembersByWorkspaceAsync(Guid orgId, CancellationToken ct) => Task.FromResult<IReadOnlyDictionary<Guid, int>>(MemberCounts);
+        public Task<WorkspaceArchiveResult> ArchiveAsync(Guid orgId, Guid workspaceId, Guid actorId, string? ipHash, CancellationToken ct) => throw new NotSupportedException();
+        public Task<WorkspaceAssignResult> AssignMemberAsync(Guid orgId, Guid workspaceId, Guid targetUserId, Guid actorId, string? ipHash, CancellationToken ct) => throw new NotSupportedException();
     }
 
     private sealed class StubUsageByWorkspace : ITransferStore

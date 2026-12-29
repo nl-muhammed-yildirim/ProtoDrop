@@ -15,9 +15,28 @@ public interface IWorkspaceStore
     /// <returns>The workspaces, ordered by name.</returns>
     Task<IReadOnlyList<WorkspaceRow>> ListAsync(Guid orgId, CancellationToken ct);
 
-    /// <summary>Counts the organization's members who have not left.</summary>
+    /// <summary>Counts the organization's members who have not left, per effective workspace (unassigned, archived or dangling = General).</summary>
     /// <param name="orgId">The organization.</param>
     /// <param name="ct">Token that cancels the operation.</param>
-    /// <returns>The number of active members.</returns>
-    Task<int> CountActiveMembersAsync(Guid orgId, CancellationToken ct);
+    /// <returns>Member counts keyed by workspace id; workspaces without members are absent.</returns>
+    Task<IReadOnlyDictionary<Guid, int>> CountActiveMembersByWorkspaceAsync(Guid orgId, CancellationToken ct);
+
+    /// <summary>Archives a workspace, re-homes its members to General and writes the audit row, in one transaction.</summary>
+    /// <param name="orgId">The organization.</param>
+    /// <param name="workspaceId">The workspace to archive.</param>
+    /// <param name="actorId">The acting admin.</param>
+    /// <param name="ipHash">Hashed caller address, or null.</param>
+    /// <param name="ct">Token that cancels the operation.</param>
+    /// <returns>The outcome and the number of re-homed members.</returns>
+    Task<WorkspaceArchiveResult> ArchiveAsync(Guid orgId, Guid workspaceId, Guid actorId, string? ipHash, CancellationToken ct);
+
+    /// <summary>Moves an active member into a workspace (General stores null) and writes the audit row, in one transaction.</summary>
+    /// <param name="orgId">The organization.</param>
+    /// <param name="workspaceId">The target workspace.</param>
+    /// <param name="targetUserId">The member to move.</param>
+    /// <param name="actorId">The acting admin.</param>
+    /// <param name="ipHash">Hashed caller address, or null.</param>
+    /// <param name="ct">Token that cancels the operation.</param>
+    /// <returns>The outcome and the workspace name.</returns>
+    Task<WorkspaceAssignResult> AssignMemberAsync(Guid orgId, Guid workspaceId, Guid targetUserId, Guid actorId, string? ipHash, CancellationToken ct);
 }

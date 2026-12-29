@@ -25,6 +25,12 @@ public sealed class OrgMemberConfiguration : IEntityTypeConfiguration<OrgMember>
             .HasConstraintName("FK_OM_User")
             .OnDelete(DeleteBehavior.NoAction);
 
+        b.HasOne<Workspace>()
+            .WithMany()
+            .HasForeignKey(m => m.WorkspaceId)
+            .HasConstraintName("FK_OM_WS")
+            .OnDelete(DeleteBehavior.NoAction); // US-043-03 (FR-043-2): null = General
+
         var role = b.Property(m => m.Role);
         role.HasColumnType("TINYINT").HasDefaultValue(OrgMemberRole.Member).HasComment("0 Member, 1 OrgAdmin");
         role.Metadata.SetAnnotation("Relational:DefaultConstraintName", "DF_OM_Role");

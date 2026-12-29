@@ -79,6 +79,14 @@ public sealed class OrganizationValidationException : Exception
     /// <param name="field">The request field that failed.</param>
     /// <returns>A new exception for <paramref name="field"/>.</returns>
     public static OrganizationValidationException ForAuditFilter(string field) => new(field, $"The {field} filter is not valid.");
+
+    /// <summary>The General workspace cannot be archived (EC-043-6).</summary>
+    /// <returns>A new exception for the <c>workspaceId</c> field.</returns>
+    public static OrganizationValidationException ForGeneralWorkspaceArchive() => new("workspaceId", "The General workspace cannot be archived.");
+
+    /// <summary>A member cannot be moved into an archived workspace (US-043-03).</summary>
+    /// <returns>A new exception for the <c>workspaceId</c> field.</returns>
+    public static OrganizationValidationException ForWorkspaceArchived() => new("workspaceId", "This workspace is archived. Choose an active workspace.");
 }
 
 /// <summary>EC-040-5: the slug is taken. The endpoint maps it to 409 ORG_SLUG_TAKEN with the suggestions as errors[] items.</summary>

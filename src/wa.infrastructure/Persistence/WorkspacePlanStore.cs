@@ -5,7 +5,7 @@ using wa.domain;
 
 namespace wa.infrastructure.Persistence;
 
-/// <summary>EF adapter for IWorkspacePlanStore (US-040-04): AppUser → OrgMember → General Workspace, and Workspace/Org plan codes plus the workspace LimitsOverrides (US-043-02), over a fresh WaDbContext per call.</summary>
+/// <summary>EF adapter for IWorkspacePlanStore (US-040-04): AppUser → OrgMember → assigned or General Workspace, and Workspace/Org plan codes plus the workspace LimitsOverrides (US-043-02), over a fresh WaDbContext per call.</summary>
 /// <param name="factory">Factory that creates a short-lived database context per call.</param>
 public sealed class WorkspacePlanStore(IDbContextFactory<WaDbContext> factory) : IWorkspacePlanStore
 {
@@ -22,7 +22,8 @@ public sealed class WorkspacePlanStore(IDbContextFactory<WaDbContext> factory) :
                 on new { OrgId = u.PrimaryOrgId!.Value, UserId = u.Id } equals new { OrgId = m.OrganizationId, UserId = m.AppUserId }
             where m.LeftAtUtc == null
             join w in db.Set<Workspace>().AsNoTracking() on m.OrganizationId equals w.OrganizationId
-            where w.Name == Workspace.GeneralName && w.Status == Workspace.ActiveStatus
+            where w.Status == Workspace.ActiveStatus && (w.Id == m.WorkspaceId || w.Name == Workspace.GeneralName)
+            orderby (w.Id == m.WorkspaceId ? 0 : 1) // US-043-03: the assigned active workspace first, else General
             select new SendingWorkspace(w.Id, w.Name);
         return await query.FirstOrDefaultAsync(cancellationToken);
     }
