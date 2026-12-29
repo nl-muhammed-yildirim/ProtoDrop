@@ -28,10 +28,24 @@ function planLabel(plan: string): string {
   return key === null ? plan : i18n.t(key)
 }
 
-function Meter({ label, text, state, testId }: { label: string; text: string; state: ReturnType<typeof storageMeter>; testId: string }): ReactElement {
+interface MeterProps {
+  label: string
+  text: string
+  state: ReturnType<typeof storageMeter>
+  testId: string
+  used: number
+  /** null = unlimited. */
+  allowed: number | null
+}
+
+function Meter({ label, text, state, testId, used, allowed }: MeterProps): ReactElement {
   const toneClass = state.tone === 'full' ? ' og-ws-meter-full' : state.tone === 'over' ? ' og-ws-meter-over' : ''
+  const aria =
+    allowed === null
+      ? { 'aria-valuemin': 0, 'aria-valuetext': text }
+      : { 'aria-valuemin': 0, 'aria-valuemax': allowed, 'aria-valuenow': Math.min(used, allowed), 'aria-valuetext': text }
   return (
-    <div className={`og-ws-meter${toneClass}`} role="meter" aria-label={label} aria-valuetext={text} data-testid={testId}>
+    <div className={`og-ws-meter${toneClass}`} role="meter" aria-label={label} data-testid={testId} {...aria}>
       <div className="og-ws-meter-label">{label}</div>
       {!state.unlimited && <div className="og-ws-meter-bar"><div className="og-ws-meter-fill" style={{ width: `${state.percent}%` }} /></div>}
       <div className="og-ws-meter-text">{text}</div>
@@ -138,7 +152,8 @@ export default function WorkspacesPage({ userId, orgId, onNavigate, onSessionExp
 
   let content: ReactElement
   if (memberMode) {
-    content = own === undefined ? <></> : own === null ? (
+    // GET /auth/me names no org, so the row shows only when this user is a known member of the route org (orgMemory)
+    content = own === undefined ? <></> : own === null || org === null ? (
       <p className="og-members-note">{i18n.t('org.workspaces.none')}</p>
     ) : (
       <ul className="og-ws-list">
@@ -184,8 +199,8 @@ export default function WorkspacesPage({ userId, orgId, onNavigate, onSessionExp
                 <span className="og-ws-meta">{i18n.t('org.workspaces.members', { count: r.memberCount })}</span>
               </div>
               <div className="og-ws-meters">
-                <Meter label={i18n.t('org.workspaces.storage')} text={storageText(r)} state={storageMeter(r)} testId="og-ws-storage" />
-                <Meter label={i18n.t('org.workspaces.active')} text={activeText(r)} state={activeMeter(r)} testId="og-ws-active" />
+                <Meter label={i18n.t('org.workspaces.storage')} text={storageText(r)} state={storageMeter(r)} testId="og-ws-storage" used={r.storageBytes} allowed={r.storageAllowedBytes} />
+                <Meter label={i18n.t('org.workspaces.active')} text={activeText(r)} state={activeMeter(r)} testId="og-ws-active" used={r.activeTransfers} allowed={r.activeTransfersAllowed} />
               </div>
               <p className="og-ws-sent" data-testid="og-ws-sent">{sentText(r)}</p>
             </li>

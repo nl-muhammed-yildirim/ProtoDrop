@@ -103,6 +103,10 @@ describe('WorkspacesPage admin list (issue AC1, AC2)', () => {
       const [over, ok] = rows(host).map((r) => r.querySelector('[data-testid="og-ws-storage"]') as HTMLElement)
       expect(over.textContent).toContain('412 GB / 100 GB')
       expect(over.className).toContain('og-ws-meter-over')
+      expect(over.getAttribute('aria-valuemin')).toBe('0')
+      expect(over.getAttribute('aria-valuemax')).toBe(String(100 * GB))
+      expect(over.getAttribute('aria-valuenow')).toBe(String(100 * GB))
+      expect(over.getAttribute('aria-valuetext')).toBe('412 GB / 100 GB')
       expect(ok.className).not.toContain('og-ws-meter-over')
     } finally { cleanup() }
   })
@@ -130,6 +134,16 @@ describe('WorkspacesPage member (issue AC3)', () => {
       expect(host.querySelector('[role="meter"]')).toBeNull()
       expect(button(host, 'New workspace')).toBeUndefined()
       expect(calls.some((c) => c.url.endsWith('/workspaces'))).toBe(false)
+    } finally { cleanup() }
+  })
+
+  it('a workspace is not shown when the user is no known member of the route org', async () => {
+    stubFetch(() => me({ id: 'w9', name: 'Sales', planCode: 'business', limits: null }))
+    const { host, cleanup } = render()
+    try {
+      for (let i = 0; i < 5; i++) await flush()
+      expect(rows(host)).toHaveLength(0)
+      expect(host.textContent).not.toContain('Sales')
     } finally { cleanup() }
   })
 
