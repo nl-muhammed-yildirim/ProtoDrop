@@ -30,6 +30,11 @@ internal static class TransferWriteEndpoints
                 // The handler owns the size logic (TA-4.2a thin endpoint); 422 TRANSFER_SIZE_EXCEEDED via the closed list — GlobalErrorMiddleware already maps BusinessException → ProblemWriter bodies.
                 throw new BusinessException(ProblemCodes.TransferSizeExceeded, ex.Message);
             }
+            catch (WorkspaceDisabledException ex)
+            {
+                // US-043-02 (EC-043-5): a 0 workspace override turns new sends off.
+                throw new BusinessException(ProblemCodes.WorkspaceDisabled, ex.Message);
+            }
             catch (TransferValidationException ex)
             {
                 // US-064-05 choice 2: an unreadable draftId is 400 VALIDATION (same precedent as the send route).
@@ -67,6 +72,10 @@ internal static class TransferWriteEndpoints
             {
                 // US-020-02 (FR-020-2): dedicated closed code, was VALIDATION.
                 throw new BusinessException(ProblemCodes.ActiveTransfersExceeded, ex.Message);
+            }
+            catch (WorkspaceDisabledException ex) when (ex is not null)
+            {
+                throw new BusinessException(ProblemCodes.WorkspaceDisabled, ex.Message);
             }
             catch (BlobSizeMismatchException ex) when (ex is not null)
             {
@@ -131,6 +140,10 @@ internal static class TransferWriteEndpoints
             {
                 // US-020-02 (FR-020-2): send-time active-transfers re-check (downgraded / at-cap account).
                 throw new BusinessException(ProblemCodes.ActiveTransfersExceeded, ex.Message);
+            }
+            catch (WorkspaceDisabledException ex)
+            {
+                throw new BusinessException(ProblemCodes.WorkspaceDisabled, ex.Message);
             }
             catch (wa.application.UseCases.Transfers.TransferValidationException vex)
             {

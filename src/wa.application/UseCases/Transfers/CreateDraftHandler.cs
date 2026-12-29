@@ -38,7 +38,9 @@ public sealed partial class CreateDraftHandler(
 
         // FR-040-8 / US-040-04: an org member's draft gets the workspace plan's limits unless the sender picked a personal send.
         var workspace = request.Personal ? null : await _planContext.GetSendingWorkspaceAsync(cancellationToken);
-        var free = (await _planContext.GetForWorkspaceAsync(workspace?.WorkspaceId, cancellationToken)).Limits; // FR-020-1: the session's plan (guests resolve to Free via the accessor); DB failure / unknown plan propagate (AC-053-4, EC-053-3).
+        var plan = await _planContext.GetForWorkspaceAsync(workspace?.WorkspaceId, cancellationToken);
+        if (plan.SendsDisabled) throw new WorkspaceDisabledException(); // US-043-02 (EC-043-5)
+        var free = plan.Limits; // FR-020-1: the session's plan (guests resolve to Free via the accessor); DB failure / unknown plan propagate (AC-053-4, EC-053-3).
 
         long totalBytes = 0;
         foreach (var file in request.Files)

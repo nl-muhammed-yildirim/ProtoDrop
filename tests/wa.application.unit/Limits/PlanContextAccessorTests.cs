@@ -243,6 +243,78 @@ public class PlanContextAccessorTests
     }
 
     [Fact]
+    public async Task GetForWorkspace_Override_WinsOverWorkspacePlan_OthersInherit() // AC-043-5, EC-043-1
+    {
+        var wsId = Guid.NewGuid();
+        var ws = new FakeWorkspaceStore();
+        ws.Codes[wsId] = new WorkspacePlanCodes("free", "pro", true, """{"maxTransferSize":107374182400}""");
+        var (accessor, _, limits) = Create(workspaces: ws);
+        accessor.Bind(Guid.NewGuid());
+        var plan = await limits.Resolve("free");
+
+        var context = await accessor.GetForWorkspaceAsync(wsId);
+
+        Assert.Equal("free", context.PlanCode);
+        Assert.Equal(107374182400, context.Limits.MaxTransferSize);
+        Assert.Equal(107374182400, context.Limits.MaxSingleFile);
+        Assert.Equal(plan.StorageQuota, context.Limits.StorageQuota);
+        Assert.Equal(plan.RetentionDays, context.Limits.RetentionDays);
+        Assert.False(context.SendsDisabled);
+    }
+
+    [Fact]
+    public async Task GetForWorkspace_ArchivedWorkspace_IgnoresOverrides()
+    {
+        var wsId = Guid.NewGuid();
+        var ws = new FakeWorkspaceStore();
+        ws.Codes[wsId] = new WorkspacePlanCodes("free", "pro", false, """{"storageQuota":0}""");
+        var (accessor, _, limits) = Create(workspaces: ws);
+        accessor.Bind(Guid.NewGuid());
+
+        var context = await accessor.GetForWorkspaceAsync(wsId);
+
+        Assert.False(context.SendsDisabled);
+        Assert.Equal(JsonSerializer.Serialize(await limits.Resolve("pro")), JsonSerializer.Serialize(context.Limits));
+    }
+
+    [Fact]
+    public async Task GetForWorkspace_ZeroOverride_SetsSendsDisabled() // EC-043-5
+    {
+        var wsId = Guid.NewGuid();
+        var ws = new FakeWorkspaceStore();
+        ws.Codes[wsId] = new WorkspacePlanCodes("pro", "pro", true, """{"storageQuota":0}""");
+        var (accessor, _, _) = Create(workspaces: ws);
+        accessor.Bind(Guid.NewGuid());
+
+        var context = await accessor.GetForWorkspaceAsync(wsId);
+
+        Assert.True(context.SendsDisabled);
+        Assert.Equal(0, context.Limits.StorageQuota);
+    }
+
+    [Fact]
+    public async Task GetForWorkspace_InvalidOverrides_Throws() // fail closed
+    {
+        var wsId = Guid.NewGuid();
+        var ws = new FakeWorkspaceStore();
+        ws.Codes[wsId] = new WorkspacePlanCodes("pro", "pro", true, """{"maxEmails":5}""");
+        var (accessor, _, _) = Create(workspaces: ws);
+        accessor.Bind(Guid.NewGuid());
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => accessor.GetForWorkspaceAsync(wsId));
+    }
+
+    [Fact]
+    public async Task GetForWorkspace_NoWorkspace_IsPersonal_NotDisabled()
+    {
+        var userId = Guid.NewGuid();
+        var (accessor, _, _) = Create(u => u.Codes[userId] = "free");
+        accessor.Bind(userId);
+
+        Assert.False((await accessor.GetForWorkspaceAsync(null)).SendsDisabled);
+    }
+
+    [Fact]
     public async Task GetSendingWorkspace_Guest_IsNullWithoutStoreCall()
     {
         var ws = new FakeWorkspaceStore();

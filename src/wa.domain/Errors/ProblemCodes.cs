@@ -101,6 +101,8 @@ public static class ProblemCodes
     public const string AuditExportTooLarge = "AUDIT_EXPORT_TOO_LARGE";
     /// <summary>HTTP 409: US-043-01: the organization already has a workspace with this name; the Problem carries the existing name in errors[].</summary>
     public const string WorkspaceNameTaken = "WORKSPACE_NAME_TAKEN";
+    /// <summary>HTTP 409: US-043-02 (EC-043-5): a workspace limit override is 0, so new sends from that workspace are off; existing transfers keep working.</summary>
+    public const string WorkspaceDisabled = "WORKSPACE_DISABLED";
     /// <summary>HTTP 500: an unexpected server error; the body carries only the correlation id, never internals.</summary>
     public const string Internal = "INTERNAL";
 
@@ -142,6 +144,7 @@ public static class ProblemCodes
         [OrgLastAdmin] = (409, "Make someone else an admin first."), // US-040-02 (EC-040-2)
         [AuditExportTooLarge] = (406, "Audit export too large"), // US-040-03 (FR-040-7)
         [WorkspaceNameTaken] = (409, "Workspace name taken"), // US-043-01
+        [WorkspaceDisabled] = (409, "Workspace disabled"), // US-043-02 (EC-043-5)
         [Internal] = (500, "Internal server error") // /health's component-unreachable variant writes an explicit 503 through the same writer
     };
 

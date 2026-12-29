@@ -81,7 +81,9 @@ public sealed class FinalizeTransferHandler : IRequestHandler<FinalizeTransferCo
         {
             // FR-040-8 / US-040-04: an org member's send is attributed to the General workspace of the primary org unless personal; guests skip the lookup.
             workspace = request.Personal ? null : await _planContext.GetSendingWorkspaceAsync(cancellationToken);
-            var limits = (await _planContext.GetForWorkspaceAsync(workspace?.WorkspaceId, cancellationToken)).Limits; // US-020-02 (FR-020-2): the plan that applies to this send
+            var plan = await _planContext.GetForWorkspaceAsync(workspace?.WorkspaceId, cancellationToken);
+            if (plan.SendsDisabled) throw new WorkspaceDisabledException(); // US-043-02 (EC-043-5)
+            var limits = plan.Limits; // US-020-02 (FR-020-2): the plan that applies to this send
 
             activeBytes = workspace is { } ws
                 ? await _store.GetWorkspaceActiveStorageBytesAsync(ws.WorkspaceId, cancellationToken)

@@ -5,7 +5,7 @@ using wa.domain;
 
 namespace wa.infrastructure.Persistence;
 
-/// <summary>EF adapter for IWorkspacePlanStore (US-040-04): AppUser → OrgMember → General Workspace, and Workspace/Org plan codes, over a fresh WaDbContext per call.</summary>
+/// <summary>EF adapter for IWorkspacePlanStore (US-040-04): AppUser → OrgMember → General Workspace, and Workspace/Org plan codes plus the workspace LimitsOverrides (US-043-02), over a fresh WaDbContext per call.</summary>
 /// <param name="factory">Factory that creates a short-lived database context per call.</param>
 public sealed class WorkspacePlanStore(IDbContextFactory<WaDbContext> factory) : IWorkspacePlanStore
 {
@@ -37,7 +37,7 @@ public sealed class WorkspacePlanStore(IDbContextFactory<WaDbContext> factory) :
             join wp in db.Set<Plan>().AsNoTracking() on w.PlanId equals wp.Id
             join o in db.Set<Organization>().AsNoTracking() on w.OrganizationId equals o.Id
             join op in db.Set<Plan>().AsNoTracking() on o.PlanId equals op.Id
-            select new WorkspacePlanCodes(wp.Code, op.Code, w.Status == Workspace.ActiveStatus);
+            select new WorkspacePlanCodes(wp.Code, op.Code, w.Status == Workspace.ActiveStatus, w.LimitsOverrides);
         return await query.FirstOrDefaultAsync(cancellationToken);
     }
 }
