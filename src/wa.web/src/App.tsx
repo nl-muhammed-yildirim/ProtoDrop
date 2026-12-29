@@ -27,7 +27,6 @@ import MagicLinkRedeemPage from './features/auth/MagicLinkRedeemPage'
 import { matchAccountPath, matchAccountRoot, matchMagicLinkRedeem } from './features/auth/authRoute'
 import ProfilePage from './features/profile/ProfilePage'
 import { matchProfilePath, PROFILE_PATH } from './features/profile/profileRoute'
-import PlanPage from './features/billing/PlanPage'
 import { matchPlanPath } from './features/billing/planRoute'
 import FilesPage from './features/files/FilesPage'
 import { matchFilesPath } from './features/files/filesRoute'
@@ -55,6 +54,7 @@ import AppErrorBoundary from './features/errors/AppErrorBoundary'
 import ErrorScreen from './features/errors/ErrorScreen'
 
 // US-030-01: the document pages load on demand to keep the landing payload inside its budget (TA-8.4).
+const PlanPage = lazy(() => import('./features/billing/PlanPage')) // T-040-04-02: off the landing path (TA-8.4)
 const CreateOrgPage = lazy(() => import('./features/org/CreateOrgPage')) // T-040-01-02: off the landing path (TA-8.4)
 const OrgSettingsPage = lazy(() => import('./features/org/OrgSettingsPage'))
 const OrgMembersPage = lazy(() => import('./features/org/OrgMembersPage')) // T-040-02-02
@@ -94,6 +94,7 @@ export default function App() {
   // contributor or album page (it empties the shared upload store on mount) asks first; L-2: every other in-app page change asks nothing.
   const warn = useLeaveWarning()
   const flowState = useSendFlow((st) => st.flow.s)
+  useSendFlow((st) => st.limitsTick) // T-040-04-02: re-render so StagingList gets the limits of the attribution in force
   const warnRef = useRef(warn)
   warnRef.current = warn
   const shownRef = useRef(typeof window === 'undefined' ? '/' : window.location.pathname + window.location.search)
@@ -285,7 +286,7 @@ export default function App() {
             // T-060-04-01: the account root renders the profile at once; the effect above syncs the URL.
             <ProfilePage profile={session} onSignedIn={setSession} onThemeChange={handleThemeChange} onDeleteAccount={handleDeleteAccount} />
           ) : session && matchPlanPath(pathname) ? (
-            <PlanPage />
+            <Suspense fallback={null}><PlanPage userId={session.userId} /></Suspense>
           ) : session && matchFilesPath(pathname) ? (
             <FilesPage onNewTransfer={goHome} />
           ) : session && resendTransferId !== null ? (

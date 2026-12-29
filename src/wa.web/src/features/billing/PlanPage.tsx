@@ -4,6 +4,9 @@ import { API_BASE } from '../../core/config/apiBase'
 import i18n from '../../core/i18n/init'
 import { getTraceParent } from '../../core/traceparent'
 import { formatBytes } from '../../core/upload/formatBytes'
+import '../org/workspaceStrings' // T-040-04-02: the page is lazy, so the strings ride with it (TA-8.4)
+import { loadSendingWorkspace } from '../org/sendingWorkspace'
+import type { SendingWorkspace } from '../org/sendingWorkspace'
 import { IntervalPills, PlanCompareTable, planDisplayName } from './PlanCompareTable'
 import { checkoutTargets, fetchPlanCatalog } from './planCatalog'
 import type { IntervalCode, PlanCatalogItemDto } from './planCatalog'
@@ -16,6 +19,8 @@ const BILLING_BASE = `${API_BASE}/billing`
 interface PlanPageProps {
   /** Tests inject a spy; the default performs the full-page redirect to Stripe. */
   onRedirect?: (url: string) => void
+  /** T-040-04-02: the signed-in user; with it the page also reads the org workspace (GET /auth/me) and shows the organization plan. */
+  userId?: string
 }
 
 function defaultRedirect(url: string): void {
@@ -50,6 +55,28 @@ function Meter({ label, used, allowed, format, testId }: MeterProps) {
   )
 }
 
+/** T-040-04-02 (US-040-04): the plan that applies to work transfers sent from the member's workspace. */
+function OrgPlanBlock({ workspace }: { workspace: SendingWorkspace }) {
+  const plan = workspace.plan
+  const nameKey = plan ? planNameKey(plan.planCode) : null
+  const name = plan ? (nameKey ? i18n.t(nameKey) : plan.planCode) : null
+  return (
+    <section className="bp-card bp-org" aria-labelledby="bp-org-heading">
+      <h2 id="bp-org-heading" className="bp-block-heading">{i18n.t('org.plan.organization')}</h2>
+      {name !== null && <p className="bp-current">{i18n.t('billing.plan.current', { name })}</p>}
+      <p className="field-help bp-org-fact">{i18n.t('org.plan.workspace', { name: workspace.name })}</p>
+      {plan !== null && (
+        <>
+          <p className="field-help bp-org-fact">{i18n.t('org.plan.maxTransfer', { size: formatBytes(plan.maxTransferSize) })}</p>
+          <p className="field-help bp-org-fact">{i18n.t('org.plan.storage', { size: formatBytes(plan.storageQuota) })}</p>
+          <p className="field-help bp-org-fact">{i18n.t('org.plan.active', { value: plan.activeTransfersMax === null ? i18n.t('billing.meter.unlimited') : String(plan.activeTransfersMax) })}</p>
+          <p className="field-help bp-org-fact">{i18n.t('org.plan.retention', { days: plan.retentionDays })}</p>
+        </>
+      )}
+    </section>
+  )
+}
+
 interface Selection {
   planCode: string
 }
@@ -60,7 +87,7 @@ interface Selection {
  * comparison table with a Monthly / Annual switch. A Free user gets one checkout button per plan (POST /billing/checkout with
  * that plan and interval); Pro and Business get Manage billing (Billing Portal). A failed checkout keeps the selection.
  */
-export function PlanPage({ onRedirect = defaultRedirect }: PlanPageProps) {
+export function PlanPage({ onRedirect = defaultRedirect, userId }: PlanPageProps) {
   const [usage, setUsage] = useState<PlanUsageDto | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
   const [catalog, setCatalog] = useState<PlanCatalogItemDto[] | null>(null)
@@ -69,6 +96,7 @@ export function PlanPage({ onRedirect = defaultRedirect }: PlanPageProps) {
   const [selection, setSelection] = useState<Selection | null>(null)
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<'checkout' | 'portal' | null>(null)
+  const [workspace, setWorkspace] = useState<SendingWorkspace | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -82,8 +110,9 @@ export function PlanPage({ onRedirect = defaultRedirect }: PlanPageProps) {
     fetchPlanCatalog()
       .then((plans) => { if (!cancelled) setCatalog(plans) })
       .catch(() => { if (!cancelled) setCatalogFailed(true) })
+    if (userId) void loadSendingWorkspace(userId).then((ws) => { if (!cancelled) setWorkspace(ws) })
     return () => { cancelled = true }
-  }, [])
+  }, [userId])
 
   async function checkout(planCode: string) {
     // The selection is kept on failure (EC-066-2.3): a retry sends the same plan and interval.
@@ -154,12 +183,14 @@ export function PlanPage({ onRedirect = defaultRedirect }: PlanPageProps) {
   return (
     <div className="bp">
       <h1 className="pf-heading">{i18n.t('billing.plan.heading')}</h1>
+      {workspace !== null && <h2 className="bp-block-heading">{i18n.t('org.plan.personal')}</h2>}
       <div className="bp-card">
         <p className="bp-current">{i18n.t('billing.plan.current', { name: planName })}</p>
         <Meter label={i18n.t('billing.meter.storage')} used={usage.storage.usedBytes} allowed={usage.storage.allowedBytes} format={formatBytes} testId="bp-meter-storage" />
         <Meter label={i18n.t('billing.meter.activeTransfers')} used={usage.activeTransfers.used} allowed={usage.activeTransfers.allowed} format={(n) => String(n)} testId="bp-meter-active" />
         {targets.length > 0 && atLimit && <p role="status" className="bp-at-limit">{i18n.t('billing.plan.atLimit')}</p>}
       </div>
+      {workspace !== null && <OrgPlanBlock workspace={workspace} />}
       <section className="bp-compare" aria-labelledby="bp-compare-heading">
         <div className="bp-compare-head">
           <h2 id="bp-compare-heading">{i18n.t('billing.compare.heading')}</h2>

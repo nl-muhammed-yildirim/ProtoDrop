@@ -14,6 +14,12 @@ afterEach(() => { vi.unstubAllGlobals() })
 const typed: Details = { ...EMPTY_DETAILS, recipientsRaw: 'a@x.com, b@x.com', fromName: 'Ann', note: 'Hi', sendMode: 'schedule', scheduleLocal: '2027-01-01T10:00' }
 
 describe('T-064-05-02 buildSendBody', () => {
+  it('T-040-04-02: personal true is posted; absent or false has no personal key', () => {
+    expect(JSON.parse(buildSendBody({ ...typed, personal: true }, 'email', null)).personal).toBe(true)
+    expect('personal' in JSON.parse(buildSendBody(typed, 'email', null))).toBe(false)
+    expect('personal' in JSON.parse(buildSendBody({ ...typed, personal: false }, 'email', null))).toBe(false)
+  })
+
   it('link only posts emails [] with recipients typed, and no scheduledSendAt', () => {
     const body = JSON.parse(buildSendBody(typed, 'linkOnly', '2027-01-01T09:00:00.000Z')) as Record<string, unknown>
     expect(body.emails).toEqual([])

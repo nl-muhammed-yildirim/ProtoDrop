@@ -186,8 +186,26 @@ internal static class AuthEndpoints
                 if (roleField is not null)
                     meBody["role"] = roleField;
                 // US-040-04 (D7): additive 'workspace' key, present ONLY when the session has a sending workspace (org member with a General workspace) — absent, not null.
+                // T-040-04-02: planCode + limits of the workspace plan (plan screen, landing pre-check).
                 if (await planContext.GetSendingWorkspaceAsync(ct) is { } ws)
-                    meBody["workspace"] = new { id = ws.WorkspaceId.ToString("n"), name = ws.Name };
+                {
+                    var wsPlan = await planContext.GetForWorkspaceAsync(ws.WorkspaceId, ct);
+                    meBody["workspace"] = new
+                    {
+                        id = ws.WorkspaceId.ToString("n"),
+                        name = ws.Name,
+                        planCode = wsPlan.PlanCode,
+                        limits = new
+                        {
+                            maxTransferSize = wsPlan.Limits.MaxTransferSize,
+                            maxSingleFile = wsPlan.Limits.MaxSingleFile,
+                            retentionDays = wsPlan.Limits.RetentionDays,
+                            maxEmails = wsPlan.Limits.MaxEmails,
+                            storageQuota = wsPlan.Limits.StorageQuota,
+                            activeTransfersMax = wsPlan.Limits.IsActiveTransfersMaxInfinite() ? (int?)null : wsPlan.Limits.ActiveTransfersMax,
+                        },
+                    };
+                }
                 return Results.Json(meBody, statusCode: 200);
             }
             catch (MeProfileException ex) when (ex.Message == ProblemCodes.TitleOf(ProblemCodes.NotFound))

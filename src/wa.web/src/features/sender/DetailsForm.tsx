@@ -25,6 +25,8 @@ interface DetailsFormProps {
   showErrorsSeq?: number
   /** The first heading: the landing focuses it when the sender goes back to the form (S-07). */
   headingRef?: React.Ref<HTMLHeadingElement>
+  /** US-040-04: the org workspace this send is attributed to; omitted = no line and no toggle. */
+  workspaceName?: string
 }
 
 const noWindow = (): void => {}
@@ -35,7 +37,7 @@ const noWindow = (): void => {}
  * store on the landing, component state on re-send. Recipient and note errors are derived from the values; the sender-email
  * error shows on blur and on a rejected press.
  */
-export function DetailsForm({ values, onChange, passwordRequired, scheduleError, onWindowChange, schedulingPlan, nowLabel, scheduleHint, showErrorsSeq = 0, headingRef }: DetailsFormProps) {
+export function DetailsForm({ values, onChange, passwordRequired, scheduleError, onWindowChange, schedulingPlan, nowLabel, scheduleHint, showErrorsSeq = 0, headingRef, workspaceName }: DetailsFormProps) {
   const { recipientsRaw, fromName, senderEmail, note, password, sendMode, scheduleLocal } = values
   const [showPassword, setShowPassword] = useState(false)
   const [emailError, setEmailError] = useState(false)
@@ -111,6 +113,18 @@ export function DetailsForm({ values, onChange, passwordRequired, scheduleError,
           aria-describedby="from-name-helper"
         />
         <p id="from-name-helper" className="field-help">{i18n.t('link.ready.fromHelper')}</p>
+        {workspaceName !== undefined && (
+          <div className="ls-workspace">
+            {values.personal !== true && (
+              <p className="field-help">
+                {i18n.t('org.sending.from', { name: '\u0001' }).split('\u0001').flatMap((part, i) => (i === 0 ? [part] : [<strong key="ws-name">{workspaceName}</strong>, part]))}
+              </p>
+            )}
+            <button type="button" className="au-ghost-btn ls-personal-btn" onClick={() => onChange({ personal: values.personal !== true })}>
+              {values.personal === true ? i18n.t('org.sending.work', { name: workspaceName }) : i18n.t('org.sending.personal')}
+            </button>
+          </div>
+        )}
       </div>
       <div className="ls-sender">
         <label className="ls-sender-label" htmlFor="sender-email">{i18n.t('link.ready.emailLabel')}</label>

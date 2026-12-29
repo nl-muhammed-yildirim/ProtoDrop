@@ -328,6 +328,8 @@ public class OrgPlanAttributionTests : IAsyncLifetime
         var workspace = (await JsonOf(response)).GetProperty("workspace");
         Assert.Equal(_workspaceId.ToString("n"), workspace.GetProperty("id").GetString());
         Assert.Equal("General", workspace.GetProperty("name").GetString());
+        Assert.Equal("business", workspace.GetProperty("planCode").GetString());
+        Assert.Equal(HundredGb, workspace.GetProperty("limits").GetProperty("maxTransferSize").GetInt64());
     }
 
     [Fact]

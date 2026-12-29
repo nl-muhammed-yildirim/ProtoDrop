@@ -64,9 +64,17 @@ const FREE_MAX_EMAILS = 20
 
 let maxEmails = FREE_MAX_EMAILS
 
+/** T-040-04-02 (D4): limits of the org plan while a member sends from the workspace; null = personal values apply. */
+let workspaceOverlay: { limits: PlanLimits; maxEmails: number } | null = null
+
+/** Sets (or clears with null) the workspace plan overlay that `getPlanLimits` / `getMaxEmails` prefer over the personal values. */
+export function setWorkspaceLimits(next: { limits: PlanLimits; maxEmails: number } | null): void {
+  workspaceOverlay = next
+}
+
 /** Recipients one transfer may name on the current plan (AC-064-2.3); Free value until the plan read says otherwise. */
 export function getMaxEmails(): number {
-  return maxEmails
+  return workspaceOverlay?.maxEmails ?? maxEmails
 }
 
 /** Swap the recipient cap in place (plan read; tests). */
@@ -78,10 +86,12 @@ export function setMaxEmails(next: number): void {
 export function resetPlanLimits(): void {
   limits = FREE_LIMITS
   maxEmails = FREE_MAX_EMAILS
+  workspaceOverlay = null
 }
 
+/** The limits in force for the next send: the workspace plan while an org attribution applies, else the personal plan. */
 export function getPlanLimits(): PlanLimits {
-  return limits
+  return workspaceOverlay?.limits ?? limits
 }
 
 /** Structural shape so this module does not import the UploadEngine store. */
