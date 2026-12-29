@@ -137,7 +137,18 @@ describe('WorkspacesPage member (issue AC3)', () => {
     } finally { cleanup() }
   })
 
-  it('a workspace is not shown when the user is no known member of the route org', async () => {
+  it('a member with no remembered org still sees their own row (invited member path)', async () => {
+    stubFetch(() => me({ id: 'w9', name: 'Sales', planCode: 'business', limits: null }))
+    const { host, cleanup } = render()
+    try {
+      await flushUntilRows(host, 1)
+      expect(rows(host)).toHaveLength(1)
+      expect(rows(host)[0].textContent).toContain('Sales')
+    } finally { cleanup() }
+  })
+
+  it('a workspace is not shown when the user is remembered as a member of another org', async () => {
+    rememberOrg('u1', { ...MEMBER, id: 'b'.repeat(32) })
     stubFetch(() => me({ id: 'w9', name: 'Sales', planCode: 'business', limits: null }))
     const { host, cleanup } = render()
     try {

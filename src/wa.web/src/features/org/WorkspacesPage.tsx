@@ -152,8 +152,10 @@ export default function WorkspacesPage({ userId, orgId, onNavigate, onSessionExp
 
   let content: ReactElement
   if (memberMode) {
-    // GET /auth/me names no org, so the row shows only when this user is a known member of the route org (orgMemory)
-    content = own === undefined ? <></> : own === null || org === null ? (
+    // GET /auth/me names no org: hide the row only on a proven mismatch (this tab remembers a different org for the user)
+    const remembered = knownOrg(userId)
+    const otherOrg = remembered !== null && remembered.id !== orgId
+    content = own === undefined ? <></> : own === null || otherOrg ? (
       <p className="og-members-note">{i18n.t('org.workspaces.none')}</p>
     ) : (
       <ul className="og-ws-list">
