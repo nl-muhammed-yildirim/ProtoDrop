@@ -92,15 +92,16 @@ public sealed class WorkspaceStore(IDbContextFactory<WaDbContext> factory) : IWo
             .Select(w => w.Id).ToListAsync(ct);
         var assigned = await db.Set<OrgMember>().AsNoTracking()
             .Where(m => m.OrganizationId == orgId && m.LeftAtUtc == null)
-            .Select(m => m.WorkspaceId).ToListAsync(ct);
+            .GroupBy(m => m.WorkspaceId)
+            .Select(g => new { WorkspaceId = g.Key, Count = g.Count() }).ToListAsync(ct);
 
         var active = activeIds.ToHashSet();
         var counts = new Dictionary<Guid, int>();
-        foreach (var id in assigned)
+        foreach (var group in assigned)
         {
             // Unassigned, archived or dangling members count in General.
-            var key = id is { } w && active.Contains(w) ? w : generalId;
-            if (key is { } k) counts[k] = counts.GetValueOrDefault(k) + 1;
+            var key = group.WorkspaceId is { } w && active.Contains(w) ? w : generalId;
+            if (key is { } k) counts[k] = counts.GetValueOrDefault(k) + group.Count;
         }
 
         return counts;
@@ -132,7 +133,10 @@ public sealed class WorkspaceStore(IDbContextFactory<WaDbContext> factory) : IWo
     {
         await using var db = await _factory.CreateDbContextAsync(ct);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        var workspace = await db.Set<Workspace>().AsNoTracking().FirstOrDefaultAsync(w => w.Id == workspaceId && w.OrganizationId == orgId, ct);
+        // UPDLOCK holds the workspace row until commit, so a concurrent archive cannot slip in between the active check and the member update.
+        var workspace = await db.Set<Workspace>()
+            .FromSqlRaw("SELECT * FROM [Workspace] WITH (UPDLOCK, ROWLOCK) WHERE [Id] = {0} AND [OrganizationId] = {1}", workspaceId, orgId)
+            .AsNoTracking().FirstOrDefaultAsync(ct);
         if (workspace is null) return new WorkspaceAssignResult(WorkspaceAssignOutcome.WorkspaceNotFound, null);
         var member = await db.Set<OrgMember>().FirstOrDefaultAsync(m => m.OrganizationId == orgId && m.AppUserId == targetUserId && m.LeftAtUtc == null, ct);
         if (member is null) return new WorkspaceAssignResult(WorkspaceAssignOutcome.MemberNotFound, workspace.Name);
