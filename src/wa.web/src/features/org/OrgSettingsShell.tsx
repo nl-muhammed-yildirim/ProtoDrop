@@ -5,15 +5,17 @@ import { isPlainLeftClick } from '../../core/ui/linkClick'
 import type { CreatedOrg } from './orgApi'
 import './auditLogStrings'
 import './memberStrings'
-import { orgAuditPath, orgMembersPath, orgSettingsPath } from './orgRoute'
+import './workspaceListStrings'
+import { orgAuditPath, orgMembersPath, orgSettingsPath, orgWorkspacesPath } from './orgRoute'
 
-/** The settings sections. Workspaces adds its entry when it ships. */
-export type OrgSection = 'overview' | 'members' | 'audit'
+/** The settings sections. */
+export type OrgSection = 'overview' | 'members' | 'workspaces' | 'audit'
 
 /** Nav entries, in render order. `adminOnly` entries are hidden from a plain member (cosmetic; the server is the authority). */
 export const ORG_SECTIONS: { section: OrgSection; labelKey: string; path: (orgId: string) => string; adminOnly: boolean }[] = [
   { section: 'overview', labelKey: 'org.settings.overview', path: orgSettingsPath, adminOnly: false },
   { section: 'members', labelKey: 'org.settings.members', path: orgMembersPath, adminOnly: true },
+  { section: 'workspaces', labelKey: 'org.settings.workspaces', path: orgWorkspacesPath, adminOnly: false },
   { section: 'audit', labelKey: 'org.settings.audit', path: orgAuditPath, adminOnly: true },
 ]
 

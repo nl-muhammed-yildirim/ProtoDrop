@@ -46,7 +46,7 @@ import ReSendScreen from './features/sender/ReSendScreen'
 import { matchResendPath } from './features/sender/resendRoute'
 import AdminShell from './features/admin/AdminShell'
 import { matchAdminPath } from './features/admin/adminRoute'
-import { matchNewOrgPath, matchOrgAuditPath, matchOrgInvitePath, matchOrgMembersPath, matchOrgSettingsPath } from './features/org/orgRoute'
+import { matchNewOrgPath, matchOrgAuditPath, matchOrgInvitePath, matchOrgMembersPath, matchOrgSettingsPath, matchOrgWorkspacesPath } from './features/org/orgRoute'
 import { matchLinkPath } from './features/recipient/recipientRoute'
 import { matchUnsubscribePath } from './features/unsubscribe/unsubscribeRoute'
 import { RouteTitle } from './routeTitle'
@@ -59,6 +59,7 @@ const CreateOrgPage = lazy(() => import('./features/org/CreateOrgPage')) // T-04
 const OrgSettingsPage = lazy(() => import('./features/org/OrgSettingsPage'))
 const OrgMembersPage = lazy(() => import('./features/org/OrgMembersPage')) // T-040-02-02
 const OrgAuditPage = lazy(() => import('./features/org/OrgAuditPage')) // T-040-03-02
+const WorkspacesPage = lazy(() => import('./features/org/WorkspacesPage')) // T-043-01-02: off the landing path (TA-8.4)
 const OrgInvitePage = lazy(() => import('./features/org/OrgInvitePage'))
 const CreateDocumentPage = lazy(() => import('./features/documents/CreateDocumentPage'))
 const DocumentTrackingPage = lazy(() => import('./features/documents/DocumentTrackingPage'))
@@ -156,6 +157,7 @@ export default function App() {
   const orgSettingsId = matchOrgSettingsPath(pathname)
   const orgMembersId = matchOrgMembersPath(pathname) // T-040-02-02: /org/{orgId}/members; /orgs/invite is the invite email target
   const orgAuditId = matchOrgAuditPath(pathname) // T-040-03-02: /org/{orgId}/audit
+  const orgWorkspacesId = matchOrgWorkspacesPath(pathname) // T-043-01-02: /org/{orgId}/workspaces
   // T-060-04-01 (FR-060-4): a signed-in visitor on the account root is sent on to the profile.
   const redirectAccountRoot = session !== null && matchAccountRoot(pathname)
   // T-060-04-01 (AC-060-4.1, EC-060-4.2): signed-in /account → /account/profile in place (replaceState: no extra
@@ -304,6 +306,8 @@ export default function App() {
             session ? <Suspense fallback={null}><OrgMembersPage key={orgMembersId} profile={session} orgId={orgMembersId} onNavigate={navigate} onSessionExpired={handleSessionExpired} /></Suspense> : <AuthPage onSignedIn={handleSignedIn} />
           ) : orgAuditId !== null ? (
             session ? <Suspense fallback={null}><OrgAuditPage key={orgAuditId} userId={session.userId} orgId={orgAuditId} onNavigate={navigate} onSessionExpired={handleSessionExpired} /></Suspense> : <AuthPage onSignedIn={handleSignedIn} />
+          ) : orgWorkspacesId !== null ? (
+            session ? <Suspense fallback={null}><WorkspacesPage key={orgWorkspacesId} userId={session.userId} orgId={orgWorkspacesId} onNavigate={navigate} onSessionExpired={handleSessionExpired} /></Suspense> : <AuthPage onSignedIn={handleSignedIn} />
           ) : matchOrgInvitePath(pathname) ? (
             // T-040-02-02: the invite email target; a guest signs in inside the page so the in-memory token survives.
             <Suspense fallback={null}><OrgInvitePage session={session} onSignedIn={handleSignedIn} onSessionExpired={handleSessionExpired} onNavigate={navigate} /></Suspense>
