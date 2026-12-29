@@ -3,7 +3,7 @@ import type { ButtonHTMLAttributes, MouseEvent, ReactElement } from 'react'
 
 import { API_BASE } from '../../core/config/apiBase'
 import { formatBytes } from '../../core/upload/formatBytes'
-import type { ListTransfersResponse, MyTransferRowDto } from './formatting'
+import type { ListTransfersResponse, MyTransferRowDto, WorkspaceTagDto } from './formatting'
 import { getTraceParent } from '../../core/traceparent'
 import i18n from '../../core/i18n/init'
 import { DayStrip } from '../../core/ui/DayStrip'
@@ -77,6 +77,11 @@ export function FilesPage({ onNewTransfer }: FilesPageProps) {
   const [committedQ, setCommittedQ] = useState('')
   const activeQ = searchOn ? committedQ : ''
 
+  // US-043-04 (FR-043-6): an org admin's workspace filter. null = the server's default view; the choice comes back in workspaceFilter.
+  const [wsFilter, setWsFilter] = useState<string | null>(null)
+  const [wsData, setWsData] = useState<NonNullable<ListTransfersResponse['workspaceFilter']> | null>(null)
+  const [wsStrings, setWsStrings] = useState(false)   // the workspace copy ships in the lazy workspaceStrings chunk (TA-8.4), loaded on first use
+
   // US-045-01 (UI notes): debounce — the fetch effect below keys on activeQ; typing alone never hits the server.
   useEffect(() => {
     const next = normalizeQuery(query)
@@ -115,6 +120,7 @@ export function FilesPage({ onNewTransfer }: FilesPageProps) {
   const cursorsRef = useRef<(string | null)[]>([null])
   const filterRef = useRef<'all' | 'active' | 'expired'>('all')
   const qRef = useRef('')   // US-045-01: paging reads the committed term without re-running the fetch effect.
+  const wsFilterRef = useRef<string | null>(null)   // US-043-04: paging carries the chosen workspace.
 
   // pageIndex/hasNext are mirrored to state purely to render the Prev/Next disabled states.
   const [pageIndex, setPageIndex] = useState(0)
@@ -130,6 +136,7 @@ export function FilesPage({ onNewTransfer }: FilesPageProps) {
   useEffect(() => {
     filterRef.current = statusFilter
     qRef.current = activeQ   // US-045-01: paging reads the committed term without re-running this effect.
+    wsFilterRef.current = wsFilter
     cursorsRef.current = [null]
     setLoading(true)
     setError(null)
@@ -137,7 +144,7 @@ export function FilesPage({ onNewTransfer }: FilesPageProps) {
     let cancelled = false   // US-045-01 (UI notes): stale responses from a superseded fetch must not touch state.
 
     // limit 25 is the endpoint's default (TA-4.1.4) — do NOT send it; keep the query minimal like the rest of the client.
-    fetch(buildListUrl(API_BASE, statusFilter, activeQ, null), { credentials: 'include', headers: { traceparent: getTraceParent() } })
+    fetch(buildListUrl(API_BASE, statusFilter, activeQ, null, wsFilter), { credentials: 'include', headers: { traceparent: getTraceParent() } })
       .then(async (res) => {
         if (!res.ok) throw new Error(i18n.t('files.error.loadFailed'))
         return (await res.json()) as ListTransfersResponse
@@ -152,7 +159,7 @@ export function FilesPage({ onNewTransfer }: FilesPageProps) {
       .finally(() => { if (!cancelled) setLoading(false) })
 
     return () => { cancelled = true }
-  }, [statusFilter, activeQ])
+  }, [statusFilter, activeQ, wsFilter])
 
   // T-065-04-01 (AC-065-4.2/4.3): storage line from GET /billing/plan — best effort, hidden on any failure.
   useEffect(() => {
@@ -168,6 +175,10 @@ export function FilesPage({ onNewTransfer }: FilesPageProps) {
     setRows(data.items ?? [])
     setPageIndex(index)
     setHasNext(data.nextCursor !== null)   // Next enabled only when the current page still has a next.
+    setWsData(data.workspaceFilter ?? null)
+    if (data.workspaceFilter != null || (data.items ?? []).some((r) => r.workspace != null)) {
+      void import('../org/workspaceStrings').then(() => setWsStrings(true))   // US-043-04: lazy copy, only for workspace users
+    }
   }
 
   async function goToPage(index: number) {
@@ -176,7 +187,7 @@ export function FilesPage({ onNewTransfer }: FilesPageProps) {
     setLoading(true)
     setError(null)
 
-    const url = buildListUrl(API_BASE, filterRef.current, qRef.current, cursor)   // US-045-01: paging carries the committed term.
+    const url = buildListUrl(API_BASE, filterRef.current, qRef.current, cursor, wsFilterRef.current)   // US-045-01: paging carries the committed term.
 
     try {
       const res = await fetch(url, { credentials: 'include', headers: { traceparent: getTraceParent() } })
@@ -193,6 +204,14 @@ export function FilesPage({ onNewTransfer }: FilesPageProps) {
   }
 
   const pills = ['all', 'active', 'expired'] as const
+
+  // US-043-04: the row's workspace name; an archived one carries a tooltip, an admin's name narrows the list to that workspace.
+  function workspaceTag(ws: WorkspaceTagDto): ReactElement {
+    const title = ws.archived ? i18n.t('org.files.archived') : undefined
+    return wsData !== null
+      ? <button type="button" className="mf-ws-tag" title={title} onClick={() => setWsFilter(ws.id)}>{ws.name}</button>
+      : <span title={title}>{ws.name}</span>
+  }
   const prevDisabled = pageIndex === 0
 
   function openDelete(row: MyTransferRowDto): void {
@@ -334,6 +353,30 @@ export function FilesPage({ onNewTransfer }: FilesPageProps) {
             </button>
           ))}
         </div>
+        {/* US-043-04 (AC-043-3): an org admin switches between workspaces; "All workspaces" is the default. */}
+        {wsData !== null && wsStrings && (
+          <div className="mf-pills mf-ws-pills" role="group" aria-label={i18n.t('org.files.filterLabel')}>
+            <button
+              type="button"
+              className={`mf-pill${wsData.selected === 'all' ? ' mf-pill-active' : ''}`}
+              aria-pressed={wsData.selected === 'all'}
+              onClick={() => setWsFilter('all')}
+            >
+              {i18n.t('org.files.allWorkspaces')}
+            </button>
+            {wsData.options.map((o) => (
+              <button
+                key={o.id}
+                type="button"
+                className={`mf-pill${wsData.selected === o.id ? ' mf-pill-active' : ''}`}
+                aria-pressed={wsData.selected === o.id}
+                onClick={() => setWsFilter(o.id)}
+              >
+                {o.name}
+              </button>
+            ))}
+          </div>
+        )}
         {/* T-065-04-01 (AC-065-4.2/4.3): used of allowed + View plan; absent while loading and when usage cannot load. */}
         {storage !== null && (
           <p className="mf-storage">
@@ -402,6 +445,7 @@ export function FilesPage({ onNewTransfer }: FilesPageProps) {
                     <p className="mf-name" title={row.name}>{title}</p>
                     <p className="mf-meta">
                       {row.fileCount === 1 ? i18n.t('files.row.oneFile') : i18n.t('files.row.filesMany', { count: row.fileCount })} · {formatBytes(row.totalBytes)} · {recipientLabel(row.recipientCount)} · {downloadsLabel(row.downloadsCount, row.maxDownloads)}
+                      {row.workspace != null && wsStrings && <>{' · '}{workspaceTag(row.workspace)}</>}
                     </p>
                   </div>
                   <div className="mf-life">

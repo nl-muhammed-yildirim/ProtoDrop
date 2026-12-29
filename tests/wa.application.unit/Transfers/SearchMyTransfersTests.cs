@@ -122,6 +122,20 @@ public class SearchMyTransfersTests
         Assert.Equal(1, flags.Calls);                     // the flag is read once per request (D5).
     }
 
+    [Fact]
+    public async Task WorkspaceId_ReachesBothStores()
+    {
+        var workspace = Guid.NewGuid();
+        var plain = new StubTransferStore();
+        var search = new StubTransferSearchStore();
+
+        await NewHandler(plain, search, OnFlags()).Handle(new SearchMyTransfersQuery(OwnerId, "financial", null, 25, null, workspace), CancellationToken.None);
+        await NewHandler(plain, search, new StubFlagResolver()).Handle(new SearchMyTransfersQuery(OwnerId, "financial", null, 25, null, workspace), CancellationToken.None);
+
+        Assert.Equal(workspace, search.LastWorkspaceId);
+        Assert.Equal(workspace, plain.LastWorkspaceId);
+    }
+
     private static StubFlagResolver OnFlags() => new() { Values = { [FeatureGates.Search] = true } };
 
     private static SearchMyTransfersHandler NewHandler(ITransferStore plain, ITransferSearchStore store, IFlagResolver flags) =>
@@ -133,6 +147,14 @@ public class SearchMyTransfersTests
         public Task<long> GetWorkspaceActiveStorageBytesAsync(Guid workspaceId, CancellationToken ct) => throw new NotSupportedException();
         public Task<int> GetWorkspaceActiveTransferCountAsync(Guid workspaceId, CancellationToken ct) => throw new NotSupportedException();
         public int ListCalls { get; private set; }
+        public Guid? LastWorkspaceId { get; private set; }
+
+        /// <summary>US-043-04: captures the workspace argument, then behaves like the unscoped list.</summary>
+        public Task<(List<MyTransferRow> Items, string? NextCursor)> ListByOwnerScopedAsync(Guid ownerId, DateTime? afterUtc, Guid? afterIdExcluded, int limit, IReadOnlyCollection<byte>? statuses, Guid? workspaceId, CancellationToken ct)
+        {
+            LastWorkspaceId = workspaceId;
+            return ListByOwnerAsync(ownerId, afterUtc, afterIdExcluded, limit, statuses, ct);
+        }
 
         // ITransferStore members the handler doesn't need.
         public Task<bool> TransferExistsByLinkIdAsync(string linkId, CancellationToken ct) => Task.FromResult(false);
@@ -165,6 +187,16 @@ public class SearchMyTransfersTests
         public DateTime? AfterUtc { get; private set; }
         public Guid? AfterIdExcluded { get; private set; }
         public int Limit { get; private set; }
+        public Guid? LastWorkspaceId { get; private set; }
+
+        /// <summary>US-043-04: captures the workspace argument, then behaves like the unscoped search.</summary>
+        public Task<(List<MyTransferRow> Items, string? NextCursor)> SearchByOwnerScopedAsync(
+            Guid ownerId, string term, IReadOnlyCollection<byte>? statuses,
+            int? afterRank, DateTime? afterUtc, Guid? afterIdExcluded, int limit, Guid? workspaceId, CancellationToken ct)
+        {
+            LastWorkspaceId = workspaceId;
+            return SearchByOwnerAsync(ownerId, term, statuses, afterRank, afterUtc, afterIdExcluded, limit, ct);
+        }
 
         /// <summary>Settable result the handler returns verbatim.</summary>
         public (List<MyTransferRow> Items, string? NextCursor) Data = default;

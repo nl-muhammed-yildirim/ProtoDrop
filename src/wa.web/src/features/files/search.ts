@@ -7,9 +7,11 @@ export function normalizeQuery(raw: string): string {
   return raw.trim().slice(0, SEARCH_MAX_LENGTH)
 }
 
-export function buildListUrl(base: string, status: string, q: string, cursor: string | null): string {
+/** US-043-04: the optional workspaceId (an id or "all") narrows the list to one workspace; absent = server default. */
+export function buildListUrl(base: string, status: string, q: string, cursor: string | null, workspaceId: string | null = null): string {
   let url = `${base}/transfers?status=${status}`
   if (q !== '') url += `&q=${encodeURIComponent(q)}`
+  if (workspaceId !== null) url += `&workspaceId=${encodeURIComponent(workspaceId)}`
   if (cursor !== null) url += `&cursor=${encodeURIComponent(cursor)}`
   return url
 }

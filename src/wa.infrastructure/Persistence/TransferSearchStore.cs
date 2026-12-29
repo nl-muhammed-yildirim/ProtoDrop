@@ -17,9 +17,16 @@ public sealed class TransferSearchStore(IDbContextFactory<WaDbContext> factory) 
 
     /// <inheritdoc />
     /// <remarks>FR-045-1/3/7: one row per transfer (de-dup by construction — the rank is a CASE over EXISTS subqueries); search cursor bound to the term.</remarks>
-    public async Task<(List<MyTransferRow> Items, string? NextCursor)> SearchByOwnerAsync(
+    public Task<(List<MyTransferRow> Items, string? NextCursor)> SearchByOwnerAsync(
         Guid ownerId, string term, IReadOnlyCollection<byte>? statuses,
         int? afterRank, DateTime? afterUtc, Guid? afterIdExcluded, int limit, CancellationToken ct)
+        => SearchByOwnerScopedAsync(ownerId, term, statuses, afterRank, afterUtc, afterIdExcluded, limit, null, ct);
+
+    /// <inheritdoc />
+    /// <remarks>US-043-04 (FR-043-6): the owner-scoped search narrowed to one workspace; each row carries its workspace through scalar subqueries.</remarks>
+    public async Task<(List<MyTransferRow> Items, string? NextCursor)> SearchByOwnerScopedAsync(
+        Guid ownerId, string term, IReadOnlyCollection<byte>? statuses,
+        int? afterRank, DateTime? afterUtc, Guid? afterIdExcluded, int limit, Guid? workspaceId, CancellationToken ct)
     {
         await using var db = await _factory.CreateDbContextAsync(ct);
         var rows = await db.Set<Transfer>()
@@ -28,6 +35,7 @@ public sealed class TransferSearchStore(IDbContextFactory<WaDbContext> factory) 
             .Where(t => t.OwnerAppUserId == ownerId && t.DeletedAtUtc == null)
             // T-009-02 idiom: status predicate only when a byte set is given — null = all (AND combination with q, plan §5).
             .Where(t => statuses == null || statuses.Contains(t.Status))
+            .Where(t => workspaceId == null || t.WorkspaceId == workspaceId)
             .Select(t => new
             {
                 T = t,
@@ -66,12 +74,15 @@ public sealed class TransferSearchStore(IDbContextFactory<WaDbContext> factory) 
                 DownloadsCount = x.T.DownloadsCount,
                 MaxDownloads = x.T.MaxDownloads,
                 RecipientCount = db.Set<EmailRecipient>().Count(r => r.TransferId == x.T.Id),
-                LinkId = x.T.LinkId
+                LinkId = x.T.LinkId,
+                WorkspaceId = x.T.WorkspaceId,
+                WorkspaceName = db.Set<Workspace>().Where(w => w.Id == x.T.WorkspaceId).Select(w => w.Name).FirstOrDefault(),
+                WorkspaceArchived = db.Set<Workspace>().Any(w => w.Id == x.T.WorkspaceId && w.Status != Workspace.ActiveStatus)
             })
             .ToListAsync(ct);
 
         var items = rows.Take(limit)
-            .Select(r => new MyTransferRow(r.Id, r.Name, r.FileCount, r.TotalBytes, r.Status, r.ExpiresAtUtc, r.DownloadsCount, r.MaxDownloads, r.RecipientCount, r.LinkId))
+            .Select(r => new MyTransferRow(r.Id, r.Name, r.FileCount, r.TotalBytes, r.Status, r.ExpiresAtUtc, r.DownloadsCount, r.MaxDownloads, r.RecipientCount, r.LinkId, r.WorkspaceId, r.WorkspaceName, r.WorkspaceArchived))
             .ToList();
         // FR-045-3: search cursor = SearchCursorCodec of the last returned row — null when no next page. The term binds it to this query (D3).
         var nextCursor = rows.Count > limit

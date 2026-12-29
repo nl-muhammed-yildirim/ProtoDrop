@@ -24,7 +24,7 @@ public sealed class WorkspacePlanStore(IDbContextFactory<WaDbContext> factory) :
             join w in db.Set<Workspace>().AsNoTracking() on m.OrganizationId equals w.OrganizationId
             where w.Status == Workspace.ActiveStatus && (w.Id == m.WorkspaceId || w.Name == Workspace.GeneralName)
             orderby (w.Id == m.WorkspaceId ? 0 : 1) // US-043-03: the assigned active workspace first, else General
-            select new SendingWorkspace(w.Id, w.Name);
+            select new SendingWorkspace(w.Id, w.Name, m.OrganizationId);
         return await query.FirstOrDefaultAsync(cancellationToken);
     }
 

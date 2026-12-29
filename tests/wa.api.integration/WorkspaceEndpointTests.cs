@@ -115,14 +115,14 @@ public class WorkspaceEndpointTests : IAsyncLifetime
         return id;
     }
 
-    private async Task SeedActiveTransferAsync(Guid workspaceId, long sizeBytes)
+    private async Task SeedActiveTransferAsync(Guid workspaceId, long sizeBytes, byte status = 1, DateTime? createdAtUtc = null)
     {
         var blob = new BlobRef { Id = Guid.NewGuid(), BlobPath = $"transfers/{Guid.NewGuid():N}/f", SizeBytes = sizeBytes, RefCount = 1, CreatedAtUtc = DateTime.UtcNow };
         var transfer = new Transfer
         {
             Id = Guid.NewGuid(),
             LinkId = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant(),
-            Status = 1,
+            Status = status,
             ExpiresAtUtc = DateTime.UtcNow.AddDays(10),
             MaxDownloads = 5,
             SenderName = "Member",
@@ -130,7 +130,7 @@ public class WorkspaceEndpointTests : IAsyncLifetime
             WorkspaceId = workspaceId,
             TotalBytes = sizeBytes,
             FileCount = 1,
-            CreatedAtUtc = DateTime.UtcNow
+            CreatedAtUtc = createdAtUtc ?? DateTime.UtcNow
         };
         _db.Set<BlobRef>().Add(blob);
         _db.Set<Transfer>().Add(transfer);
@@ -167,6 +167,29 @@ public class WorkspaceEndpointTests : IAsyncLifetime
         Assert.Equal("name", error.GetProperty("field").GetString());
         Assert.Equal(existingName, error.GetProperty("message").GetString());
     }
+
+    [Fact]
+    public async Task List_MetersScopedPerWorkspace_AllowedAndSent30d()
+    {
+        var sales = await SeedWorkspaceAsync(_orgId, "Sales");
+        var ops = await SeedWorkspaceAsync(_orgId, "Ops");
+        await SeedActiveTransferAsync(sales, 1234);
+        await SeedActiveTransferAsync(ops, 500, status: TransferStatus.Expired);
+        await SeedActiveTransferAsync(ops, 700, createdAtUtc: DateTime.UtcNow.AddDays(-31));
+
+        var items = (await Items()).ToDictionary(i => i.GetProperty("name").GetString()!);
+
+        Assert.Equal([0L, 0L, 0L, 0L], Meters(items["General"]));
+        Assert.Equal([1234L, 1234L, 1L, 1L], Meters(items["Sales"]));
+        Assert.Equal([700L, 500L, 1L, 1L], Meters(items["Ops"]));
+        var allowed = items.Values.Select(i => i.GetProperty("storageAllowedBytes").GetInt64()).Distinct().ToList();
+        Assert.Single(allowed);
+        Assert.True(allowed[0] > 0);
+        Assert.All(items.Values, i => Assert.True(i.GetProperty("activeTransfersAllowed").ValueKind is JsonValueKind.Null or JsonValueKind.Number));
+    }
+
+    private static long[] Meters(JsonElement w) =>
+        [w.GetProperty("storageBytes").GetInt64(), w.GetProperty("sentBytes30d").GetInt64(), w.GetProperty("activeTransfers").GetInt64(), w.GetProperty("sentCount30d").GetInt64()];
 
     [Fact]
     public async Task Create_Is201_RowOnOrgPlan_AuditedOnce()

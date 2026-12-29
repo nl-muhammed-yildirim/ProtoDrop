@@ -24,7 +24,7 @@ public sealed class SearchMyTransfersHandler(ITransferStore transfers, ITransfer
             Guid? afterIdExcluded = null;
             if (!string.IsNullOrEmpty(request.Cursor))
                 (afterUtc, afterIdExcluded) = CursorCodec.Decode(request.Cursor);
-            var (items, nextCursor) = await transfers.ListByOwnerAsync(request.OwnerId, afterUtc, afterIdExcluded, request.Limit, request.Statuses, cancellationToken);
+            var (items, nextCursor) = await transfers.ListByOwnerScopedAsync(request.OwnerId, afterUtc, afterIdExcluded, request.Limit, request.Statuses, request.WorkspaceId, cancellationToken);
             return new ListMyTransfersResult(items, nextCursor);
         }
 
@@ -41,7 +41,7 @@ public sealed class SearchMyTransfersHandler(ITransferStore transfers, ITransfer
             searchAfterId = decoded.Id;
         }
 
-        var (rows, next) = await search.SearchByOwnerAsync(request.OwnerId, term, request.Statuses, afterRank, searchAfterUtc, searchAfterId, request.Limit, cancellationToken);
+        var (rows, next) = await search.SearchByOwnerScopedAsync(request.OwnerId, term, request.Statuses, afterRank, searchAfterUtc, searchAfterId, request.Limit, request.WorkspaceId, cancellationToken);
         return new ListMyTransfersResult(rows, next);
     }
 }

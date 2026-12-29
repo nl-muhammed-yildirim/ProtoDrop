@@ -8,4 +8,5 @@ namespace wa.application.UseCases.Transfers;
 /// <param name="Cursor">Opaque cursor from the previous page; null or empty for the first page.</param>
 /// <param name="Limit">Maximum number of rows to return.</param>
 /// <param name="Statuses">Status bytes to include; null for all non-deleted transfers.</param>
-public sealed record SearchMyTransfersQuery(Guid OwnerId, string? Q, string? Cursor, int Limit, IReadOnlyCollection<byte>? Statuses = null) : IRequest<ListMyTransfersResult>;
+/// <param name="WorkspaceId">US-043-04: workspace to narrow the results to; null for none.</param>
+public sealed record SearchMyTransfersQuery(Guid OwnerId, string? Q, string? Cursor, int Limit, IReadOnlyCollection<byte>? Statuses = null, Guid? WorkspaceId = null) : IRequest<ListMyTransfersResult>;

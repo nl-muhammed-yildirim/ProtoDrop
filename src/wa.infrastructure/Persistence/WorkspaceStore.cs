@@ -81,6 +81,22 @@ public sealed class WorkspaceStore(IDbContextFactory<WaDbContext> factory) : IWo
     }
 
     /// <inheritdoc />
+    public async Task<IReadOnlyDictionary<Guid, WorkspaceSentTotals>> SumSentByWorkspaceAsync(Guid orgId, DateTime sinceUtc, CancellationToken ct)
+    {
+        await using var db = await _factory.CreateDbContextAsync(ct);
+        // IX_Transfer_WS (WorkspaceId, Status, CreatedAtUtc DESC) serves the join + status + window predicates.
+        var rows = await (from t in db.Set<Transfer>().AsNoTracking()
+                          join w in db.Set<Workspace>().AsNoTracking() on t.WorkspaceId equals w.Id
+                          where w.OrganizationId == orgId && t.CreatedAtUtc >= sinceUtc
+                              && (t.Status == TransferStatus.Active || t.Status == TransferStatus.Expired
+                                  || t.Status == TransferStatus.DownloadLimit || t.Status == TransferStatus.Deleted)
+                          group t by t.WorkspaceId into g
+                          select new { WorkspaceId = g.Key, Bytes = g.Sum(x => x.TotalBytes), Count = g.Count() }).ToListAsync(ct);
+        return rows.Where(r => r.WorkspaceId != null)
+            .ToDictionary(r => r.WorkspaceId!.Value, r => new WorkspaceSentTotals(r.Bytes, r.Count));
+    }
+
+    /// <inheritdoc />
     public async Task<IReadOnlyDictionary<Guid, int>> CountActiveMembersByWorkspaceAsync(Guid orgId, CancellationToken ct)
     {
         await using var db = await _factory.CreateDbContextAsync(ct);

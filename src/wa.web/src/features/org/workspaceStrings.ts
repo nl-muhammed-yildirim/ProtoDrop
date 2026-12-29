@@ -15,7 +15,10 @@ export const WORKSPACE_STRINGS: Record<string, Record<string, string>> = {
     "org.plan.maxTransfer": "Largest transfer: {{size}}",
     "org.plan.storage": "Storage: {{size}}",
     "org.plan.active": "Active transfers: {{value}}",
-    "org.plan.retention": "Files kept for {{days}} days"
+    "org.plan.retention": "Files kept for {{days}} days",
+    "org.files.allWorkspaces": "All workspaces",
+    "org.files.filterLabel": "Filter by workspace",
+    "org.files.archived": "Workspace archived"
   },
   nl: {
     "org.sending.from": "Verzenden vanuit {{name}}",
@@ -27,7 +30,10 @@ export const WORKSPACE_STRINGS: Record<string, Record<string, string>> = {
     "org.plan.maxTransfer": "Grootste overdracht: {{size}}",
     "org.plan.storage": "Opslag: {{size}}",
     "org.plan.active": "Actieve overdrachten: {{value}}",
-    "org.plan.retention": "Bestanden blijven {{days}} dagen bewaard"
+    "org.plan.retention": "Bestanden blijven {{days}} dagen bewaard",
+    "org.files.allWorkspaces": "Alle werkruimtes",
+    "org.files.filterLabel": "Filter op werkruimte",
+    "org.files.archived": "Werkruimte gearchiveerd"
   },
   de: {
     "org.sending.from": "Senden aus {{name}}",
@@ -39,7 +45,10 @@ export const WORKSPACE_STRINGS: Record<string, Record<string, string>> = {
     "org.plan.maxTransfer": "Größte Übertragung: {{size}}",
     "org.plan.storage": "Speicher: {{size}}",
     "org.plan.active": "Aktive Übertragungen: {{value}}",
-    "org.plan.retention": "Dateien werden {{days}} Tage aufbewahrt"
+    "org.plan.retention": "Dateien werden {{days}} Tage aufbewahrt",
+    "org.files.allWorkspaces": "Alle Arbeitsbereiche",
+    "org.files.filterLabel": "Nach Arbeitsbereich filtern",
+    "org.files.archived": "Arbeitsbereich archiviert"
   },
   fr: {
     "org.sending.from": "Envoi depuis {{name}}",
@@ -51,7 +60,10 @@ export const WORKSPACE_STRINGS: Record<string, Record<string, string>> = {
     "org.plan.maxTransfer": "Plus gros transfert : {{size}}",
     "org.plan.storage": "Stockage : {{size}}",
     "org.plan.active": "Transferts actifs : {{value}}",
-    "org.plan.retention": "Fichiers conservés {{days}} jours"
+    "org.plan.retention": "Fichiers conservés {{days}} jours",
+    "org.files.allWorkspaces": "Tous les espaces de travail",
+    "org.files.filterLabel": "Filtrer par espace de travail",
+    "org.files.archived": "Espace de travail archivé"
   },
   es: {
     "org.sending.from": "Enviando desde {{name}}",
@@ -63,7 +75,10 @@ export const WORKSPACE_STRINGS: Record<string, Record<string, string>> = {
     "org.plan.maxTransfer": "Transferencia máxima: {{size}}",
     "org.plan.storage": "Almacenamiento: {{size}}",
     "org.plan.active": "Transferencias activas: {{value}}",
-    "org.plan.retention": "Archivos conservados {{days}} días"
+    "org.plan.retention": "Archivos conservados {{days}} días",
+    "org.files.allWorkspaces": "Todos los espacios de trabajo",
+    "org.files.filterLabel": "Filtrar por espacio de trabajo",
+    "org.files.archived": "Espacio de trabajo archivado"
   },
   it: {
     "org.sending.from": "Invio da {{name}}",
@@ -75,7 +90,10 @@ export const WORKSPACE_STRINGS: Record<string, Record<string, string>> = {
     "org.plan.maxTransfer": "Trasferimento massimo: {{size}}",
     "org.plan.storage": "Spazio: {{size}}",
     "org.plan.active": "Trasferimenti attivi: {{value}}",
-    "org.plan.retention": "File conservati per {{days}} giorni"
+    "org.plan.retention": "File conservati per {{days}} giorni",
+    "org.files.allWorkspaces": "Tutti gli spazi di lavoro",
+    "org.files.filterLabel": "Filtra per spazio di lavoro",
+    "org.files.archived": "Spazio di lavoro archiviato"
   },
   pt: {
     "org.sending.from": "A enviar de {{name}}",
@@ -87,7 +105,10 @@ export const WORKSPACE_STRINGS: Record<string, Record<string, string>> = {
     "org.plan.maxTransfer": "Maior transferência: {{size}}",
     "org.plan.storage": "Armazenamento: {{size}}",
     "org.plan.active": "Transferências ativas: {{value}}",
-    "org.plan.retention": "Ficheiros guardados durante {{days}} dias"
+    "org.plan.retention": "Ficheiros guardados durante {{days}} dias",
+    "org.files.allWorkspaces": "Todos os espaços de trabalho",
+    "org.files.filterLabel": "Filtrar por espaço de trabalho",
+    "org.files.archived": "Espaço de trabalho arquivado"
   },
   tr: {
     "org.sending.from": "{{name}} adına gönderiliyor",
@@ -99,7 +120,10 @@ export const WORKSPACE_STRINGS: Record<string, Record<string, string>> = {
     "org.plan.maxTransfer": "En büyük aktarım: {{size}}",
     "org.plan.storage": "Depolama: {{size}}",
     "org.plan.active": "Etkin aktarımlar: {{value}}",
-    "org.plan.retention": "Dosyalar {{days}} gün saklanır"
+    "org.plan.retention": "Dosyalar {{days}} gün saklanır",
+    "org.files.allWorkspaces": "Tüm çalışma alanları",
+    "org.files.filterLabel": "Çalışma alanına göre filtrele",
+    "org.files.archived": "Çalışma alanı arşivlendi"
   }
 }
 

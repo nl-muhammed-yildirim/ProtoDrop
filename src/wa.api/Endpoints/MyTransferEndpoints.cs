@@ -61,13 +61,33 @@ internal static class MyTransferEndpoints
                 };
             }
 
+            // US-043-04 (FR-043-6): optional ?workspaceId=all|<guid> (absent / all → no preference).
+            Guid? requestedWorkspace = null;
+            var rawWorkspace = request.Query["workspaceId"].FirstOrDefault();
+            if (rawWorkspace is not null && !string.Equals(rawWorkspace.Trim(), "all", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!Guid.TryParse(rawWorkspace, out var parsedWorkspace))
+                    throw new BusinessException(ProblemCodes.Validation, "workspaceId must be 'all' or a workspace id.");
+                requestedWorkspace = parsedWorkspace;
+            }
+
+            MyFilesScope scope;
+            try
+            {
+                scope = await sender.Send(new GetMyFilesScopeQuery(userId, requestedWorkspace), ct);
+            }
+            catch (MyFilesWorkspaceInvalidException ex)
+            {
+                throw new BusinessException(ProblemCodes.Validation, ex.Message, ex);
+            }
+
             ListMyTransfersResult result;
             try
             {
                 // US-045-01: q present → SearchMyTransfersQuery (gate + search cursor inside); absent → the untouched plain list path.
                 result = rawQ is null
-                    ? await sender.Send(new ListMyTransfersQuery(userId, cursor, parsedLimit, ResolveStatusFilter(request)), ct)
-                    : await sender.Send(new SearchMyTransfersQuery(userId, rawQ, cursor, parsedLimit, ResolveStatusFilter(request)), ct);
+                    ? await sender.Send(new ListMyTransfersQuery(userId, cursor, parsedLimit, ResolveStatusFilter(request), scope.FilterWorkspaceId), ct)
+                    : await sender.Send(new SearchMyTransfersQuery(userId, rawQ, cursor, parsedLimit, ResolveStatusFilter(request), scope.FilterWorkspaceId), ct);
             }
             catch (wa.domain.Transfers.CursorFormatException ex)
             {
@@ -92,9 +112,21 @@ internal static class MyTransferEndpoints
                     maxDownloads = r.MaxDownloads,
                     recipientCount = r.RecipientCount,
                     // T-009-06 (FR-009-3): linkId — Copy/View build {origin}/t/{linkId} client-side (no per-row round-trip).
-                    linkId = r.LinkId
+                    linkId = r.LinkId,
+                    // US-043-04: the workspace the transfer was sent from; null for a personal send.
+                    workspace = r.WorkspaceId is { } wsId
+                        ? new { id = wsId.ToString("n"), name = r.WorkspaceName ?? string.Empty, archived = r.WorkspaceArchived }
+                        : null
                 }),
-                nextCursor = result.NextCursor
+                nextCursor = result.NextCursor,
+                // US-043-04 (AC-043-3): only an org admin gets the switch; selected = "all" or the picked workspace id.
+                workspaceFilter = scope.Options is { } options
+                    ? new
+                    {
+                        selected = scope.FilterWorkspaceId is { } sel ? sel.ToString("n") : "all",
+                        options = options.Select(o => new { id = o.Id.ToString("n"), name = o.Name, archived = o.Archived })
+                    }
+                    : null
             }, statusCode: 200);
         });
 

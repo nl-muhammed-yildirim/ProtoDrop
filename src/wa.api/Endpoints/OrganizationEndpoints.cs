@@ -171,6 +171,10 @@ internal static class OrganizationEndpoints
         memberCount = w.MemberCount,
         storageBytes = w.StorageBytes,
         activeTransfers = w.ActiveTransfers,
+        storageAllowedBytes = w.StorageAllowedBytes,
+        activeTransfersAllowed = w.ActiveTransfersAllowed,
+        sentBytes30d = w.SentBytes30d,
+        sentCount30d = w.SentCount30d,
         createdAt = EndpointFormatting.AsUtc(w.CreatedAtUtc)
     };
 

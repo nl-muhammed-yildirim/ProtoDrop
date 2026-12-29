@@ -2147,6 +2147,33 @@ main:has(.sl) .dz.dz-landing {
   gap: 8px;
 }
 
+/* US-043-04: the admin's workspace pills sit on their own row under the status pills. */
+.mf-ws-pills {
+  flex-basis: 100%;
+  margin-top: 8px;
+}
+
+/* US-043-04: the workspace name in a row's meta line; for an admin it narrows the list to that workspace. */
+.mf-ws-tag {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.mf-ws-tag:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+@media (max-width: 640px) {
+  .mf-ws-tag {
+    min-height: 44px;
+  }
+}
+
 /* T-065-04-01 (AC-065-4.2): storage line "used of allowed" + View plan link, in the toolbar (mockup Files.dc line 19). */
 .mf-storage {
   display: flex;

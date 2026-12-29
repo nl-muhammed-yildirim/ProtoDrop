@@ -21,6 +21,13 @@ public interface IWorkspaceStore
     /// <returns>Member counts keyed by workspace id; workspaces without members are absent.</returns>
     Task<IReadOnlyDictionary<Guid, int>> CountActiveMembersByWorkspaceAsync(Guid orgId, CancellationToken ct);
 
+    /// <summary>FR-043-5: sums what each workspace of the organization sent since an instant (sent = Active, Expired, DownloadLimit or Deleted; Draft and Scheduled are not).</summary>
+    /// <param name="orgId">The organization.</param>
+    /// <param name="sinceUtc">Start of the window (inclusive), compared with the transfer's creation time.</param>
+    /// <param name="ct">Token that cancels the operation.</param>
+    /// <returns>Totals keyed by workspace id; workspaces that sent nothing are absent.</returns>
+    Task<IReadOnlyDictionary<Guid, WorkspaceSentTotals>> SumSentByWorkspaceAsync(Guid orgId, DateTime sinceUtc, CancellationToken ct);
+
     /// <summary>Archives a workspace, re-homes its members to General and writes the audit row, in one transaction.</summary>
     /// <param name="orgId">The organization.</param>
     /// <param name="workspaceId">The workspace to archive.</param>
