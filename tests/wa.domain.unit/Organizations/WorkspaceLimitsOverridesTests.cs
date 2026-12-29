@@ -26,6 +26,36 @@ public class WorkspaceLimitsOverridesTests
         return o;
     }
 
+    [Fact]
+    public void ToValues_OnlyPresentKeys_InKeyOrder()
+    {
+        var values = Parse("""{"storageQuota":7,"maxTransferSize":3,"retentionDays":2}""").ToValues();
+
+        Assert.Equal(["maxTransferSize", "retentionDays", "storageQuota"], values.Keys);
+        Assert.Equal([3L, 2L, 7L], values.Values);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("{}")]
+    public void ToJson_None_IsNull(string? json)
+    {
+        Assert.Null(Parse(json!).ToJson());
+    }
+
+    [Fact]
+    public void ToJson_RoundTripsThroughTryParse()
+    {
+        var original = Parse("""{"maxTransferSize":1,"maxZipSize":2,"retentionDays":3,"storageQuota":4,"activeTransfersMax":-1}""");
+
+        var json = original.ToJson();
+
+        Assert.NotNull(json);
+        var again = Parse(json);
+        Assert.Equal(original.ToValues(), again.ToValues());
+        Assert.Equal(json, again.ToJson());
+    }
+
     [Theory]
     [InlineData("""{"maxEmails":5}""")]
     [InlineData("""{"foo":1}""")]

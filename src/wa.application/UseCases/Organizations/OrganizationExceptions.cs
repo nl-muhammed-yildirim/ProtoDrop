@@ -87,6 +87,19 @@ public sealed class OrganizationValidationException : Exception
     /// <summary>A member cannot be moved into an archived workspace (US-043-03).</summary>
     /// <returns>A new exception for the <c>workspaceId</c> field.</returns>
     public static OrganizationValidationException ForWorkspaceArchived() => new("workspaceId", "This workspace is archived. Choose an active workspace.");
+
+    /// <summary>The General workspace keeps its name (EC-043-6).</summary>
+    /// <returns>A new exception for the <c>name</c> field.</returns>
+    public static OrganizationValidationException ForGeneralWorkspaceRename() => new("name", "The General workspace cannot be renamed.");
+
+    /// <summary>The plan code is blank or does not name an existing plan (US-043-02).</summary>
+    /// <returns>A new exception for the <c>plan</c> field.</returns>
+    public static OrganizationValidationException ForPlanInvalid() => new("plan", "Choose an existing plan.");
+
+    /// <summary>The limit overrides were rejected by the parser (US-043-02, FR-043-1).</summary>
+    /// <param name="error">Error text from the parser; names a key, never a value.</param>
+    /// <returns>A new exception for the <c>limitsOverrides</c> field.</returns>
+    public static OrganizationValidationException ForLimitsOverrides(string error) => new("limitsOverrides", error);
 }
 
 /// <summary>EC-040-5: the slug is taken. The endpoint maps it to 409 ORG_SLUG_TAKEN with the suggestions as errors[] items.</summary>

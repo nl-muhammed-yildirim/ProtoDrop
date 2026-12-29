@@ -174,6 +174,99 @@ public sealed class WorkspaceStore(IDbContextFactory<WaDbContext> factory) : IWo
         return new WorkspaceAssignResult(WorkspaceAssignOutcome.Assigned, workspace.Name);
     }
 
+    /// <inheritdoc />
+    public async Task<WorkspaceUpdateResult> UpdateAsync(WorkspaceUpdate update, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(update);
+        try
+        {
+            await using var db = await _factory.CreateDbContextAsync(ct);
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
+            // UPDLOCK serializes with archive/assign on the same workspace row.
+            var workspace = await db.Set<Workspace>()
+                .FromSqlRaw("SELECT * FROM [Workspace] WITH (UPDLOCK, ROWLOCK) WHERE [Id] = {0} AND [OrganizationId] = {1}", update.WorkspaceId, update.OrgId)
+                .FirstOrDefaultAsync(ct);
+            if (workspace is null) return new WorkspaceUpdateResult(WorkspaceUpdateOutcome.NotFound);
+
+            var nameChanged = update.Name is not null && !string.Equals(update.Name, workspace.Name, StringComparison.Ordinal);
+            if (nameChanged)
+            {
+                if (string.Equals(workspace.Name, Workspace.GeneralName, StringComparison.Ordinal))
+                    return new WorkspaceUpdateResult(WorkspaceUpdateOutcome.GeneralRename);
+                // Database collation, the same rule as UQ_Workspace_Org_Name.
+                var taken = await db.Set<Workspace>().AsNoTracking()
+                    .Where(w => w.OrganizationId == update.OrgId && w.Id != update.WorkspaceId && w.Name == update.Name)
+                    .Select(w => (string?)w.Name).FirstOrDefaultAsync(ct);
+                if (taken is not null) return new WorkspaceUpdateResult(WorkspaceUpdateOutcome.NameTaken, ExistingName: taken);
+            }
+
+            var currentPlanCode = await db.Set<Plan>().AsNoTracking().Where(p => p.Id == workspace.PlanId).Select(p => p.Code).FirstAsync(ct);
+            var planCode = currentPlanCode;
+            var planId = workspace.PlanId;
+            var planChanged = false;
+            if (update.PlanCode is not null)
+            {
+                var target = await db.Set<Plan>().AsNoTracking().Where(p => p.Code == update.PlanCode).Select(p => new { p.Id, p.Code }).FirstOrDefaultAsync(ct);
+                if (target is null) return new WorkspaceUpdateResult(WorkspaceUpdateOutcome.PlanNotFound);
+                planChanged = target.Id != workspace.PlanId;
+                planId = target.Id;
+                planCode = target.Code;
+            }
+
+            var before = WorkspaceLimitsOverrides.TryParse(workspace.LimitsOverrides, out var old, out _) ? old : WorkspaceLimitsOverrides.None;
+            var beforeValues = before.ToValues();
+            var after = update.LimitsOverrides ?? before;
+            var afterValues = after.ToValues();
+            var diff = new Dictionary<string, object>();
+            foreach (var key in WorkspaceLimitsOverrides.Keys)
+            {
+                var hadBefore = beforeValues.TryGetValue(key, out var from);
+                var hasAfter = afterValues.TryGetValue(key, out var to);
+                if (hadBefore == hasAfter && from == to) continue;
+                diff[key] = new { from = hadBefore ? (long?)from : null, to = hasAfter ? (long?)to : null };
+            }
+
+            var limitsChanged = diff.Count > 0;
+            if (!nameChanged && !planChanged && !limitsChanged)
+                return new WorkspaceUpdateResult(WorkspaceUpdateOutcome.Unchanged, workspace.Name, planCode, workspace.Status, afterValues);
+
+            var changed = new List<string>();
+            if (nameChanged)
+            {
+                workspace.Name = update.Name!;
+                changed.Add("name");
+            }
+
+            if (planChanged)
+            {
+                workspace.PlanId = planId;
+                changed.Add("plan");
+            }
+
+            if (limitsChanged)
+            {
+                workspace.LimitsOverrides = after.ToJson();
+                changed.Add("limits");
+            }
+
+            await db.SaveChangesAsync(ct);
+
+            // Limits-only diff: a rename is recorded as "name" in changed, without the old or new text.
+            var details = new Dictionary<string, object> { ["changed"] = changed };
+            if (planChanged) details["plan"] = new { from = currentPlanCode, to = planCode };
+            if (limitsChanged) details["limits"] = diff;
+            await InsertAuditAsync(db, update.OrgId, update.ActorId, OrgAuditEntry.WorkspaceUpdatedAction, OrgAuditEntry.WorkspaceEntityType, update.WorkspaceId, update.IpHash,
+                JsonSerializer.Serialize(details), ct);
+            await tx.CommitAsync(ct);
+            return new WorkspaceUpdateResult(WorkspaceUpdateOutcome.Updated, workspace.Name, planCode, workspace.Status, afterValues);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 2627 or 2601 })
+        {
+            // UQ_Workspace_Org_Name lost a race; the transaction was rolled back on dispose.
+            return new WorkspaceUpdateResult(WorkspaceUpdateOutcome.NameTaken, ExistingName: update.Name);
+        }
+    }
+
     private static Task<int> InsertAuditAsync(WaDbContext db, Guid orgId, Guid actorId, string action, string entityType, Guid entityId, string? ipHash, string details, CancellationToken ct)
     {
         object[] parameters =

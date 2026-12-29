@@ -50,6 +50,9 @@ public class OrgAuditEntry
     /// <summary>Action of the row written when an admin creates a workspace (US-043-01).</summary>
     public const string WorkspaceCreatedAction = "workspace.created";
 
+    /// <summary>Action of the row written when an admin edits a workspace's name, plan or limit overrides (US-043-02).</summary>
+    public const string WorkspaceUpdatedAction = "workspace.updated";
+
     /// <summary>Action of the row written when an admin archives a workspace (US-043-03).</summary>
     public const string WorkspaceArchivedAction = "workspace.archived";
 
