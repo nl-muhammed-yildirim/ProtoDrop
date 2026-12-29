@@ -40,6 +40,15 @@ public sealed class OrganizationValidationException : Exception
     /// <returns>A new exception for the <c>name</c> field.</returns>
     public static OrganizationValidationException ForNameTooLong() => new("name", $"Name must be at most {Organization.NameMaxLength} characters.");
 
+    /// <summary>The workspace name is longer than <see cref="Workspace.NameMaxLength"/> (US-043-01).</summary>
+    /// <returns>A new exception for the <c>name</c> field.</returns>
+    public static OrganizationValidationException ForWorkspaceNameTooLong() => new("name", $"Name must be at most {Workspace.NameMaxLength} characters.");
+
+    /// <summary>The workspace description is longer than <see cref="Workspace.DescriptionMaxLength"/> (US-043-01).</summary>
+    /// <returns>A new exception for the <c>description</c> field.</returns>
+    public static OrganizationValidationException ForWorkspaceDescriptionTooLong() =>
+        new("description", $"Description must be at most {Workspace.DescriptionMaxLength} characters.");
+
     /// <summary>The slug is missing or breaks the slug rule.</summary>
     /// <returns>A new exception for the <c>slug</c> field.</returns>
     public static OrganizationValidationException ForSlugInvalid() =>

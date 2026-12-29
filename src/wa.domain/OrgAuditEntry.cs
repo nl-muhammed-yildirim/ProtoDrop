@@ -47,6 +47,12 @@ public class OrgAuditEntry
     /// <summary>Action of the row written when an admin exports the audit log as CSV (US-040-03).</summary>
     public const string AuditExportedAction = "org.audit_exported";
 
+    /// <summary>Action of the row written when an admin creates a workspace (US-043-01).</summary>
+    public const string WorkspaceCreatedAction = "workspace.created";
+
+    /// <summary>Entity type of a workspace row; the entity id is the workspace id.</summary>
+    public const string WorkspaceEntityType = "workspace";
+
     /// <summary>Page size of the audit query (TA-4.1.4 pin).</summary>
     public const int PageSize = 25;
 

@@ -9,7 +9,7 @@ using wa.domain.Transfers;
 
 namespace wa.api.Endpoints;
 
-/// <summary>US-040-01 / US-040-02 (F-ENT-003): the organization routes — create (TA-4.2 #50, session user, Business plan), invite (#53), change role (#54), remove (#55), accept an invite, and the audit log: query (#56) and CSV export (#57).</summary>
+/// <summary>US-040-01 / US-040-02 (F-ENT-003): the organization routes — create (TA-4.2 #50, session user, Business plan), invite (#53), change role (#54), remove (#55), accept an invite, and the audit log: query (#56) and CSV export (#57); and the workspace routes (US-043-01): create (#67) and list (#68).</summary>
 internal static class OrganizationEndpoints
 {
     /// <summary>Maps the organization routes.</summary>
@@ -125,8 +125,38 @@ internal static class OrganizationEndpoints
                 return Results.Stream(stream => OrgAuditCsv.WriteAsync(stream, r.Stream, ctx.RequestAborted), "text/csv; charset=utf-8", r.FileName);
             }));
 
+        // US-043-01 (FR-043-1, TA-4.2 #67): POST /api/v1/orgs/{orgId}/workspaces — OrgAdmin only; runs on the organization's plan; a taken name is 409 WORKSPACE_NAME_TAKEN with the existing name in errors[].
+        endpoints.MapPost("/api/v1/orgs/{orgId:guid}/workspaces", (Guid orgId, CreateWorkspaceRequest? req, HttpContext ctx, ISender sender, CancellationToken ct) =>
+            RunAsync(ctx, async userId =>
+            {
+                var r = await sender.Send(new CreateWorkspaceCommand(orgId, userId, req?.Name, req?.Description, ctx.Connection.RemoteIpAddress?.ToString()), ct);
+                return Results.Json(WorkspaceBody(r), statusCode: 201);
+            }));
+
+        // US-043-01 (FR-043-5, TA-4.2 #68): GET /api/v1/orgs/{orgId}/workspaces — OrgAdmin only; General first, then by name.
+        endpoints.MapGet("/api/v1/orgs/{orgId:guid}/workspaces", (Guid orgId, HttpContext ctx, ISender sender, CancellationToken ct) =>
+            RunAsync(ctx, async userId =>
+            {
+                var items = await sender.Send(new ListWorkspacesQuery(orgId, userId), ct);
+                return Results.Json(new { items = items.Select(WorkspaceBody) });
+            }));
+
         return endpoints;
     }
+
+    /// <summary>The wire shape of one workspace, shared by the create and list routes.</summary>
+    private static object WorkspaceBody(WorkspaceSummary w) => new
+    {
+        id = w.Id.ToString("n"),
+        name = w.Name,
+        description = w.Description,
+        plan = w.PlanCode,
+        status = w.Status == Workspace.ActiveStatus ? "active" : "archived",
+        memberCount = w.MemberCount,
+        storageBytes = w.StorageBytes,
+        activeTransfers = w.ActiveTransfers,
+        createdAt = EndpointFormatting.AsUtc(w.CreatedAtUtc)
+    };
 
     /// <summary>The shared 401 guard and exception mapping of the member routes.</summary>
     private static async Task<IResult> RunAsync(HttpContext ctx, Func<Guid, Task<IResult>> action)
@@ -153,6 +183,10 @@ internal static class OrganizationEndpoints
         catch (OrgLastAdminException ex) { throw new BusinessException(ProblemCodes.OrgLastAdmin, ex.Message, ex); }
         catch (LinkExpiredException ex) { throw new BusinessException(ProblemCodes.LinkExpired, ex.Message, ex); }
         catch (OrganizationUserMissingException ex) { throw new BusinessException(ProblemCodes.Unauthenticated, ex.Message, ex); }
+        catch (WorkspaceNameTakenException ex)
+        {
+            throw new BusinessException(ProblemCodes.WorkspaceNameTaken, ex.Message, ex) { Errors = [new ProblemFieldError("name", ex.ExistingName)] };
+        }
     }
 }
 

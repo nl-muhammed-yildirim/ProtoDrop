@@ -70,6 +70,7 @@ public static class ApiServices
         services.AddSingleton<wa.application.UseCases.Organizations.IOrganizationStore>(sp => new wa.infrastructure.Persistence.OrganizationStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
         services.AddSingleton<wa.application.UseCases.Organizations.IOrgMemberStore>(sp => new wa.infrastructure.Persistence.OrgMemberStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>())); // US-040-02
         services.AddSingleton<wa.application.UseCases.Organizations.IOrgAuditStore>(sp => new wa.infrastructure.Persistence.OrgAuditStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>())); // US-040-03
+        services.AddSingleton<wa.application.UseCases.Organizations.IWorkspaceStore>(sp => new wa.infrastructure.Persistence.WorkspaceStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>())); // US-043-01
         services.AddSingleton<wa.application.UseCases.Albums.IAlbumStore>(sp => new wa.infrastructure.Persistence.AlbumStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
         services.AddSingleton<wa.application.UseCases.Documents.IDocumentStore>(sp => new wa.infrastructure.Persistence.DocumentStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
         services.AddSingleton<wa.application.UseCases.Documents.IDocumentFinalSource>(sp => new wa.infrastructure.Persistence.DocumentFinalSource(sp.GetRequiredService<IDbContextFactory<WaDbContext>>())); // US-033-01

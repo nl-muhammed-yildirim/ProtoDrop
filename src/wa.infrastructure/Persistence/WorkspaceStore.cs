@@ -1,0 +1,94 @@
+using System.Data;
+using System.Text.Json;
+using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
+using wa.application.UseCases.Organizations;
+using wa.domain;
+
+namespace wa.infrastructure.Persistence;
+
+/// <summary>
+/// US-043-01: <see cref="IWorkspaceStore"/> over <see cref="WaDbContext"/>. Registered as a singleton; opens a fresh context per call.
+/// The org audit rows are insert-only: this store never updates or deletes them.
+/// </summary>
+/// <param name="factory">Factory that creates a short-lived database context per call.</param>
+public sealed class WorkspaceStore(IDbContextFactory<WaDbContext> factory) : IWorkspaceStore
+{
+    private const string InsertAudit =
+        "INSERT INTO dbo.OrgAuditEntry (OrganizationId, ActorAppUserId, ActorEmail, Action, EntityType, EntityId, IpHash, AtUtc, DetailsJson) " +
+        "VALUES (@org, @actor, NULL, @action, @etype, @eid, @ip, SYSUTCDATETIME(), @details)";
+
+    private readonly IDbContextFactory<WaDbContext> _factory = factory;
+
+    /// <inheritdoc />
+    public async Task<WorkspaceCreateResult> CreateAsync(WorkspaceDraft draft, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+        try
+        {
+            await using var db = await _factory.CreateDbContextAsync(ct);
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
+            if (await ExistingNameAsync(db, draft, ct) is { } taken) return new WorkspaceCreateResult(null, taken);
+
+            var plan = await (from o in db.Set<Organization>().AsNoTracking()
+                              where o.Id == draft.OrgId
+                              join p in db.Set<Plan>().AsNoTracking() on o.PlanId equals p.Id
+                              select new { p.Id, p.Code }).FirstAsync(ct);
+            db.Set<Workspace>().Add(new Workspace
+            {
+                Id = draft.Id,
+                OrganizationId = draft.OrgId,
+                Name = draft.Name,
+                Description = draft.Description,
+                PlanId = plan.Id,
+                Status = Workspace.ActiveStatus,
+                CreatedAtUtc = draft.CreatedAtUtc
+            });
+            await db.SaveChangesAsync(ct);
+
+            object[] parameters =
+            [
+                new SqlParameter("@org", SqlDbType.UniqueIdentifier) { Value = draft.OrgId },
+                new SqlParameter("@actor", SqlDbType.UniqueIdentifier) { Value = draft.ActorId },
+                new SqlParameter("@action", SqlDbType.VarChar, OrgAuditEntry.ActionMaxLength) { Value = OrgAuditEntry.WorkspaceCreatedAction },
+                new SqlParameter("@etype", SqlDbType.VarChar, OrgAuditEntry.EntityTypeMaxLength) { Value = OrgAuditEntry.WorkspaceEntityType },
+                new SqlParameter("@eid", SqlDbType.UniqueIdentifier) { Value = draft.Id },
+                new SqlParameter("@ip", SqlDbType.VarChar, OrgAuditEntry.HashMaxLength) { Value = (object?)draft.IpHash ?? DBNull.Value },
+                new SqlParameter("@details", SqlDbType.NVarChar, -1) { Value = JsonSerializer.Serialize(new { name = draft.Name, plan = plan.Code }) },
+            ];
+            await db.Database.ExecuteSqlRawAsync(InsertAudit, parameters, ct);
+
+            await tx.CommitAsync(ct);
+            return new WorkspaceCreateResult(plan.Code, null);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 2627 or 2601 })
+        {
+            // UQ_Workspace_Org_Name lost a race; the transaction was rolled back on dispose. Read the winner on a fresh context.
+            await using var db = await _factory.CreateDbContextAsync(ct);
+            return new WorkspaceCreateResult(null, await ExistingNameAsync(db, draft, ct) ?? draft.Name);
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<WorkspaceRow>> ListAsync(Guid orgId, CancellationToken ct)
+    {
+        await using var db = await _factory.CreateDbContextAsync(ct);
+        return await (from w in db.Set<Workspace>().AsNoTracking()
+                      where w.OrganizationId == orgId
+                      join p in db.Set<Plan>().AsNoTracking() on w.PlanId equals p.Id
+                      orderby w.Name
+                      select new WorkspaceRow(w.Id, w.Name, w.Description, p.Code, w.Status, w.CreatedAtUtc)).ToListAsync(ct);
+    }
+
+    /// <inheritdoc />
+    public async Task<int> CountActiveMembersAsync(Guid orgId, CancellationToken ct)
+    {
+        await using var db = await _factory.CreateDbContextAsync(ct);
+        return await db.Set<OrgMember>().CountAsync(m => m.OrganizationId == orgId && m.LeftAtUtc == null, ct);
+    }
+
+    // Compares with the database collation, the same rule as UQ_Workspace_Org_Name.
+    private static Task<string?> ExistingNameAsync(WaDbContext db, WorkspaceDraft draft, CancellationToken ct) =>
+        db.Set<Workspace>().AsNoTracking().Where(w => w.OrganizationId == draft.OrgId && w.Name == draft.Name)
+            .Select(w => (string?)w.Name).FirstOrDefaultAsync(ct);
+}
