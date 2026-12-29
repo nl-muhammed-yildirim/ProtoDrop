@@ -1,7 +1,7 @@
 namespace wa.domain.Errors;
 
 /// <summary>
-/// The closed TA-4.1.3 machine-code list — exactly these 29 members, no others in MVP (golden rule: adding one later is an architecture change).
+/// The closed TA-4.1.3 machine-code list — exactly these members, no others (golden rule: adding one later is an architecture change).
 /// Canonical status + title are pinned here so the wire shape never depends on caller text; at M0 only NOT_FOUND, INTERNAL and RATE_LIMITED are exercised.
 /// </summary>
 public static class ProblemCodes
@@ -99,6 +99,8 @@ public static class ProblemCodes
     public const string OrgLastAdmin = "ORG_LAST_ADMIN";
     /// <summary>HTTP 406: US-040-03 (FR-040-7): the audit export would hold more rows than the cap; the Problem carries the real count in errors[].</summary>
     public const string AuditExportTooLarge = "AUDIT_EXPORT_TOO_LARGE";
+    /// <summary>HTTP 409: US-043-01: the organization already has a workspace with this name; the Problem carries the existing name in errors[].</summary>
+    public const string WorkspaceNameTaken = "WORKSPACE_NAME_TAKEN";
     /// <summary>HTTP 500: an unexpected server error; the body carries only the correlation id, never internals.</summary>
     public const string Internal = "INTERNAL";
 
@@ -139,6 +141,7 @@ public static class ProblemCodes
         [SelfInvite] = (400, "You cannot invite yourself"), // US-040-02
         [OrgLastAdmin] = (409, "Make someone else an admin first."), // US-040-02 (EC-040-2)
         [AuditExportTooLarge] = (406, "Audit export too large"), // US-040-03 (FR-040-7)
+        [WorkspaceNameTaken] = (409, "Workspace name taken"), // US-043-01
         [Internal] = (500, "Internal server error") // /health's component-unreachable variant writes an explicit 503 through the same writer
     };
 

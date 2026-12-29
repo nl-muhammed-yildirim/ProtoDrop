@@ -2,7 +2,7 @@ using wa.domain.Privacy;
 
 namespace wa.domain;
 
-/// <summary>A workspace of an organization (F-ENT-006 DDL). TA-3.2 addition: dbo.Workspace. This release creates only the General workspace (D-41).</summary>
+/// <summary>A workspace of an organization (F-ENT-006 DDL). TA-3.2 addition: dbo.Workspace. Every organization has a General workspace; admins add more (US-043-01).</summary>
 public class Workspace
 {
     /// <summary>Name of the one workspace every organization starts with.</summary>
@@ -24,7 +24,7 @@ public class Workspace
     public Guid OrganizationId { get; set; }
 
     /// <summary>Workspace label.</summary>
-    [NotPii("workspace label; always 'General' in this release")]
+    [NotPii("team label typed by an org admin; not PII under TA-9.4")]
     public string Name { get; set; } = null!;
 
     /// <summary>Optional description.</summary>

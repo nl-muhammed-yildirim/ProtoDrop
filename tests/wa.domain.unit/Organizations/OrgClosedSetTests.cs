@@ -59,6 +59,21 @@ public class OrgClosedSetTests
     }
 
     [Fact]
+    public void WorkspaceNameTaken_Is409()
+    {
+        Assert.Equal("WORKSPACE_NAME_TAKEN", ProblemCodes.WorkspaceNameTaken);
+        Assert.Equal(409, ProblemCodes.StatusOf(ProblemCodes.WorkspaceNameTaken));
+        Assert.Equal("Workspace name taken", ProblemCodes.TitleOf(ProblemCodes.WorkspaceNameTaken));
+    }
+
+    [Fact]
+    public void WorkspaceAuditConstants()
+    {
+        Assert.Equal("workspace.created", OrgAuditEntry.WorkspaceCreatedAction);
+        Assert.Equal("workspace", OrgAuditEntry.WorkspaceEntityType);
+    }
+
+    [Fact]
     public void MemberAuditActions_AndInviteValidity()
     {
         Assert.Equal("org.member.invited", OrgAuditEntry.MemberInvitedAction);

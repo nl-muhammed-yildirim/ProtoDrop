@@ -4,7 +4,7 @@ using wa.domain;
 
 namespace wa.infrastructure.Persistence.EntityConfigurations;
 
-/// <summary>F-ENT-006 TA-3.2 addition: dbo.Workspace (General only in this release, D-41).</summary>
+/// <summary>F-ENT-006 TA-3.2 addition: dbo.Workspace.</summary>
 public sealed class WorkspaceConfiguration : IEntityTypeConfiguration<Workspace>
 {
     /// <inheritdoc />
