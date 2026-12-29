@@ -143,12 +143,18 @@ describe('OrgAuditPage filter and rows (issue AC1)', () => {
 })
 
 describe('OrgAuditPage export (issue AC2, AC3)', () => {
+  const restoreUrl: Array<() => void> = []
+  afterEach(() => { while (restoreUrl.length) restoreUrl.pop()!() })
+
   function stubObjectUrl(): Blob[] {
     const blobs: Blob[] = []
-    vi.stubGlobal('URL', Object.assign(URL, {
-      createObjectURL: (b: Blob) => { blobs.push(b); return 'blob:x' },
-      revokeObjectURL: () => undefined,
-    }))
+    const create = (b: Blob) => { blobs.push(b); return 'blob:x' }
+    // jsdom has no createObjectURL; define it (configurable) and put the original back after the test.
+    for (const [key, fn] of [['createObjectURL', create], ['revokeObjectURL', () => undefined]] as const) {
+      const original = Object.getOwnPropertyDescriptor(URL, key)
+      Object.defineProperty(URL, key, { value: fn, configurable: true, writable: true })
+      restoreUrl.push(() => { if (original) Object.defineProperty(URL, key, original); else delete (URL as unknown as Record<string, unknown>)[key] })
+    }
     return blobs
   }
 
