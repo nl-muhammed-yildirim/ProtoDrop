@@ -1143,6 +1143,21 @@ public class SendTransferHandlerTests
     }
 
     [Fact]
+    public async Task Handle_WorkspaceSendsDisabled_Throws_TransferUnchanged() // US-043-02 (EC-043-5)
+    {
+        _limits.Workspace = new SendingWorkspace(Guid.NewGuid(), "General");
+        _limits.WorkspaceSendsDisabled = true;
+        var transferId = Guid.NewGuid();
+        _store.Transfer = NewDraftTransfer(transferId);
+
+        await Assert.ThrowsAsync<WorkspaceDisabledException>(() =>
+            _handler.Handle(new SendTransferCommand(transferId, null, null, null, ["a@x.com"], OwnerAppUserId: Guid.NewGuid()), CancellationToken.None));
+
+        Assert.Equal(0, _store.Transfer.Status);
+        Assert.Empty(_eventPublisher.Published);
+    }
+
+    [Fact]
     public async Task Handle_Personal_ClearsWorkspace_PayloadAttributionPersonal()
     {
         _limits.Workspace = new SendingWorkspace(Guid.NewGuid(), "General");
@@ -1274,6 +1289,7 @@ public class SendTransferHandlerTests
         // US-040-04: an org member's sending workspace + the workspace plan's limits (null workspace = personal / guest; null record = same as personal).
         public SendingWorkspace? Workspace { get; set; }
         public LimitsRecord? WorkspaceRecord { get; set; }
+        public bool WorkspaceSendsDisabled { get; set; }
 
         public Task<PlanContext> GetAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult(new PlanContext(ILimitsProvider.GuestPlanCode, Record, Features));
@@ -1284,7 +1300,7 @@ public class SendTransferHandlerTests
         public Task<PlanContext> GetForWorkspaceAsync(Guid? workspaceId, CancellationToken cancellationToken = default) =>
             workspaceId is null
                 ? GetAsync(cancellationToken)
-                : Task.FromResult(new PlanContext("business", WorkspaceRecord ?? Record, Features));
+                : Task.FromResult(new PlanContext("business", WorkspaceRecord ?? Record, Features) { SendsDisabled = WorkspaceSendsDisabled });
     }
 
     private sealed class StubEventPublisher : IEventPublisher

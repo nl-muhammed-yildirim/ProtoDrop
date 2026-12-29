@@ -233,7 +233,28 @@ public class CreateDraftHandlerTests
         Assert.Single(f.Logger.Entries, e => e.RenderedText == "upload_started org");
     }
 
-    private sealed class OrgPlanContext(LimitsRecord personal, LimitsRecord org, SendingWorkspace? workspace) : IPlanContextAccessor
+    [Fact]
+    public async Task Handle_WorkspaceSendsDisabled_Throws_NoMint() // US-043-02 (EC-043-5)
+    {
+        var f = CreateFixture(FreeLimits(), accessor: new OrgPlanContext(FreeLimits(), FreeLimits(), General, sendsDisabled: true));
+
+        await Assert.ThrowsAsync<WorkspaceDisabledException>(async () =>
+            await f.Handler.Handle(new CreateDraftCommand([new CreateDraftFile { Name = "a.txt", SizeBytes = 1 }]), CancellationToken.None));
+
+        Assert.Empty(f.Minter.Mints);
+    }
+
+    [Fact]
+    public async Task Handle_PersonalFlag_WithDisabledWorkspace_Passes() // US-043-02: own plan untouched
+    {
+        var f = CreateFixture(FreeLimits(), accessor: new OrgPlanContext(FreeLimits(), FreeLimits(), General, sendsDisabled: true));
+
+        await f.Handler.Handle(new CreateDraftCommand([new CreateDraftFile { Name = "a.txt", SizeBytes = 1 }], Personal: true), CancellationToken.None);
+
+        Assert.Single(f.Minter.Mints);
+    }
+
+    private sealed class OrgPlanContext(LimitsRecord personal, LimitsRecord org, SendingWorkspace? workspace, bool sendsDisabled = false) : IPlanContextAccessor
     {
         public Task<PlanContext> GetAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult(new PlanContext("free", personal, new PlanFeatures()));
@@ -242,7 +263,7 @@ public class CreateDraftHandlerTests
             Task.FromResult(workspace);
 
         public Task<PlanContext> GetForWorkspaceAsync(Guid? workspaceId, CancellationToken cancellationToken = default) =>
-            Task.FromResult(new PlanContext(workspaceId is null ? "free" : "business", workspaceId is null ? personal : org, new PlanFeatures()));
+            Task.FromResult(new PlanContext(workspaceId is null ? "free" : "business", workspaceId is null ? personal : org, new PlanFeatures()) { SendsDisabled = workspaceId is not null && sendsDisabled });
     }
 
     private sealed record Fixture(CreateDraftHandler Handler, StubMinter Minter, RecordingLogger Logger);

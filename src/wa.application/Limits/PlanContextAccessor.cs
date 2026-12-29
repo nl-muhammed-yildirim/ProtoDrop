@@ -1,11 +1,12 @@
 using wa.application.Ports;
+using wa.domain;
 
 namespace wa.application.Limits;
 
 /// <summary>
 /// Scoped accessor: the middleware binds the session user (or guest) once; the first GetAsync resolves and memoizes for the request.
 /// Guest / missing user row → Free (FR-020-4); soft-deleted user → last-known plan (EC-020-3). Unknown plan code propagates as PlanUnknownException.
-/// US-040-04: also resolves the session's sending workspace and the plan of a workspace-attributed send (workspace → org → personal), fresh per call (no memo).
+/// US-040-04: also resolves the session's sending workspace and the plan of a workspace-attributed send (workspace override → workspace plan → org plan → personal), fresh per call (no memo).
 /// </summary>
 /// <param name="users">Store that maps a user id to the plan code.</param>
 /// <param name="limits">Provider of the effective limits.</param>
@@ -61,12 +62,16 @@ public sealed class PlanContextAccessor(IUserPlanStore users, ILimitsProvider li
         var codes = await workspaces.GetPlanCodesAsync(wsId, cancellationToken);
         if (codes is null) return await GetAsync(cancellationToken);
 
-        // US-043-02 adds the workspace LimitsOverrides merge at this one seam.
         var code = codes.WorkspaceActive ? codes.WorkspacePlanCode : codes.OrgPlanCode;
         // Sequential on purpose: keeps one DB round-trip at a time per request.
         var resolvedLimits = await limits.Resolve(code, cancellationToken);
         var resolvedFeatures = await features.Resolve(code, cancellationToken);
-        return new PlanContext(code, resolvedLimits, resolvedFeatures);
+        // US-043-02 (FR-043-4, AC-043-5): override → workspace plan → org plan (archived) → personal. The only place overrides are read.
+        if (!codes.WorkspaceActive || string.IsNullOrWhiteSpace(codes.LimitsOverrides))
+            return new PlanContext(code, resolvedLimits, resolvedFeatures);
+        if (!WorkspaceLimitsOverrides.TryParse(codes.LimitsOverrides, out var overrides, out var error))
+            throw new InvalidOperationException($"Workspace {wsId:N} has invalid LimitsOverrides: {error}"); // fail closed: ignoring it could silently loosen limits
+        return new PlanContext(code, overrides.ApplyTo(resolvedLimits), resolvedFeatures) { SendsDisabled = overrides.DisablesSends };
     }
 
     private async Task<PlanContext> ResolveAsync(CancellationToken cancellationToken)

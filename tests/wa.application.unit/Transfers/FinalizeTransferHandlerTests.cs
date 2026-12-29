@@ -422,6 +422,20 @@ public class FinalizeTransferHandlerTests
     }
 
     [Fact]
+    public async Task Handle_OrgMember_WorkspaceSendsDisabled_Throws_NothingSaved() // US-043-02 (EC-043-5)
+    {
+        _limits.Workspace = new SendingWorkspace(Guid.NewGuid(), "General");
+        _limits.WorkspaceSendsDisabled = true;
+        var draftId = Guid.NewGuid();
+        var file = SeedFile(_blobStore, draftId, 100);
+
+        await Assert.ThrowsAsync<WorkspaceDisabledException>(() =>
+            _handler.Handle(new FinalizeTransferCommand(draftId, "key-ws-off", [file], Guid.NewGuid()), CancellationToken.None));
+
+        Assert.Null(_store.SavedTransfer);
+    }
+
+    [Fact]
     public async Task Handle_Guest_NoAttributionLookup()
     {
         _limits.Workspace = new SendingWorkspace(Guid.NewGuid(), "General"); // would attribute if asked
@@ -529,6 +543,7 @@ public class FinalizeTransferHandlerTests
         // US-040-04: an org member's sending workspace + the workspace plan's limits (null workspace = personal / guest).
         public SendingWorkspace? Workspace { get; set; }
         public LimitsRecord? WorkspaceRecord { get; set; }
+        public bool WorkspaceSendsDisabled { get; set; }
         public int SendingWorkspaceCalls { get; private set; }
 
         public Task<PlanContext> GetAsync(CancellationToken cancellationToken = default) =>
@@ -543,7 +558,7 @@ public class FinalizeTransferHandlerTests
         public Task<PlanContext> GetForWorkspaceAsync(Guid? workspaceId, CancellationToken cancellationToken = default) =>
             workspaceId is null
                 ? GetAsync(cancellationToken)
-                : Task.FromResult(new PlanContext("business", WorkspaceRecord ?? Record, new PlanFeatures()));
+                : Task.FromResult(new PlanContext("business", WorkspaceRecord ?? Record, new PlanFeatures()) { SendsDisabled = WorkspaceSendsDisabled });
     }
 
     private sealed class ThrowingTransferStore : ITransferStore

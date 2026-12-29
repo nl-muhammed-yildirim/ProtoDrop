@@ -77,6 +77,7 @@ public sealed partial class SendTransferHandler : IRequestHandler<SendTransferCo
         // FR-040-8 / US-040-04: re-resolved from the session at send time — a personal toggle made after finalize wins; guests are never org-scoped.
         var workspace = request.Personal || request.OwnerAppUserId is null ? null : await _planContext.GetSendingWorkspaceAsync(cancellationToken);
         var plan = await _planContext.GetForWorkspaceAsync(workspace?.WorkspaceId, cancellationToken);
+        if (plan.SendsDisabled) throw new WorkspaceDisabledException(); // US-043-02 (EC-043-5)
         var limits = plan.Limits;
 
         // 3b. T-007-04 / AC-007-1: send-time re-check — a flag may have changed since finalize; checks precede mutation.

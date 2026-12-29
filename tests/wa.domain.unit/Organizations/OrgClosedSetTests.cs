@@ -97,6 +97,14 @@ public class OrgClosedSetTests
     }
 
     [Fact]
+    public void WorkspaceDisabled_Is409() // US-043-02 (EC-043-5)
+    {
+        Assert.Equal("WORKSPACE_DISABLED", ProblemCodes.WorkspaceDisabled);
+        Assert.Equal(409, ProblemCodes.StatusOf(ProblemCodes.WorkspaceDisabled));
+        Assert.Equal("Workspace disabled", ProblemCodes.TitleOf(ProblemCodes.WorkspaceDisabled));
+    }
+
+    [Fact]
     public void Constants_MatchD41()
     {
         Assert.Equal("westeurope", Organization.DefaultRegion);
