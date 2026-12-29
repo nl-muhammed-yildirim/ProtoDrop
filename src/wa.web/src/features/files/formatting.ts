@@ -9,6 +9,9 @@ import i18n from '../../core/i18n/init'
 
 // T-009-01/T-009-02 wire (TA-4.2#14), verified against src/wa.api/Program.cs MapGet("/api/v1/transfers"):
 // anonymous return serializes these camelCase fields (System.Text.Json default) — mirror them exactly.
+// US-043-04 wire: endpoint 14 row workspace and the admin's filter.
+export interface WorkspaceTagDto { id: string; name: string; archived: boolean }
+
 export interface MyTransferRowDto {
   id: string              // Guid in 'n' form (no dashes, 32 hex chars)
   name: string            // the transfer's display name (truncated in the row via CSS + title attr)
@@ -19,12 +22,14 @@ export interface MyTransferRowDto {
   downloadsCount: number  // int
   maxDownloads: number    // int
   recipientCount: number  // int; 0 = link-only transfer (EC-009-4)
+  workspace?: WorkspaceTagDto | null  // US-043-04: the workspace the transfer was sent from (null = personal send)
   linkId: string          // T-009-06 (FR-009-3): 8-char Crockford — Copy/View build {origin}/t/{linkId} client-side (no round-trip)
 }
 
 export interface ListTransfersResponse {
   items: MyTransferRowDto[]
   nextCursor: string | null   // opaque cursor (null = last page, TA-4.1.4)
+  workspaceFilter?: { selected: string; options: WorkspaceTagDto[] } | null   // US-043-04: org admins only
 }
 
 // T-009-02 canonical status filter wire values — the client forwards these to ?status= unchanged;

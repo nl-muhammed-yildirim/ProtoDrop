@@ -204,12 +204,32 @@ public class ListMyTransfersTests
         Assert.Equal(allActiveIds, page1Ids.Union(page2.Items.Select(r => r.Id)).ToHashSet());
     }
 
+    // ---- US-043-04 (FR-043-6): the query's WorkspaceId reaches the store ----
+    [Fact]
+    public async Task WorkspaceId_ReachesTheStore()
+    {
+        var store = new StubTransferStore();
+        var workspace = Guid.NewGuid();
+
+        await new ListMyTransfersHandler(store).Handle(new ListMyTransfersQuery(OwnerId, null, 25, null, workspace), CancellationToken.None);
+
+        Assert.Equal(workspace, store.LastWorkspaceId);
+    }
+
     // ---- Stubs (T-008-06 style — hand-written, no Moq) ----
     private sealed class StubTransferStore : ITransferStore
     {
         public Task<long> GetWorkspaceActiveStorageBytesAsync(Guid workspaceId, CancellationToken ct) => throw new NotSupportedException();
         public Task<int> GetWorkspaceActiveTransferCountAsync(Guid workspaceId, CancellationToken ct) => throw new NotSupportedException();
         public List<Transfer> Transfers { get; } = [];
+        public Guid? LastWorkspaceId { get; private set; }
+
+        /// <summary>US-043-04: captures the workspace argument, then behaves like the unscoped list.</summary>
+        public Task<(List<MyTransferRow> Items, string? NextCursor)> ListByOwnerScopedAsync(Guid ownerId, DateTime? afterUtc, Guid? afterIdExcluded, int limit, IReadOnlyCollection<byte>? statuses, Guid? workspaceId, CancellationToken ct)
+        {
+            LastWorkspaceId = workspaceId;
+            return ListByOwnerAsync(ownerId, afterUtc, afterIdExcluded, limit, statuses, ct);
+        }
 
         // ITransferStore members the handler doesn't need.
         public Task<bool> TransferExistsByLinkIdAsync(string linkId, CancellationToken ct) => Task.FromResult(false);

@@ -37,6 +37,11 @@ describe('buildListUrl (US-045-01)', () => {
     )
   })
 
+  it('workspaceId comes after q and before the cursor (US-043-04)', () => {
+    expect(buildListUrl(base, 'all', 'logo', 'abc', 'w1')).toBe(`${base}/transfers?status=all&q=logo&workspaceId=w1&cursor=abc`)
+    expect(buildListUrl(base, 'all', '', null, 'all')).toBe(`${base}/transfers?status=all&workspaceId=all`)
+  })
+
   it('q plus a null cursor omits the cursor param entirely (page-0 shape)', () => {
     expect(buildListUrl(base, 'all', 'logo', null)).toBe(`${base}/transfers?status=all&q=logo`)
   })

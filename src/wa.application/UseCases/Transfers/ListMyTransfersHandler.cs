@@ -23,7 +23,7 @@ public sealed class ListMyTransfersHandler(ITransferStore transfers) : IRequestH
             (afterUtc, afterIdExcluded) = CursorCodec.Decode(request.Cursor);
         }
 
-        var (items, nextCursor) = await _transfers.ListByOwnerAsync(request.OwnerId, afterUtc, afterIdExcluded, request.Limit, request.Statuses, cancellationToken);
+        var (items, nextCursor) = await _transfers.ListByOwnerScopedAsync(request.OwnerId, afterUtc, afterIdExcluded, request.Limit, request.Statuses, request.WorkspaceId, cancellationToken);
         return new ListMyTransfersResult(items, nextCursor);
     }
 }

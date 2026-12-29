@@ -1532,3 +1532,88 @@ describe('FilesPage My albums section (US-034-01)', () => {
     }
   })
 })
+
+describe('FilesPage workspace filter (US-043-04)', () => {
+  const sales = { id: 'a'.repeat(32), name: 'Sales', archived: false }
+  const general = { id: 'b'.repeat(32), name: 'General', archived: false }
+  const withWorkspace = (ws: unknown): unknown[] =>
+    makeRows(2, 1, 3600_000).map((r) => ({ ...(r as object), workspace: ws }))
+  const adminBody = (ws: unknown, selected = 'all') => new Response(JSON.stringify({
+    items: withWorkspace(ws),
+    nextCursor: null,
+    workspaceFilter: { selected, options: [general, sales] },
+  }), { status: 200 })
+
+  // The workspace copy loads through a dynamic import, so wait for it to settle.
+  async function settle(): Promise<void> {
+    await flush()
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)) })
+    await flush()
+  }
+
+  const wsPills = (host: HTMLElement): HTMLButtonElement[] =>
+    Array.from(host.querySelectorAll('.mf-ws-pills .mf-pill')) as HTMLButtonElement[]
+
+  it('Admin_PillsRender_ClickingSalesRefetchesWithWorkspaceId', async () => {
+    const captured = { calls: [] as string[] }
+    stubFetch(captured, (req) => req.url.includes('/transfers') ? adminBody(sales) : new Response(null, { status: 500 }))
+    const { host, cleanup } = renderAppAtFiles()
+    try {
+      await settle()
+      expect(wsPills(host).map((b) => b.textContent)).toEqual(['All workspaces', 'General', 'Sales'])
+      expect(host.querySelector('.mf-ws-pills')!.getAttribute('role')).toBe('group')
+
+      await act(async () => { wsPills(host)[2].click() })
+      await settle()
+      expect(captured.calls.filter((c) => c.includes('/transfers?')).at(-1)).toMatch(/&workspaceId=a{32}$/)
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('Member_NoWorkspacePills_ButRowShowsName', async () => {
+    stubFetch({ calls: [] }, (req) => req.url.includes('/transfers')
+      ? new Response(JSON.stringify({ items: withWorkspace(sales), nextCursor: null, workspaceFilter: null }), { status: 200 })
+      : new Response(null, { status: 500 }))
+    const { host, cleanup } = renderAppAtFiles()
+    try {
+      await settle()
+      expect(host.querySelector('.mf-ws-pills')).toBeNull()
+      const meta = host.querySelector('.mf-meta')!
+      expect(meta.textContent).toContain('· Sales')
+      expect(meta.querySelector('button')).toBeNull()
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('ArchivedRow_NameCarriesTooltip', async () => {
+    stubFetch({ calls: [] }, (req) => req.url.includes('/transfers')
+      ? new Response(JSON.stringify({ items: withWorkspace({ ...sales, archived: true }), nextCursor: null, workspaceFilter: null }), { status: 200 })
+      : new Response(null, { status: 500 }))
+    const { host, cleanup } = renderAppAtFiles()
+    try {
+      await settle()
+      expect(host.querySelector('.mf-meta span[title]')!.getAttribute('title')).toBe('Workspace archived')
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('Admin_RowTagClick_RefetchesWithThatWorkspace', async () => {
+    const captured = { calls: [] as string[] }
+    stubFetch(captured, (req) => req.url.includes('/transfers') ? adminBody(sales) : new Response(null, { status: 500 }))
+    const { host, cleanup } = renderAppAtFiles()
+    try {
+      await settle()
+      const tag = host.querySelector('.mf-meta .mf-ws-tag') as HTMLButtonElement
+      expect(tag.textContent).toBe('Sales')
+
+      await act(async () => { tag.click() })
+      await settle()
+      expect(captured.calls.filter((c) => c.includes('/transfers?')).at(-1)).toMatch(/&workspaceId=a{32}$/)
+    } finally {
+      cleanup()
+    }
+  })
+})

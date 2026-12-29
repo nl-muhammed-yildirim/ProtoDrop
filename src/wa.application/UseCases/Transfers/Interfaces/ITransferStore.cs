@@ -60,6 +60,20 @@ public interface ITransferStore
     /// <returns>One page of rows and the cursor of the next page (null when there is none).</returns>
     Task<(List<MyTransferRow> Items, string? NextCursor)> ListByOwnerAsync(Guid ownerId, DateTime? afterUtc, Guid? afterIdExcluded, int limit, IReadOnlyCollection<byte>? statuses, CancellationToken ct);
 
+    /// <summary>US-043-04 (FR-043-6): <see cref="ListByOwnerAsync"/> narrowed to one workspace; null = no workspace predicate. Default delegates when null and refuses otherwise.</summary>
+    /// <param name="ownerId">The signed-in user.</param>
+    /// <param name="afterUtc">Cursor: CreatedAtUtc of the last row of the previous page; null for the first page.</param>
+    /// <param name="afterIdExcluded">Cursor: Id of the last row of the previous page, to break ties.</param>
+    /// <param name="limit">Page size.</param>
+    /// <param name="statuses">Status bytes to include; null for all statuses.</param>
+    /// <param name="workspaceId">Workspace to keep; null for every row.</param>
+    /// <param name="ct">Token that cancels the operation.</param>
+    /// <returns>One page of rows and the cursor of the next page (null when there is none).</returns>
+    Task<(List<MyTransferRow> Items, string? NextCursor)> ListByOwnerScopedAsync(Guid ownerId, DateTime? afterUtc, Guid? afterIdExcluded, int limit, IReadOnlyCollection<byte>? statuses, Guid? workspaceId, CancellationToken ct) =>
+        workspaceId is null
+            ? ListByOwnerAsync(ownerId, afterUtc, afterIdExcluded, limit, statuses, ct)
+            : throw new NotSupportedException("This store does not filter by workspace.");
+
     /// <summary>
     /// T-009-03 (TA-4.2#15): owner-scoped My Files detail — non-deleted row where Id=@id AND OwnerAppUserId=@ownerId
     /// (both predicates in ONE query → foreign owner / guest / deleted are indistinguishable nulls), plus the files +
