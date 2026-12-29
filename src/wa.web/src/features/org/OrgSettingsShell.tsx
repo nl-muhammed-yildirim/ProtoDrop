@@ -3,16 +3,18 @@ import type { MouseEvent, ReactElement, ReactNode } from 'react'
 import i18n from '../../core/i18n/init'
 import { isPlainLeftClick } from '../../core/ui/linkClick'
 import type { CreatedOrg } from './orgApi'
+import './auditLogStrings'
 import './memberStrings'
-import { orgMembersPath, orgSettingsPath } from './orgRoute'
+import { orgAuditPath, orgMembersPath, orgSettingsPath } from './orgRoute'
 
-/** The settings sections. Audit and Workspaces add their entry when they ship. */
-export type OrgSection = 'overview' | 'members'
+/** The settings sections. Workspaces adds its entry when it ships. */
+export type OrgSection = 'overview' | 'members' | 'audit'
 
 /** Nav entries, in render order. `adminOnly` entries are hidden from a plain member (cosmetic; the server is the authority). */
 export const ORG_SECTIONS: { section: OrgSection; labelKey: string; path: (orgId: string) => string; adminOnly: boolean }[] = [
   { section: 'overview', labelKey: 'org.settings.overview', path: orgSettingsPath, adminOnly: false },
   { section: 'members', labelKey: 'org.settings.members', path: orgMembersPath, adminOnly: true },
+  { section: 'audit', labelKey: 'org.settings.audit', path: orgAuditPath, adminOnly: true },
 ]
 
 interface OrgSettingsShellProps {

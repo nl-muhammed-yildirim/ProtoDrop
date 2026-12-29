@@ -36,6 +36,19 @@ export function orgMembersPath(id: string): string {
   return `/org/${id}/members`
 }
 
+export const ORG_AUDIT_RE = /^\/org\/([0-9a-f]{32})\/audit$/
+
+/** T-040-03-02: the org id of an /org/{id}/audit path; null for anything else. */
+export function matchOrgAuditPath(pathname: string): string | null {
+  const m = pathname.match(ORG_AUDIT_RE)
+  return m?.[1] ?? null
+}
+
+/** T-040-03-02: the Audit section path of one organization. */
+export function orgAuditPath(id: string): string {
+  return `/org/${id}/audit`
+}
+
 /** T-040-02-02: the path of the invite email CTA ({Wa:Url:Public}/orgs/invite?token=). Plural "orgs", unlike the settings path. */
 export const ORG_INVITE_PATH = '/orgs/invite'
 
