@@ -56,12 +56,12 @@ function usage(partial: Partial<PlanUsageDto> = {}): PlanUsageDto {
   }
 }
 
-async function render(onRedirect?: (url: string) => void): Promise<{ host: HTMLElement; cleanup: () => void }> {
+async function render(onRedirect?: (url: string) => void, userId?: string): Promise<{ host: HTMLElement; cleanup: () => void }> {
   const host = document.createElement('div')
   document.body.appendChild(host)
   const root = createRoot(host)
   await act(async () => {
-    void root.render(createElement(PlanPage, { onRedirect }))
+    void root.render(createElement(PlanPage, { onRedirect, userId }))
     await Promise.resolve()
   })
   await act(async () => { await Promise.resolve() })
@@ -105,7 +105,7 @@ function catalog(overrides: { businessMonthly?: number | null } = {}): { plans: 
   }
 }
 
-interface Rig { usage?: PlanUsageDto; plans?: unknown; plansStatus?: number; checkout?: () => Response; portal?: () => Response }
+interface Rig { usage?: PlanUsageDto; plans?: unknown; plansStatus?: number; checkout?: () => Response; portal?: () => Response; me?: () => Response }
 
 function route(rig: Rig): Call[] {
   return stubFetch((c) => {
@@ -113,6 +113,7 @@ function route(rig: Rig): Call[] {
     if (c.url.endsWith('/plans')) return rig.plansStatus ? new Response(null, { status: rig.plansStatus }) : json(rig.plans ?? catalog())
     if (c.url.endsWith('/billing/checkout')) return rig.checkout ? rig.checkout() : json({ url: 'https://checkout.stripe.test/s1', sessionId: 's1' })
     if (c.url.endsWith('/billing/portal')) return rig.portal ? rig.portal() : json({ url: 'https://billing.stripe.test/p/1' })
+    if (c.url.endsWith('/auth/me')) return rig.me ? rig.me() : new Response(null, { status: 404 })
     return new Response(null, { status: 404 })
   })
 }
@@ -348,6 +349,51 @@ describe('PlanPage (US-020-03, US-066-02)', () => {
     cleanup()
   })
 
+  describe('T-040-04-02 organization plan', () => {
+    const ORG_ME = () => json({
+      userId: 'u1',
+      workspace: { id: 'w1', name: 'General', planCode: 'business', limits: { maxTransferSize: 100 * GB, maxSingleFile: 100 * GB, retentionDays: 90, maxEmails: 200, storageQuota: 1024 * GB, activeTransfersMax: null } },
+    })
+
+    it('org member: two blocks, org plan name and limits shown', async () => {
+      route({ me: ORG_ME })
+      const { host, cleanup } = await render(undefined, 'u1')
+      const headings = Array.from(host.querySelectorAll('.bp-block-heading')).map((h) => h.textContent)
+      expect(headings).toEqual(['Your personal plan', 'Your organization plan (applies to work transfers)'])
+      const org = host.querySelector('.bp-org')!.textContent!
+      expect(org).toContain('Business')
+      expect(org).toContain('Work transfers sent from General use this plan.')
+      expect(org).toContain('Largest transfer: 100.0 GB')
+      expect(org).toContain('Active transfers: ∞')
+      expect(org).toContain('Files kept for 90 days')
+      cleanup()
+    })
+
+    it('no workspace: one block, no personal heading', async () => {
+      route({ me: () => json({ userId: 'u1' }) })
+      const { host, cleanup } = await render(undefined, 'u1')
+      expect(host.querySelector('.bp-block-heading')).toBeNull()
+      expect(host.querySelector('.bp-org')).toBeNull()
+      cleanup()
+    })
+
+    it('me fails: page as today', async () => {
+      route({ me: () => new Response(null, { status: 500 }) })
+      const { host, cleanup } = await render(undefined, 'u1')
+      expect(host.querySelector('.bp-org')).toBeNull()
+      expect(host.querySelector('[role="meter"]')).not.toBeNull()
+      cleanup()
+    })
+
+    it('without userId no /auth/me call', async () => {
+      const calls = route({ me: ORG_ME })
+      const { host, cleanup } = await render()
+      expect(calls.some((c) => c.url.endsWith('/auth/me'))).toBe(false)
+      expect(host.querySelector('.bp-org')).toBeNull()
+      cleanup()
+    })
+  })
+
   it('full App: signed-in session at /account/plan renders PlanPage, not AuthPage', async () => {
     route({})
     const profile: StoredProfile = { userId: 'u1', email: 'a@b.c', displayName: 'A', theme: 'system', planCode: 'free' }
@@ -363,8 +409,8 @@ describe('PlanPage (US-020-03, US-066-02)', () => {
     })
     await act(async () => { await Promise.resolve() })
 
-    expect(host.querySelector('.bp')).not.toBeNull()
-    expect(host.querySelector('[role="meter"]')).not.toBeNull()
+    await vi.waitFor(() => expect(host.querySelector('.bp')).not.toBeNull()) // the page is lazy (T-040-04-02)
+    await vi.waitFor(() => expect(host.querySelector('[role="meter"]')).not.toBeNull())
     root.unmount()
     host.remove()
   })

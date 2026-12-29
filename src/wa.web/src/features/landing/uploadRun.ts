@@ -70,6 +70,11 @@ let signedIn = false
 /** The signed-in state decides whether a 422 reads the plan again before the limit is shown. */
 export function setRunSignedIn(value: boolean): void { signedIn = value }
 
+let personal = false
+
+/** US-040-04: true = the draft is created as a personal transfer instead of one attributed to the org workspace. */
+export function setRunPersonal(value: boolean): void { personal = value }
+
 /** The rows of the landing, in engine order. */
 export function landingRows(files: readonly StagedFile[] = engine().files, ids: readonly string[] = run().landingIds): StagedFile[] {
   const set = new Set(ids)
@@ -143,6 +148,7 @@ export async function ensureMint(opts: { renewOnly?: boolean } = {}): Promise<vo
       body: JSON.stringify({
         files: wanted.map((f) => ({ name: f.name, sizeBytes: f.size, contentType: stagedHandles.get(f.id)?.type || null })),
         ...(run().draftId !== null ? { draftId: run().draftId } : {}), // choice 2: the same draft, new file ids
+        ...(personal ? { personal: true } : {}),
       }),
     })
     if (res.ok) {

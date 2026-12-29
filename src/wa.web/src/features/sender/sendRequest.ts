@@ -21,6 +21,8 @@ export interface Details {
   sendMode: SendMode
   /** datetime-local value (the sender's local wall clock). */
   scheduleLocal: string
+  /** US-040-04: true = personal send instead of the org workspace; absent = org attribution when the user has one. */
+  personal?: boolean
 }
 
 export const EMPTY_DETAILS: Details = { recipientsRaw: '', fromName: '', senderEmail: '', note: '', password: '', sendMode: 'now', scheduleLocal: '' }
@@ -58,6 +60,7 @@ export function buildSendBody(d: Details, intent: Intent, scheduledIso: string |
     note: blankOr(d.note),
     password: blankOr(d.password), // only when non-empty
     ...(intent === 'email' && scheduledIso !== null ? { scheduledSendAt: scheduledIso } : {}), // absent = send now
+    ...(d.personal === true ? { personal: true } : {}), // US-040-04: absent = org attribution
   })
 }
 

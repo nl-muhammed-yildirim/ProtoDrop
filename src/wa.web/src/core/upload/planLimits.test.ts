@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { formatBytes } from './formatBytes'
-import { checkLimits, getGuestLimits, getMaxEmails, getPlanLimits, limitMessage, resetPlanLimits, setMaxEmails, setPlanLimits } from './planLimits'
+import { checkLimits, getGuestLimits, getMaxEmails, getPlanLimits, limitMessage, resetPlanLimits, setMaxEmails, setPlanLimits, setWorkspaceLimits } from './planLimits'
 
 // Free-plan seed (LimitsRecord.LimitsJson), the only values this module's default carries.
 const FREE_MAX_TRANSFER = 5368709120 // 5 GB — MAX_TRANSFER_SIZE free.
@@ -23,6 +23,26 @@ describe('planLimits module', () => {
   it('setPlanLimits swaps in a real per-user source without literals elsewhere', () => {
     setPlanLimits({ maxTransferSize: 21474836480, maxSingleFile: 21474836480, retentionDays: 30 }) // Pro seed.
     expect(getPlanLimits().maxTransferSize).toBe(21474836480)
+  })
+})
+
+describe('workspace overlay (T-040-04-02)', () => {
+  const ORG = { maxTransferSize: 107374182400, maxSingleFile: 107374182400, retentionDays: 90 }
+
+  it('overlay wins over the personal limits; null restores them', () => {
+    setPlanLimits({ maxTransferSize: 21474836480, maxSingleFile: 21474836480, retentionDays: 30 })
+    setWorkspaceLimits({ limits: ORG, maxEmails: 200 })
+    expect(getPlanLimits()).toEqual(ORG)
+    expect(getMaxEmails()).toBe(200)
+    setWorkspaceLimits(null)
+    expect(getPlanLimits().maxTransferSize).toBe(21474836480)
+    expect(getMaxEmails()).toBe(20)
+  })
+
+  it('resetPlanLimits clears the overlay', () => {
+    setWorkspaceLimits({ limits: ORG, maxEmails: 200 })
+    resetPlanLimits()
+    expect(getPlanLimits().maxTransferSize).toBe(FREE_MAX_TRANSFER)
   })
 })
 

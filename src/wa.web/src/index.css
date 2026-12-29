@@ -1170,6 +1170,19 @@ main:has(.sl) .dz.dz-landing {
   font-weight: 600;
 }
 
+/* T-040-04-02: "Sending from" line and the personal-send toggle under the From field. */
+.ls-workspace {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.au-ghost-btn.ls-personal-btn {
+  font-weight: 400;
+  text-decoration: underline;
+  padding: 0;
+}
+
 /* T-067-01-01: "Forgot password?" renders as a plain underlined accent link (mockup SignIn); scoped, shared quiet group untouched. Two classes beat the shared block that follows. */
 .au-ghost-btn.au-forgot-btn {
   font: inherit;
@@ -3063,6 +3076,15 @@ html[data-theme='dark'] .tb-dropdown {
   max-width: 960px;
   margin: 0 auto;
   padding: 24px 16px;
+}
+
+.bp-block-heading {
+  margin: 0;
+  font-size: var(--fs-body);
+}
+
+.bp-org-fact {
+  margin: 0;
 }
 
 .bp-card {

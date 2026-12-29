@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { setSleepFnForTests, stagedHandles, useUploadEngine } from '../../core/upload/UploadEngine'
-import { resetPlanLimits } from '../../core/upload/planLimits'
+import { getPlanLimits, resetPlanLimits } from '../../core/upload/planLimits'
 import { useFolderDrop } from './folderDrop'
 import { resetSendFlowForTests, sendFlow, useSendFlow } from './sendFlowStore'
 import * as uploadRun from './uploadRun'
@@ -15,6 +15,8 @@ let finalizeResponder: () => Response | Promise<Response>
 let sendResponder: () => Response | Promise<Response>
 let planResponder: () => Response | Promise<Response>
 let nextFile = 0
+let meResponder: () => Response | Promise<Response>
+const bodies: Array<{ path: string; text: string }> = []
 
 const json = (status: number, body: unknown): Response => new Response(JSON.stringify(body), { status })
 const FINALIZED = { id: 't1', linkId: 'l1', status: 'Draft', expiresAt: 'x', totalBytes: 16, files: [] }
@@ -26,6 +28,7 @@ function stubWorld(): void {
     const path = new URL(req.url).pathname
     if (req.url.includes('blob.test')) return new Response(null, { status: 201 })
     requests.push(`${req.method} ${path}`)
+    if (req.method === 'POST') bodies.push({ path, text: await req.clone().text() })
     if (path.endsWith('/transfers/draft')) {
       const body = (await req.json()) as { files: unknown[]; draftId?: string }
       return json(201, { draftId: body.draftId ?? 'd1', expiresInSec: 7200, files: body.files.map(() => { nextFile += 1; return { fileId: `f${nextFile}`, uploadUrl: `https://blob.test/c/u${nextFile}?sv=2024&sp=cwr` } }) })
@@ -33,6 +36,7 @@ function stubWorld(): void {
     if (path.endsWith('/finalize')) return finalizeResponder()
     if (path.endsWith('/send')) return sendResponder()
     if (path.endsWith('/billing/plan')) return planResponder()
+    if (path.endsWith('/auth/me')) return meResponder()
     return json(404, {})
   })
 }
@@ -49,6 +53,8 @@ async function readyWithOneFile(): Promise<void> {
 beforeEach(() => {
   requests.length = 0
   nextFile = 0
+  bodies.length = 0
+  meResponder = () => json(404, {})
   finalizeResponder = () => json(201, FINALIZED)
   sendResponder = () => json(200, SENT)
   planResponder = () => json(200, { planCode: 'free', features: { scheduling: false } })
@@ -320,5 +326,64 @@ describe('T-064-05-02 send flow store', () => {
       sendFlow.press('linkOnly')
       await vi.waitFor(() => expect(flow().s).toBe('Sent'))
     })
+  })
+})
+
+describe('T-040-04-02 sending workspace', () => {
+  const ORG_LIMITS = { maxTransferSize: 107374182400, maxSingleFile: 107374182400, retentionDays: 90, maxEmails: 200, storageQuota: 1099511627776, activeTransfersMax: null }
+  const memberMe = (userId = 'u1') => () => json(200, { userId, workspace: { id: 'w1', name: 'General', planCode: 'business', limits: ORG_LIMITS } })
+  const bodyOf = (suffix: string): Record<string, unknown> => JSON.parse(bodies.find((b) => b.path.endsWith(suffix))!.text) as Record<string, unknown>
+
+  it('member: setSession loads the workspace and the pre-check uses the org limits', async () => {
+    meResponder = memberMe()
+    sendFlow.setSession('u1')
+    await vi.waitFor(() => expect(useSendFlow.getState().workspace?.name).toBe('General'))
+    expect(getPlanLimits().maxTransferSize).toBe(ORG_LIMITS.maxTransferSize)
+    expect(useSendFlow.getState().limitsTick).toBeGreaterThan(0)
+  })
+
+  it('member: the send body has no personal key', async () => {
+    meResponder = memberMe()
+    sendFlow.setSession('u1')
+    await vi.waitFor(() => expect(useSendFlow.getState().workspace).not.toBeNull())
+    await readyWithOneFile()
+    sendFlow.press('linkOnly')
+    await vi.waitFor(() => expect(flow().s).toBe('Sent'))
+    for (const suffix of ['/transfers/draft', '/finalize', '/send']) expect('personal' in bodyOf(suffix), suffix).toBe(false)
+  })
+
+  it('personal toggle: personal limits again; draft, finalize and send bodies carry personal true', async () => {
+    meResponder = memberMe()
+    sendFlow.setSession('u1')
+    await vi.waitFor(() => expect(useSendFlow.getState().workspace).not.toBeNull())
+    useSendFlow.getState().setDetails({ personal: true })
+    expect(getPlanLimits().maxTransferSize).not.toBe(ORG_LIMITS.maxTransferSize)
+    await readyWithOneFile()
+    sendFlow.press('linkOnly')
+    await vi.waitFor(() => expect(flow().s).toBe('Sent'))
+    for (const suffix of ['/transfers/draft', '/finalize', '/send']) expect(bodyOf(suffix).personal, suffix).toBe(true)
+    useSendFlow.getState().setDetails({ personal: false })
+  })
+
+  it('no workspace: workspace null, personal limits, no personal key in any body', async () => {
+    sendFlow.setSession('u1')
+    await readyWithOneFile()
+    sendFlow.press('linkOnly')
+    await vi.waitFor(() => expect(flow().s).toBe('Sent'))
+    expect(useSendFlow.getState().workspace).toBeNull()
+    expect(getPlanLimits().maxTransferSize).not.toBe(ORG_LIMITS.maxTransferSize)
+    for (const suffix of ['/transfers/draft', '/finalize', '/send']) expect('personal' in bodyOf(suffix), suffix).toBe(false)
+  })
+
+  it('a session change drops the workspace; a late me answer of the old session is ignored', async () => {
+    let release!: () => void
+    const gate = new Promise<void>((r) => { release = r })
+    meResponder = async () => { await gate; return memberMe('u1')() }
+    sendFlow.setSession('u1')
+    sendFlow.setSession(null)
+    release()
+    await new Promise((r) => setTimeout(r, 20))
+    expect(useSendFlow.getState().workspace).toBeNull()
+    expect(getPlanLimits().maxTransferSize).not.toBe(ORG_LIMITS.maxTransferSize)
   })
 })

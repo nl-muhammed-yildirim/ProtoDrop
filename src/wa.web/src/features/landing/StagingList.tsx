@@ -105,6 +105,7 @@ export function StagingList({ guest, toast, limits }: StagingListProps) {
   const flow = useSendFlow((s) => s.flow)
   const details = useSendFlow((s) => s.details)
   const scheduling = useSendFlow((s) => s.scheduling)
+  const workspace = useSendFlow((s) => s.workspace)
   const signedInUserId = useSendFlow((s) => s.signedInUserId)
   const u = useSendFlow((s) => s.lastFiles)
   const focusRequest = useSendFlow((s) => s.focusRequest)
@@ -310,6 +311,7 @@ export function StagingList({ guest, toast, limits }: StagingListProps) {
                 nowLabel={notReady ? i18n.t('landing.flow.whenUploadFinishes') : undefined}
                 scheduleHint={notReady && scheduling.window !== null ? i18n.t('landing.flow.scheduleHint', { count: scheduling.window.minMinutes }) : undefined}
                 showErrorsSeq={flow.errorSeq}
+                workspaceName={workspace?.name}
               />
               {sheetNotice !== null && sheetNotice.kind === 'activeLimit' && <ActiveTransfersLimit details={sheetNotice.detail} />}
               {sheetNotice !== null && sheetNotice.kind !== 'activeLimit' && sheetNotice.kind !== 'scheduleWindow' && (

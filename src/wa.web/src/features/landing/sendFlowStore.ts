@@ -5,7 +5,9 @@ import { API_BASE } from '../../core/config/apiBase'
 import { getTraceParent } from '../../core/traceparent'
 import { useUploadEngine } from '../../core/upload/UploadEngine'
 import type { StagedFile } from '../../core/upload/UploadEngine'
-import { getMaxEmails } from '../../core/upload/planLimits'
+import { getMaxEmails, setWorkspaceLimits } from '../../core/upload/planLimits'
+import { loadSendingWorkspace } from '../org/sendingWorkspace'
+import type { SendingWorkspace } from '../org/sendingWorkspace'
 import { loadSchedulingPlan, toUtcIso } from '../sender/schedule'
 import type { SchedulingInfo } from '../sender/schedule'
 import { EMPTY_DETAILS, buildSendBody, postSend, sendKeyFor } from '../sender/sendRequest'
@@ -38,6 +40,10 @@ interface SendFlowStore {
   sessionLostTick: number
   focusRequest: FocusRequest | null
   lastFiles: FilesState
+  /** T-040-04-02: the org workspace of the signed-in user (GET /auth/me), null for a guest, a non-member or a failed read. */
+  workspace: SendingWorkspace | null
+  /** Bumped when the limits in force change (workspace plan applied or dropped): App re-renders so the list gets fresh limits. */
+  limitsTick: number
   setDetails: (patch: Partial<Details>) => void
 }
 
@@ -51,6 +57,8 @@ export const useSendFlow = create<SendFlowStore>((set, get) => ({
   sessionLostTick: 0,
   focusRequest: null,
   lastFiles: 'Empty',
+  workspace: null,
+  limitsTick: 0,
   setDetails: (patch) => {
     if (detailsLocked(get().flow)) return // locked while Waiting, Finalizing, Sending, Unconfirmed
     set((s) => {
@@ -71,6 +79,9 @@ let runningWalks: number[] = []
 let sessionSeen = false
 let schedulingRead: 'none' | 'running' | 'done' = 'none'
 let schedulingEpoch = 0
+let workspaceEpoch = 0
+/** The workspace whose plan is applied as the limits overlay; null = personal limits. */
+let appliedOverlay: SendingWorkspace | null = null
 
 // ---- events and effects ----
 
@@ -145,7 +156,10 @@ function finalizeDraft(): FinalizeDraft | null {
   const rows = uploadRun.landingRows()
   if (run.draftId === null || rows.length === 0 || rows.some((r) => r.status !== 'done')) return null
   if (rows.some((r) => run.fileIds[r.id] === undefined)) return null
-  const body = JSON.stringify(buildFinalizePayload(rows.map((f) => ({ stagedId: f.id, name: f.name, sizeBytes: f.size, fileId: run.fileIds[f.id] }))))
+  const body = JSON.stringify({
+    ...buildFinalizePayload(rows.map((f) => ({ stagedId: f.id, name: f.name, sizeBytes: f.size, fileId: run.fileIds[f.id] }))),
+    ...(store().details.personal === true ? { personal: true } : {}), // US-040-04
+  })
   return { draftId: run.draftId, body }
 }
 
@@ -234,7 +248,9 @@ export const sendFlow = {
     if (store().signedInUserId === userId) return
     schedulingEpoch += 1
     schedulingRead = 'none' // the permission belongs to the session: read again
-    useSendFlow.setState({ signedInUserId: userId, scheduling: NO_SCHEDULING })
+    workspaceEpoch += 1
+    useSendFlow.setState({ signedInUserId: userId, scheduling: NO_SCHEDULING, workspace: null })
+    if (userId !== null) void readWorkspace(userId, workspaceEpoch)
     if (!first) dispatch({ type: 'sessionChanged' })
   },
 
@@ -260,6 +276,29 @@ export const sendFlow = {
   },
 }
 
+/** T-040-04-02: reads the sending workspace once per session; an answer of an older session is dropped. */
+async function readWorkspace(userId: string, epoch: number): Promise<void> {
+  const workspace = await loadSendingWorkspace(userId)
+  if (epoch !== workspaceEpoch) return
+  useSendFlow.setState({ workspace })
+}
+
+/**
+ * T-040-04-02 (D4): the limits in force follow the attribution. Org plan while a workspace is known and the send is not personal,
+ * else the personal plan. A change re-runs the pre-check; the server stays the authority.
+ */
+useSendFlow.subscribe((s) => {
+  const personal = s.workspace !== null && s.details.personal === true
+  uploadRun.setRunPersonal(personal)
+  const target = s.workspace?.plan && !personal ? s.workspace : null
+  if (target === appliedOverlay) return
+  appliedOverlay = target
+  const plan = target?.plan ?? null
+  setWorkspaceLimits(plan === null ? null : { limits: { maxTransferSize: plan.maxTransferSize, maxSingleFile: plan.maxSingleFile, retentionDays: plan.retentionDays }, maxEmails: plan.maxEmails })
+  useSendFlow.setState({ limitsTick: s.limitsTick + 1 })
+  sendFlow.limitsChanged()
+})
+
 // ---- selectors ----
 
 /** The rows the landing added, in engine order. */
@@ -283,6 +322,9 @@ export function resetSendFlowForTests(): void {
   sessionSeen = false
   schedulingRead = 'none'
   schedulingEpoch += 1
+  workspaceEpoch += 1
+  appliedOverlay = null
+  setWorkspaceLimits(null)
   uploadRun.resetRunForTests()
-  useSendFlow.setState({ flow: initialFlow, details: EMPTY_DETAILS, scheduling: NO_SCHEDULING, signedInUserId: null, sessionLostTick: 0, focusRequest: null, lastFiles: 'Empty' })
+  useSendFlow.setState({ flow: initialFlow, details: EMPTY_DETAILS, scheduling: NO_SCHEDULING, signedInUserId: null, sessionLostTick: 0, focusRequest: null, lastFiles: 'Empty', workspace: null, limitsTick: 0 })
 }
