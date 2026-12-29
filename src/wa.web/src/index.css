@@ -4378,6 +4378,112 @@ html.al-no-pull body {
   margin: 0 0 16px;
 }
 
+/* T-043-01-02: Workspaces list, one row per workspace with usage meters (tokens only). */
+.og-ws-list {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.og-ws-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.og-ws-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.og-ws-name {
+  margin: 0;
+  font-size: var(--fs-body);
+  color: var(--fg);
+}
+
+.og-ws-plan {
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-tiny);
+  color: var(--fg-muted);
+}
+
+.og-ws-meta {
+  font-size: var(--fs-small);
+  color: var(--fg-muted);
+}
+
+.og-ws-meters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.og-ws-meter {
+  flex: 1 1 200px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.og-ws-meter-label {
+  font-size: var(--fs-tiny);
+  color: var(--fg);
+}
+
+.og-ws-meter-bar {
+  height: 8px;
+  border-radius: var(--radius-sm);
+  background: var(--border);
+  overflow: hidden;
+}
+
+.og-ws-meter-fill {
+  height: 100%;
+  background: var(--accent);
+}
+
+.og-ws-meter-full .og-ws-meter-fill {
+  background: var(--warning);
+}
+
+.og-ws-meter-over .og-ws-meter-fill {
+  background: var(--danger);
+}
+
+.og-ws-meter-text {
+  font-size: var(--fs-tiny);
+  color: var(--fg-muted);
+}
+
+.og-ws-meter-over .og-ws-meter-text {
+  color: var(--danger);
+}
+
+.og-ws-sent {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--fg-muted);
+}
+
+.og-ws-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+
 .og-invite-row {
   display: flex;
   flex-wrap: wrap;

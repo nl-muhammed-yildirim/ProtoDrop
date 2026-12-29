@@ -58,6 +58,8 @@ const MATRIX: Array<[string, string, boolean, RouteTitleKey]> = [
   [`/org/${ORG_ID}/members`, '', false, 'app.title.signIn'],
   [`/org/${ORG_ID}/audit`, '', true, 'app.title.org'],
   [`/org/${ORG_ID}/audit`, '', false, 'app.title.signIn'],
+  [`/org/${ORG_ID}/workspaces`, '', true, 'app.title.org'],
+  [`/org/${ORG_ID}/workspaces`, '', false, 'app.title.signIn'],
   ['/orgs/invite', '', true, 'app.title.orgInvite'],
   ['/orgs/invite', '', false, 'app.title.orgInvite'],
   ['/collections/new', '', true, 'app.title.newCollection'],

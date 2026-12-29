@@ -1,0 +1,113 @@
+import { API_BASE } from '../../core/config/apiBase'
+import { getTraceParent } from '../../core/traceparent'
+
+/** TA-4.2 #67: the longest workspace name (wa.domain/Workspace.cs NameMaxLength); the server stays the authority. */
+export const WORKSPACE_NAME_MAX = 80
+
+/** One workspace row of GET /orgs/{orgId}/workspaces (TA-4.2 #68, the WorkspaceBody shape). */
+export interface WorkspaceRow {
+  id: string
+  name: string
+  plan: string
+  status: string
+  memberCount: number
+  storageBytes: number
+  activeTransfers: number
+  /** null = not computed. */
+  storageAllowedBytes: number | null
+  /** null = unlimited. */
+  activeTransfersAllowed: number | null
+  sentBytes30d: number
+  sentCount30d: number
+}
+
+type Failure = { kind: 'forbidden' } | { kind: 'sessionExpired' } | { kind: 'error' }
+
+export type ListWorkspacesOutcome = { kind: 'list'; items: WorkspaceRow[] } | Failure
+
+export type CreateWorkspaceOutcome =
+  | { kind: 'created'; workspace: WorkspaceRow }
+  | { kind: 'nameTaken'; existingName: string }
+  | { kind: 'invalid' }
+  | Failure
+
+function listUrl(orgId: string): string {
+  return `${API_BASE}/orgs/${encodeURIComponent(orgId)}/workspaces`
+}
+
+const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
+const isCountOrNull = (v: unknown): v is number | null => v === null || isCount(v)
+
+/** Strict reader: any malformed member makes the whole row null. */
+function readRow(json: unknown): WorkspaceRow | null {
+  if (typeof json !== 'object' || json === null) return null
+  const o = json as Record<string, unknown>
+  if (typeof o.id !== 'string' || typeof o.name !== 'string' || typeof o.plan !== 'string') return null
+  if (!isCount(o.memberCount) || !isCount(o.storageBytes) || !isCount(o.activeTransfers) || !isCount(o.sentBytes30d) || !isCount(o.sentCount30d)) return null
+  if (!isCountOrNull(o.storageAllowedBytes) || !isCountOrNull(o.activeTransfersAllowed)) return null
+  return {
+    id: o.id,
+    name: o.name,
+    plan: o.plan,
+    status: typeof o.status === 'string' ? o.status : '',
+    memberCount: o.memberCount,
+    storageBytes: o.storageBytes,
+    activeTransfers: o.activeTransfers,
+    storageAllowedBytes: o.storageAllowedBytes,
+    activeTransfersAllowed: o.activeTransfersAllowed,
+    sentBytes30d: o.sentBytes30d,
+    sentCount30d: o.sentCount30d,
+  }
+}
+
+function failure(status: number): Failure {
+  if (status === 401) return { kind: 'sessionExpired' }
+  if (status === 403 || status === 404) return { kind: 'forbidden' }
+  return { kind: 'error' }
+}
+
+/** T-043-01-02: GET /orgs/{orgId}/workspaces (OrgAdmin only). A rejection is never thrown. */
+export async function fetchWorkspaces(orgId: string): Promise<ListWorkspacesOutcome> {
+  try {
+    const res = await fetch(listUrl(orgId), { credentials: 'include', headers: { traceparent: getTraceParent() } })
+    if (res.status !== 200) return failure(res.status)
+    const json: unknown = await res.json().catch(() => null)
+    const raw = typeof json === 'object' && json !== null ? (json as { items?: unknown }).items : null
+    if (!Array.isArray(raw)) return { kind: 'error' }
+    const items: WorkspaceRow[] = []
+    for (const r of raw) {
+      const row = readRow(r)
+      if (row === null) return { kind: 'error' }
+      items.push(row)
+    }
+    return { kind: 'list', items }
+  } catch {
+    return { kind: 'error' }
+  }
+}
+
+/** T-043-01-02: POST /orgs/{orgId}/workspaces with { name } only (the workspace runs on the organization's plan). */
+export async function createWorkspace(orgId: string, name: string): Promise<CreateWorkspaceOutcome> {
+  try {
+    const res = await fetch(listUrl(orgId), {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json', traceparent: getTraceParent() },
+      body: JSON.stringify({ name }),
+    })
+    const json: unknown = await res.json().catch(() => null)
+    if (res.status === 201) {
+      const workspace = readRow(json)
+      return workspace === null ? { kind: 'error' } : { kind: 'created', workspace }
+    }
+    if (res.status === 409) {
+      const errors = typeof json === 'object' && json !== null ? (json as { errors?: unknown }).errors : null
+      const first = Array.isArray(errors) ? (errors[0] as { message?: unknown } | undefined) : undefined
+      return { kind: 'nameTaken', existingName: typeof first?.message === 'string' ? first.message : name }
+    }
+    if (res.status === 400) return { kind: 'invalid' }
+    return failure(res.status)
+  } catch {
+    return { kind: 'error' }
+  }
+}

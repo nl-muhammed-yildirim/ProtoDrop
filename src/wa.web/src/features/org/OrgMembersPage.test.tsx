@@ -163,7 +163,7 @@ describe('OrgMembersPage (T-040-02-02)', () => {
     try {
       expect(host.textContent).toContain('Only organization admins can see and manage members.')
       expect(host.querySelectorAll('input, select, textarea, button')).toHaveLength(0)
-      expect(Array.from(host.querySelectorAll('nav a')).map((a) => a.textContent)).toEqual(['Overview'])
+      expect(Array.from(host.querySelectorAll('nav a')).map((a) => a.textContent)).toEqual(['Overview', 'Workspaces'])
       expect(calls).toHaveLength(0)
     } finally { cleanup() }
   })
