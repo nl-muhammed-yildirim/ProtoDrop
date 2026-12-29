@@ -112,7 +112,10 @@ public sealed class WorkspaceStore(IDbContextFactory<WaDbContext> factory) : IWo
     {
         await using var db = await _factory.CreateDbContextAsync(ct);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        var workspace = await db.Set<Workspace>().FirstOrDefaultAsync(w => w.Id == workspaceId && w.OrganizationId == orgId, ct);
+        // UPDLOCK before the member read serializes with AssignMemberAsync: no assign can commit between the re-home read and the status update.
+        var workspace = await db.Set<Workspace>()
+            .FromSqlRaw("SELECT * FROM [Workspace] WITH (UPDLOCK, ROWLOCK) WHERE [Id] = {0} AND [OrganizationId] = {1}", workspaceId, orgId)
+            .FirstOrDefaultAsync(ct);
         if (workspace is null) return new WorkspaceArchiveResult(WorkspaceArchiveOutcome.NotFound, 0);
         if (string.Equals(workspace.Name, Workspace.GeneralName, StringComparison.Ordinal)) return new WorkspaceArchiveResult(WorkspaceArchiveOutcome.General, 0);
         if (workspace.Status == Workspace.ArchivedStatus) return new WorkspaceArchiveResult(WorkspaceArchiveOutcome.AlreadyArchived, 0);
