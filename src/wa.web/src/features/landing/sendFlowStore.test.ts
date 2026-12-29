@@ -365,6 +365,19 @@ describe('T-040-04-02 sending workspace', () => {
     useSendFlow.getState().setDetails({ personal: false })
   })
 
+  it('personal flag is cleared by a session change: no body carries personal', async () => {
+    meResponder = memberMe()
+    sendFlow.setSession('u1')
+    await vi.waitFor(() => expect(useSendFlow.getState().workspace).not.toBeNull())
+    useSendFlow.getState().setDetails({ personal: true })
+    meResponder = () => json(200, { id: 'u2', email: 'u2@x.com' })
+    sendFlow.setSession('u2')
+    await readyWithOneFile()
+    sendFlow.press('linkOnly')
+    await vi.waitFor(() => expect(flow().s).toBe('Sent'))
+    for (const suffix of ['/transfers/draft', '/finalize', '/send']) expect('personal' in bodyOf(suffix), suffix).toBe(false)
+  })
+
   it('no workspace: workspace null, personal limits, no personal key in any body', async () => {
     sendFlow.setSession('u1')
     await readyWithOneFile()

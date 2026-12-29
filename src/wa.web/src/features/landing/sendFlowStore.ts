@@ -249,7 +249,7 @@ export const sendFlow = {
     schedulingEpoch += 1
     schedulingRead = 'none' // the permission belongs to the session: read again
     workspaceEpoch += 1
-    useSendFlow.setState({ signedInUserId: userId, scheduling: NO_SCHEDULING, workspace: null })
+    useSendFlow.setState({ signedInUserId: userId, scheduling: NO_SCHEDULING, workspace: null, details: { ...store().details, personal: undefined } }) // personal belongs to the session's workspace
     if (userId !== null) void readWorkspace(userId, workspaceEpoch)
     if (!first) dispatch({ type: 'sessionChanged' })
   },
