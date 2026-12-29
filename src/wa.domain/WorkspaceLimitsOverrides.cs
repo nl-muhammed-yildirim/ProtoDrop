@@ -45,6 +45,23 @@ public sealed class WorkspaceLimitsOverrides
         (MaxTransferSize.HasValue ? 1 : 0) + (MaxZipSize.HasValue ? 1 : 0) + (RetentionDays.HasValue ? 1 : 0)
         + (StorageQuota.HasValue ? 1 : 0) + (ActiveTransfersMax.HasValue ? 1 : 0);
 
+    /// <summary>The present override values by wire key, in <see cref="Keys"/> order, widened to <see cref="long"/>.</summary>
+    /// <returns>A dictionary with present keys only; empty when nothing is overridden.</returns>
+    public IReadOnlyDictionary<string, long> ToValues()
+    {
+        var values = new Dictionary<string, long>(StringComparer.Ordinal);
+        if (MaxTransferSize is { } mts) values[MaxTransferSizeKey] = mts;
+        if (MaxZipSize is { } mzs) values[MaxZipSizeKey] = mzs;
+        if (RetentionDays is { } rd) values[RetentionDaysKey] = rd;
+        if (StorageQuota is { } sq) values[StorageQuotaKey] = sq;
+        if (ActiveTransfersMax is { } atm) values[ActiveTransfersMaxKey] = atm;
+        return values;
+    }
+
+    /// <summary>The canonical stored JSON: present keys only, in <see cref="Keys"/> order. Always round-trips through <see cref="TryParse"/>.</summary>
+    /// <returns>The JSON object, or null when no key carries an override.</returns>
+    public string? ToJson() => Count == 0 ? null : JsonSerializer.Serialize(ToValues());
+
     /// <summary>
     /// Parses the stored JSON. Null or blank means no overrides. Error text names the key, never a value.
     /// </summary>

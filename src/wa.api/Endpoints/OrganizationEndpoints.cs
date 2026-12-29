@@ -9,7 +9,7 @@ using wa.domain.Transfers;
 
 namespace wa.api.Endpoints;
 
-/// <summary>US-040-01 / US-040-02 (F-ENT-003): the organization routes — create (TA-4.2 #50, session user, Business plan), invite (#53), change role (#54), remove (#55), accept an invite, and the audit log: query (#56) and CSV export (#57); and the workspace routes (US-043-01): create (#67) and list (#68).</summary>
+/// <summary>US-040-01 / US-040-02 (F-ENT-003): the organization routes — create (TA-4.2 #50, session user, Business plan), invite (#53), change role (#54), remove (#55), accept an invite, and the audit log: query (#56) and CSV export (#57); and the workspace routes (US-043-01): create (#67) and list (#68); edit (#69, US-043-02), archive (#70) and member assignment (#71, US-043-03).</summary>
 internal static class OrganizationEndpoints
 {
     /// <summary>Maps the organization routes.</summary>
@@ -139,6 +139,21 @@ internal static class OrganizationEndpoints
             {
                 var items = await sender.Send(new ListWorkspacesQuery(orgId, userId), ct);
                 return Results.Json(new { items = items.Select(WorkspaceBody) });
+            }));
+
+        // US-043-02 (FR-043-1, TA-4.2 #69): PATCH /api/v1/orgs/{orgId}/workspaces/{wsId} — OrgAdmin only; name, plan and limit overrides; General keeps its name (EC-043-6).
+        endpoints.MapPatch("/api/v1/orgs/{orgId:guid}/workspaces/{wsId:guid}", (Guid orgId, Guid wsId, UpdateWorkspaceRequest? req, HttpContext ctx, ISender sender, CancellationToken ct) =>
+            RunAsync(ctx, async userId =>
+            {
+                var r = await sender.Send(new UpdateWorkspaceCommand(orgId, userId, wsId, req?.Name, req?.Plan, req?.LimitsOverridesJson(), ctx.Connection.RemoteIpAddress?.ToString()), ct);
+                return Results.Json(new
+                {
+                    id = wsId.ToString("n"),
+                    name = r.Name,
+                    plan = r.PlanCode,
+                    status = r.Status == Workspace.ActiveStatus ? "active" : "archived",
+                    limitsOverrides = r.LimitsOverrides ?? new Dictionary<string, long>()
+                });
             }));
 
         // US-043-03 (FR-043-7, TA-4.2 #70): POST .../workspaces/{wsId}/archive — OrgAdmin only; sends stop, members return to General, transfers keep working.

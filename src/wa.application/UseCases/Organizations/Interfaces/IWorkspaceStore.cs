@@ -46,4 +46,10 @@ public interface IWorkspaceStore
     /// <param name="ct">Token that cancels the operation.</param>
     /// <returns>The outcome and the workspace name.</returns>
     Task<WorkspaceAssignResult> AssignMemberAsync(Guid orgId, Guid workspaceId, Guid targetUserId, Guid actorId, string? ipHash, CancellationToken ct);
+
+    /// <summary>Applies the present fields under an update lock and writes one audit row with the limits-only diff, in one transaction; writes nothing when no field changes.</summary>
+    /// <param name="update">The validated fields; null members are left unchanged.</param>
+    /// <param name="ct">Token that cancels the operation.</param>
+    /// <returns>The outcome and the resulting workspace state.</returns>
+    Task<WorkspaceUpdateResult> UpdateAsync(WorkspaceUpdate update, CancellationToken ct);
 }
