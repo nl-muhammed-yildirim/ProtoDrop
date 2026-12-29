@@ -81,10 +81,96 @@ public sealed class WorkspaceStore(IDbContextFactory<WaDbContext> factory) : IWo
     }
 
     /// <inheritdoc />
-    public async Task<int> CountActiveMembersAsync(Guid orgId, CancellationToken ct)
+    public async Task<IReadOnlyDictionary<Guid, int>> CountActiveMembersByWorkspaceAsync(Guid orgId, CancellationToken ct)
     {
         await using var db = await _factory.CreateDbContextAsync(ct);
-        return await db.Set<OrgMember>().CountAsync(m => m.OrganizationId == orgId && m.LeftAtUtc == null, ct);
+        var generalId = await db.Set<Workspace>().AsNoTracking()
+            .Where(w => w.OrganizationId == orgId && w.Name == Workspace.GeneralName)
+            .Select(w => (Guid?)w.Id).FirstOrDefaultAsync(ct);
+        var activeIds = await db.Set<Workspace>().AsNoTracking()
+            .Where(w => w.OrganizationId == orgId && w.Status == Workspace.ActiveStatus)
+            .Select(w => w.Id).ToListAsync(ct);
+        var assigned = await db.Set<OrgMember>().AsNoTracking()
+            .Where(m => m.OrganizationId == orgId && m.LeftAtUtc == null)
+            .GroupBy(m => m.WorkspaceId)
+            .Select(g => new { WorkspaceId = g.Key, Count = g.Count() }).ToListAsync(ct);
+
+        var active = activeIds.ToHashSet();
+        var counts = new Dictionary<Guid, int>();
+        foreach (var group in assigned)
+        {
+            // Unassigned, archived or dangling members count in General.
+            var key = group.WorkspaceId is { } w && active.Contains(w) ? w : generalId;
+            if (key is { } k) counts[k] = counts.GetValueOrDefault(k) + group.Count;
+        }
+
+        return counts;
+    }
+
+    /// <inheritdoc />
+    public async Task<WorkspaceArchiveResult> ArchiveAsync(Guid orgId, Guid workspaceId, Guid actorId, string? ipHash, CancellationToken ct)
+    {
+        await using var db = await _factory.CreateDbContextAsync(ct);
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        // UPDLOCK before the member read serializes with AssignMemberAsync: no assign can commit between the re-home read and the status update.
+        var workspace = await db.Set<Workspace>()
+            .FromSqlRaw("SELECT * FROM [Workspace] WITH (UPDLOCK, ROWLOCK) WHERE [Id] = {0} AND [OrganizationId] = {1}", workspaceId, orgId)
+            .FirstOrDefaultAsync(ct);
+        if (workspace is null) return new WorkspaceArchiveResult(WorkspaceArchiveOutcome.NotFound, 0);
+        if (string.Equals(workspace.Name, Workspace.GeneralName, StringComparison.Ordinal)) return new WorkspaceArchiveResult(WorkspaceArchiveOutcome.General, 0);
+        if (workspace.Status == Workspace.ArchivedStatus) return new WorkspaceArchiveResult(WorkspaceArchiveOutcome.AlreadyArchived, 0);
+
+        workspace.Status = Workspace.ArchivedStatus;
+        var members = await db.Set<OrgMember>().Where(m => m.OrganizationId == orgId && m.WorkspaceId == workspaceId).ToListAsync(ct);
+        foreach (var member in members) member.WorkspaceId = null; // back to General
+        await db.SaveChangesAsync(ct);
+
+        await InsertAuditAsync(db, orgId, actorId, OrgAuditEntry.WorkspaceArchivedAction, OrgAuditEntry.WorkspaceEntityType, workspaceId, ipHash,
+            JsonSerializer.Serialize(new { name = workspace.Name, reHomedMembers = members.Count }), ct);
+        await tx.CommitAsync(ct);
+        return new WorkspaceArchiveResult(WorkspaceArchiveOutcome.Archived, members.Count);
+    }
+
+    /// <inheritdoc />
+    public async Task<WorkspaceAssignResult> AssignMemberAsync(Guid orgId, Guid workspaceId, Guid targetUserId, Guid actorId, string? ipHash, CancellationToken ct)
+    {
+        await using var db = await _factory.CreateDbContextAsync(ct);
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        // UPDLOCK holds the workspace row until commit, so a concurrent archive cannot slip in between the active check and the member update.
+        var workspace = await db.Set<Workspace>()
+            .FromSqlRaw("SELECT * FROM [Workspace] WITH (UPDLOCK, ROWLOCK) WHERE [Id] = {0} AND [OrganizationId] = {1}", workspaceId, orgId)
+            .AsNoTracking().FirstOrDefaultAsync(ct);
+        if (workspace is null) return new WorkspaceAssignResult(WorkspaceAssignOutcome.WorkspaceNotFound, null);
+        var member = await db.Set<OrgMember>().FirstOrDefaultAsync(m => m.OrganizationId == orgId && m.AppUserId == targetUserId && m.LeftAtUtc == null, ct);
+        if (member is null) return new WorkspaceAssignResult(WorkspaceAssignOutcome.MemberNotFound, workspace.Name);
+        if (workspace.Status != Workspace.ActiveStatus) return new WorkspaceAssignResult(WorkspaceAssignOutcome.WorkspaceArchived, workspace.Name);
+
+        // General is stored as null (FR-043-2), so it stays the fallback and never holds explicit ids.
+        Guid? target = string.Equals(workspace.Name, Workspace.GeneralName, StringComparison.Ordinal) ? null : workspaceId;
+        var before = member.WorkspaceId;
+        if (before == target) return new WorkspaceAssignResult(WorkspaceAssignOutcome.Unchanged, workspace.Name);
+
+        member.WorkspaceId = target;
+        await db.SaveChangesAsync(ct);
+        await InsertAuditAsync(db, orgId, actorId, OrgAuditEntry.WorkspaceMemberChangedAction, OrgAuditEntry.MemberEntityType, targetUserId, ipHash,
+            JsonSerializer.Serialize(new { from = before?.ToString("n"), to = target?.ToString("n") }), ct);
+        await tx.CommitAsync(ct);
+        return new WorkspaceAssignResult(WorkspaceAssignOutcome.Assigned, workspace.Name);
+    }
+
+    private static Task<int> InsertAuditAsync(WaDbContext db, Guid orgId, Guid actorId, string action, string entityType, Guid entityId, string? ipHash, string details, CancellationToken ct)
+    {
+        object[] parameters =
+        [
+            new SqlParameter("@org", SqlDbType.UniqueIdentifier) { Value = orgId },
+            new SqlParameter("@actor", SqlDbType.UniqueIdentifier) { Value = actorId },
+            new SqlParameter("@action", SqlDbType.VarChar, OrgAuditEntry.ActionMaxLength) { Value = action },
+            new SqlParameter("@etype", SqlDbType.VarChar, OrgAuditEntry.EntityTypeMaxLength) { Value = entityType },
+            new SqlParameter("@eid", SqlDbType.UniqueIdentifier) { Value = entityId },
+            new SqlParameter("@ip", SqlDbType.VarChar, OrgAuditEntry.HashMaxLength) { Value = (object?)ipHash ?? DBNull.Value },
+            new SqlParameter("@details", SqlDbType.NVarChar, -1) { Value = details },
+        ];
+        return db.Database.ExecuteSqlRawAsync(InsertAudit, parameters, ct);
     }
 
     // Compares with the database collation, the same rule as UQ_Workspace_Org_Name.

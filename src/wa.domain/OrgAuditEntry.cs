@@ -50,6 +50,12 @@ public class OrgAuditEntry
     /// <summary>Action of the row written when an admin creates a workspace (US-043-01).</summary>
     public const string WorkspaceCreatedAction = "workspace.created";
 
+    /// <summary>Action of the row written when an admin archives a workspace (US-043-03).</summary>
+    public const string WorkspaceArchivedAction = "workspace.archived";
+
+    /// <summary>Action of the row written when an admin moves a member to another workspace (US-043-03).</summary>
+    public const string WorkspaceMemberChangedAction = "workspace.member_changed";
+
     /// <summary>Entity type of a workspace row; the entity id is the workspace id.</summary>
     public const string WorkspaceEntityType = "workspace";
 

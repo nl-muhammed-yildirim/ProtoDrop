@@ -17,6 +17,9 @@ public class Workspace
     /// <summary>Stored <see cref="Status"/> of an active workspace.</summary>
     public const byte ActiveStatus = 0;
 
+    /// <summary>Stored <see cref="Status"/> of an archived workspace (US-043-03, FR-043-7).</summary>
+    public const byte ArchivedStatus = 1;
+
     /// <summary>Primary key.</summary>
     public Guid Id { get; set; }
 

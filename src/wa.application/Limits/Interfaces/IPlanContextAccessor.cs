@@ -9,7 +9,7 @@ public interface IPlanContextAccessor
     Task<PlanContext> GetAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// US-040-04: the workspace the session's sends are attributed to (General workspace of the primary org), or null for a guest / personal user.
+    /// US-040-04: the workspace the session's sends are attributed to (the member's assigned active workspace, else General, of the primary org), or null for a guest / personal user.
     /// Default = null (pre-org behavior); only PlanContextAccessor overrides it.
     /// </summary>
     /// <param name="cancellationToken">Token that cancels the operation.</param>

@@ -71,6 +71,9 @@ public class OrgClosedSetTests
     {
         Assert.Equal("workspace.created", OrgAuditEntry.WorkspaceCreatedAction);
         Assert.Equal("workspace", OrgAuditEntry.WorkspaceEntityType);
+        Assert.Equal("workspace.archived", OrgAuditEntry.WorkspaceArchivedAction);
+        Assert.Equal("workspace.member_changed", OrgAuditEntry.WorkspaceMemberChangedAction);
+        Assert.Equal(1, Workspace.ArchivedStatus);
     }
 
     [Fact]

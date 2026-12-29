@@ -304,6 +304,200 @@ public class WorkspaceEndpointTests : IAsyncLifetime
         Assert.Equal(1, await WorkspaceCount(_orgId));
     }
 
+    // ---- US-043-03: endpoints 70 (archive) and 71 (assign) ----
+
+    private Task<HttpResponseMessage> Assign(Guid? caller, Guid wsId, Guid userId, Guid? orgId = null) =>
+        _client!.SendAsync(Req(HttpMethod.Patch, $"/api/v1/orgs/{orgId ?? _orgId}/workspaces/{wsId}/members/{userId}", caller));
+
+    private Task<HttpResponseMessage> Archive(Guid? caller, Guid wsId, Guid? orgId = null) =>
+        _client!.SendAsync(Req(HttpMethod.Post, $"/api/v1/orgs/{orgId ?? _orgId}/workspaces/{wsId}/archive", caller));
+
+    private Task<Guid?> MemberWorkspace(Guid userId) =>
+        _db.Set<OrgMember>().AsNoTracking().Where(m => m.OrganizationId == _orgId && m.AppUserId == userId).Select(m => m.WorkspaceId).SingleAsync();
+
+    private Task<int> AuditCount(string action) =>
+        _db.Set<OrgAuditEntry>().AsNoTracking().CountAsync(a => a.OrganizationId == _orgId && a.Action == action);
+
+    [Fact]
+    public async Task Assign_Is200_Audited_ListCountsMove()
+    {
+        var marketing = await SeedWorkspaceAsync(_orgId, "Marketing");
+
+        var response = await Assign(_adminId, marketing, _memberId);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await JsonOf(response);
+        Assert.Equal(_memberId.ToString("n"), body.GetProperty("userId").GetString());
+        Assert.Equal(marketing.ToString("n"), body.GetProperty("workspaceId").GetString());
+        Assert.Equal("Marketing", body.GetProperty("workspaceName").GetString());
+        Assert.Equal(marketing, await MemberWorkspace(_memberId));
+        var audit = await _db.Set<OrgAuditEntry>().AsNoTracking().SingleAsync(a => a.Action == OrgAuditEntry.WorkspaceMemberChangedAction);
+        Assert.Equal(_adminId, audit.ActorAppUserId);
+        Assert.Equal(OrgAuditEntry.MemberEntityType, audit.EntityType);
+        Assert.Equal(_memberId, audit.EntityId);
+        var details = JsonDocument.Parse(audit.DetailsJson!).RootElement;
+        Assert.Equal(JsonValueKind.Null, details.GetProperty("from").ValueKind);
+        Assert.Equal(marketing.ToString("n"), details.GetProperty("to").GetString());
+
+        var items = await Items();
+        Assert.Equal(1, items[0].GetProperty("memberCount").GetInt32());
+        Assert.Equal(1, items[1].GetProperty("memberCount").GetInt32());
+    }
+
+    [Fact]
+    public async Task Assign_ToGeneral_StoresNull()
+    {
+        var marketing = await SeedWorkspaceAsync(_orgId, "Marketing");
+        await Assign(_adminId, marketing, _memberId);
+
+        var response = await Assign(_adminId, _generalId, _memberId);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("General", (await JsonOf(response)).GetProperty("workspaceName").GetString());
+        Assert.Null(await MemberWorkspace(_memberId));
+        Assert.Equal(2, await AuditCount(OrgAuditEntry.WorkspaceMemberChangedAction));
+    }
+
+    [Fact]
+    public async Task Assign_Same_Is200_NoSecondAudit()
+    {
+        var marketing = await SeedWorkspaceAsync(_orgId, "Marketing");
+        await Assign(_adminId, marketing, _memberId);
+
+        var again = await Assign(_adminId, marketing, _memberId);
+        var general = await Assign(_adminId, _generalId, _adminId); // already General (null)
+
+        Assert.Equal(HttpStatusCode.OK, again.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, general.StatusCode);
+        Assert.Equal(1, await AuditCount(OrgAuditEntry.WorkspaceMemberChangedAction));
+    }
+
+    [Fact]
+    public async Task Assign_ArchivedWorkspace_400_Validation()
+    {
+        var old = await SeedWorkspaceAsync(_orgId, "Old", status: Workspace.ArchivedStatus);
+
+        var response = await Assign(_adminId, old, _memberId);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var body = await JsonOf(response);
+        Assert.Equal("VALIDATION", body.GetProperty("code").GetString());
+        Assert.Equal("workspaceId", body.GetProperty("errors")[0].GetProperty("field").GetString());
+        Assert.Null(await MemberWorkspace(_memberId));
+        Assert.Equal(0, await AuditCount(OrgAuditEntry.WorkspaceMemberChangedAction));
+    }
+
+    [Fact]
+    public async Task Assign_UnknownWorkspaceOrOtherOrg_404()
+    {
+        var planId = await _db.Set<Organization>().Where(o => o.Id == _orgId).Select(o => o.PlanId).SingleAsync();
+        var other = new Organization { Id = Guid.NewGuid(), Slug = "other-assign", Name = "Other", PlanId = planId, Region = "westeurope", CreatedAtUtc = DateTime.UtcNow };
+        _db.Set<Organization>().Add(other);
+        await _db.SaveChangesAsync();
+        var foreign = await SeedWorkspaceAsync(other.Id, "Foreign");
+
+        Assert.Equal(HttpStatusCode.NotFound, (await Assign(_adminId, Guid.NewGuid(), _memberId)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Assign(_adminId, foreign, _memberId)).StatusCode);
+        Assert.Null(await MemberWorkspace(_memberId));
+    }
+
+    [Fact]
+    public async Task Assign_LeftOrUnknownMember_404()
+    {
+        var marketing = await SeedWorkspaceAsync(_orgId, "Marketing");
+        _db.Set<OrgMember>().Add(new OrgMember { OrganizationId = _orgId, AppUserId = _outsiderId, Role = OrgMemberRole.Member, JoinedAtUtc = DateTime.UtcNow, LeftAtUtc = DateTime.UtcNow });
+        await _db.SaveChangesAsync();
+
+        Assert.Equal(HttpStatusCode.NotFound, (await Assign(_adminId, marketing, _outsiderId)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Assign(_adminId, marketing, Guid.NewGuid())).StatusCode);
+        Assert.Equal(0, await AuditCount(OrgAuditEntry.WorkspaceMemberChangedAction));
+    }
+
+    [Fact]
+    public async Task Assign_NoCookie401_Member403_Outsider404()
+    {
+        var marketing = await SeedWorkspaceAsync(_orgId, "Marketing");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Assign(null, marketing, _memberId)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Assign(_memberId, marketing, _memberId)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Assign(_outsiderId, marketing, _memberId)).StatusCode);
+        Assert.Null(await MemberWorkspace(_memberId));
+    }
+
+    [Fact]
+    public async Task Archive_Is200_MembersReHomed_TransfersUntouched_Audited()
+    {
+        var marketing = await SeedWorkspaceAsync(_orgId, "Marketing");
+        await Assign(_adminId, marketing, _memberId);
+        await SeedActiveTransferAsync(marketing, 500);
+
+        var response = await Archive(_adminId, marketing);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await JsonOf(response);
+        Assert.Equal(marketing.ToString("n"), body.GetProperty("id").GetString());
+        Assert.Equal("archived", body.GetProperty("status").GetString());
+        Assert.Equal(1, body.GetProperty("reHomedMembers").GetInt32());
+        Assert.Equal(Workspace.ArchivedStatus, await _db.Set<Workspace>().AsNoTracking().Where(w => w.Id == marketing).Select(w => w.Status).SingleAsync());
+        Assert.Null(await MemberWorkspace(_memberId));
+        var transfer = await _db.Set<Transfer>().AsNoTracking().SingleAsync(t => t.WorkspaceId == marketing);
+        Assert.Equal(1, transfer.Status);
+        var audit = await _db.Set<OrgAuditEntry>().AsNoTracking().SingleAsync(a => a.Action == OrgAuditEntry.WorkspaceArchivedAction);
+        Assert.Equal(OrgAuditEntry.WorkspaceEntityType, audit.EntityType);
+        Assert.Equal(marketing, audit.EntityId);
+        var details = JsonDocument.Parse(audit.DetailsJson!).RootElement;
+        Assert.Equal("Marketing", details.GetProperty("name").GetString());
+        Assert.Equal(1, details.GetProperty("reHomedMembers").GetInt32());
+    }
+
+    [Fact]
+    public async Task Archive_General_400_Validation() // EC-043-6
+    {
+        var response = await Archive(_adminId, _generalId);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var body = await JsonOf(response);
+        Assert.Equal("VALIDATION", body.GetProperty("code").GetString());
+        Assert.Equal("workspaceId", body.GetProperty("errors")[0].GetProperty("field").GetString());
+        Assert.Equal(0, await AuditCount(OrgAuditEntry.WorkspaceArchivedAction));
+    }
+
+    [Fact]
+    public async Task Archive_Twice_Is200_OneAuditRow()
+    {
+        var marketing = await SeedWorkspaceAsync(_orgId, "Marketing");
+
+        Assert.Equal(HttpStatusCode.OK, (await Archive(_adminId, marketing)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Archive(_adminId, marketing)).StatusCode);
+
+        Assert.Equal(1, await AuditCount(OrgAuditEntry.WorkspaceArchivedAction));
+    }
+
+    [Fact]
+    public async Task Archive_UnknownOrOtherOrg_404()
+    {
+        var planId = await _db.Set<Organization>().Where(o => o.Id == _orgId).Select(o => o.PlanId).SingleAsync();
+        var other = new Organization { Id = Guid.NewGuid(), Slug = "other-archive", Name = "Other", PlanId = planId, Region = "westeurope", CreatedAtUtc = DateTime.UtcNow };
+        _db.Set<Organization>().Add(other);
+        await _db.SaveChangesAsync();
+        var foreign = await SeedWorkspaceAsync(other.Id, "Foreign");
+
+        Assert.Equal(HttpStatusCode.NotFound, (await Archive(_adminId, Guid.NewGuid())).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Archive(_adminId, foreign)).StatusCode);
+        Assert.Equal(Workspace.ActiveStatus, await _db.Set<Workspace>().AsNoTracking().Where(w => w.Id == foreign).Select(w => w.Status).SingleAsync());
+    }
+
+    [Fact]
+    public async Task Archive_NoCookie401_Member403_Outsider404()
+    {
+        var marketing = await SeedWorkspaceAsync(_orgId, "Marketing");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Archive(null, marketing)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Archive(_memberId, marketing)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Archive(_outsiderId, marketing)).StatusCode);
+        Assert.Equal(Workspace.ActiveStatus, await _db.Set<Workspace>().AsNoTracking().Where(w => w.Id == marketing).Select(w => w.Status).SingleAsync());
+    }
+
     private sealed class TestFactory : WebApplicationFactory<Program>
     {
         public RecordingPublisher Publisher { get; } = new();

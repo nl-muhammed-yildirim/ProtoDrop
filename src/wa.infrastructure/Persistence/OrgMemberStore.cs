@@ -140,6 +140,7 @@ public sealed class OrgMemberStore(IDbContextFactory<WaDbContext> factory) : IOr
         else
         {
             member.LeftAtUtc = null; // a returning member
+            member.WorkspaceId = null; // US-043-03 (D9): a returning member starts in General
             member.Role = OrgMemberRole.Member;
             member.InvitedByEmail = inviterEmail;
             member.JoinedAtUtc = nowUtc;

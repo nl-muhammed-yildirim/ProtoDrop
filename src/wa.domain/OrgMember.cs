@@ -26,4 +26,7 @@ public class OrgMember
 
     /// <summary>UTC instant the member left; null while active.</summary>
     public DateTime? LeftAtUtc { get; set; }
+
+    /// <summary>US-043-03 (FR-043-2): the member's workspace; null = the General workspace.</summary>
+    public Guid? WorkspaceId { get; set; }
 }

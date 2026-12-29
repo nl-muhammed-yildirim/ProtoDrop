@@ -6,7 +6,7 @@ namespace wa.application.Ports;
 public interface IWorkspacePlanStore
 {
     /// <summary>
-    /// Returns the General workspace (active) of the user's primary org when the user is a non-deleted user with an active membership (LeftAtUtc null) of that org.
+    /// Returns the member's assigned active workspace, else the General workspace (active), of the user's primary org when the user is a non-deleted user with an active membership (LeftAtUtc null) of that org.
     /// Any miss (no primary org, not a member, no active General workspace) returns null = personal send.
     /// </summary>
     /// <param name="userId">Id of the signed-in user.</param>
