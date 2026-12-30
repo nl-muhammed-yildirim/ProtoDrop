@@ -2,7 +2,7 @@ import { API_BASE } from '../../core/config/apiBase'
 import { getTraceParent } from '../../core/traceparent'
 
 /**
- * T-040-02-02 (F-ENT-003, FR-040-2/3/4): clients for the member routes (TA-4.2 #53 invite, #54 role, #55 remove) and the invite
+ * T-040-02-02 (F-ENT-003, FR-040-2/3/4): clients for the member routes (TA-4.2 #52 list, #53 invite, #54 role, #55 remove) and the invite
  * accept route. Same shape as orgApi.createOrganization: session cookie, traceparent, a rejection is never thrown, every status
  * is mapped to an outcome. The server stays the authority. The invite token is only ever sent in the accept body.
  */
@@ -15,6 +15,27 @@ export interface SentInvite {
   email: string
   expiresAt: string
 }
+
+/** One row of GET /orgs/{orgId}/members (#52): a membership or an open invite. */
+export interface OrgMemberItem {
+  userId: string | null
+  inviteId: string | null
+  name: string | null
+  email: string
+  role: MemberRole | null
+  status: 'active' | 'invited' | 'left'
+  joinedAt: string | null
+  leftAt: string | null
+  expiresAt: string | null
+  workspaceId: string | null
+}
+
+export type MembersOutcome =
+  | { kind: 'ok'; items: OrgMemberItem[] }
+  | { kind: 'forbidden' }
+  | { kind: 'notFound' }
+  | { kind: 'sessionExpired' }
+  | { kind: 'error' }
 
 type Failure = { kind: 'forbidden' } | { kind: 'sessionExpired' } | { kind: 'error' }
 type MemberFailure = Failure | { kind: 'notFound' } | { kind: 'lastAdmin' }
@@ -41,10 +62,10 @@ function orgUrl(orgId: string): string {
   return `${API_BASE}/orgs/${encodeURIComponent(orgId)}`
 }
 
-async function send(url: string, method: string, body?: unknown): Promise<{ status: number; json: unknown }> {
+async function send(url: string, method: string, body?: unknown, signal?: AbortSignal): Promise<{ status: number; json: unknown }> {
   const headers: Record<string, string> = { traceparent: getTraceParent() }
   if (body !== undefined) headers['Content-Type'] = 'application/json'
-  const res = await fetch(url, { method, credentials: 'include', headers, body: body === undefined ? undefined : JSON.stringify(body) })
+  const res = await fetch(url, { method, credentials: 'include', headers, body: body === undefined ? undefined : JSON.stringify(body), signal })
   const json: unknown = await res.json().catch(() => null)
   return { status: res.status, json }
 }
@@ -71,12 +92,67 @@ function readInvites(json: unknown): { invites: SentInvite[]; alreadyMembers: st
   return { invites, alreadyMembers: o.alreadyMembers as string[] }
 }
 
+function strOrNull(v: unknown): string | null | undefined {
+  return v === null ? null : typeof v === 'string' ? v : undefined
+}
+
+function readMember(item: unknown): OrgMemberItem | null {
+  const o = obj(item)
+  if (o === null || typeof o.email !== 'string') return null
+  const status = o.status
+  if (status !== 'active' && status !== 'invited' && status !== 'left') return null
+  const role = o.role
+  if (role !== null && role !== 'member' && role !== 'orgAdmin') return null
+  const userId = strOrNull(o.userId)
+  const inviteId = strOrNull(o.inviteId)
+  const name = strOrNull(o.name)
+  const joinedAt = strOrNull(o.joinedAt)
+  const leftAt = strOrNull(o.leftAt)
+  const expiresAt = strOrNull(o.expiresAt)
+  const workspaceId = strOrNull(o.workspaceId)
+  if ([userId, inviteId, name, joinedAt, leftAt, expiresAt, workspaceId].includes(undefined)) return null
+  if (userId == null && inviteId == null) return null
+  return {
+    userId: userId ?? null,
+    inviteId: inviteId ?? null,
+    name: name ?? null,
+    email: o.email,
+    role,
+    status,
+    joinedAt: joinedAt ?? null,
+    leftAt: leftAt ?? null,
+    expiresAt: expiresAt ?? null,
+    workspaceId: workspaceId ?? null
+  }
+}
+
 function memberFailure(status: number, json: unknown): MemberFailure {
   if (status === 401) return { kind: 'sessionExpired' }
   if (status === 403) return { kind: 'forbidden' }
   if (status === 404) return { kind: 'notFound' }
   if (status === 409 && code(json) === 'ORG_LAST_ADMIN') return { kind: 'lastAdmin' }
   return { kind: 'error' }
+}
+
+/**
+ * GET /orgs/{orgId}/members (#52, OrgAdmin only): 200 with an items array ok (an invalid item is dropped), 200 without one error,
+ * 401 sessionExpired, 403 forbidden, 404 notFound, anything else (or a network error) error. Never throws.
+ */
+export async function listMembers(orgId: string, signal?: AbortSignal): Promise<MembersOutcome> {
+  try {
+    const { status, json } = await send(`${orgUrl(orgId)}/members`, 'GET', undefined, signal)
+    if (status === 200) {
+      const items = obj(json)?.items
+      if (!Array.isArray(items)) return { kind: 'error' }
+      return { kind: 'ok', items: items.map(readMember).filter((m): m is OrgMemberItem => m !== null) }
+    }
+    if (status === 401) return { kind: 'sessionExpired' }
+    if (status === 403) return { kind: 'forbidden' }
+    if (status === 404) return { kind: 'notFound' }
+    return { kind: 'error' }
+  } catch {
+    return { kind: 'error' }
+  }
 }
 
 /**

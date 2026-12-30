@@ -12,6 +12,13 @@ public interface IOrgMemberStore
     /// <returns>The <see cref="OrgMemberRole"/> byte; <see langword="null"/> when the caller is not an active member.</returns>
     Task<byte?> GetCallerRoleAsync(Guid orgId, Guid userId, CancellationToken ct);
 
+    /// <summary>Lists every membership of the organization (active and left) and its open invites (not redeemed, not ended at <paramref name="nowUtc"/>), unordered (TA-4.2 #52).</summary>
+    /// <param name="orgId">The organization.</param>
+    /// <param name="nowUtc">The current UTC time; invites ending at or before it are left out.</param>
+    /// <param name="ct">Token that cancels the operation.</param>
+    /// <returns>One row per member and per open invite.</returns>
+    Task<IReadOnlyList<OrgMemberListItem>> ListAsync(Guid orgId, DateTime nowUtc, CancellationToken ct);
+
     /// <summary>
     /// In one transaction: skips addresses that are already active members, closes any open invite for the same (organization, address),
     /// inserts the new invites and one audit row per invite.

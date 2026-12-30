@@ -9,7 +9,7 @@ using wa.domain.Transfers;
 
 namespace wa.api.Endpoints;
 
-/// <summary>US-040-01 / US-040-02 (F-ENT-003): the organization routes — create (TA-4.2 #50, session user, Business plan), list my organizations (#51), invite (#53), change role (#54), remove (#55), accept an invite, and the audit log: query (#56) and CSV export (#57); and the workspace routes (US-043-01): create (#67) and list (#68); edit (#69, US-043-02), archive (#70) and member assignment (#71, US-043-03).</summary>
+/// <summary>US-040-01 / US-040-02 (F-ENT-003): the organization routes — create (TA-4.2 #50, session user, Business plan), list my organizations (#51), list members and open invites (#52), invite (#53), change role (#54), remove (#55), accept an invite, and the audit log: query (#56) and CSV export (#57); and the workspace routes (US-043-01): create (#67) and list (#68); edit (#69, US-043-02), archive (#70) and member assignment (#71, US-043-03).</summary>
 internal static class OrganizationEndpoints
 {
     /// <summary>Maps the organization routes.</summary>
@@ -57,6 +57,29 @@ internal static class OrganizationEndpoints
                 return Results.Json(new
                 {
                     items = items.Select(o => new { id = o.Id.ToString("n"), slug = o.Slug, name = o.Name, region = o.Region, plan = o.PlanCode, role = OrgMemberRole.WireName(o.Role) })
+                });
+            }));
+
+        // TA-4.2 #52 (FR-040-2/3): GET /api/v1/orgs/{orgId}/members — OrgAdmin only; active and left members plus the open invites.
+        endpoints.MapGet("/api/v1/orgs/{orgId:guid}/members", (Guid orgId, HttpContext ctx, ISender sender, CancellationToken ct) =>
+            RunAsync(ctx, async userId =>
+            {
+                var items = await sender.Send(new ListOrgMembersQuery(orgId, userId), ct);
+                return Results.Json(new
+                {
+                    items = items.Select(i => new
+                    {
+                        userId = i.UserId?.ToString("n"),
+                        inviteId = i.InviteId?.ToString("n"),
+                        name = i.Name,
+                        email = i.Email,
+                        role = i.Role is { } r ? OrgMemberRole.WireName(r) : null,
+                        status = i.Status,
+                        joinedAt = i.JoinedAtUtc is { } j ? EndpointFormatting.AsUtc(j) : (DateTime?)null,
+                        leftAt = i.LeftAtUtc is { } l ? EndpointFormatting.AsUtc(l) : (DateTime?)null,
+                        expiresAt = i.ExpiresAtUtc is { } e ? EndpointFormatting.AsUtc(e) : (DateTime?)null,
+                        workspaceId = i.WorkspaceId?.ToString("n")
+                    })
                 });
             }));
 

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { acceptInvite, inviteMembers, removeMember, updateMemberRole } from './orgMembersApi'
+import { acceptInvite, inviteMembers, listMembers, removeMember, updateMemberRole } from './orgMembersApi'
 
 const ORG = 'a'.repeat(32)
 
@@ -124,5 +124,47 @@ describe('acceptInvite', () => {
     expect((await acceptInvite('t')).kind).toBe('error')
     stub(200, undefined)
     expect((await acceptInvite('t')).kind).toBe('error')
+  })
+})
+
+describe('listMembers (GET /members)', () => {
+  const member = { userId: 'u1', inviteId: null, name: 'Ann', email: 'ann@x.nl', role: 'orgAdmin', status: 'active', joinedAt: '2026-11-01T00:00:00Z', leftAt: null, expiresAt: null, workspaceId: null }
+  const invite = { userId: null, inviteId: 'i1', name: null, email: 'cid@x.nl', role: null, status: 'invited', joinedAt: null, leftAt: null, expiresAt: '2099-01-01T00:00:00Z', workspaceId: null }
+
+  it('200 maps a member and an invite; GET with the cookie and traceparent', async () => {
+    stub(200, { items: [member, invite] })
+    const out = await listMembers(ORG)
+    expect(out).toEqual({ kind: 'ok', items: [member, invite] })
+    expect(calls[0].url).toMatch(new RegExp(`/orgs/${ORG}/members$`))
+    expect(calls[0].init.method).toBe('GET')
+    expect(calls[0].init.credentials).toBe('include')
+    expect((calls[0].init.headers as Record<string, string>).traceparent).toBeTruthy()
+  })
+
+  it('drops an invalid item', async () => {
+    stub(200, { items: [member, { ...invite, status: 'weird' }, { ...invite, userId: null, inviteId: null }, { email: 3 }, null] })
+    const out = await listMembers(ORG)
+    expect(out).toEqual({ kind: 'ok', items: [member] })
+  })
+
+  it('200 without an items array -> error', async () => {
+    stub(200, {})
+    expect(await listMembers(ORG)).toEqual({ kind: 'error' })
+  })
+
+  it('401, 403, 404 map to their outcome', async () => {
+    stub(401, {})
+    expect(await listMembers(ORG)).toEqual({ kind: 'sessionExpired' })
+    stub(403, {})
+    expect(await listMembers(ORG)).toEqual({ kind: 'forbidden' })
+    stub(404, {})
+    expect(await listMembers(ORG)).toEqual({ kind: 'notFound' })
+  })
+
+  it('500 and a rejected fetch -> error', async () => {
+    stub(500, {})
+    expect(await listMembers(ORG)).toEqual({ kind: 'error' })
+    vi.stubGlobal('fetch', async () => { throw new Error('offline') })
+    expect(await listMembers(ORG)).toEqual({ kind: 'error' })
   })
 })

@@ -51,8 +51,8 @@ function dateOrDash(iso: string | null): string {
 }
 
 /**
- * T-040-02-02 (F-ENT-003, FR-040-3/4): the members table. Rows come from the parent (there is no member list route yet), so the
- * role change and the remove flow work on any row. Role select and Remove exist on active rows only; invite rows have no
+ * T-040-02-02 (F-ENT-003, FR-040-3/4): the members table. Rows come from the parent (GET /orgs/{orgId}/members, #52), which reads them again after
+ * a successful role change or remove; the role change and the remove flow work on any row. Role select and Remove exist on active rows only; invite rows have no
  * actions (no revoke route). The server stays the authority: every failure shows its copy and leaves the row as it was.
  */
 export default function OrgMembersTable({ orgId, rows, onRowsChange, onSessionExpired, onOwnRoleChange }: OrgMembersTableProps): ReactElement {

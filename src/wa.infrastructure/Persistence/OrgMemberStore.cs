@@ -32,6 +32,24 @@ public sealed class OrgMemberStore(IDbContextFactory<WaDbContext> factory) : IOr
     }
 
     /// <inheritdoc />
+    public async Task<IReadOnlyList<OrgMemberListItem>> ListAsync(Guid orgId, DateTime nowUtc, CancellationToken ct)
+    {
+        await using var db = await _factory.CreateDbContextAsync(ct);
+        var members = await (from m in db.Set<OrgMember>().AsNoTracking()
+                             where m.OrganizationId == orgId
+                             join u in db.Set<AppUser>().AsNoTracking() on m.AppUserId equals u.Id
+                             select new { m.AppUserId, u.DisplayName, u.Email, m.Role, m.JoinedAtUtc, m.LeftAtUtc, m.WorkspaceId }).ToListAsync(ct);
+        var invites = await db.Set<AuthToken>().AsNoTracking()
+            .Where(t => t.Purpose == AuthToken.OrgInvitePurpose && t.OrganizationId == orgId && t.RedeemedAtUtc == null && t.ExpiresAtUtc > nowUtc)
+            .Select(t => new { t.Id, t.Email, t.ExpiresAtUtc }).ToListAsync(ct);
+
+        var rows = members.Select(m => new OrgMemberListItem(m.AppUserId, null, m.DisplayName, m.Email, m.Role,
+            m.LeftAtUtc == null ? OrgMemberListStatus.Active : OrgMemberListStatus.Left, m.JoinedAtUtc, m.LeftAtUtc, null, m.WorkspaceId)).ToList();
+        rows.AddRange(invites.Select(i => new OrgMemberListItem(null, i.Id, null, i.Email, null, OrgMemberListStatus.Invited, null, null, i.ExpiresAtUtc, null)));
+        return rows;
+    }
+
+    /// <inheritdoc />
     public async Task<OrgInviteBatchResult> InviteAsync(OrgInviteBatch batch, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(batch);
