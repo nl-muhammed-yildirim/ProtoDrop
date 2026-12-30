@@ -12,6 +12,12 @@ public interface IAlbumItemStore
     /// <returns>The cover item, or null when the album has no items.</returns>
     Task<AlbumItem?> FindCoverAsync(Guid albumId, Guid? coverBlobRefId, CancellationToken ct);
 
+    /// <summary>Finds the cover item of each album in one read (T-034-01-02): the same rule as <see cref="FindCoverAsync"/>, for a page of albums.</summary>
+    /// <param name="albums">The albums of one page; their <c>Id</c> and <c>CoverBlobRefId</c> are used.</param>
+    /// <param name="ct">Token that cancels the operation.</param>
+    /// <returns>The cover item per album id; an album without items has no entry.</returns>
+    Task<IReadOnlyDictionary<Guid, AlbumItem>> FindCoversAsync(IReadOnlyCollection<Album> albums, CancellationToken ct);
+
     /// <summary>Reads items in upload order (<c>SortOrder</c> ascending).</summary>
     /// <param name="albumId">The album.</param>
     /// <param name="excludeItemId">An item to leave out (the cover); null to keep all.</param>

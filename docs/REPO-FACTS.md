@@ -59,6 +59,7 @@ Typography/shape: `--fs-display 40px`, `--fs-h1 28px`, `--fs-body 16px`, `--fs-s
 | | `/api/v1/public/transfers/{linkId}/unlock` | POST |
 | | `/api/v1/public/transfers/{linkId}/files/{fileId}/download-url` | GET |
 | | `/api/v1/public/transfers/{linkId}/download-all-url` | GET |
+| Albums | `/api/v1/albums` (owner, `feature.albums` gate; GET items carry coverThumbUrl; T-034-01-02) | GET / POST |
 | Albums | `/api/v1/albums/{id}` (owner, `feature.albums` gate; body `{ status }` active\|closed; US-036-04) | PATCH |
 | Albums | `/api/v1/albums/{id}/invite` (owner, `feature.albums` gate; body `{ emails[] }`; US-035-01) | POST |
 | Public (album) | `/api/v1/public/albums/{linkId}` | GET |

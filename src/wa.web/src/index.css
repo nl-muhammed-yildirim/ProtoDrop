@@ -1642,6 +1642,8 @@ main:has(.sl) .dz.dz-landing {
 
 .ma-thumb {
   flex: none;
+  display: block;
+  object-fit: cover;
   width: 64px;
   height: 64px;
   background: var(--bg-subtle);

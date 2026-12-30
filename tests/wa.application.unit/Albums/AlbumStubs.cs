@@ -152,6 +152,20 @@ internal sealed class StubItemStore(List<AlbumItem> items) : IAlbumItemStore
         return Task.FromResult(cover ?? all.OrderBy(i => i.SortOrder).FirstOrDefault());
     }
 
+    public Task<IReadOnlyDictionary<Guid, AlbumItem>> FindCoversAsync(IReadOnlyCollection<Album> albums, CancellationToken ct)
+    {
+        Calls++;
+        var covers = new Dictionary<Guid, AlbumItem>();
+        foreach (var a in albums)
+        {
+            var all = items.Where(i => i.AlbumId == a.Id).ToList();
+            var cover = (a.CoverBlobRefId is { } id ? all.FirstOrDefault(i => i.BlobRefId == id) : null) ?? all.OrderBy(i => i.SortOrder).FirstOrDefault();
+            if (cover is not null) covers[a.Id] = cover;
+        }
+
+        return Task.FromResult<IReadOnlyDictionary<Guid, AlbumItem>>(covers);
+    }
+
     public Task<List<AlbumItem>> ListAsync(Guid albumId, Guid? excludeItemId, int? afterSortOrder, int take, CancellationToken ct)
     {
         Calls++;

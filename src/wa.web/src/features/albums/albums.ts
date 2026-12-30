@@ -37,6 +37,8 @@ export interface AlbumRow {
   maxSizeBytes: number | null
   status: string
   createdAt: string
+  /** Cover thumbnail read URL (chosen cover, else first item); null = placeholder. */
+  coverThumbUrl: string | null
 }
 
 export type ListAlbumsOutcome = { kind: 'ok'; items: AlbumRow[] } | { kind: 'error' }

@@ -28,6 +28,40 @@ public sealed class AlbumItemStore(IDbContextFactory<WaDbContext> factory) : IAl
     }
 
     /// <inheritdoc />
+    public async Task<IReadOnlyDictionary<Guid, AlbumItem>> FindCoversAsync(IReadOnlyCollection<Album> albums, CancellationToken ct)
+    {
+        var covers = new Dictionary<Guid, AlbumItem>();
+        if (albums.Count == 0) return covers;
+        await using var db = await _factory.CreateDbContextAsync(ct);
+        var items = db.Set<AlbumItem>().AsNoTracking();
+
+        // 1. The chosen cover, where it still is an item of its album (EC-034-3: a deleted cover falls back below).
+        var chosen = albums.Where(a => a.CoverBlobRefId is not null).ToDictionary(a => a.Id, a => a.CoverBlobRefId!.Value);
+        if (chosen.Count > 0)
+        {
+            var albumIds = chosen.Keys.ToList();
+            var blobIds = chosen.Values.Distinct().ToList();
+            var hits = await items.Where(i => albumIds.Contains(i.AlbumId) && blobIds.Contains(i.BlobRefId)).OrderBy(i => i.SortOrder).ToListAsync(ct);
+            foreach (var hit in hits)
+            {
+                if (chosen.TryGetValue(hit.AlbumId, out var blobId) && blobId == hit.BlobRefId) covers.TryAdd(hit.AlbumId, hit);
+            }
+        }
+
+        // 2. Else the first item (lowest SortOrder) of each remaining album.
+        var rest = albums.Select(a => a.Id).Where(id => !covers.ContainsKey(id)).ToList();
+        if (rest.Count > 0)
+        {
+            var firsts = await items
+                .Where(i => rest.Contains(i.AlbumId) && i.SortOrder == db.Set<AlbumItem>().Where(j => j.AlbumId == i.AlbumId).Min(j => j.SortOrder))
+                .ToListAsync(ct);
+            foreach (var first in firsts.OrderBy(i => i.Id)) covers.TryAdd(first.AlbumId, first);
+        }
+
+        return covers;
+    }
+
+    /// <inheritdoc />
     public async Task<List<AlbumItem>> ListAsync(Guid albumId, Guid? excludeItemId, int? afterSortOrder, int take, CancellationToken ct)
     {
         await using var db = await _factory.CreateDbContextAsync(ct);

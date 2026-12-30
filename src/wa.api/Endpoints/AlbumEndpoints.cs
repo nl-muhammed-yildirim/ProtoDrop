@@ -73,7 +73,7 @@ internal static class AlbumEndpoints
             }
         }).RequireFeature(FeatureGates.Albums);
 
-        // TA-4.2 #40: GET /api/v1/albums — the session user's albums, newest first, cursor-paged (TA-4.1.4), same bounds as My Transfers.
+        // TA-4.2 #40: GET /api/v1/albums — the session user's albums, newest first, cursor-paged (TA-4.1.4), same bounds as My Transfers; each row carries coverThumbUrl (T-034-01-02).
         endpoints.MapGet("/api/v1/albums", async (HttpContext ctx, HttpRequest request, ISender sender, CancellationToken ct) =>
         {
             if (ctx.Items[SessionMiddleware.SessionUserIdKey] is not Guid userId)
@@ -98,7 +98,8 @@ internal static class AlbumEndpoints
                     sizeBytes = a.SizeBytes,
                     maxSizeBytes = a.MaxSizeBytes,
                     status = AlbumStatus.WireName(a.Status),
-                    createdAt = EndpointFormatting.AsUtc(a.CreatedAtUtc)
+                    createdAt = EndpointFormatting.AsUtc(a.CreatedAtUtc),
+                    coverThumbUrl = a.CoverThumbUrl?.ToString()
                 }),
                 nextCursor = r.NextCursor
             }, statusCode: 200);

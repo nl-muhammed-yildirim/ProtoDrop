@@ -21,9 +21,17 @@ function openAlbum(e: MouseEvent<HTMLAnchorElement>, path: string): void {
   window.dispatchEvent(new PopStateEvent('popstate'))
 }
 
+/** T-034-01-02: the 64×64 cover; the placeholder box for an empty album, an item without a thumbnail, or a picture that fails to load. */
+function RowThumb({ url }: { url: string | null }): ReactElement {
+  const [broken, setBroken] = useState(false)
+  if (url === null || url === '' || broken) return <span className="ma-thumb" aria-hidden="true" />
+  return <img className="ma-thumb" src={url} alt="" loading="lazy" decoding="async" onError={() => setBroken(true)} />
+}
+
 /**
  * US-034-01 (F-ALB-001): the "My albums" section of My Files, rendered only while feature.albums is on.
- * Header row = h2 + New album; an empty list shows the tagline only; a load failure shows an inline retry.
+ * Header row = h2 + New album; an empty list shows the tagline only; a load failure shows an inline retry;
+ * each row shows the album cover (T-034-01-02).
  */
 export default function MyAlbumsSection(): ReactElement {
   const [state, setState] = useState<State>({ kind: 'loading' })
@@ -53,7 +61,7 @@ export default function MyAlbumsSection(): ReactElement {
         <ul className="ma-list">
           {state.items.map((a) => (
             <li key={a.id} className="ma-row">
-              <span className="ma-thumb" aria-hidden="true" />
+              <RowThumb url={a.coverThumbUrl ?? null} />
               <div className="ma-body">
                 <span className="ma-title"><a className="al-link" href={albumDetailPath(a.id)} onClick={(e) => openAlbum(e, albumDetailPath(a.id))}>{a.title}</a></span>
                 <span className="ma-meta">
