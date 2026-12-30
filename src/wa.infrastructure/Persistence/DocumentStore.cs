@@ -44,6 +44,24 @@ public sealed class DocumentStore(IDbContextFactory<WaDbContext> factory) : IDoc
     }
 
     /// <inheritdoc />
+    public async Task<IReadOnlyList<MyDocumentRow>> ListByOwnerAsync(Guid ownerId, DateTime? afterUtc, Guid? afterIdExcluded, int take, CancellationToken ct)
+    {
+        await using var db = await _factory.CreateDbContextAsync(ct);
+        return await db.Set<Document>().AsNoTracking()
+            .Where(d => d.OwnerAppUserId == ownerId)
+            .Where(d => afterUtc == null || d.CreatedAtUtc < afterUtc.Value || (d.CreatedAtUtc == afterUtc.Value && d.Id < afterIdExcluded!.Value))
+            .OrderByDescending(d => d.CreatedAtUtc)
+            .ThenByDescending(d => d.Id)
+            .Take(take)
+            .Select(d => new MyDocumentRow(
+                d.Id, d.LinkId, d.Title, d.Status,
+                db.Set<DocumentRecipient>().Count(r => r.DocumentId == d.Id && r.Status == DocumentRecipientStatus.Signed),
+                db.Set<DocumentRecipient>().Count(r => r.DocumentId == d.Id),
+                d.CreatedAtUtc))
+            .ToListAsync(ct);
+    }
+
+    /// <inheritdoc />
     public async Task<IReadOnlyDictionary<Guid, byte>> ListSignMethodsAsync(Guid documentId, CancellationToken ct)
     {
         await using var db = await _factory.CreateDbContextAsync(ct);

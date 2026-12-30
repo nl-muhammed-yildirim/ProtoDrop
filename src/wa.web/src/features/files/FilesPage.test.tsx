@@ -1533,6 +1533,50 @@ describe('FilesPage My albums section (US-034-01)', () => {
   })
 })
 
+// T-030-01-02: My documents section exists only with feature.sign on; the section is a lazy chunk.
+describe('FilesPage My documents section (T-030-01-02)', () => {
+  async function settleLazy(): Promise<void> {
+    await flush()
+    for (let i = 0; i < 20 && document.querySelector('.md-section') === null; i++) {
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)) })
+    }
+    await flush()
+  }
+
+  const signOn = (req: Request): Response => {
+    if (req.url.endsWith('/features')) return new Response(JSON.stringify({ 'feature.sign': true }), { status: 200 })
+    if (new URL(req.url).pathname.endsWith('/documents')) return new Response(JSON.stringify({ items: [], nextCursor: null }), { status: 200 })
+    return new Response(JSON.stringify({ items: makeRows(1, 1, 3600_000), nextCursor: null }), { status: 200 })
+  }
+
+  it('GateOn_SectionShown_DocumentsListRequested', async () => {
+    const captured = { calls: [] as string[] }
+    stubFetch(captured, signOn)
+    const { host, cleanup } = renderAppAtFiles()
+    try {
+      await settleLazy()
+      expect(host.querySelector('.md-section')).not.toBeNull()
+      expect(host.querySelector('#md-heading')!.textContent).toBe('Documents')
+      expect(captured.calls.some((c) => new URL(c).pathname.endsWith('/documents'))).toBe(true)
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('GateOff_NoSection_NoDocumentsRequest', async () => {
+    const captured = { calls: [] as string[] }
+    stubFetch(captured, () => new Response(JSON.stringify({ items: makeRows(1, 1, 3600_000), nextCursor: null }), { status: 200 }))
+    const { host, cleanup } = renderAppAtFiles()
+    try {
+      await settleLazy()
+      expect(host.querySelector('.md-section')).toBeNull()
+      expect(captured.calls.some((c) => new URL(c).pathname.endsWith('/documents'))).toBe(false)
+    } finally {
+      cleanup()
+    }
+  })
+})
+
 describe('FilesPage workspace filter (US-043-04)', () => {
   const sales = { id: 'a'.repeat(32), name: 'Sales', archived: false }
   const general = { id: 'b'.repeat(32), name: 'General', archived: false }
