@@ -5,7 +5,10 @@ using wa.domain;
 
 namespace wa.application.UseCases.Organizations;
 
-/// <summary>US-043-01: lists the workspaces with member count and usage; OrgAdmin only, General first.</summary>
+/// <summary>
+/// US-043-01: lists the workspaces with member count and usage; OrgAdmin only, General first.
+/// Throws <see cref="InvalidOperationException"/> when a stored override value is invalid (fail closed).
+/// </summary>
 /// <param name="members">Membership port, for the admin check.</param>
 /// <param name="workspaces">Workspace persistence port.</param>
 /// <param name="transfers">Source of the usage meters the quota check reads.</param>
@@ -35,6 +38,9 @@ public sealed class ListWorkspacesHandler(IOrgMemberStore members, IWorkspaceSto
         var items = new List<WorkspaceSummary>(rows.Count);
         foreach (var row in rows.OrderByDescending(IsGeneral)) // stable sort: General first, the rest stay in name order
         {
+            // Fail closed, same rule as PlanContextAccessor: an unreadable stored value must not show as "inherited".
+            if (!WorkspaceLimitsOverrides.TryParse(row.LimitsOverrides, out var overrides, out var error))
+                throw new InvalidOperationException($"Workspace {row.Id:N} has invalid LimitsOverrides: {error}");
             var memberCount = memberCounts.GetValueOrDefault(row.Id);
             var plan = await _planContext.GetForWorkspaceAsync(row.Id, cancellationToken);
             var totals = sent.GetValueOrDefault(row.Id) ?? new WorkspaceSentTotals(0, 0);
@@ -42,7 +48,7 @@ public sealed class ListWorkspacesHandler(IOrgMemberStore members, IWorkspaceSto
                 await _transfers.GetWorkspaceActiveStorageBytesAsync(row.Id, cancellationToken),
                 await _transfers.GetWorkspaceActiveTransferCountAsync(row.Id, cancellationToken), row.CreatedAtUtc,
                 plan.Limits.StorageQuota, plan.Limits.IsActiveTransfersMaxInfinite() ? null : plan.Limits.ActiveTransfersMax,
-                totals.Bytes, totals.Count));
+                totals.Bytes, totals.Count, overrides.ToValues()));
         }
 
         return items;

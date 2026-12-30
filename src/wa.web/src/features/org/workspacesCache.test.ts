@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { cachedWorkspaces, forgetWorkspaces, rememberWorkspaces, WORKSPACES_CACHE_MS } from './workspacesCache'
 
-const ITEMS = [{ id: 'w1', name: 'General', plan: 'free', status: 'active', memberCount: 1, storageBytes: 0, activeTransfers: 0, storageAllowedBytes: null, activeTransfersAllowed: null, sentBytes30d: 0, sentCount30d: 0 }]
+const ITEMS = [{ id: 'w1', name: 'General', plan: 'free', status: 'active', memberCount: 1, storageBytes: 0, activeTransfers: 0, storageAllowedBytes: null, activeTransfersAllowed: null, sentBytes30d: 0, sentCount30d: 0, limitsOverrides: {} }]
 
 afterEach(() => forgetWorkspaces())
 

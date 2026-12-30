@@ -15,6 +15,10 @@ export const AUDIT_ACTIONS = [
   'org.member.role_changed',
   'org.member.removed',
   'org.audit_exported',
+  'workspace.created',
+  'workspace.updated',
+  'workspace.archived',
+  'workspace.member_changed',
 ] as const
 
 /** The entity types of the audit rows (OrgAuditEntry), with the label key of each. */
@@ -22,6 +26,7 @@ export const AUDIT_ENTITY_TYPES: { value: string; labelKey: string }[] = [
   { value: 'organization', labelKey: 'org.audit.entityOrganization' },
   { value: 'org_member', labelKey: 'org.audit.entityMember' },
   { value: 'org_invite', labelKey: 'org.audit.entityInvite' },
+  { value: 'workspace', labelKey: 'org.audit.entityWorkspace' },
 ]
 
 /** Mirrors OrgAuditEntry.ExportMaxRows in wa.domain (FR-040-7). Shown in the too-large advice; the server is the authority. */

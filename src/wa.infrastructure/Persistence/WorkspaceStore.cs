@@ -77,7 +77,7 @@ public sealed class WorkspaceStore(IDbContextFactory<WaDbContext> factory) : IWo
                       where w.OrganizationId == orgId
                       join p in db.Set<Plan>().AsNoTracking() on w.PlanId equals p.Id
                       orderby w.Name
-                      select new WorkspaceRow(w.Id, w.Name, w.Description, p.Code, w.Status, w.CreatedAtUtc)).ToListAsync(ct);
+                      select new WorkspaceRow(w.Id, w.Name, w.Description, p.Code, w.Status, w.CreatedAtUtc, w.LimitsOverrides)).ToListAsync(ct);
     }
 
     /// <inheritdoc />

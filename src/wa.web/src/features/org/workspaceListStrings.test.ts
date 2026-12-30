@@ -6,7 +6,10 @@ import { WORKSPACE_LIST_STRINGS } from './workspaceListStrings'
 // The workspace strings live outside the locale JSONs (bundle budget), so the locale-quality rules are applied here.
 const LOCALES = ['en', 'nl', 'de', 'fr', 'es', 'it', 'pt', 'tr']
 // key -> locales where the word is legitimately identical to English.
-const SAME_AS_EN: Record<string, string[]> = { 'org.workspaces.usedOf': ['nl', 'de', 'fr', 'es', 'it', 'pt', 'tr'] }
+const SAME_AS_EN: Record<string, string[]> = {
+  'org.workspaces.usedOf': ['nl', 'de', 'fr', 'es', 'it', 'pt', 'tr'],
+  'org.workspaces.planLabel': ['es', 'tr'],
+}
 
 const en = WORKSPACE_LIST_STRINGS.en
 const others = Object.keys(WORKSPACE_LIST_STRINGS).filter((l) => l !== 'en')
