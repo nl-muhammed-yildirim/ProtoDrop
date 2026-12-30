@@ -11,10 +11,10 @@ import type { MemberRow } from './OrgMembersTable'
 
 const ORG = 'a'.repeat(32)
 const ROWS: MemberRow[] = [
-  { key: 'self', userId: 'u1', self: true, name: 'Ann', email: 'ann@x.nl', role: 'orgAdmin', status: 'active', joinedAt: null, lastActiveAt: null, expiresAt: null },
-  { key: 'u2', userId: 'u2', self: false, name: 'Bea', email: 'bea@x.nl', role: 'member', status: 'active', joinedAt: '2026-12-01T00:00:00Z', lastActiveAt: null, expiresAt: null },
-  { key: 'i1', userId: null, self: false, name: null, email: 'cy@x.nl', role: null, status: 'invited', joinedAt: null, lastActiveAt: null, expiresAt: '2027-01-05T00:00:00Z' },
-  { key: 'i2', userId: null, self: false, name: null, email: 'di@x.nl', role: null, status: 'expired', joinedAt: null, lastActiveAt: null, expiresAt: '2026-12-01T00:00:00Z' },
+  { key: 'self', userId: 'u1', self: true, name: 'Ann', email: 'ann@x.nl', role: 'orgAdmin', status: 'active', joinedAt: null, lastActiveAt: null, expiresAt: null, workspaceId: null },
+  { key: 'u2', userId: 'u2', self: false, name: 'Bea', email: 'bea@x.nl', role: 'member', status: 'active', joinedAt: '2026-12-01T00:00:00Z', lastActiveAt: null, expiresAt: null, workspaceId: null },
+  { key: 'i1', userId: null, self: false, name: null, email: 'cy@x.nl', role: null, status: 'invited', joinedAt: null, lastActiveAt: null, expiresAt: '2027-01-05T00:00:00Z', workspaceId: null },
+  { key: 'i2', userId: null, self: false, name: null, email: 'di@x.nl', role: null, status: 'expired', joinedAt: null, lastActiveAt: null, expiresAt: '2026-12-01T00:00:00Z', workspaceId: null },
 ]
 
 interface Call { url: string; method: string; body: string | undefined }
@@ -32,7 +32,7 @@ function stub(responder: (c: Call) => { status: number; body: unknown }): void {
 
 function Harness(props: { onSessionExpired: () => void; onOwnRoleChange: (r: string) => void }) {
   const [rows, setRows] = useState(ROWS)
-  return createElement(OrgMembersTable, { orgId: ORG, rows, onRowsChange: setRows, onSessionExpired: props.onSessionExpired, onOwnRoleChange: props.onOwnRoleChange })
+  return createElement(OrgMembersTable, { orgId: ORG, rows, onRowsChange: setRows, onSessionExpired: props.onSessionExpired, onOwnRoleChange: props.onOwnRoleChange, workspaces: null })
 }
 
 function render() {

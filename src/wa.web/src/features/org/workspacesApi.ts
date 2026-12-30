@@ -6,6 +6,9 @@ import type { LimitsOverrides } from './workspaceLimits'
 /** TA-4.2 #67: the longest workspace name (wa.domain/Workspace.cs NameMaxLength); the server stays the authority. */
 export const WORKSPACE_NAME_MAX = 80
 
+/** Workspace.GeneralName (wa.domain): the fallback workspace; its name never changes (EC-043-6). */
+export const GENERAL_WORKSPACE_NAME = 'General'
+
 /** One workspace row of GET /orgs/{orgId}/workspaces (TA-4.2 #68, the WorkspaceBody shape). */
 export interface WorkspaceRow {
   id: string
@@ -38,6 +41,8 @@ export type CreateWorkspaceOutcome =
 export type UpdateWorkspaceOutcome = { kind: 'saved' } | { kind: 'invalid' } | Failure
 
 export type ArchiveWorkspaceOutcome = { kind: 'archived' } | { kind: 'invalid' } | Failure
+
+export type MoveMemberOutcome = { kind: 'moved'; workspaceId: string; workspaceName: string } | { kind: 'archived' } | { kind: 'notFound' } | Failure
 
 function listUrl(orgId: string): string {
   return `${API_BASE}/orgs/${encodeURIComponent(orgId)}/workspaces`
@@ -154,6 +159,29 @@ export async function archiveWorkspace(orgId: string, wsId: string): Promise<Arc
     })
     if (res.status === 200) return { kind: 'archived' }
     if (res.status === 400) return { kind: 'invalid' }
+    return failure(res.status)
+  } catch {
+    return { kind: 'error' }
+  }
+}
+
+/** T-043-01-03: PATCH /orgs/{orgId}/workspaces/{wsId}/members/{userId} (TA-4.2 #71, no body). 400 = workspace archived. Never throws. */
+export async function moveMemberToWorkspace(orgId: string, wsId: string, userId: string): Promise<MoveMemberOutcome> {
+  try {
+    const res = await fetch(`${workspaceUrl(orgId, wsId)}/members/${encodeURIComponent(userId)}`, {
+      method: 'PATCH',
+      credentials: 'include',
+      headers: { traceparent: getTraceParent() },
+    })
+    if (res.status === 200) {
+      const json: unknown = await res.json().catch(() => null)
+      const o = typeof json === 'object' && json !== null ? (json as Record<string, unknown>) : null
+      return o !== null && typeof o.workspaceId === 'string' && typeof o.workspaceName === 'string'
+        ? { kind: 'moved', workspaceId: o.workspaceId, workspaceName: o.workspaceName }
+        : { kind: 'error' }
+    }
+    if (res.status === 400) return { kind: 'archived' }
+    if (res.status === 404) return { kind: 'notFound' }
     return failure(res.status)
   } catch {
     return { kind: 'error' }

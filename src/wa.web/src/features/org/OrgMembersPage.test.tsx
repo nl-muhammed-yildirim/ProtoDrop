@@ -8,6 +8,9 @@ import type { StoredProfile } from '../../core/auth/session'
 import type { CreatedOrg } from './orgApi'
 import OrgMembersPage from './OrgMembersPage'
 import { forgetOrgs, rememberOrg } from './orgMemory'
+import WorkspacesPage from './WorkspacesPage'
+import type { WorkspaceRow } from './workspacesApi'
+import { cachedWorkspaces, forgetWorkspaces, rememberWorkspaces } from './workspacesCache'
 
 ;(globalThis as unknown as Record<string, boolean>).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -78,7 +81,7 @@ const SENT = {
   alreadyMembers: [],
 }
 
-afterEach(() => { forgetOrgs(); vi.unstubAllGlobals() })
+afterEach(() => { forgetOrgs(); forgetWorkspaces(); vi.unstubAllGlobals() })
 
 function chips(host: HTMLElement): (string | null)[] {
   return Array.from(host.querySelectorAll('tbody .chip')).map((c) => c.textContent)
@@ -302,6 +305,165 @@ describe('OrgMembersPage (T-040-02-02, T-040-02-03)', () => {
       expect(host.textContent).toContain('Only organization admins can see and manage members.')
       expect(calls.some((c) => c.method === 'GET' && c.url.endsWith('/orgs'))).toBe(true)
       expect(listCalls()).toHaveLength(0)
+    } finally { cleanup() }
+  })
+})
+
+const wsItem = (over: Record<string, unknown>) => ({
+  id: 'g1', name: 'General', description: null, plan: 'business', status: 'active', memberCount: 0, storageBytes: 0, activeTransfers: 0,
+  storageAllowedBytes: null, activeTransfersAllowed: null, sentBytes30d: 0, sentCount30d: 0, createdAt: '2026-01-01T00:00:00Z', limitsOverrides: {}, ...over,
+})
+const WS = [
+  wsItem({ id: 'g1', name: 'General', memberCount: 3 }),
+  wsItem({ id: 'd1', name: 'Design' }),
+  wsItem({ id: 'm1', name: 'Marketing' }),
+  wsItem({ id: 'x1', name: 'Old', status: 'archived' }),
+]
+const isWsList = (c: Call): boolean => c.method === 'GET' && /\/workspaces$/.test(c.url)
+const memberWith = (workspaceId: string | null) => MEMBERS.map((m) => (m.userId === 'u2' ? { ...m, workspaceId } : m))
+
+/** GET /members answers items() (a function, so a later GET can differ), GET /workspaces answers ws, the move answers patch(). */
+function wsApi(items: () => unknown[], ws: [number, unknown], patch: () => [number, unknown]): Route {
+  return (url, method) => {
+    if (method === 'GET' && url.endsWith('/members')) return [200, { items: items() }]
+    if (method === 'GET' && url.endsWith('/workspaces')) return ws
+    if (method === 'PATCH' && /\/workspaces\/[^/]+\/members\/u2$/.test(url)) return patch()
+    return [200, {}]
+  }
+}
+
+const wsSelect = (host: HTMLElement, email: string): HTMLSelectElement => host.querySelector(`select[aria-label="Workspace of ${email}"]`) as HTMLSelectElement
+
+async function choose(select: HTMLSelectElement, value: string): Promise<void> {
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(select, value)
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+}
+
+describe('workspace select (T-043-01-03)', () => {
+  it('offers General first and the active workspaces only, on active rows', async () => {
+    rememberOrg('u1', ORG)
+    stub(wsApi(() => MEMBERS, [200, { items: WS }], () => [200, {}]))
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      const select = wsSelect(host, 'bea@x.nl')
+      expect(Array.from(select.options).map((o) => o.textContent)).toEqual(['General', 'Design', 'Marketing'])
+      expect(select.value).toBe('g1')
+      expect(wsSelect(host, 'cid@x.nl')).toBeNull()
+      expect(wsSelect(host, 'dan@x.nl')).toBeNull()
+      expect(calls.filter(isWsList)).toHaveLength(1)
+    } finally { cleanup() }
+  })
+
+  it('AC1: selecting Marketing moves the member and the Workspaces page shows the new counts', async () => {
+    rememberOrg('u1', ORG)
+    let moved = false
+    stub(wsApi(() => (moved ? memberWith('m1') : MEMBERS), [200, { items: WS }], () => { moved = true; return [200, { userId: 'u2', workspaceId: 'm1', workspaceName: 'Marketing' }] }))
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      expect(cachedWorkspaces('u1', ID)).not.toBeNull()
+      await choose(wsSelect(host, 'bea@x.nl'), 'm1')
+      await flush()
+      const patches = calls.filter((c) => c.method === 'PATCH')
+      expect(patches).toHaveLength(1)
+      expect(patches[0].url.endsWith('/workspaces/m1/members/u2')).toBe(true)
+      expect(patches[0].body).toBeUndefined()
+      expect(wsSelect(host, 'bea@x.nl').value).toBe('m1')
+      expect(rowOf(host, 'bea@x.nl').querySelectorAll('select[aria-label^="Workspace of"]')).toHaveLength(1)
+      expect(listCalls()).toHaveLength(2)
+      expect(cachedWorkspaces('u1', ID)).toBeNull()
+    } finally { cleanup() }
+
+    const counted = [wsItem({ id: 'g1', name: 'General', memberCount: 2 }), wsItem({ id: 'm1', name: 'Marketing', memberCount: 1 })]
+    stub((url, method) => (method === 'GET' && url.endsWith('/workspaces') ? [200, { items: counted }] : [200, {}]))
+    const host2 = document.createElement('div')
+    document.body.appendChild(host2)
+    const root2 = createRoot(host2)
+    try {
+      act(() => { root2.render(createElement(WorkspacesPage, { userId: 'u1', orgId: ID, onNavigate: vi.fn(), onSessionExpired: vi.fn() })) })
+      for (let i = 0; i < 50 && host2.querySelectorAll('[data-testid="og-ws-row"]').length < 2; i++) await flush()
+      expect(calls.some(isWsList)).toBe(true)
+      const marketing = Array.from(host2.querySelectorAll('[data-testid="og-ws-row"]')).find((r) => r.textContent?.includes('Marketing'))
+      expect(marketing?.textContent).toContain('1 member')
+    } finally { act(() => root2.unmount()); host2.remove() }
+  })
+
+  it('AC2: selecting General moves the member back', async () => {
+    rememberOrg('u1', ORG)
+    let moved = false
+    stub(wsApi(() => (moved ? memberWith(null) : memberWith('m1')), [200, { items: WS }], () => { moved = true; return [200, { userId: 'u2', workspaceId: 'g1', workspaceName: 'General' }] }))
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      expect(wsSelect(host, 'bea@x.nl').value).toBe('m1')
+      await choose(wsSelect(host, 'bea@x.nl'), 'g1')
+      await flush()
+      const patches = calls.filter((c) => c.method === 'PATCH')
+      expect(patches).toHaveLength(1)
+      expect(patches[0].url.endsWith('/workspaces/g1/members/u2')).toBe(true)
+      expect(wsSelect(host, 'bea@x.nl').value).toBe('g1')
+      expect(cachedWorkspaces('u1', ID)).toBeNull()
+    } finally { cleanup() }
+  })
+
+  it.each([
+    [500, 'That did not work. Try again.'],
+    [400, 'That workspace is archived. Reload the page to see the current workspaces.'],
+    [404, 'This person is no longer in the organization.'],
+    [403, 'Only organization admins can see and manage members.'],
+  ])('AC3: a failed move (%i) keeps the old workspace and shows the error', async (status, copy) => {
+    rememberOrg('u1', ORG)
+    stub(wsApi(() => MEMBERS, [200, { items: WS }], () => [status, {}]))
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      await choose(wsSelect(host, 'bea@x.nl'), 'm1')
+      await flush()
+      const select = wsSelect(host, 'bea@x.nl')
+      expect(select.value).toBe('g1')
+      expect(select.disabled).toBe(false)
+      expect(rowOf(host, 'bea@x.nl').querySelector('.og-row-error[role="alert"]')?.textContent).toBe(copy)
+      expect(listCalls()).toHaveLength(1)
+    } finally { cleanup() }
+  })
+
+  it('401 on the move calls onSessionExpired', async () => {
+    rememberOrg('u1', ORG)
+    stub(wsApi(() => MEMBERS, [200, { items: WS }], () => [401, {}]))
+    const { host, cleanup, onSessionExpired } = render()
+    try {
+      await flush()
+      await choose(wsSelect(host, 'bea@x.nl'), 'm1')
+      await flush()
+      expect(onSessionExpired).toHaveBeenCalled()
+    } finally { cleanup() }
+  })
+
+  it('a failed workspace list leaves the rows without a workspace select', async () => {
+    rememberOrg('u1', ORG)
+    stub(wsApi(() => MEMBERS, [500, {}], () => [200, {}]))
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      const row = rowOf(host, 'bea@x.nl')
+      expect(row.querySelectorAll('select')).toHaveLength(1)
+      expect(row.querySelectorAll('td')[6].textContent).toBe('\u2014')
+      expect(chips(host)).toHaveLength(4)
+    } finally { cleanup() }
+  })
+
+  it('a cached workspace list is used without a GET', async () => {
+    rememberOrg('u1', ORG)
+    rememberWorkspaces('u1', ID, WS as unknown as WorkspaceRow[])
+    stub(wsApi(() => MEMBERS, [500, {}], () => [200, {}]))
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      expect(wsSelect(host, 'bea@x.nl')).not.toBeNull()
+      expect(calls.filter(isWsList)).toHaveLength(0)
     } finally { cleanup() }
   })
 })
