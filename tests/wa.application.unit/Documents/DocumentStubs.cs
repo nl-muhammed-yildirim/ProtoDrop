@@ -23,6 +23,23 @@ internal sealed class StubDocumentStore(params bool[] existsAnswers) : IDocument
         return Task.FromResult(NextDecline);
     }
 
+    public List<MyDocumentRow> OwnedRows { get; } = [];
+    public Guid? LastOwnerId { get; private set; }
+    public DateTime? LastAfterUtc { get; private set; }
+    public Guid? LastAfterId { get; private set; }
+    public int LastTake { get; private set; }
+    public int ListCalls { get; private set; }
+
+    public Task<IReadOnlyList<MyDocumentRow>> ListByOwnerAsync(Guid ownerId, DateTime? afterUtc, Guid? afterIdExcluded, int take, CancellationToken ct)
+    {
+        ListCalls++;
+        LastOwnerId = ownerId;
+        LastAfterUtc = afterUtc;
+        LastAfterId = afterIdExcluded;
+        LastTake = take;
+        return Task.FromResult<IReadOnlyList<MyDocumentRow>>(OwnedRows.Take(take).ToList());
+    }
+
     public VoidOutcome NextVoid { get; set; } = VoidOutcome.Voided;
     public List<VoidAttempt> VoidAttempts { get; } = [];
 

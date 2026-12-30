@@ -52,6 +52,15 @@ public interface IDocumentStore
     /// <param name="ct">Token that cancels the operation.</param>
     /// <returns>The outcome; only <see cref="VoidOutcome.Voided"/> stored anything.</returns>
     Task<VoidOutcome> TryVoidAsync(VoidAttempt attempt, CancellationToken ct);
+
+    /// <summary>The owner's documents, newest first (CreatedAtUtc DESC, Id DESC keyset, TA-4.1.4), with signed and total signer counts (T-030-01-02).</summary>
+    /// <param name="ownerId">The session user.</param>
+    /// <param name="afterUtc">CreatedAtUtc of the last row of the previous page; null for the first page.</param>
+    /// <param name="afterIdExcluded">Id of the last row of the previous page; breaks ties on equal timestamps.</param>
+    /// <param name="take">Rows to read (the handler asks for limit + 1).</param>
+    /// <param name="ct">Token that cancels the operation.</param>
+    /// <returns>At most <paramref name="take"/> rows.</returns>
+    Task<IReadOnlyList<MyDocumentRow>> ListByOwnerAsync(Guid ownerId, DateTime? afterUtc, Guid? afterIdExcluded, int take, CancellationToken ct);
 }
 
 /// <summary>Everything one void needs, built by the handler (US-030-04).</summary>

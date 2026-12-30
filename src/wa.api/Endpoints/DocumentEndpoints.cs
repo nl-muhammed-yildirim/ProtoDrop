@@ -18,7 +18,7 @@ internal sealed record CreateDocumentDraftRequest(List<CreateDraftFile>? Files);
 internal sealed record DeclineDocumentRequest(string? Reason);
 
 /// <summary>
-/// US-030-01 (F-SGN-001): the send-for-signature routes — the stateless upload draft, create (the document and its ordered signers), the sender's tracking read and void.
+/// US-030-01 (F-SGN-001): the send-for-signature routes — the stateless upload draft, create (the document and its ordered signers), the sender's document list, tracking read and void.
 /// All sit behind the <c>feature.sign</c> phase gate (404 FEATURE_DISABLED while it is off) and need a session; the Pro-plan gate (403 FORBIDDEN) runs in the handlers (D-40).
 /// </summary>
 internal static class DocumentEndpoints
@@ -72,6 +72,35 @@ internal static class DocumentEndpoints
                     createdAt = EndpointFormatting.AsUtc(r.CreatedAtUtc)
                 }, statusCode: 201);
             });
+        }).RequireFeature(FeatureGates.Sign);
+
+        // TA-4.2 #72 (T-030-01-02): GET /api/v1/documents — the session user's documents, newest first, cursor-paged (TA-4.1.4), same bounds as My Albums (#40).
+        endpoints.MapGet("/api/v1/documents", async (HttpContext ctx, HttpRequest request, ISender sender, CancellationToken ct) =>
+        {
+            if (ctx.Items[SessionMiddleware.SessionUserIdKey] is not Guid userId) return Unauthenticated();
+
+            var limitParam = request.Query["limit"].FirstOrDefault() ?? "25";
+            if (!int.TryParse(limitParam, out var limit) || limit is <= 0 or > 25)
+                throw new BusinessException(ProblemCodes.Validation, "limit must be a positive integer at most 25.");
+
+            ListMyDocumentsResult r;
+            try { r = await sender.Send(new ListMyDocumentsQuery(userId, request.Query["cursor"].FirstOrDefault(), limit), ct); }
+            catch (wa.domain.Transfers.CursorFormatException ex) { throw new BusinessException(ProblemCodes.Validation, ex.Message, ex); }
+
+            return Results.Json(new
+            {
+                items = r.Items.Select(d => new
+                {
+                    id = d.Id.ToString("n"),
+                    linkId = d.LinkId,
+                    title = d.Title,
+                    status = DocumentStatus.WireName(d.Status),
+                    signedCount = d.SignedCount,
+                    signerCount = d.SignerCount,
+                    createdAt = EndpointFormatting.AsUtc(d.CreatedAtUtc)
+                }),
+                nextCursor = r.NextCursor
+            }, statusCode: 200);
         }).RequireFeature(FeatureGates.Sign);
 
         // GET /api/v1/sign/{linkId} — the sender's tracking read and its activity timeline (US-032-01); a malformed, unknown or foreign link answers 404.

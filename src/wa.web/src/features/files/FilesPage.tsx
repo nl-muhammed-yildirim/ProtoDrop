@@ -1,14 +1,14 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import type { ButtonHTMLAttributes, MouseEvent, ReactElement } from 'react'
 
 import { API_BASE } from '../../core/config/apiBase'
 import { formatBytes } from '../../core/upload/formatBytes'
 import type { ListTransfersResponse, MyTransferRowDto, WorkspaceTagDto } from './formatting'
+
 import { getTraceParent } from '../../core/traceparent'
 import i18n from '../../core/i18n/init'
 import { DayStrip } from '../../core/ui/DayStrip'
 import { ConfirmDialog } from '../../core/ui/ConfirmDialog'
-import { NEW_DOCUMENT_PATH } from '../documents/documentsRoute'
 import { loadFeatureGates, useFeatureGate } from '../../core/features/featureGates'
 import { NEW_COLLECTION_PATH } from '../collections/collectionsRoute'
 import { PLAN_PATH } from '../billing/planRoute'
@@ -25,6 +25,9 @@ import {
   rowActions,
   statusChip,
 } from './formatting'
+
+// T-030-01-02: off the landing path (TA-8.4)
+const MyDocumentsSection = lazy(() => import('../documents/MyDocumentsSection'))
 
 interface FilesPageProps {
   onNewTransfer: () => void   // App owns navigation to "/" (goHome precedent — T-008-07)
@@ -323,11 +326,6 @@ export function FilesPage({ onNewTransfer }: FilesPageProps) {
     window.dispatchEvent(new PopStateEvent('popstate'))
   }
 
-  function newDocument(): void {
-    window.history.pushState('', '', NEW_DOCUMENT_PATH)
-    window.dispatchEvent(new PopStateEvent('popstate'))
-  }
-
   const deleteTarget = rows.find((r) => r.id === deleteTargetId)
 
   return (
@@ -514,14 +512,7 @@ export function FilesPage({ onNewTransfer }: FilesPageProps) {
       {albumsOn && <MyAlbumsSection />}
 
       {/* US-030-01 (F-SGN-001): send a document for signature; exists only with feature.sign on. */}
-      {signOn && (
-        <section className="mf-collections" aria-labelledby="mf-documents-heading">
-          <div className="mf-collections-header">
-            <h2 id="mf-documents-heading" className="mf-collections-heading">{i18n.t('files.documents.heading')}</h2>
-            <button type="button" className="btn-secondary mf-collections-new" onClick={newDocument}>{i18n.t('files.documents.newDocument')}</button>
-          </div>
-        </section>
-      )}
+      {signOn && <Suspense fallback={null}><MyDocumentsSection /></Suspense>}
 
       {/* T-009-06 (AC-009-2 client half): delete confirm modal; CHORE-dialog-a11y: the shared ConfirmDialog owns focus, Escape and the pending state. */}
       {deleteTarget !== undefined && (
