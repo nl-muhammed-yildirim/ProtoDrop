@@ -236,12 +236,12 @@ describe('OrgAuditPage access', () => {
   })
 
   it('an unknown org shows the unavailable panel', async () => {
-    stubFetch(() => page([]))
+    stubFetch((url) => (url.endsWith('/orgs') ? new Response(JSON.stringify({ items: [] }), { status: 200 }) : page([])))
     const { host, cleanup } = render()
     try {
       await flush()
       expect(host.querySelector('.og-unavailable')).not.toBeNull()
-      expect(calls).toHaveLength(0)
+      expect(calls.filter((c) => c.includes('/audit'))).toHaveLength(0)
     } finally { cleanup() }
   })
 

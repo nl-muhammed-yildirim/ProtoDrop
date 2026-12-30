@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactElement } from 'react'
 
 import i18n from '../../core/i18n/init'
+import MyOrgGate from './MyOrgGate'
 import { ConfirmDialog } from '../../core/ui/ConfirmDialog'
 import { toastRole } from '../../core/ui/toastRole'
 import { fetchPlanCatalog } from '../billing/planCatalog'
@@ -74,7 +75,7 @@ function Meter({ label, text, state, testId, used, allowed }: MeterProps): React
  * storage and active-transfer meters and the 30-day sent line, and can create a workspace by name. Anyone else (or a 403 on the
  * list) sees only their own workspace from GET /auth/me. The server stays the authority; no client-side rule is invented.
  */
-export default function WorkspacesPage({ userId, orgId, onNavigate, onSessionExpired }: WorkspacesPageProps): ReactElement {
+function WorkspacesPageView({ userId, orgId, onNavigate, onSessionExpired }: WorkspacesPageProps): ReactElement {
   const org = knownOrg(userId, orgId)
   const tryAdmin = org !== null && org.role === 'orgAdmin'
   const [rows, setRows] = useState<WorkspaceRow[] | null>(null)
@@ -377,4 +378,14 @@ export default function WorkspacesPage({ userId, orgId, onNavigate, onSessionExp
     )
   }
   return <OrgSettingsShell org={org} section="workspaces" onNavigate={onNavigate}>{body}</OrgSettingsShell>
+}
+
+/** T-040-01-03: reads the caller's organizations from GET /orgs when this tab does not know them yet, then shows the page. */
+export default function WorkspacesPage(props: WorkspacesPageProps): ReactElement {
+  const { orgId, onSessionExpired } = props
+  return (
+    <MyOrgGate userId={props.userId} orgId={orgId} onSessionExpired={onSessionExpired}>
+      <WorkspacesPageView {...props} />
+    </MyOrgGate>
+  )
 }

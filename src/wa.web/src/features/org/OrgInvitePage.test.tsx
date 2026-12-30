@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { StoredProfile } from '../../core/auth/session'
 import { clearInviteToken, heldInviteToken } from './inviteToken'
 import OrgInvitePage from './OrgInvitePage'
+import { forgetOrgs, knownOrg } from './orgMemory'
 
 ;(globalThis as unknown as Record<string, boolean>).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -25,6 +26,8 @@ function stub(status: number, body: unknown): void {
   })
 }
 
+const onNavigateMock = vi.fn()
+
 function mount(session: StoredProfile | null, withToken = true) {
   window.history.replaceState(null, '', withToken ? `/orgs/invite?token=${encodeURIComponent(TOKEN)}` : '/orgs/invite')
   const host = document.createElement('div')
@@ -32,7 +35,7 @@ function mount(session: StoredProfile | null, withToken = true) {
   const root: Root = createRoot(host)
   const onSessionExpired = vi.fn()
   const onSignedIn = vi.fn()
-  const show = (s: StoredProfile | null) => { act(() => { root.render(createElement(OrgInvitePage, { session: s, onSignedIn, onSessionExpired, onNavigate: vi.fn() })) }) }
+  const show = (s: StoredProfile | null) => { act(() => { root.render(createElement(OrgInvitePage, { session: s, onSignedIn, onSessionExpired, onNavigate: onNavigateMock })) }) }
   show(session)
   return { host, show, onSessionExpired, cleanup: () => { act(() => root.unmount()); host.remove() } }
 }
@@ -50,7 +53,7 @@ async function clickAccept(host: HTMLElement): Promise<void> {
   await flush()
 }
 
-afterEach(() => { clearInviteToken(); window.history.replaceState(null, '', '/'); vi.unstubAllGlobals() })
+afterEach(() => { forgetOrgs(); onNavigateMock.mockReset(); clearInviteToken(); window.history.replaceState(null, '', '/'); vi.unstubAllGlobals() })
 
 describe('OrgInvitePage (T-040-02-02)', () => {
   it('AC1: a guest sees sign-in, then Accept after sign-in POSTs the held token once and joins', async () => {
@@ -70,6 +73,26 @@ describe('OrgInvitePage (T-040-02-02)', () => {
       expect(JSON.parse(posts[0].body!)).toEqual({ token: TOKEN })
       expect(host.textContent).toContain('You are now a member of the organization.')
       expect(heldInviteToken()).toBeNull()
+    } finally { cleanup() }
+  })
+
+  it('G3: the joined panel links to the organization page and loads GET /orgs', async () => {
+    const ID = 'a'.repeat(32)
+    const org = { id: ID, slug: 'acme', name: 'Acme', region: 'westeurope', plan: 'business', role: 'member' }
+    calls = []
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      calls.push({ url, method: init?.method ?? 'GET', body: init?.body as string | undefined })
+      return new Response(JSON.stringify(url.endsWith('/orgs') ? { items: [org] } : { orgId: ID, role: 'member' }), { status: 200 })
+    })
+    const { host, cleanup } = mount(PROFILE)
+    try {
+      await clickAccept(host)
+      const link = Array.from(host.querySelectorAll('a')).find((a) => a.textContent === 'Open the organization')!
+      expect(link.getAttribute('href')).toBe(`/org/${ID}`)
+      act(() => { link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 })) })
+      expect(onNavigateMock).toHaveBeenCalledWith(`/org/${ID}`)
+      expect(calls.filter((c) => c.method === 'GET' && c.url.endsWith('/orgs'))).toHaveLength(1)
+      expect(knownOrg(PROFILE.userId)).toEqual(org)
     } finally { cleanup() }
   })
 

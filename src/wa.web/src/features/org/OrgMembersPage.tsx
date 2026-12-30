@@ -3,6 +3,7 @@ import type { FormEvent, ReactElement } from 'react'
 
 import type { StoredProfile } from '../../core/auth/session'
 import i18n from '../../core/i18n/init'
+import MyOrgGate from './MyOrgGate'
 import './memberStrings'
 import OrgMembersTable from './OrgMembersTable'
 import type { MemberRow } from './OrgMembersTable'
@@ -23,7 +24,7 @@ interface OrgMembersPageProps {
  * (session + remembered org), the invites sent from this tab and the rows removed in this tab; the list-gap note says so.
  * Not an orgAdmin: copy only, no control (cosmetic; the server stays the authority).
  */
-export default function OrgMembersPage({ profile, orgId, onNavigate, onSessionExpired }: OrgMembersPageProps): ReactElement {
+function OrgMembersPageView({ profile, orgId, onNavigate, onSessionExpired }: OrgMembersPageProps): ReactElement {
   const userId = profile.userId
   const [, setTick] = useState(0)
   const [changes, setChanges] = useState<Record<string, MemberRow>>({})
@@ -117,5 +118,15 @@ export default function OrgMembersPage({ profile, orgId, onNavigate, onSessionEx
       <p className="og-members-note">{i18n.t('org.members.listGap')}</p>
       <OrgMembersTable orgId={orgId} rows={rows} onRowsChange={onRowsChange} onSessionExpired={onSessionExpired} onOwnRoleChange={onOwnRoleChange} />
     </OrgSettingsShell>
+  )
+}
+
+/** T-040-01-03: reads the caller's organizations from GET /orgs when this tab does not know them yet, then shows the page. */
+export default function OrgMembersPage(props: OrgMembersPageProps): ReactElement {
+  const { orgId, onSessionExpired } = props
+  return (
+    <MyOrgGate userId={props.profile.userId} orgId={orgId} onSessionExpired={onSessionExpired}>
+      <OrgMembersPageView {...props} />
+    </MyOrgGate>
   )
 }

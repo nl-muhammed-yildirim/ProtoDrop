@@ -991,7 +991,6 @@
   "org.settings.overview": "Resumen",
   "org.settings.roleOrgAdmin": "Administrador de la organización",
   "org.settings.roleMember": "Miembro",
-  "org.settings.unavailable": "Los detalles de esta organización todavía no se pueden mostrar aquí.",
   "org.overview.planLabel": "Suscripción",
   "topbar.menu.createOrg": "Crear organización",
   "org.create.regionNote": "Se elige al crearla. No se puede cambiar después.",

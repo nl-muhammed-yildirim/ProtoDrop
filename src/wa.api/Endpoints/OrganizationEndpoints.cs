@@ -9,7 +9,7 @@ using wa.domain.Transfers;
 
 namespace wa.api.Endpoints;
 
-/// <summary>US-040-01 / US-040-02 (F-ENT-003): the organization routes — create (TA-4.2 #50, session user, Business plan), invite (#53), change role (#54), remove (#55), accept an invite, and the audit log: query (#56) and CSV export (#57); and the workspace routes (US-043-01): create (#67) and list (#68); edit (#69, US-043-02), archive (#70) and member assignment (#71, US-043-03).</summary>
+/// <summary>US-040-01 / US-040-02 (F-ENT-003): the organization routes — create (TA-4.2 #50, session user, Business plan), list my organizations (#51), invite (#53), change role (#54), remove (#55), accept an invite, and the audit log: query (#56) and CSV export (#57); and the workspace routes (US-043-01): create (#67) and list (#68); edit (#69, US-043-02), archive (#70) and member assignment (#71, US-043-03).</summary>
 internal static class OrganizationEndpoints
 {
     /// <summary>Maps the organization routes.</summary>
@@ -48,6 +48,17 @@ internal static class OrganizationEndpoints
             }
             catch (OrganizationUserMissingException ex) { throw new BusinessException(ProblemCodes.Unauthenticated, ex.Message, ex); }
         });
+
+        // TA-4.2 #51 (FR-040-1): GET /api/v1/orgs — the organizations where the session user is an active member, the primary organization first.
+        endpoints.MapGet("/api/v1/orgs", (HttpContext ctx, ISender sender, CancellationToken ct) =>
+            RunAsync(ctx, async userId =>
+            {
+                var items = await sender.Send(new ListMyOrgsQuery(userId), ct);
+                return Results.Json(new
+                {
+                    items = items.Select(o => new { id = o.Id.ToString("n"), slug = o.Slug, name = o.Name, region = o.Region, plan = o.PlanCode, role = OrgMemberRole.WireName(o.Role) })
+                });
+            }));
 
         // TA-4.2 #53 (FR-040-2): POST /api/v1/orgs/{orgId}/members/invite — OrgAdmin only; one single-use invite per address, valid ORG_INVITE_DAYS (D-42).
         endpoints.MapPost("/api/v1/orgs/{orgId:guid}/members/invite", (Guid orgId, InviteOrgMembersRequest? req, HttpContext ctx, ISender sender, CancellationToken ct) =>

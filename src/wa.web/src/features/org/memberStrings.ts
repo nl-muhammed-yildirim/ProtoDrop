@@ -53,11 +53,15 @@ export const MEMBER_STRINGS: Record<string, Record<string, string>> = {
     "org.invite.accept": "Accept invite",
     "org.invite.joined": "You are now a member of the organization.",
     "org.invite.home": "Go to the start page",
+    "org.invite.openOrg": "Open the organization",
     "org.invite.expired": "This invite has expired or is no longer valid. Ask an admin to send a new one.",
     "org.invite.used": "This invite has already been used.",
     "org.invite.wrongAccount": "This invite was sent to another address. Sign out, then sign in with the invited address and open the link again.",
     "org.invite.missing": "Open the invite link from your email again.",
-    "org.invite.failed": "The invite could not be accepted. Try again."
+    "org.invite.failed": "The invite could not be accepted. Try again.",
+    "org.settings.unavailable": "This organization is not available to you. You may have left it, or the link is wrong.",
+    "org.settings.loading": "Loading…",
+    "org.settings.loadFailed": "Your organizations could not be loaded. Reload the page to try again."
   },
   "nl": {
     "org.settings.members": "Leden",
@@ -106,11 +110,15 @@ export const MEMBER_STRINGS: Record<string, Record<string, string>> = {
     "org.invite.accept": "Uitnodiging accepteren",
     "org.invite.joined": "Je bent nu lid van de organisatie.",
     "org.invite.home": "Naar de startpagina",
+    "org.invite.openOrg": "Open de organisatie",
     "org.invite.expired": "Deze uitnodiging is verlopen of niet meer geldig. Vraag een beheerder om een nieuwe te sturen.",
     "org.invite.used": "Deze uitnodiging is al gebruikt.",
     "org.invite.wrongAccount": "Deze uitnodiging is naar een ander adres gestuurd. Log uit, log in met het uitgenodigde adres en open de link opnieuw.",
     "org.invite.missing": "Open de uitnodigingslink uit je e-mail opnieuw.",
-    "org.invite.failed": "De uitnodiging kon niet worden geaccepteerd. Probeer het opnieuw."
+    "org.invite.failed": "De uitnodiging kon niet worden geaccepteerd. Probeer het opnieuw.",
+    "org.settings.unavailable": "Deze organisatie is niet beschikbaar voor je. Misschien ben je geen lid meer, of de link klopt niet.",
+    "org.settings.loading": "Laden…",
+    "org.settings.loadFailed": "Je organisaties konden niet worden geladen. Laad de pagina opnieuw om het nog eens te proberen."
   },
   "fr": {
     "org.settings.members": "Membres",
@@ -159,11 +167,15 @@ export const MEMBER_STRINGS: Record<string, Record<string, string>> = {
     "org.invite.accept": "Accepter l'invitation",
     "org.invite.joined": "Vous êtes maintenant membre de l'organisation.",
     "org.invite.home": "Aller à la page d'accueil",
+    "org.invite.openOrg": "Ouvrir l'organisation",
     "org.invite.expired": "Cette invitation a expiré ou n'est plus valide. Demandez à un administrateur d'en envoyer une nouvelle.",
     "org.invite.used": "Cette invitation a déjà été utilisée.",
     "org.invite.wrongAccount": "Cette invitation a été envoyée à une autre adresse. Déconnectez-vous, connectez-vous avec l'adresse invitée et rouvrez le lien.",
     "org.invite.missing": "Rouvrez le lien d'invitation depuis votre e-mail.",
-    "org.invite.failed": "L'invitation n'a pas pu être acceptée. Réessayez."
+    "org.invite.failed": "L'invitation n'a pas pu être acceptée. Réessayez.",
+    "org.settings.unavailable": "Cette organisation ne vous est pas accessible. Vous l'avez peut-être quittée, ou le lien est incorrect.",
+    "org.settings.loading": "Chargement…",
+    "org.settings.loadFailed": "Vos organisations n'ont pas pu être chargées. Rechargez la page pour réessayer."
   },
   "es": {
     "org.settings.members": "Miembros",
@@ -212,11 +224,15 @@ export const MEMBER_STRINGS: Record<string, Record<string, string>> = {
     "org.invite.accept": "Aceptar invitación",
     "org.invite.joined": "Ya eres miembro de la organización.",
     "org.invite.home": "Ir a la página de inicio",
+    "org.invite.openOrg": "Abrir la organización",
     "org.invite.expired": "Esta invitación ha caducado o ya no es válida. Pide a un administrador que envíe otra.",
     "org.invite.used": "Esta invitación ya se ha usado.",
     "org.invite.wrongAccount": "Esta invitación se envió a otra dirección. Cierra sesión, inicia sesión con la dirección invitada y abre el enlace de nuevo.",
     "org.invite.missing": "Abre de nuevo el enlace de invitación de tu correo.",
-    "org.invite.failed": "No se pudo aceptar la invitación. Inténtalo de nuevo."
+    "org.invite.failed": "No se pudo aceptar la invitación. Inténtalo de nuevo.",
+    "org.settings.unavailable": "Esta organización no está disponible para ti. Puede que ya no seas miembro, o que el enlace no sea correcto.",
+    "org.settings.loading": "Cargando…",
+    "org.settings.loadFailed": "No se pudieron cargar tus organizaciones. Vuelve a cargar la página para intentarlo de nuevo."
   },
   "pt": {
     "org.settings.members": "Membros",
@@ -265,11 +281,15 @@ export const MEMBER_STRINGS: Record<string, Record<string, string>> = {
     "org.invite.accept": "Aceitar convite",
     "org.invite.joined": "Agora é membro da organização.",
     "org.invite.home": "Ir para a página inicial",
+    "org.invite.openOrg": "Abrir a organização",
     "org.invite.expired": "Este convite expirou ou deixou de ser válido. Peça a um administrador que envie um novo.",
     "org.invite.used": "Este convite já foi utilizado.",
     "org.invite.wrongAccount": "Este convite foi enviado para outro endereço. Termine sessão, inicie sessão com o endereço convidado e abra a ligação novamente.",
     "org.invite.missing": "Abra novamente a ligação do convite no seu e-mail.",
-    "org.invite.failed": "Não foi possível aceitar o convite. Tente novamente."
+    "org.invite.failed": "Não foi possível aceitar o convite. Tente novamente.",
+    "org.settings.unavailable": "Esta organização não está disponível para si. Pode já não ser membro, ou a ligação está errada.",
+    "org.settings.loading": "A carregar…",
+    "org.settings.loadFailed": "Não foi possível carregar as suas organizações. Recarregue a página para tentar novamente."
   },
   "it": {
     "org.settings.members": "Membri",
@@ -318,11 +338,15 @@ export const MEMBER_STRINGS: Record<string, Record<string, string>> = {
     "org.invite.accept": "Accetta l'invito",
     "org.invite.joined": "Ora sei membro dell'organizzazione.",
     "org.invite.home": "Vai alla pagina iniziale",
+    "org.invite.openOrg": "Apri l'organizzazione",
     "org.invite.expired": "Questo invito è scaduto o non è più valido. Chiedi a un amministratore di inviarne uno nuovo.",
     "org.invite.used": "Questo invito è già stato usato.",
     "org.invite.wrongAccount": "Questo invito è stato inviato a un altro indirizzo. Esci, accedi con l'indirizzo invitato e riapri il link.",
     "org.invite.missing": "Riapri il link di invito dalla tua e-mail.",
-    "org.invite.failed": "Non è stato possibile accettare l'invito. Riprova."
+    "org.invite.failed": "Non è stato possibile accettare l'invito. Riprova.",
+    "org.settings.unavailable": "Questa organizzazione non è disponibile per te. Forse non ne fai più parte, oppure il link è errato.",
+    "org.settings.loading": "Caricamento…",
+    "org.settings.loadFailed": "Non è stato possibile caricare le tue organizzazioni. Ricarica la pagina per riprovare."
   },
   "de": {
     "org.settings.members": "Mitglieder",
@@ -371,11 +395,15 @@ export const MEMBER_STRINGS: Record<string, Record<string, string>> = {
     "org.invite.accept": "Einladung annehmen",
     "org.invite.joined": "Du bist jetzt Mitglied der Organisation.",
     "org.invite.home": "Zur Startseite",
+    "org.invite.openOrg": "Organisation öffnen",
     "org.invite.expired": "Diese Einladung ist abgelaufen oder nicht mehr gültig. Bitte einen Admin, eine neue zu senden.",
     "org.invite.used": "Diese Einladung wurde bereits verwendet.",
     "org.invite.wrongAccount": "Diese Einladung wurde an eine andere Adresse gesendet. Melde dich ab, melde dich mit der eingeladenen Adresse an und öffne den Link erneut.",
     "org.invite.missing": "Öffne den Einladungslink aus deiner E-Mail erneut.",
-    "org.invite.failed": "Die Einladung konnte nicht angenommen werden. Versuche es erneut."
+    "org.invite.failed": "Die Einladung konnte nicht angenommen werden. Versuche es erneut.",
+    "org.settings.unavailable": "Diese Organisation ist für dich nicht verfügbar. Vielleicht bist du kein Mitglied mehr, oder der Link ist falsch.",
+    "org.settings.loading": "Wird geladen…",
+    "org.settings.loadFailed": "Deine Organisationen konnten nicht geladen werden. Lade die Seite neu, um es erneut zu versuchen."
   },
   "tr": {
     "org.settings.members": "Üyeler",
@@ -424,11 +452,15 @@ export const MEMBER_STRINGS: Record<string, Record<string, string>> = {
     "org.invite.accept": "Daveti kabul et",
     "org.invite.joined": "Artık kuruluşun üyesisiniz.",
     "org.invite.home": "Başlangıç sayfasına git",
+    "org.invite.openOrg": "Kuruluşu aç",
     "org.invite.expired": "Bu davetin süresi doldu veya artık geçerli değil. Bir yöneticiden yenisini göndermesini isteyin.",
     "org.invite.used": "Bu davet zaten kullanıldı.",
     "org.invite.wrongAccount": "Bu davet başka bir adrese gönderildi. Çıkış yapın, davet edilen adresle giriş yapın ve bağlantıyı yeniden açın.",
     "org.invite.missing": "Davet bağlantısını e-postanızdan yeniden açın.",
-    "org.invite.failed": "Davet kabul edilemedi. Tekrar deneyin."
+    "org.invite.failed": "Davet kabul edilemedi. Tekrar deneyin.",
+    "org.settings.unavailable": "Bu kuruluş size açık değil. Artık üye olmayabilirsiniz ya da bağlantı yanlış olabilir.",
+    "org.settings.loading": "Yükleniyor…",
+    "org.settings.loadFailed": "Kuruluşlarınız yüklenemedi. Tekrar denemek için sayfayı yenileyin."
   }
 }
 

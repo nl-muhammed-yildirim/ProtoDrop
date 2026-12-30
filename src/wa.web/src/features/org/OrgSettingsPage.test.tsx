@@ -13,16 +13,26 @@ import { forgetOrgs, rememberOrg } from './orgMemory'
 const ID = 'a'.repeat(32)
 const ORG: CreatedOrg = { id: ID, slug: 'acme-files', name: 'Acme Files', region: 'westeurope', plan: 'business', role: 'orgAdmin' }
 
-function render(orgId = ID): { host: HTMLElement; onNavigate: ReturnType<typeof vi.fn>; cleanup: () => void } {
+const json = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status })
+
+function stubOrgs(r: () => Response | Promise<Response>): void {
+  vi.stubGlobal('fetch', async () => r())
+}
+
+async function flush(): Promise<void> {
+  await act(async () => { await new Promise((res) => setTimeout(res, 0)) })
+}
+
+function render(orgId = ID, onSessionExpired?: () => void): { host: HTMLElement; onNavigate: ReturnType<typeof vi.fn>; cleanup: () => void } {
   const host = document.createElement('div')
   document.body.appendChild(host)
   const root = createRoot(host)
   const onNavigate = vi.fn()
-  act(() => { root.render(createElement(OrgSettingsPage, { userId: 'u1', orgId, onNavigate })) })
+  act(() => { root.render(createElement(OrgSettingsPage, { userId: 'u1', orgId, onNavigate, onSessionExpired })) })
   return { host, onNavigate, cleanup: () => { act(() => root.unmount()); host.remove() } }
 }
 
-afterEach(() => { forgetOrgs() })
+afterEach(() => { forgetOrgs(); vi.unstubAllGlobals() })
 
 describe('OrgSettingsPage (T-040-01-02)', () => {
   it('AC1: shows the org as Organization admin with name, link name, plan and region', () => {
@@ -55,19 +65,52 @@ describe('OrgSettingsPage (T-040-01-02)', () => {
     } finally { cleanup() }
   })
 
-  it('an unknown org shows the unavailable panel', () => {
+  it('an unknown org shows the unavailable panel', async () => {
+    stubOrgs(() => json({ items: [] }))
     const { host, cleanup } = render()
     try {
-      expect(host.querySelector('.og-unavailable')?.textContent).toContain('cannot be shown here yet')
+      await flush()
+      expect(host.querySelector('.og-unavailable')?.textContent).toContain('not available to you')
       expect(host.querySelector('nav')).toBeNull()
     } finally { cleanup() }
   })
 
-  it('another org id shows the unavailable panel', () => {
+  it('another org id shows the unavailable panel', async () => {
     rememberOrg('u1', ORG)
+    stubOrgs(() => json({ items: [ORG] }))
     const { host, cleanup } = render('b'.repeat(32))
     try {
+      await flush()
       expect(host.querySelector('.og-unavailable')).not.toBeNull()
+    } finally { cleanup() }
+  })
+
+  it('AC1: after a reload (empty cache) the page loads GET /orgs and shows the org', async () => {
+    stubOrgs(() => json({ items: [ORG] }))
+    const { host, cleanup } = render()
+    try {
+      expect(host.querySelector('.og-loading')).not.toBeNull()
+      await flush()
+      expect(host.querySelector('h1')?.textContent).toBe('Acme Files')
+    } finally { cleanup() }
+  })
+
+  it('a failed list shows the load-failed card', async () => {
+    stubOrgs(() => json({}, 500))
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      expect(host.querySelector('.og-unavailable [role="alert"]')?.textContent).toContain('could not be loaded')
+    } finally { cleanup() }
+  })
+
+  it('a 401 calls onSessionExpired', async () => {
+    stubOrgs(() => json({}, 401))
+    const onSessionExpired = vi.fn()
+    const { cleanup } = render(ID, onSessionExpired)
+    try {
+      await flush()
+      expect(onSessionExpired).toHaveBeenCalledTimes(1)
     } finally { cleanup() }
   })
 

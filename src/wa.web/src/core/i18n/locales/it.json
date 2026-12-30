@@ -991,7 +991,6 @@
   "org.settings.overview": "Panoramica",
   "org.settings.roleOrgAdmin": "Amministratore dell'organizzazione",
   "org.settings.roleMember": "Membro",
-  "org.settings.unavailable": "I dettagli di questa organizzazione non possono ancora essere mostrati qui.",
   "org.overview.planLabel": "Piano",
   "topbar.menu.createOrg": "Crea organizzazione",
   "org.create.regionNote": "Scelta alla creazione. Non può essere modificata in seguito.",

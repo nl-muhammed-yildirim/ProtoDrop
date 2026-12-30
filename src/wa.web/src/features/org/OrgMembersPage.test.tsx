@@ -168,10 +168,22 @@ describe('OrgMembersPage (T-040-02-02)', () => {
     } finally { cleanup() }
   })
 
-  it('an unknown org shows the unavailable panel', () => {
+  it('an unknown org shows the unavailable panel', async () => {
+    stub(200, { items: [] })
     const { host, cleanup } = render()
     try {
+      await flush()
       expect(host.querySelector('.og-unavailable')).not.toBeNull()
+    } finally { cleanup() }
+  })
+
+  it('an invited member (empty cache) gets the org from GET /orgs', async () => {
+    stub(200, { items: [{ ...ORG, role: 'member' }] })
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      expect(host.textContent).toContain('Only organization admins can see and manage members.')
+      expect(calls.some((c) => c.method === 'GET' && c.url.endsWith('/orgs'))).toBe(true)
     } finally { cleanup() }
   })
 })
