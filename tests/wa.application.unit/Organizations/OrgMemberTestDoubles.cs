@@ -20,8 +20,16 @@ internal sealed class StubMemberStore : IOrgMemberStore
     public OrgMemberOutcome RemoveOutcome { get; set; } = OrgMemberOutcome.Done;
     public int ReHomed { get; set; }
     public string? LastIpHash { get; private set; }
+    public List<OrgMemberListItem> ListRows { get; } = [];
+    public (Guid OrgId, DateTime NowUtc)? ListedWith { get; private set; }
 
     public Task<byte?> GetCallerRoleAsync(Guid orgId, Guid userId, CancellationToken ct) => Task.FromResult(CallerRole);
+
+    public Task<IReadOnlyList<OrgMemberListItem>> ListAsync(Guid orgId, DateTime nowUtc, CancellationToken ct)
+    {
+        ListedWith = (orgId, nowUtc);
+        return Task.FromResult<IReadOnlyList<OrgMemberListItem>>(ListRows.ToList());
+    }
 
     public Task<OrgInviteBatchResult> InviteAsync(OrgInviteBatch batch, CancellationToken ct)
     {

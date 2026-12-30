@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactElement } from 'react'
 
 import type { StoredProfile } from '../../core/auth/session'
@@ -8,9 +8,9 @@ import './memberStrings'
 import OrgMembersTable from './OrgMembersTable'
 import type { MemberRow } from './OrgMembersTable'
 import OrgSettingsShell from './OrgSettingsShell'
-import { inviteMembers } from './orgMembersApi'
-import type { MemberRole } from './orgMembersApi'
-import { knownInvites, knownOrg, rememberInvites, updateKnownRole } from './orgMemory'
+import { inviteMembers, listMembers } from './orgMembersApi'
+import type { MemberRole, OrgMemberItem } from './orgMembersApi'
+import { knownOrg, updateKnownRole } from './orgMemory'
 
 interface OrgMembersPageProps {
   profile: StoredProfile
@@ -19,15 +19,31 @@ interface OrgMembersPageProps {
   onSessionExpired: () => void
 }
 
+type ListState =
+  | { kind: 'loading' }
+  | { kind: 'ready'; rows: MemberRow[] }
+  | { kind: 'failed' }
+  | { kind: 'forbidden' }
+  | { kind: 'notFound' }
+
+function toRow(item: OrgMemberItem, selfId: string): MemberRow {
+  const expired = item.status === 'invited' && item.expiresAt !== null && Date.parse(item.expiresAt) <= Date.now()
+  return {
+    key: item.userId ?? `invite-${item.inviteId ?? ''}`, userId: item.userId, self: item.userId === selfId, name: item.name, email: item.email,
+    role: item.role, status: expired ? 'expired' : item.status, joinedAt: item.joinedAt, lastActiveAt: null, expiresAt: item.expiresAt,
+  }
+}
+
 /**
- * T-040-02-02 (F-ENT-003, FR-040-2/3/4): /org/{orgId}/members. There is no member list route yet, so the rows are the caller
- * (session + remembered org), the invites sent from this tab and the rows removed in this tab; the list-gap note says so.
- * Not an orgAdmin: copy only, no control (cosmetic; the server stays the authority).
+ * T-040-02-02 / T-040-02-03 (F-ENT-003, FR-040-2/3/4): /org/{orgId}/members. An orgAdmin reads the rows (members, left members and
+ * open invites) from GET /orgs/{orgId}/members (TA-4.2 #52) and the page reads them again after an invite, a role change or a
+ * remove. Not an orgAdmin: copy only, no control and no request (cosmetic; the server stays the authority).
  */
 function OrgMembersPageView({ profile, orgId, onNavigate, onSessionExpired }: OrgMembersPageProps): ReactElement {
   const userId = profile.userId
   const [, setTick] = useState(0)
-  const [changes, setChanges] = useState<Record<string, MemberRow>>({})
+  const [list, setList] = useState<ListState>({ kind: 'loading' })
+  const [reloadKey, setReloadKey] = useState(0)
   const [emails, setEmails] = useState('')
   const [pending, setPending] = useState(false)
   const pendingRef = useRef(false) // double-submit guard that holds even before React re-renders
@@ -35,6 +51,20 @@ function OrgMembersPageView({ profile, orgId, onNavigate, onSessionExpired }: Or
   const [alreadyLine, setAlreadyLine] = useState<string | null>(null)
 
   const org = knownOrg(userId, orgId)
+  const isAdmin = org !== null && org.role === 'orgAdmin'
+
+  useEffect(() => {
+    if (!isAdmin) return
+    const ac = new AbortController()
+    void listMembers(orgId, ac.signal).then((outcome) => {
+      if (ac.signal.aborted) return
+      if (outcome.kind === 'ok') setList({ kind: 'ready', rows: outcome.items.map((i) => toRow(i, userId)) })
+      else if (outcome.kind === 'sessionExpired') onSessionExpired()
+      else setList(outcome.kind === 'forbidden' ? { kind: 'forbidden' } : outcome.kind === 'notFound' ? { kind: 'notFound' } : { kind: 'failed' })
+    })
+    return () => ac.abort()
+  }, [orgId, userId, isAdmin, reloadKey])
+
   if (org === null) {
     return (
       <div className="cc">
@@ -53,21 +83,9 @@ function OrgMembersPageView({ profile, orgId, onNavigate, onSessionExpired }: Or
     )
   }
 
-  const now = Date.now()
-  const selfRow: MemberRow = changes.self ?? {
-    key: 'self', userId, self: true, name: profile.displayName, email: profile.email,
-    role: org.role as MemberRole, status: 'active', joinedAt: null, lastActiveAt: null, expiresAt: null,
-  }
-  const inviteRows: MemberRow[] = knownInvites(userId, orgId).map((i) => changes[i.inviteId] ?? {
-    key: i.inviteId, userId: null, self: false, name: null, email: i.email, role: null,
-    status: Date.parse(i.expiresAt) <= now ? 'expired' : 'invited', joinedAt: null, lastActiveAt: null, expiresAt: i.expiresAt,
-  })
-  const rows = [selfRow, ...inviteRows]
-
   function onRowsChange(next: MemberRow[]): void {
-    const map: Record<string, MemberRow> = {}
-    for (const r of next) map[r.key] = r
-    setChanges(map)
+    setList({ kind: 'ready', rows: next })
+    setReloadKey((k) => k + 1)
   }
 
   function onOwnRoleChange(role: MemberRole): void {
@@ -86,7 +104,7 @@ function OrgMembersPageView({ profile, orgId, onNavigate, onSessionExpired }: Or
     pendingRef.current = false
     setPending(false)
     if (outcome.kind === 'sent') {
-      rememberInvites(userId, orgId, outcome.invites)
+      setReloadKey((k) => k + 1)
       setEmails('')
       setMessage({ text: i18n.t('org.members.invitesSent', { count: outcome.invites.length }), error: false })
       if (outcome.alreadyMembers.length > 0) setAlreadyLine(i18n.t('org.members.alreadyMembers', { emails: outcome.alreadyMembers.join(', ') }))
@@ -115,8 +133,13 @@ function OrgMembersPageView({ profile, orgId, onNavigate, onSessionExpired }: Or
           : <p className="og-members-note" role="status">{message.text}</p>)}
         {alreadyLine !== null && <p className="og-members-note">{alreadyLine}</p>}
       </form>
-      <p className="og-members-note">{i18n.t('org.members.listGap')}</p>
-      <OrgMembersTable orgId={orgId} rows={rows} onRowsChange={onRowsChange} onSessionExpired={onSessionExpired} onOwnRoleChange={onOwnRoleChange} />
+      {list.kind === 'loading' && <p className="og-members-note" role="status">{i18n.t('org.settings.loading')}</p>}
+      {list.kind === 'failed' && <p className="pf-error" role="alert">{i18n.t('org.members.listFailed')}</p>}
+      {list.kind === 'forbidden' && <p className="cc-gate">{i18n.t('org.members.noAccess')}</p>}
+      {list.kind === 'notFound' && <p className="cc-gate">{i18n.t('org.settings.unavailable')}</p>}
+      {list.kind === 'ready' && (
+        <OrgMembersTable orgId={orgId} rows={list.rows} onRowsChange={onRowsChange} onSessionExpired={onSessionExpired} onOwnRoleChange={onOwnRoleChange} />
+      )}
     </OrgSettingsShell>
   )
 }

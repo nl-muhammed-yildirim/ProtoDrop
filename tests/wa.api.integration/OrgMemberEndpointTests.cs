@@ -11,6 +11,7 @@ using Testcontainers.Azurite;
 using wa.application.Ports;
 using wa.application.UseCases.Organizations;
 using wa.domain;
+using wa.domain.Errors;
 using wa.infrastructure.Persistence;
 
 namespace wa.api.integration;
@@ -115,6 +116,9 @@ public class OrgMemberEndpointTests : IAsyncLifetime
 
     private Task<HttpResponseMessage> ListMine(Guid? caller) => _client!.SendAsync(Req(HttpMethod.Get, "/api/v1/orgs", caller));
 
+    private Task<HttpResponseMessage> ListMembers(Guid? caller, HttpClient? client = null) =>
+        (client ?? _client!).SendAsync(Req(HttpMethod.Get, $"/api/v1/orgs/{_orgId}/members", caller));
+
     private static async Task<JsonElement> JsonOf(HttpResponseMessage r) => JsonDocument.Parse(await r.Content.ReadAsStringAsync()).RootElement.Clone();
 
     private static async Task<string> CodeOf(HttpResponseMessage r) => (await JsonOf(r)).GetProperty("code").GetString()!;
@@ -125,6 +129,94 @@ public class OrgMemberEndpointTests : IAsyncLifetime
     private static string Hash(string token) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 
     private Task<int> AuditCount(string action) => _db.Set<OrgAuditEntry>().AsNoTracking().CountAsync(a => a.OrganizationId == _orgId && a.Action == action);
+
+    [Fact]
+    public async Task ListMembers_ActiveLeftAndOpenInvite_EachRowWithRoleJoinedStatus() // AC1
+    {
+        var leftId = await SeedUserAsync("orgm-left@x.com");
+        _db.Set<OrgMember>().Add(new OrgMember { OrganizationId = _orgId, AppUserId = leftId, Role = OrgMemberRole.Member, JoinedAtUtc = DateTime.UtcNow.AddDays(-5), LeftAtUtc = DateTime.UtcNow.AddDays(-1) });
+        var planId = await _db.Set<Plan>().Where(p => p.Code == Plan.BusinessCode).Select(p => p.Id).FirstAsync();
+        var workspace = new Workspace { Id = Guid.NewGuid(), OrganizationId = _orgId, Name = "Design", PlanId = planId, Status = Workspace.ActiveStatus, CreatedAtUtc = DateTime.UtcNow };
+        _db.Set<Workspace>().Add(workspace);
+        await _db.SaveChangesAsync();
+        await _db.Set<OrgMember>().Where(m => m.OrganizationId == _orgId && m.AppUserId == _memberId)
+            .ExecuteUpdateAsync(u => u.SetProperty(m => m.WorkspaceId, workspace.Id));
+        _db.Set<AuthToken>().AddRange(
+            new AuthToken { Id = Guid.NewGuid(), Email = "old@x.com", TokenHash = Hash("old-invite"), Purpose = AuthToken.OrgInvitePurpose, OrganizationId = _orgId, ExpiresAtUtc = DateTime.UtcNow.AddHours(-1), CreatedAtUtc = DateTime.UtcNow.AddDays(-8) },
+            new AuthToken { Id = Guid.NewGuid(), Email = "used@x.com", TokenHash = Hash("used-invite"), Purpose = AuthToken.OrgInvitePurpose, OrganizationId = _orgId, ExpiresAtUtc = DateTime.UtcNow.AddDays(3), RedeemedAtUtc = DateTime.UtcNow, CreatedAtUtc = DateTime.UtcNow.AddDays(-1) });
+        await _db.SaveChangesAsync();
+        var sent = await Invite(_adminId, "new@x.com");
+        Assert.Equal(HttpStatusCode.OK, sent.StatusCode);
+        var inviteId = (await JsonOf(sent)).GetProperty("invites")[0].GetProperty("inviteId").GetString();
+
+        var response = await ListMembers(_adminId);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var items = (await JsonOf(response)).GetProperty("items").EnumerateArray().ToList();
+        Assert.Equal(["orgm-admin@x.com", "orgm-member@x.com", "new@x.com", "orgm-left@x.com"], items.Select(i => i.GetProperty("email").GetString()));
+        Assert.Equal(["active", "active", "invited", "left"], items.Select(i => i.GetProperty("status").GetString()));
+        var admin = items[0];
+        Assert.Equal(_adminId.ToString("N").ToLowerInvariant(), admin.GetProperty("userId").GetString());
+        Assert.Equal("Org User", admin.GetProperty("name").GetString());
+        Assert.Equal("orgAdmin", admin.GetProperty("role").GetString());
+        Assert.NotEqual(JsonValueKind.Null, admin.GetProperty("joinedAt").ValueKind);
+        Assert.Equal(JsonValueKind.Null, admin.GetProperty("inviteId").ValueKind);
+        Assert.Equal(JsonValueKind.Null, admin.GetProperty("expiresAt").ValueKind);
+        Assert.Equal(JsonValueKind.Null, admin.GetProperty("workspaceId").ValueKind);
+        Assert.Equal("member", items[1].GetProperty("role").GetString());
+        Assert.Equal(workspace.Id.ToString("N").ToLowerInvariant(), items[1].GetProperty("workspaceId").GetString());
+        var invite = items[2];
+        Assert.Equal(inviteId, invite.GetProperty("inviteId").GetString());
+        Assert.Equal(JsonValueKind.Null, invite.GetProperty("userId").ValueKind);
+        Assert.Equal(JsonValueKind.Null, invite.GetProperty("role").ValueKind);
+        Assert.Equal(JsonValueKind.Null, invite.GetProperty("name").ValueKind);
+        Assert.Equal(JsonValueKind.Null, invite.GetProperty("joinedAt").ValueKind);
+        Assert.True(invite.GetProperty("expiresAt").GetDateTimeOffset() > DateTimeOffset.UtcNow.AddDays(6));
+        Assert.NotEqual(JsonValueKind.Null, items[3].GetProperty("leftAt").ValueKind);
+        Assert.DoesNotContain(items, i => i.GetProperty("email").GetString() is "old@x.com" or "used@x.com");
+    }
+
+    [Fact]
+    public async Task ListMembers_InviteSentFromAnotherBrowser_IsListed() // AC2
+    {
+        Assert.Equal(HttpStatusCode.OK, (await Invite(_adminId, "remote@x.com")).StatusCode);
+        using var other = _factory!.CreateClient();
+
+        var items = (await JsonOf(await ListMembers(_adminId, other))).GetProperty("items").EnumerateArray().ToList();
+
+        var row = Assert.Single(items, i => i.GetProperty("email").GetString() == "remote@x.com");
+        Assert.Equal("invited", row.GetProperty("status").GetString());
+    }
+
+    [Fact]
+    public async Task ListMembers_ByMember_403_ByOutsider_404_Unauthenticated_401() // AC3, AC4
+    {
+        var member = await ListMembers(_memberId);
+        var outsider = await ListMembers(_outsiderId);
+        var guest = await ListMembers(null);
+
+        Assert.Equal(HttpStatusCode.Forbidden, member.StatusCode);
+        Assert.Equal(ProblemCodes.Forbidden, await CodeOf(member));
+        Assert.Equal(HttpStatusCode.NotFound, outsider.StatusCode);
+        Assert.Equal(ProblemCodes.NotFound, await CodeOf(outsider));
+        Assert.Equal(HttpStatusCode.Unauthorized, guest.StatusCode);
+        Assert.Equal("UNAUTHENTICATED", await CodeOf(guest));
+    }
+
+    [Fact]
+    public async Task ListMembers_AfterRoleChangeAndRemove_ReflectsIt() // refresh, server half
+    {
+        var patched = await _client!.SendAsync(Req(HttpMethod.Patch, $"/api/v1/orgs/{_orgId}/members/{_memberId}", _adminId, "{\"role\":\"orgAdmin\"}"));
+        Assert.Equal(HttpStatusCode.OK, patched.StatusCode);
+        var afterRole = (await JsonOf(await ListMembers(_adminId))).GetProperty("items").EnumerateArray().Single(i => i.GetProperty("email").GetString() == "orgm-member@x.com");
+        Assert.Equal("orgAdmin", afterRole.GetProperty("role").GetString());
+
+        var removed = await _client!.SendAsync(Req(HttpMethod.Delete, $"/api/v1/orgs/{_orgId}/members/{_memberId}", _adminId));
+        Assert.Equal(HttpStatusCode.OK, removed.StatusCode);
+        var afterRemove = (await JsonOf(await ListMembers(_adminId))).GetProperty("items").EnumerateArray().Single(i => i.GetProperty("email").GetString() == "orgm-member@x.com");
+        Assert.Equal("left", afterRemove.GetProperty("status").GetString());
+        Assert.NotEqual(JsonValueKind.Null, afterRemove.GetProperty("leftAt").ValueKind);
+    }
 
     [Fact]
     public async Task ListMyOrgs_AdminAndMember_SeeOrgWithRole_OutsiderEmpty_Guest401() // AC1 server half, AC4
