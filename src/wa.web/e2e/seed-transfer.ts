@@ -157,6 +157,12 @@ export async function seedTransferZip(transferIdN: string, bytes: Uint8Array): P
   await blobService.getContainerClient('transfers').getBlockBlobClient(`${transferIdN}/all.zip`).upload(bytes, bytes.byteLength)
 }
 
+/** T-037-01-02: writes one staging blob (TA-3.5 staging row; blobName = `{draftId:N}/f/{fileId:N}`) with its Content-Type — album contribution seeds. */
+export async function uploadStagingBlob(blobName: string, bytes: Uint8Array, contentType: string): Promise<void> {
+  await blobService.getContainerClient('staging').getBlockBlobClient(blobName)
+    .upload(bytes, bytes.byteLength, { blobHTTPHeaders: { blobContentType: contentType } })
+}
+
 // ---- EC-003-1 (T-014 exit check): 500 MB Range-resume seeding + verification ----
 
 /** 500 MB (EC-003-1). */
