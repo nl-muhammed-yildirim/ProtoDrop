@@ -10,6 +10,7 @@ import './memberStrings'
 /** The action codes the server writes today (OrgAuditEntry). A code outside this set renders as its raw code. */
 export const AUDIT_ACTIONS = [
   'org.created',
+  'org.updated',
   'org.member.invited',
   'org.member.joined',
   'org.member.role_changed',

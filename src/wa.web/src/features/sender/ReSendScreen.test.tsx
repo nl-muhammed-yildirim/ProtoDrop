@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import '../org/workspaceStrings'
+import { getMaxEmails, resetPlanLimits, setMaxEmails, setWorkspaceLimits, getPlanLimits } from '../../core/upload/planLimits'
 import ReSendScreen from './ReSendScreen'
 
 ;(globalThis as unknown as Record<string, boolean>).IS_REACT_ACT_ENVIRONMENT = true
@@ -328,8 +329,8 @@ describe('T-064-04-01 re-send screen (US-064-04)', () => {
   })
 })
 
-function mountWs(workspaceName?: string): HTMLDivElement {
-  return renderClient(createElement(ReSendScreen, { originalTransferId: ID, onUpload: () => {}, workspaceName }))
+function mountWs(workspaceName?: string, workspaceMaxEmails?: number): HTMLDivElement {
+  return renderClient(createElement(ReSendScreen, { originalTransferId: ID, onUpload: () => {}, workspaceName, workspaceMaxEmails }))
 }
 
 async function sendTransfer(host: HTMLElement): Promise<void> {
@@ -382,5 +383,62 @@ describe('T-040-04-03 re-send as a workspace member (US-040-04)', () => {
     await sendTransfer(host)
     expect(router.sendCalls.length).toBe(1)
     expect('personal' in JSON.parse(router.sendCalls[0].body)).toBe(false)
+  })
+})
+
+describe('CHORE-web-small-fixes re-send recipient cap follows its own switch', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    document.body.innerHTML = ''
+    resetPlanLimits()
+  })
+
+  const togglePersonal = (host: HTMLElement): void => { act(() => { (host.querySelector('.ls-personal-btn') as HTMLButtonElement).click() }) }
+
+  it('landing on workspace, re-send switches to personal: personal cap applies, landing overlay untouched', async () => {
+    const router = stubRouter([{ status: 200, body: successResult() }])
+    setMaxEmails(1)
+    setWorkspaceLimits({ limits: getPlanLimits(), maxEmails: 5 })
+    const host = mountWs('General', 5)
+    await act(async () => {})
+    expect(text(host, '#recipients-helper')).toContain('5')
+    expect(host.querySelector('#recipients-cap-error')).toBeNull()
+    togglePersonal(host)
+    expect(text(host, '#recipients-helper')).toContain('1')
+    expect(host.querySelector('#recipients-cap-error')).not.toBeNull()
+    await sendTransfer(host)
+    expect(router.sendCalls.length).toBe(0)
+    expect(document.activeElement?.id).toBe('recipients-textarea')
+    expect(getMaxEmails()).toBe(5)
+  })
+
+  it('landing on personal, re-send on workspace: workspace cap, toggle flips the hint', async () => {
+    const router = stubRouter([{ status: 200, body: successResult() }])
+    setMaxEmails(1)
+    const host = mountWs('General', 5)
+    await act(async () => {})
+    expect(text(host, '#recipients-helper')).toContain('5')
+    expect(host.querySelector('#recipients-cap-error')).toBeNull()
+    await sendTransfer(host)
+    expect(router.sendCalls.length).toBe(1)
+  })
+
+  it('toggling personal and back flips the hint 5 -> 1 -> 5', async () => {
+    stubRouter([{ status: 200, body: successResult() }])
+    setMaxEmails(1)
+    const host = mountWs('General', 5)
+    await act(async () => {})
+    togglePersonal(host)
+    expect(text(host, '#recipients-helper')).toContain('1')
+    togglePersonal(host)
+    expect(text(host, '#recipients-helper')).toContain('5')
+  })
+
+  it('workspace without plan facts falls back to the personal cap', async () => {
+    stubRouter([{ status: 200, body: successResult() }])
+    setMaxEmails(1)
+    const host = mountWs('General', undefined)
+    await act(async () => {})
+    expect(text(host, '#recipients-helper')).toContain('1')
   })
 })

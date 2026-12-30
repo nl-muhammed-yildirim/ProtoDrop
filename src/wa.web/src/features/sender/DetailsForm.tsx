@@ -27,6 +27,8 @@ interface DetailsFormProps {
   headingRef?: React.Ref<HTMLHeadingElement>
   /** US-040-04: the org workspace this send is attributed to; omitted = no line and no toggle. */
   workspaceName?: string
+  /** Re-send: the recipient cap of the attribution chosen on this screen; omitted = getMaxEmails() (landing). */
+  maxEmails?: number
 }
 
 const noWindow = (): void => {}
@@ -37,14 +39,15 @@ const noWindow = (): void => {}
  * store on the landing, component state on re-send. Recipient and note errors are derived from the values; the sender-email
  * error shows on blur and on a rejected press.
  */
-export function DetailsForm({ values, onChange, passwordRequired, scheduleError, onWindowChange, schedulingPlan, nowLabel, scheduleHint, showErrorsSeq = 0, headingRef, workspaceName }: DetailsFormProps) {
+export function DetailsForm({ values, onChange, passwordRequired, scheduleError, onWindowChange, schedulingPlan, nowLabel, scheduleHint, showErrorsSeq = 0, headingRef, workspaceName, maxEmails }: DetailsFormProps) {
+  const max = maxEmails ?? getMaxEmails()
   const { recipientsRaw, fromName, senderEmail, note, password, sendMode, scheduleLocal } = values
   const [showPassword, setShowPassword] = useState(false)
   const [emailError, setEmailError] = useState(false)
 
   const parsed = parseRecipients(recipientsRaw)
   const invalidAddresses = parsed.filter((addr) => !validateAddress(addr))
-  const capExceeded = parsed.length > getMaxEmails()
+  const capExceeded = parsed.length > max
   const noteTooLong = note.length > NOTE_MAX_LENGTH
 
   const handleEmailBlur = (): void => {
@@ -91,12 +94,12 @@ export function DetailsForm({ values, onChange, passwordRequired, scheduleError,
           aria-describedby={['recipients-helper', invalidAddresses.length > 0 ? 'recipients-error-summary' : null, capExceeded ? 'recipients-cap-error' : null].filter(Boolean).join(' ')}   // AC-064-2.1, T-016-03 (EC-016-4), T-061-03-01 (AC-061-3.2).
           aria-invalid={invalidAddresses.length > 0 || capExceeded ? true : undefined}
         />
-        <p id="recipients-helper" className="ls-recipients-helper">{i18n.t('link.ready.helperText', { max: getMaxEmails() })}</p>
+        <p id="recipients-helper" className="ls-recipients-helper">{i18n.t('link.ready.helperText', { max })}</p>
         {invalidAddresses.map((addr) => (
           <p key={addr} className="ls-recipients-error">{addr}</p>
         ))}
         {capExceeded && (
-          <p id="recipients-cap-error" className="ls-recipients-error">{i18n.t('link.ready.maxRecipients', { max: getMaxEmails() })}</p>
+          <p id="recipients-cap-error" className="ls-recipients-error">{i18n.t('link.ready.maxRecipients', { max })}</p>
         )}
       </div>
       {/* T-002-07: sender name, email, and note fields */}
