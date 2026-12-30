@@ -2,7 +2,7 @@ import { API_BASE } from '../../core/config/apiBase'
 import { getTraceParent } from '../../core/traceparent'
 
 /**
- * T-040-01-02 (F-ENT-003, FR-040-1): client for POST /api/v1/orgs (TA-4.2 #50) and the slug rules the server enforces
+ * T-040-01-02 / T-040-01-03 (F-ENT-003, FR-040-1): client for POST /api/v1/orgs (TA-4.2 #50), GET /api/v1/orgs (#51) and the slug rules the server enforces
  * (Organization.cs, OrgSlug.cs). The server stays the authority: every outcome of the POST is mapped, a rejection is never thrown.
  */
 
@@ -104,6 +104,26 @@ export async function createOrganization(name: string, slug: string, idempotency
     }
     if (res.status === 403) return { kind: 'forbidden' }
     return { kind: 'error' }
+  } catch {
+    return { kind: 'error' }
+  }
+}
+
+export type MyOrgsOutcome = { kind: 'ok'; orgs: CreatedOrg[] } | { kind: 'sessionExpired' } | { kind: 'error' }
+
+/**
+ * T-040-01-03: GET /orgs (TA-4.2 #51), the organizations where the caller is an active member, primary organization first.
+ * 200 with an `items` array is ok (items that do not parse are dropped), 401 sessionExpired, anything else error. Never throws.
+ */
+export async function listMyOrgs(signal?: AbortSignal): Promise<MyOrgsOutcome> {
+  try {
+    const res = await fetch(ORGS_URL, { method: 'GET', credentials: 'include', headers: { traceparent: getTraceParent() }, signal })
+    if (res.status === 401) return { kind: 'sessionExpired' }
+    if (res.status !== 200) return { kind: 'error' }
+    const json: unknown = await res.json().catch(() => null)
+    const items = (json as { items?: unknown } | null)?.items
+    if (!Array.isArray(items)) return { kind: 'error' }
+    return { kind: 'ok', orgs: items.map(readCreated).filter((o): o is CreatedOrg => o !== null) }
   } catch {
     return { kind: 'error' }
   }

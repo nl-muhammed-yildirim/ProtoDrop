@@ -138,7 +138,7 @@ describe('WorkspacesPage member (issue AC3)', () => {
   })
 
   it('a member with no remembered org still sees their own row (invited member path)', async () => {
-    stubFetch(() => me({ id: 'w9', name: 'Sales', planCode: 'business', limits: null }))
+    stubFetch((url) => (url.endsWith('/orgs') ? new Response(JSON.stringify({ items: [MEMBER] }), { status: 200 }) : me({ id: 'w9', name: 'Sales', planCode: 'business', limits: null })))
     const { host, cleanup } = render()
     try {
       await flushUntilRows(host, 1)
@@ -149,7 +149,7 @@ describe('WorkspacesPage member (issue AC3)', () => {
 
   it('a workspace is not shown when the user is remembered as a member of another org', async () => {
     rememberOrg('u1', { ...MEMBER, id: 'b'.repeat(32) })
-    stubFetch(() => me({ id: 'w9', name: 'Sales', planCode: 'business', limits: null }))
+    stubFetch((url) => (url.endsWith('/orgs') ? new Response(JSON.stringify({ items: [{ ...MEMBER, id: 'b'.repeat(32) }] }), { status: 200 }) : me({ id: 'w9', name: 'Sales', planCode: 'business', limits: null })))
     const { host, cleanup } = render()
     try {
       for (let i = 0; i < 5; i++) await flush()

@@ -17,4 +17,10 @@ public interface IOrganizationStore
     /// <param name="ct">Token that cancels the operation.</param>
     /// <returns>The subset that is taken.</returns>
     Task<IReadOnlySet<string>> TakenSlugsAsync(IReadOnlyCollection<string> slugs, CancellationToken ct);
+
+    /// <summary>Lists the organizations where the user is an active member (<c>LeftAtUtc</c> null), the user's primary organization first, then by name (TA-4.2 #51).</summary>
+    /// <param name="userId">The caller.</param>
+    /// <param name="ct">Token that cancels the operation.</param>
+    /// <returns>One row per active membership; empty when none.</returns>
+    Task<IReadOnlyList<MyOrgSummary>> ListForMemberAsync(Guid userId, CancellationToken ct);
 }

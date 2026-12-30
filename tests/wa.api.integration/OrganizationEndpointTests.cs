@@ -73,6 +73,23 @@ public class OrganizationEndpointTests : IAsyncLifetime
         return id;
     }
 
+    private static string Cookie(Guid id)
+    {
+        // Forged wa.session cookie — same idiom as CreateCollectionEndpointTests.Post.
+        var exp = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 300;
+        using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(TestSecret));
+        var unsigned = $"{id:N}|{exp}";
+        var sig = Convert.ToBase64String(hmac.ComputeHash(Encoding.UTF8.GetBytes(unsigned)));
+        return $"wa.session={Convert.ToBase64String(Encoding.UTF8.GetBytes($"{unsigned}|{sig}"))}";
+    }
+
+    private static HttpRequestMessage Get(Guid userId, string url)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, url);
+        request.Headers.Add("Cookie", Cookie(userId));
+        return request;
+    }
+
     private static HttpRequestMessage Post(Guid? userId, string body, string? idempotencyKey = null)
     {
         var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/orgs")
@@ -80,19 +97,29 @@ public class OrganizationEndpointTests : IAsyncLifetime
             Content = new StringContent(body, Encoding.UTF8, "application/json")
         };
         if (idempotencyKey is not null) request.Headers.Add("Idempotency-Key", idempotencyKey);
-        if (userId is { } id)
-        {
-            // Forged wa.session cookie — same idiom as CreateCollectionEndpointTests.Post.
-            var exp = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 300;
-            using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(TestSecret));
-            var unsigned = $"{id:N}|{exp}";
-            var sig = Convert.ToBase64String(hmac.ComputeHash(Encoding.UTF8.GetBytes(unsigned)));
-            request.Headers.Add("Cookie", $"wa.session={Convert.ToBase64String(Encoding.UTF8.GetBytes($"{unsigned}|{sig}"))}");
-        }
+        if (userId is { } id) request.Headers.Add("Cookie", Cookie(id));
         return request;
     }
 
     private static async Task<JsonElement> JsonOf(HttpResponseMessage r) => JsonDocument.Parse(await r.Content.ReadAsStringAsync()).RootElement.Clone();
+
+    [Fact]
+    public async Task Create_ThenListMyOrgs_ShowsIt() // AC1 (US-040-01): the created org is listed on a later request
+    {
+        var created = await JsonOf(await _client!.SendAsync(Post(_businessUserId, """{"name":"Acme Files"}""", Guid.NewGuid().ToString("N"))));
+
+        var response = await _client.SendAsync(Get(_businessUserId, "/api/v1/orgs"));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var items = (await JsonOf(response)).GetProperty("items");
+        Assert.Equal(1, items.GetArrayLength());
+        var item = items[0];
+        Assert.Equal(created.GetProperty("id").GetString(), item.GetProperty("id").GetString());
+        Assert.Equal(created.GetProperty("slug").GetString(), item.GetProperty("slug").GetString());
+        Assert.Equal("Acme Files", item.GetProperty("name").GetString());
+        Assert.Equal("business", item.GetProperty("plan").GetString());
+        Assert.Equal("orgAdmin", item.GetProperty("role").GetString());
+    }
 
     [Fact]
     public async Task Business_Creates_AllRowsWritten_EventPublished() // AC-040-1

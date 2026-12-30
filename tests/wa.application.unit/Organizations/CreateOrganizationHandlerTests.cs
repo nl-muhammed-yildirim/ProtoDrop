@@ -220,6 +220,8 @@ public class CreateOrganizationHandlerTests
 
         public Task<IReadOnlySet<string>> TakenSlugsAsync(IReadOnlyCollection<string> slugs, CancellationToken ct) =>
             Task.FromResult<IReadOnlySet<string>>(taken.ToHashSet(StringComparer.Ordinal));
+
+        public Task<IReadOnlyList<MyOrgSummary>> ListForMemberAsync(Guid userId, CancellationToken ct) => throw new NotSupportedException();
     }
 
     private sealed class StubPlans(Plan business) : IPlansStore

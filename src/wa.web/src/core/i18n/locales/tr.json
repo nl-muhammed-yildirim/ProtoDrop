@@ -991,7 +991,6 @@
   "org.settings.overview": "Genel bakış",
   "org.settings.roleOrgAdmin": "Kuruluş yöneticisi",
   "org.settings.roleMember": "Üye",
-  "org.settings.unavailable": "Bu kuruluşun ayrıntıları burada henüz gösterilemiyor.",
   "org.overview.planLabel": "Paket",
   "topbar.menu.createOrg": "Kuruluş oluştur",
   "org.create.regionNote": "Oluşturma sırasında seçilir. Daha sonra değiştirilemez.",

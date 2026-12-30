@@ -301,7 +301,7 @@ export default function App() {
             // T-040-01-02: "Create organization" — a guest gets the sign-in page first.
             session ? <Suspense fallback={null}><CreateOrgPage userId={session.userId} onNavigate={navigate} /></Suspense> : <AuthPage onSignedIn={handleSignedIn} />
           ) : orgSettingsId !== null ? (
-            session ? <Suspense fallback={null}><OrgSettingsPage key={orgSettingsId} userId={session.userId} orgId={orgSettingsId} onNavigate={navigate} /></Suspense> : <AuthPage onSignedIn={handleSignedIn} />
+            session ? <Suspense fallback={null}><OrgSettingsPage key={orgSettingsId} userId={session.userId} orgId={orgSettingsId} onNavigate={navigate} onSessionExpired={handleSessionExpired} /></Suspense> : <AuthPage onSignedIn={handleSignedIn} />
           ) : orgMembersId !== null ? (
             session ? <Suspense fallback={null}><OrgMembersPage key={orgMembersId} profile={session} orgId={orgMembersId} onNavigate={navigate} onSessionExpired={handleSessionExpired} /></Suspense> : <AuthPage onSignedIn={handleSignedIn} />
           ) : orgAuditId !== null ? (

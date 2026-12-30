@@ -93,8 +93,8 @@ function AccountMenu({ profile, pathname, onNavigate, onThemeChange, onSignOut }
   const [open, setOpen] = useState(false)
   const wrapRef = useRef<HTMLDivElement>(null)
   const avatarRef = useRef<HTMLButtonElement>(null)
-  const { isAdmin, canCreateOrg, load } = useAdminRole(profile.userId)
-  const org = knownOrg(profile.userId) // T-040-01-02: the organization this tab created, if any
+  const { isAdmin, canCreateOrg, orgId: memberOrgId, load } = useAdminRole(profile.userId)
+  const orgId = knownOrg(profile.userId)?.id ?? memberOrgId // T-040-01-03: the primary organization from this tab's list or GET /orgs, if any
 
   const close = (options?: FocusOptions) => {
     setOpen(false)
@@ -154,8 +154,8 @@ function AccountMenu({ profile, pathname, onNavigate, onThemeChange, onSignOut }
             <p className="tb-menu-name">{name}</p>
             <a className="tb-dropdown-row" href={PROFILE_PATH} aria-current={current(PROFILE_PATH)} onClick={follow(PROFILE_PATH)}>{i18n.t('profile.page.heading')}</a>
             <a className="tb-dropdown-row" href={PLAN_PATH} aria-current={current(PLAN_PATH)} onClick={follow(PLAN_PATH)}>{i18n.t('topbar.menu.planBilling')}</a>
-            {org !== null ? (
-              <a className="tb-dropdown-row" href={orgSettingsPath(org.id)} aria-current={current(orgSettingsPath(org.id))} onClick={follow(orgSettingsPath(org.id))}>{i18n.t('topbar.menu.organization')}</a>
+            {orgId !== null ? (
+              <a className="tb-dropdown-row" href={orgSettingsPath(orgId)} aria-current={current(orgSettingsPath(orgId))} onClick={follow(orgSettingsPath(orgId))}>{i18n.t('topbar.menu.organization')}</a>
             ) : canCreateOrg && (
               <a className="tb-dropdown-row" href={NEW_ORG_PATH} aria-current={current(NEW_ORG_PATH)} onClick={follow(NEW_ORG_PATH)}>{i18n.t('topbar.menu.createOrg')}</a>
             )}

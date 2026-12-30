@@ -113,6 +113,8 @@ public class OrgMemberEndpointTests : IAsyncLifetime
     private Task<HttpResponseMessage> Accept(Guid? caller, string token) =>
         _client!.SendAsync(Req(HttpMethod.Post, "/api/v1/orgs/invites/accept", caller, JsonSerializer.Serialize(new { token })));
 
+    private Task<HttpResponseMessage> ListMine(Guid? caller) => _client!.SendAsync(Req(HttpMethod.Get, "/api/v1/orgs", caller));
+
     private static async Task<JsonElement> JsonOf(HttpResponseMessage r) => JsonDocument.Parse(await r.Content.ReadAsStringAsync()).RootElement.Clone();
 
     private static async Task<string> CodeOf(HttpResponseMessage r) => (await JsonOf(r)).GetProperty("code").GetString()!;
@@ -123,6 +125,65 @@ public class OrgMemberEndpointTests : IAsyncLifetime
     private static string Hash(string token) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 
     private Task<int> AuditCount(string action) => _db.Set<OrgAuditEntry>().AsNoTracking().CountAsync(a => a.OrganizationId == _orgId && a.Action == action);
+
+    [Fact]
+    public async Task ListMyOrgs_AdminAndMember_SeeOrgWithRole_OutsiderEmpty_Guest401() // AC1 server half, AC4
+    {
+        var admin = await ListMine(_adminId);
+        var member = await ListMine(_memberId);
+        var outsider = await ListMine(_outsiderId);
+        var guest = await ListMine(null);
+
+        Assert.Equal(HttpStatusCode.OK, admin.StatusCode);
+        var items = (await JsonOf(admin)).GetProperty("items");
+        Assert.Equal(1, items.GetArrayLength());
+        Assert.Equal(_orgId.ToString("N").ToLowerInvariant(), items[0].GetProperty("id").GetString());
+        Assert.Equal("acme-members", items[0].GetProperty("slug").GetString());
+        Assert.Equal("Acme", items[0].GetProperty("name").GetString());
+        Assert.Equal("westeurope", items[0].GetProperty("region").GetString());
+        Assert.Equal("business", items[0].GetProperty("plan").GetString());
+        Assert.Equal("orgAdmin", items[0].GetProperty("role").GetString());
+        Assert.Equal("member", (await JsonOf(member)).GetProperty("items")[0].GetProperty("role").GetString());
+        Assert.Equal(0, (await JsonOf(outsider)).GetProperty("items").GetArrayLength());
+        Assert.Equal(HttpStatusCode.Unauthorized, guest.StatusCode);
+        Assert.Equal("UNAUTHENTICATED", await CodeOf(guest));
+    }
+
+    [Fact]
+    public async Task ListMyOrgs_AfterAccept_Listed_AfterRemove_NotListed() // AC2 server half, AC3
+    {
+        Assert.Equal(HttpStatusCode.OK, (await Invite(_adminId, "orgm-invitee@x.com")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Accept(_inviteeId, PublishedToken())).StatusCode);
+
+        var joined = (await JsonOf(await ListMine(_inviteeId))).GetProperty("items");
+        Assert.Equal(1, joined.GetArrayLength());
+        Assert.Equal(_orgId.ToString("N").ToLowerInvariant(), joined[0].GetProperty("id").GetString());
+        Assert.Equal("member", joined[0].GetProperty("role").GetString());
+
+        var removed = await _client!.SendAsync(Req(HttpMethod.Delete, $"/api/v1/orgs/{_orgId}/members/{_inviteeId}", _adminId));
+        Assert.Equal(HttpStatusCode.OK, removed.StatusCode);
+
+        Assert.Equal(0, (await JsonOf(await ListMine(_inviteeId))).GetProperty("items").GetArrayLength());
+    }
+
+    [Fact]
+    public async Task ListMyOrgs_PrimaryOrgFirst_ThenByName() // D3
+    {
+        var planId = await _db.Set<Plan>().Where(p => p.Code == Plan.BusinessCode).Select(p => p.Id).FirstAsync();
+        var zulu = new Organization { Id = Guid.NewGuid(), Slug = "zulu-members", Name = "Zulu", PlanId = planId, Region = "westeurope", CreatedAtUtc = DateTime.UtcNow };
+        _db.Set<Organization>().Add(zulu);
+        _db.Set<OrgMember>().Add(new OrgMember { OrganizationId = zulu.Id, AppUserId = _memberId, Role = OrgMemberRole.Member, JoinedAtUtc = DateTime.UtcNow });
+        await _db.SaveChangesAsync();
+        await _db.Set<AppUser>().Where(u => u.Id == _memberId).ExecuteUpdateAsync(s => s.SetProperty(u => u.PrimaryOrgId, zulu.Id));
+
+        var primaryFirst = (await JsonOf(await ListMine(_memberId))).GetProperty("items");
+        Assert.Equal(["Zulu", "Acme"], primaryFirst.EnumerateArray().Select(i => i.GetProperty("name").GetString()!).ToArray());
+
+        await _db.Set<AppUser>().Where(u => u.Id == _memberId).ExecuteUpdateAsync(s => s.SetProperty(u => u.PrimaryOrgId, (Guid?)null));
+
+        var byName = (await JsonOf(await ListMine(_memberId))).GetProperty("items");
+        Assert.Equal(["Acme", "Zulu"], byName.EnumerateArray().Select(i => i.GetProperty("name").GetString()!).ToArray());
+    }
 
     [Fact]
     public async Task Admin_Invites_TokenRowAuditRowAndEventWritten() // AC-040-2, 1A, D-42

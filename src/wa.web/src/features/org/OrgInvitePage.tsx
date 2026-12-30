@@ -8,6 +8,8 @@ import AuthPage from '../auth/AuthPage'
 import { captureInviteToken, clearInviteToken, heldInviteToken } from './inviteToken'
 import './memberStrings'
 import { acceptInvite } from './orgMembersApi'
+import { loadMyOrgs } from './orgMemory'
+import { orgSettingsPath } from './orgRoute'
 
 type Result = 'joined' | 'expired' | 'used' | 'wrongAccount' | 'error'
 
@@ -37,6 +39,7 @@ export default function OrgInvitePage({ session, onSignedIn, onSessionExpired, o
     return heldInviteToken()
   })
   const [result, setResult] = useState<Result | null>(null)
+  const [joinedOrgId, setJoinedOrgId] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
   const pendingRef = useRef(false)
 
@@ -53,6 +56,10 @@ export default function OrgInvitePage({ session, onSignedIn, onSessionExpired, o
       return
     }
     if (outcome.kind !== 'wrongAccount' && outcome.kind !== 'error') clearInviteToken()
+    if (outcome.kind === 'joined') {
+      setJoinedOrgId(outcome.orgId)
+      if (session !== null) void loadMyOrgs(session.userId) // T-040-01-03: the account menu shows the new organization
+    }
     setResult(outcome.kind)
   }
 
@@ -62,11 +69,20 @@ export default function OrgInvitePage({ session, onSignedIn, onSessionExpired, o
     onNavigate('/')
   }
 
+  const openOrg = (e: MouseEvent<HTMLAnchorElement>): void => {
+    if (!isPlainLeftClick(e) || joinedOrgId === null) return
+    e.preventDefault()
+    onNavigate(orgSettingsPath(joinedOrgId))
+  }
+
   let body: ReactElement
   if (result === 'joined') {
     body = (
       <>
         <p className="cc-gate" role="status">{i18n.t('org.invite.joined')}</p>
+        {joinedOrgId !== null && (
+          <a className="pf-plan-link" href={orgSettingsPath(joinedOrgId)} onClick={openOrg}>{i18n.t('org.invite.openOrg')}</a>
+        )}
         <a className="pf-plan-link" href="/" onClick={home}>{i18n.t('org.invite.home')}</a>
       </>
     )

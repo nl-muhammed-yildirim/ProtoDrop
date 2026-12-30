@@ -88,4 +88,17 @@ public sealed class OrganizationStore(IDbContextFactory<WaDbContext> factory) : 
         var taken = await db.Set<Organization>().AsNoTracking().Where(o => list.Contains(o.Slug)).Select(o => o.Slug).ToListAsync(ct);
         return taken.ToHashSet(StringComparer.Ordinal);
     }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<MyOrgSummary>> ListForMemberAsync(Guid userId, CancellationToken ct)
+    {
+        await using var db = await _factory.CreateDbContextAsync(ct);
+        var primary = await db.Set<AppUser>().AsNoTracking().Where(u => u.Id == userId).Select(u => u.PrimaryOrgId).FirstOrDefaultAsync(ct);
+        var rows = await (from m in db.Set<OrgMember>().AsNoTracking()
+                          where m.AppUserId == userId && m.LeftAtUtc == null
+                          join o in db.Set<Organization>().AsNoTracking() on m.OrganizationId equals o.Id
+                          join p in db.Set<Plan>().AsNoTracking() on o.PlanId equals p.Id
+                          select new MyOrgSummary(o.Id, o.Slug, o.Name, o.Region, p.Code, m.Role)).ToListAsync(ct);
+        return rows.OrderByDescending(r => r.Id == primary).ThenBy(r => r.Name, StringComparer.Ordinal).ThenBy(r => r.Id).ToList();
+    }
 }

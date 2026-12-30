@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactElement } from 'react'
 
 import i18n from '../../core/i18n/init'
+import MyOrgGate from './MyOrgGate'
 import { formatDate } from '../../core/i18n/format'
 import { toastRole } from '../../core/ui/toastRole'
 import {
@@ -29,7 +30,7 @@ type Banner = { text: string; error: boolean }
  * order (newest first), Load more, and Export CSV with the applied filter. Not an orgAdmin: copy only, no control, no request
  * (cosmetic; the server stays the authority and answers 403/404 the same way).
  */
-export default function OrgAuditPage({ userId, orgId, onNavigate, onSessionExpired }: OrgAuditPageProps): ReactElement {
+function OrgAuditPageView({ userId, orgId, onNavigate, onSessionExpired }: OrgAuditPageProps): ReactElement {
   const org = knownOrg(userId, orgId)
   const isAdmin = org !== null && org.role === 'orgAdmin'
   const [draft, setDraft] = useState<AuditFilter>(EMPTY_FILTER)
@@ -234,5 +235,15 @@ export default function OrgAuditPage({ userId, orgId, onNavigate, onSessionExpir
         </div>
       )}
     </OrgSettingsShell>
+  )
+}
+
+/** T-040-01-03: reads the caller's organizations from GET /orgs when this tab does not know them yet, then shows the page. */
+export default function OrgAuditPage(props: OrgAuditPageProps): ReactElement {
+  const { orgId, onSessionExpired } = props
+  return (
+    <MyOrgGate userId={props.userId} orgId={orgId} onSessionExpired={onSessionExpired}>
+      <OrgAuditPageView {...props} />
+    </MyOrgGate>
   )
 }

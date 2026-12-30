@@ -464,13 +464,39 @@ describe('Account menu (T-060-02-01)', () => {
       expect(onNavigate).toHaveBeenCalledWith('/org/new')
     })
 
-    it('Business with a workspace (already a member) shows no organization row', async () => {
+    const ME_MEMBER = { userId: 'u1', planCode: 'business', workspace: { id: 'w', name: 'W' } }
+    const ORG = { id: 'c'.repeat(32), slug: 'acme', name: 'Acme', region: 'westeurope', plan: 'business', role: 'member' }
+    function stubMeAndOrgs(me: unknown, orgsBody: unknown, orgsStatus = 200): void {
+      fetchMock.mockImplementation((url: string) => Promise.resolve(String(url).endsWith('/orgs') ? answer(orgsBody, orgsStatus) : answer(me, 200)))
+    }
+
+    it('AC2: a member (workspace key) gets Organization from GET /orgs after a reload', async () => {
       setup()
-      stubMe({ userId: 'u1', planCode: 'business', workspace: { id: 'w', name: 'W' } })
+      stubMeAndOrgs(ME_MEMBER, { items: [ORG] })
+      const { host, onNavigate } = render(profile, '/')
+      await openMenu(host)
+      const row = rowByText(host, 'Organization')
+      expect(row.getAttribute('href')).toBe(`/org/${ORG.id}`)
+      expect(hasRow(host, 'Create organization')).toBe(false)
+      click(row)
+      expect(onNavigate).toHaveBeenCalledWith(`/org/${ORG.id}`)
+    })
+
+    it('a member whose list fails shows neither row', async () => {
+      setup()
+      stubMeAndOrgs(ME_MEMBER, {}, 500)
       const { host } = render(profile, '/')
       await openMenu(host)
       expect(hasRow(host, 'Create organization')).toBe(false)
       expect(hasRow(host, 'Organization')).toBe(false)
+    })
+
+    it('a non-member makes no GET /orgs', async () => {
+      setup()
+      stubMe({ userId: 'u1', planCode: 'business' })
+      const { host } = render(profile, '/')
+      await openMenu(host)
+      expect(fetchMock.mock.calls.map((c) => String(c[0])).filter((u) => u.endsWith('/orgs'))).toHaveLength(0)
     })
 
     it('Pro shows no organization row', async () => {

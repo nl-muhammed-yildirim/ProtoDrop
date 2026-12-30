@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react'
 
 import i18n from '../../core/i18n/init'
+import MyOrgGate from './MyOrgGate'
 import { planNameKey } from '../billing/planUsage'
 import OrgSettingsShell from './OrgSettingsShell'
 import { knownOrg } from './orgMemory'
@@ -9,14 +10,15 @@ interface OrgSettingsPageProps {
   userId: string
   orgId: string
   onNavigate: (path: string) => void
+  onSessionExpired?: () => void
 }
 
 /**
  * T-040-01-02 (F-ENT-003, FR-040-1): /org/{orgId} Overview, read-only for every role (rename is a later task). The data comes
- * from the in-memory create response only (there is no "list my organizations" endpoint yet), so anything else shows the
+ * from the in-memory list of GET /orgs (T-040-01-03, loaded by MyOrgGate), so an organization the caller is not in shows the
  * "unavailable" panel.
  */
-export default function OrgSettingsPage({ userId, orgId, onNavigate }: OrgSettingsPageProps): ReactElement {
+function OrgSettingsPageView({ userId, orgId, onNavigate }: OrgSettingsPageProps): ReactElement {
   const org = knownOrg(userId, orgId)
   if (org === null) {
     return (
@@ -44,5 +46,15 @@ export default function OrgSettingsPage({ userId, orgId, onNavigate }: OrgSettin
         <dd>{regionText}</dd>
       </dl>
     </OrgSettingsShell>
+  )
+}
+
+/** T-040-01-03: reads the caller's organizations from GET /orgs when this tab does not know them yet, then shows the page. */
+export default function OrgSettingsPage(props: OrgSettingsPageProps): ReactElement {
+  const { orgId, onSessionExpired } = props
+  return (
+    <MyOrgGate userId={props.userId} orgId={orgId} onSessionExpired={onSessionExpired}>
+      <OrgSettingsPageView {...props} />
+    </MyOrgGate>
   )
 }

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { createOrganization, isValidSlug, normalizeSlug, slugFromName } from './orgApi'
+import { createOrganization, isValidSlug, listMyOrgs, normalizeSlug, slugFromName } from './orgApi'
 
 afterEach(() => { vi.unstubAllGlobals() })
 
@@ -71,5 +71,35 @@ describe('createOrganization (POST /orgs)', () => {
     expect(await createOrganization('A', 'abc', 'k')).toEqual({ kind: 'error' })
     vi.stubGlobal('fetch', async () => { throw new Error('offline') })
     expect(await createOrganization('A', 'abc', 'k')).toEqual({ kind: 'error' })
+  })
+})
+
+describe('listMyOrgs (GET /orgs)', () => {
+  const ITEM = { id: 'a'.repeat(32), slug: 'acme', name: 'Acme', region: 'westeurope', plan: 'business', role: 'orgAdmin' }
+
+  it('200 maps the items and sends GET, credentials and a traceparent', async () => {
+    const f = stub(200, { items: [ITEM, { ...ITEM, id: 'b'.repeat(32), role: 'member' }] })
+    const out = await listMyOrgs()
+    expect(out).toEqual({ kind: 'ok', orgs: [ITEM, { ...ITEM, id: 'b'.repeat(32), role: 'member' }] })
+    const init = (f.mock.calls[0] as unknown as [string, RequestInit])[1]
+    expect(init.method).toBe('GET')
+    expect(init.credentials).toBe('include')
+    expect((init.headers as Record<string, string>).traceparent).toBeTruthy()
+  })
+
+  it('drops an invalid item', async () => {
+    stub(200, { items: [ITEM, { id: 1 }, null] })
+    expect(await listMyOrgs()).toEqual({ kind: 'ok', orgs: [ITEM] })
+  })
+
+  it('200 without an array -> error; 401 -> sessionExpired; 500 and a rejected fetch -> error', async () => {
+    stub(200, { items: 'x' })
+    expect(await listMyOrgs()).toEqual({ kind: 'error' })
+    stub(401, {})
+    expect(await listMyOrgs()).toEqual({ kind: 'sessionExpired' })
+    stub(500, {})
+    expect(await listMyOrgs()).toEqual({ kind: 'error' })
+    vi.stubGlobal('fetch', async () => { throw new Error('offline') })
+    expect(await listMyOrgs()).toEqual({ kind: 'error' })
   })
 })
