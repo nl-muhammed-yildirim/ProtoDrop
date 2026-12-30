@@ -17,7 +17,7 @@
 1. Open the sign URL: the document's pages render read-only, the signature pad shows three tabs (Draw / Type / Upload), and the **Sign** button is primary.
 2. **Draw**: 300×150 canvas, finger or mouse; **Clear** resets the pad.
 3. **Type**: name input + font select (system `cursive` stack — one script face, no external font, documented); the preview renders what will be stored.
-4. **Upload**: image ≤ 1 MB, PNG/JPEG/WebP; preview replaces the pad.
+4. **Upload**: image ≤ 1 MB, PNG/JPEG; preview replaces the pad.
 5. **Sign** → `POST /api/v1/sign/{linkId}/sign/{token}/signature` (endpoint 37) → 201: `Signature` row (`Method` set), audit entry written in the same transaction (F-SGN-003), `document.signed` event.
 
 ## Alternative flows

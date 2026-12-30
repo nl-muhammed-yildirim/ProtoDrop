@@ -17,7 +17,7 @@ The signer's moment: open the link, **draw, type, or upload** a signature, and t
 
 | ID | Requirement |
 |---|---|
-| FR-031-1 | Signer page (`/sign/{linkId}/sign/{token}`): the document's pages (rendered PDF), a signature pad with three modes — **draw** (canvas), **type** (styled font → rendered to the same PNG), **upload** (image ≤ 1 MB, PNG/JPEG/WebP) — and a **Sign** button. |
+| FR-031-1 | Signer page (`/sign/{linkId}/sign/{token}`): the document's pages (rendered PDF), a signature pad with three modes — **draw** (canvas), **type** (styled font → rendered to the same PNG), **upload** (image ≤ 1 MB, PNG/JPEG) — and a **Sign** button. |
 | FR-031-2 | On sign: `Signature` row (TA-3.2 addition, migration): `Id, DocumentRecipientId, Method (Draw|Type|Upload), SigBlobRefId, PageNumber, X?, Y? (optional placement; default bottom-left of page 1 — no drag in MVP), SignedAtUtc (AgreedOn)`. |
 | FR-031-3 | **Date stamp**: `AgreedOn = SignedAtUtc` (UTC, displayed localized). The audit entry (F-SGN-003) carries it. |
 | FR-031-4 | Signer auth: one-time token in the sign URL (600 s TTL not needed — token valid while the recipient is Pending; single-use on sign). Wrong state (already signed / voided / not their turn) → exact-state screens. |
