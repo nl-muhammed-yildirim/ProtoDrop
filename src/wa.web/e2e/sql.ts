@@ -87,6 +87,33 @@ export async function resetRetentionFlags(): Promise<void> {
   }
 }
 
+/** T-037-01-02: the current Value of a FeatureFlag row, or null when the row is missing. */
+export async function getFeatureFlag(key: string): Promise<string | null> {
+  const pool = new mssql.ConnectionPool(SQL_SERVER_URL)
+  try {
+    await pool.connect()
+    const result = await pool.request().input('key', key).query('SELECT [Value] FROM [FeatureFlag] WHERE [Key]=@key')
+    const rows = result.recordset as Array<{ Value: string }>
+    return rows.length > 0 ? String(rows[0].Value) : null
+  } finally {
+    await pool.close()
+  }
+}
+
+/** T-037-01-02: moves a user onto a plan by code. Signup lands on Free; creating an album needs a plan with albums (pro). */
+export async function setUserPlan(userId: string, planCode: string): Promise<void> {
+  const pool = new mssql.ConnectionPool(SQL_SERVER_URL)
+  try {
+    await pool.connect()
+    const result = await pool.request().input('id', toGuidFormat(userId)).input('code', planCode).query(
+      'UPDATE [AppUser] SET [PlanId]=(SELECT [Id] FROM [Plan] WHERE [Code]=@code) WHERE [Id]=@id',
+    )
+    if (result.rowsAffected[0] !== 1) throw new Error(`seed: plan ${planCode} not set for user ${userId}`)
+  } finally {
+    await pool.close()
+  }
+}
+
 /** T-005-04: get the current status (byte) of a transfer by ID. */
 export async function getTransferStatus(transferIdN: string): Promise<number> {
   const pool = new mssql.ConnectionPool(SQL_SERVER_URL)
