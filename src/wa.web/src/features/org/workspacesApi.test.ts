@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { createWorkspace, fetchWorkspaces } from './workspacesApi'
+import { archiveWorkspace, createWorkspace, fetchWorkspaces, updateWorkspace } from './workspacesApi'
 
 const body = (over: Record<string, unknown> = {}) => ({
   id: 'w1', name: 'General', description: null, plan: 'free', status: 'active', memberCount: 2, storageBytes: 10, activeTransfers: 1,
@@ -65,5 +65,61 @@ describe('createWorkspace (T-043-01-02)', () => {
   it('a network failure is an error', async () => {
     vi.stubGlobal('fetch', async () => { throw new Error('down') })
     expect(await createWorkspace('o1', 'x')).toEqual({ kind: 'error' })
+  })
+})
+
+describe('limitsOverrides on rows (T-043-02-04)', () => {
+  it('parses present keys; absent is {}', async () => {
+    stub(200, { items: [body({ limitsOverrides: { storageQuota: 0, retentionDays: 3 } }), body({ id: 'w2' })] })
+    const out = await fetchWorkspaces('o1')
+    if (out.kind !== 'list') throw new Error('expected list')
+    expect(out.items[0].limitsOverrides).toEqual({ storageQuota: 0, retentionDays: 3 })
+    expect(out.items[1].limitsOverrides).toEqual({})
+  })
+
+  it.each([[{ diskSpace: 1 }], [{ storageQuota: '1' }], [[1]], [null]])('malformed %j is an error', async (bad) => {
+    stub(200, { items: [body({ limitsOverrides: bad })] })
+    expect(await fetchWorkspaces('o1')).toEqual({ kind: 'error' })
+  })
+})
+
+describe('updateWorkspace (T-043-02-04)', () => {
+  it('PATCHes the workspace url with the exact body', async () => {
+    stub(200, {})
+    const out = await updateWorkspace('o1', 'w 2', { plan: 'business', limitsOverrides: { storageQuota: 5 } })
+    expect(out).toEqual({ kind: 'saved' })
+    expect(init?.method).toBe('PATCH')
+    expect(url).toContain('/orgs/o1/workspaces/w%202')
+    expect(init?.body).toBe('{"plan":"business","limitsOverrides":{"storageQuota":5}}')
+  })
+
+  it.each([[400, 'invalid'], [401, 'sessionExpired'], [403, 'forbidden'], [404, 'forbidden'], [409, 'error'], [500, 'error']])('status %i maps to %s', async (status, kind) => {
+    stub(status, {})
+    expect(await updateWorkspace('o1', 'w1', { plan: 'free', limitsOverrides: {} })).toEqual({ kind })
+  })
+
+  it('a network failure is an error', async () => {
+    vi.stubGlobal('fetch', async () => { throw new Error('down') })
+    expect(await updateWorkspace('o1', 'w1', { plan: 'free', limitsOverrides: {} })).toEqual({ kind: 'error' })
+  })
+})
+
+describe('archiveWorkspace (T-043-02-04)', () => {
+  it('POSTs /archive without a body', async () => {
+    stub(200, {})
+    expect(await archiveWorkspace('o1', 'w2')).toEqual({ kind: 'archived' })
+    expect(init?.method).toBe('POST')
+    expect(init?.body).toBeUndefined()
+    expect(url).toContain('/orgs/o1/workspaces/w2/archive')
+  })
+
+  it.each([[400, 'invalid'], [401, 'sessionExpired'], [404, 'forbidden'], [500, 'error']])('status %i maps to %s', async (status, kind) => {
+    stub(status, {})
+    expect(await archiveWorkspace('o1', 'w2')).toEqual({ kind })
+  })
+
+  it('a network failure is an error', async () => {
+    vi.stubGlobal('fetch', async () => { throw new Error('down') })
+    expect(await archiveWorkspace('o1', 'w2')).toEqual({ kind: 'error' })
   })
 })

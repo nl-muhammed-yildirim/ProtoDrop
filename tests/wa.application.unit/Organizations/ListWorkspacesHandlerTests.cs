@@ -18,7 +18,8 @@ public class ListWorkspacesHandlerTests
     private Task<IReadOnlyList<WorkspaceSummary>> Send() =>
         new ListWorkspacesHandler(_members, _workspaces, _usage, _plans, _time).Handle(new ListWorkspacesQuery(Guid.NewGuid(), Guid.NewGuid()), CancellationToken.None);
 
-    private static WorkspaceRow Row(string name, byte status = Workspace.ActiveStatus) => new(Guid.NewGuid(), name, null, "business", status, Created);
+    private static WorkspaceRow Row(string name, byte status = Workspace.ActiveStatus, string? overrides = null) =>
+        new(Guid.NewGuid(), name, null, "business", status, Created, overrides);
 
     [Fact]
     public async Task GeneralFirst_MemberCountsAndUsagePerWorkspace()
@@ -69,6 +70,39 @@ public class ListWorkspacesHandlerTests
         Assert.Equal([1234L, 0L], items.Select(i => i.SentBytes30d));
         Assert.Equal([3, 0], items.Select(i => i.SentCount30d));
         Assert.Equal(_time.GetUtcNow().UtcDateTime.AddDays(-30), _workspaces.SinceUtc);
+    }
+
+    [Fact]
+    public async Task Overrides_PresentKeysInKeyOrder_EmptyWhenNone()
+    {
+        var alpha = Row("Alpha", overrides: "{\"storageQuota\":0,\"retentionDays\":3}");
+        var beta = Row("Beta");
+        _workspaces.Rows.AddRange([alpha, beta]);
+
+        var items = await Send();
+
+        Assert.Equal(["retentionDays", "storageQuota"], items[0].LimitsOverrides!.Keys);
+        Assert.Equal([3L, 0L], items[0].LimitsOverrides!.Values);
+        Assert.NotNull(items[1].LimitsOverrides);
+        Assert.Empty(items[1].LimitsOverrides!);
+    }
+
+    [Theory]
+    [InlineData("{\"diskSpace\":1}", Workspace.ActiveStatus)]
+    [InlineData("{\"storageQuota\":\"1\"}", Workspace.ActiveStatus)]
+    [InlineData("[1]", Workspace.ActiveStatus)]
+    [InlineData("{not json", Workspace.ActiveStatus)]
+    [InlineData("{\"diskSpace\":1}", (byte)1)]
+    [InlineData("{not json", (byte)1)]
+    public async Task InvalidStoredOverrides_FailsClosed(string json, byte status)
+    {
+        var row = Row("Alpha", status, json);
+        _workspaces.Rows.Add(row);
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(Send);
+
+        Assert.Contains(row.Id.ToString("N"), ex.Message);
+        Assert.DoesNotContain("diskSpace\":1", ex.Message);
     }
 
     [Fact]

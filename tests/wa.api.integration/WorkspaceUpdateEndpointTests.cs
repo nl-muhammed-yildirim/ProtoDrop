@@ -142,6 +142,20 @@ public class WorkspaceUpdateEndpointTests : IAsyncLifetime
         JsonDocument.Parse(audit.DetailsJson!).RootElement.GetProperty("changed").EnumerateArray().Select(e => e.GetString()!).ToArray();
 
     [Fact]
+    public async Task Patch_ThenList_ShowsSavedOverrides()
+    {
+        var marketing = await SeedWorkspaceAsync(_orgId, "Marketing");
+
+        var response = await Patch(_adminId, marketing, StorageBody);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var items = (await Items()).ToDictionary(i => i.GetProperty("name").GetString()!);
+        Assert.Equal(123456789, items["Marketing"].GetProperty("limitsOverrides").GetProperty("storageQuota").GetInt64());
+        Assert.Empty(items["General"].GetProperty("limitsOverrides").EnumerateObject());
+        Assert.Single(await UpdatedAudits());
+    }
+
+    [Fact]
     public async Task StorageOverride_AppliesToThatWorkspaceOnly_Audited()
     {
         var marketing = await SeedWorkspaceAsync(_orgId, "Marketing");

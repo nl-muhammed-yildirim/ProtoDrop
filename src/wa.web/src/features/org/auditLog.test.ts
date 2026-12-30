@@ -56,6 +56,13 @@ describe('labels', () => {
     expect(actionLabel('org.created', null)).toBe('Organization created')
   })
 
+  it('workspace action labels', () => {
+    expect(actionLabel('workspace.created', null)).toBe('Workspace created')
+    expect(actionLabel('workspace.updated', null)).toBe('Workspace updated')
+    expect(actionLabel('workspace.archived', null)).toBe('Workspace archived')
+    expect(actionLabel('workspace.member_changed', null)).toBe('Member moved to another workspace')
+  })
+
   it('an unknown action renders its raw code without a missingKey event', () => {
     const seen: string[] = []
     const on = (_l: readonly string[], _n: string, key: string): void => { seen.push(key) }
@@ -68,7 +75,8 @@ describe('labels', () => {
 
   it('entity and hash', () => {
     expect(entityLabel('org_member')).toBe('Member')
-    expect(entityLabel('workspace')).toBe('workspace')
+    expect(entityLabel('workspace')).toBe('Workspace')
+    expect(entityLabel('sso_config')).toBe('sso_config')
     expect(shortHash(null)).toBe('—')
     expect(shortHash('0123456789abcdef0123')).toBe('0123456789ab…')
     expect(shortHash('abc')).toBe('abc')

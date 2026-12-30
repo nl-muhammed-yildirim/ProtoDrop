@@ -175,7 +175,7 @@ internal static class OrganizationEndpoints
         return endpoints;
     }
 
-    /// <summary>The wire shape of one workspace, shared by the create and list routes.</summary>
+    /// <summary>The wire shape of one workspace, shared by the create (#67) and list (#68) routes; limitsOverrides has the #69 shape (present keys, {} when none).</summary>
     private static object WorkspaceBody(WorkspaceSummary w) => new
     {
         id = w.Id.ToString("n"),
@@ -190,6 +190,7 @@ internal static class OrganizationEndpoints
         activeTransfersAllowed = w.ActiveTransfersAllowed,
         sentBytes30d = w.SentBytes30d,
         sentCount30d = w.SentCount30d,
+        limitsOverrides = w.LimitsOverrides ?? new Dictionary<string, long>(),
         createdAt = EndpointFormatting.AsUtc(w.CreatedAtUtc)
     };
 

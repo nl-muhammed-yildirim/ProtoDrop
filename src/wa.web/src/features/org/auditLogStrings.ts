@@ -30,6 +30,7 @@ export const AUDIT_LOG_STRINGS: Record<string, Record<string, string>> = {
     "org.audit.entityOrganization": "Organization",
     "org.audit.entityMember": "Member",
     "org.audit.entityInvite": "Invite",
+    "org.audit.entityWorkspace": "Workspace",
     "org.audit.empty": "No activity yet",
     "org.audit.noMatch": "No activity matches these filters.",
     "org.audit.loading": "Loading…",
@@ -48,7 +49,11 @@ export const AUDIT_LOG_STRINGS: Record<string, Record<string, string>> = {
     "audit.org.member.joined": "Member joined",
     "audit.org.member.role_changed": "Member role changed — {{from}} → {{to}}",
     "audit.org.member.removed": "Member removed",
-    "audit.org.audit_exported": "Audit log exported"
+    "audit.org.audit_exported": "Audit log exported",
+    "audit.workspace.created": "Workspace created",
+    "audit.workspace.updated": "Workspace updated",
+    "audit.workspace.archived": "Workspace archived",
+    "audit.workspace.member_changed": "Member moved to another workspace"
   },
   "nl": {
     "org.settings.audit": "Auditlogboek",
@@ -74,6 +79,7 @@ export const AUDIT_LOG_STRINGS: Record<string, Record<string, string>> = {
     "org.audit.entityOrganization": "Organisatie",
     "org.audit.entityMember": "Lid",
     "org.audit.entityInvite": "Uitnodiging",
+    "org.audit.entityWorkspace": "Werkruimte",
     "org.audit.empty": "Nog geen activiteit",
     "org.audit.noMatch": "Geen activiteit komt overeen met deze filters.",
     "org.audit.loading": "Laden…",
@@ -92,7 +98,11 @@ export const AUDIT_LOG_STRINGS: Record<string, Record<string, string>> = {
     "audit.org.member.joined": "Lid toegetreden",
     "audit.org.member.role_changed": "Lidrol gewijzigd — {{from}} → {{to}}",
     "audit.org.member.removed": "Lid verwijderd",
-    "audit.org.audit_exported": "Auditlogboek geëxporteerd"
+    "audit.org.audit_exported": "Auditlogboek geëxporteerd",
+    "audit.workspace.created": "Werkruimte gemaakt",
+    "audit.workspace.updated": "Werkruimte bijgewerkt",
+    "audit.workspace.archived": "Werkruimte gearchiveerd",
+    "audit.workspace.member_changed": "Lid verplaatst naar een andere werkruimte"
   },
   "fr": {
     "org.settings.audit": "Journal d'audit",
@@ -118,6 +128,7 @@ export const AUDIT_LOG_STRINGS: Record<string, Record<string, string>> = {
     "org.audit.entityOrganization": "Organisation",
     "org.audit.entityMember": "Membre",
     "org.audit.entityInvite": "Invitation",
+    "org.audit.entityWorkspace": "Espace de travail",
     "org.audit.empty": "Aucune activité pour le moment",
     "org.audit.noMatch": "Aucune activité ne correspond à ces filtres.",
     "org.audit.loading": "Chargement…",
@@ -136,7 +147,11 @@ export const AUDIT_LOG_STRINGS: Record<string, Record<string, string>> = {
     "audit.org.member.joined": "Membre ayant rejoint l'organisation",
     "audit.org.member.role_changed": "Rôle du membre modifié — {{from}} → {{to}}",
     "audit.org.member.removed": "Membre retiré",
-    "audit.org.audit_exported": "Journal d'audit exporté"
+    "audit.org.audit_exported": "Journal d'audit exporté",
+    "audit.workspace.created": "Espace de travail créé",
+    "audit.workspace.updated": "Espace de travail mis à jour",
+    "audit.workspace.archived": "Espace de travail archivé",
+    "audit.workspace.member_changed": "Membre déplacé vers un autre espace de travail"
   },
   "es": {
     "org.settings.audit": "Registro de auditoría",
@@ -162,6 +177,7 @@ export const AUDIT_LOG_STRINGS: Record<string, Record<string, string>> = {
     "org.audit.entityOrganization": "Organización",
     "org.audit.entityMember": "Miembro",
     "org.audit.entityInvite": "Invitación",
+    "org.audit.entityWorkspace": "Espacio de trabajo",
     "org.audit.empty": "Aún no hay actividad",
     "org.audit.noMatch": "Ninguna actividad coincide con estos filtros.",
     "org.audit.loading": "Cargando…",
@@ -180,7 +196,11 @@ export const AUDIT_LOG_STRINGS: Record<string, Record<string, string>> = {
     "audit.org.member.joined": "Miembro incorporado",
     "audit.org.member.role_changed": "Rol del miembro cambiado — {{from}} → {{to}}",
     "audit.org.member.removed": "Miembro eliminado",
-    "audit.org.audit_exported": "Registro de auditoría exportado"
+    "audit.org.audit_exported": "Registro de auditoría exportado",
+    "audit.workspace.created": "Espacio de trabajo creado",
+    "audit.workspace.updated": "Espacio de trabajo actualizado",
+    "audit.workspace.archived": "Espacio de trabajo archivado",
+    "audit.workspace.member_changed": "Miembro movido a otro espacio de trabajo"
   },
   "pt": {
     "org.settings.audit": "Registo de auditoria",
@@ -206,6 +226,7 @@ export const AUDIT_LOG_STRINGS: Record<string, Record<string, string>> = {
     "org.audit.entityOrganization": "Organização",
     "org.audit.entityMember": "Membro",
     "org.audit.entityInvite": "Convite",
+    "org.audit.entityWorkspace": "Espaço de trabalho",
     "org.audit.empty": "Ainda sem atividade",
     "org.audit.noMatch": "Nenhuma atividade corresponde a estes filtros.",
     "org.audit.loading": "A carregar…",
@@ -224,7 +245,11 @@ export const AUDIT_LOG_STRINGS: Record<string, Record<string, string>> = {
     "audit.org.member.joined": "Membro aderiu",
     "audit.org.member.role_changed": "Função do membro alterada — {{from}} → {{to}}",
     "audit.org.member.removed": "Membro removido",
-    "audit.org.audit_exported": "Registo de auditoria exportado"
+    "audit.org.audit_exported": "Registo de auditoria exportado",
+    "audit.workspace.created": "Espaço de trabalho criado",
+    "audit.workspace.updated": "Espaço de trabalho atualizado",
+    "audit.workspace.archived": "Espaço de trabalho arquivado",
+    "audit.workspace.member_changed": "Membro movido para outro espaço de trabalho"
   },
   "it": {
     "org.settings.audit": "Registro di audit",
@@ -250,6 +275,7 @@ export const AUDIT_LOG_STRINGS: Record<string, Record<string, string>> = {
     "org.audit.entityOrganization": "Organizzazione",
     "org.audit.entityMember": "Membro",
     "org.audit.entityInvite": "Invito",
+    "org.audit.entityWorkspace": "Spazio di lavoro",
     "org.audit.empty": "Ancora nessuna attività",
     "org.audit.noMatch": "Nessuna attività corrisponde a questi filtri.",
     "org.audit.loading": "Caricamento…",
@@ -268,7 +294,11 @@ export const AUDIT_LOG_STRINGS: Record<string, Record<string, string>> = {
     "audit.org.member.joined": "Membro entrato",
     "audit.org.member.role_changed": "Ruolo del membro modificato — {{from}} → {{to}}",
     "audit.org.member.removed": "Membro rimosso",
-    "audit.org.audit_exported": "Registro di audit esportato"
+    "audit.org.audit_exported": "Registro di audit esportato",
+    "audit.workspace.created": "Spazio di lavoro creato",
+    "audit.workspace.updated": "Spazio di lavoro aggiornato",
+    "audit.workspace.archived": "Spazio di lavoro archiviato",
+    "audit.workspace.member_changed": "Membro spostato in un altro spazio di lavoro"
   },
   "de": {
     "org.settings.audit": "Auditprotokoll",
@@ -294,6 +324,7 @@ export const AUDIT_LOG_STRINGS: Record<string, Record<string, string>> = {
     "org.audit.entityOrganization": "Organisation",
     "org.audit.entityMember": "Mitglied",
     "org.audit.entityInvite": "Einladung",
+    "org.audit.entityWorkspace": "Arbeitsbereich",
     "org.audit.empty": "Noch keine Aktivität",
     "org.audit.noMatch": "Keine Aktivität passt zu diesen Filtern.",
     "org.audit.loading": "Wird geladen…",
@@ -312,7 +343,11 @@ export const AUDIT_LOG_STRINGS: Record<string, Record<string, string>> = {
     "audit.org.member.joined": "Mitglied beigetreten",
     "audit.org.member.role_changed": "Mitgliedsrolle geändert — {{from}} → {{to}}",
     "audit.org.member.removed": "Mitglied entfernt",
-    "audit.org.audit_exported": "Auditprotokoll exportiert"
+    "audit.org.audit_exported": "Auditprotokoll exportiert",
+    "audit.workspace.created": "Arbeitsbereich erstellt",
+    "audit.workspace.updated": "Arbeitsbereich aktualisiert",
+    "audit.workspace.archived": "Arbeitsbereich archiviert",
+    "audit.workspace.member_changed": "Mitglied in einen anderen Arbeitsbereich verschoben"
   },
   "tr": {
     "org.settings.audit": "Denetim günlüğü",
@@ -338,6 +373,7 @@ export const AUDIT_LOG_STRINGS: Record<string, Record<string, string>> = {
     "org.audit.entityOrganization": "Kuruluş",
     "org.audit.entityMember": "Üye",
     "org.audit.entityInvite": "Davet",
+    "org.audit.entityWorkspace": "Çalışma alanı",
     "org.audit.empty": "Henüz etkinlik yok",
     "org.audit.noMatch": "Bu filtrelerle eşleşen etkinlik yok.",
     "org.audit.loading": "Yükleniyor…",
@@ -356,7 +392,11 @@ export const AUDIT_LOG_STRINGS: Record<string, Record<string, string>> = {
     "audit.org.member.joined": "Üye katıldı",
     "audit.org.member.role_changed": "Üye rolü değiştirildi — {{from}} → {{to}}",
     "audit.org.member.removed": "Üye kaldırıldı",
-    "audit.org.audit_exported": "Denetim günlüğü dışa aktarıldı"
+    "audit.org.audit_exported": "Denetim günlüğü dışa aktarıldı",
+    "audit.workspace.created": "Çalışma alanı oluşturuldu",
+    "audit.workspace.updated": "Çalışma alanı güncellendi",
+    "audit.workspace.archived": "Çalışma alanı arşivlendi",
+    "audit.workspace.member_changed": "Üye başka bir çalışma alanına taşındı"
   }
 }
 

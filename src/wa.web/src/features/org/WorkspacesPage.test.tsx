@@ -30,7 +30,7 @@ function stubFetch(r: Responder): void {
 
 const ws = (over: Record<string, unknown> = {}) => ({
   id: 'w1', name: 'General', description: null, plan: 'business', status: 'active', memberCount: 3, storageBytes: 5 * GB, activeTransfers: 2,
-  storageAllowedBytes: 100 * GB, activeTransfersAllowed: 5, sentBytes30d: 12.4 * GB, sentCount30d: 87, createdAt: '2026-01-01T00:00:00Z', ...over,
+  storageAllowedBytes: 100 * GB, activeTransfersAllowed: 5, sentBytes30d: 12.4 * GB, sentCount30d: 87, createdAt: '2026-01-01T00:00:00Z', limitsOverrides: {}, ...over,
 })
 const list = (items: unknown[]): Response => new Response(JSON.stringify({ items }), { status: 200 })
 const me = (workspace: unknown): Response => new Response(JSON.stringify({ userId: 'u1', workspace }), { status: 200 })
@@ -253,6 +253,211 @@ describe('WorkspacesPage empty state and create form', () => {
       await setValue(host.querySelector('#og-ws-name') as HTMLInputElement, 'Design')
       await submit(host)
       expect(onSessionExpired).toHaveBeenCalledTimes(1)
+    } finally { cleanup() }
+  })
+})
+
+// T-043-02-04: edit form, archive button, markers.
+const planLimits = (storage: number, retention: number) => ({
+  maxTransferSize: 5 * GB, maxSingleFile: GB, storageQuota: storage, retentionDays: retention, maxDownloads: null, maxEmails: 5, activeTransfersMax: 25,
+})
+const CATALOG = { plans: [
+  { code: 'free', name: 'Free', price: {}, limits: planLimits(2 * GB, 7) },
+  { code: 'business', name: 'Business', price: {}, limits: planLimits(100 * GB, 90) },
+] }
+const isPlans = (url: string) => url.endsWith('/plans')
+const json = (status: number, body: unknown = {}): Response => new Response(JSON.stringify(body), { status })
+const WS = `/orgs/${ID}/workspaces/w2`
+
+const editForm = (host: HTMLElement) => host.querySelector('form[aria-label="Edit Design"]') as HTMLFormElement
+const field = (host: HTMLElement, label: string) => {
+  const l = Array.from(editForm(host).querySelectorAll('label')).find((x) => x.textContent?.startsWith(label))!
+  return editForm(host).querySelector(`#${l.getAttribute('for')}`) as HTMLInputElement
+}
+const hintOf = (el: HTMLElement) => document.getElementById(el.getAttribute('aria-describedby')!)!.textContent
+const rowOf = (host: HTMLElement, name: string) => rows(host).find((r) => r.querySelector('.og-ws-name')?.textContent === name) as HTMLElement
+const rowButton = (host: HTMLElement, name: string, text: string) => button(rowOf(host, name), text)
+async function submitEdit(host: HTMLElement): Promise<void> {
+  await act(async () => { editForm(host).dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })) })
+  await flush()
+}
+
+describe('WorkspacesPage edit and archive (T-043-02-04)', () => {
+  function setup(patch: Responder = () => json(200), items: () => unknown[] = () => [ws(), ws({ id: 'w2', name: 'Design' })]) {
+    rememberOrg('u1', ADMIN)
+    stubFetch((url, method) => {
+      if (isPlans(url)) return json(200, CATALOG)
+      if (isList(url, method)) return list(items())
+      return patch(url, method)
+    })
+    return render()
+  }
+
+  it('AC1: edit shows inherited hints, saves the override, shows it on the page', async () => {
+    let saved = false
+    const { host, cleanup } = setup(() => { saved = true; return json(200) }, () => [ws(), ws({ id: 'w2', name: 'Design', limitsOverrides: saved ? { storageQuota: GB } : {} })])
+    try {
+      await flush()
+      await click(rowButton(host, 'Design', 'Edit')!)
+      await flush()
+      expect(calls.filter((c) => isPlans(c.url))).toHaveLength(1)
+      expect(hintOf(field(host, 'Storage quota'))).toBe('inherited: 100 GB')
+      expect(hintOf(field(host, 'Max ZIP size'))).toBe('inherited')
+      expect(host.textContent).toContain('Overrides win in both directions.')
+      await setValue(field(host, 'Storage quota'), '1')
+      await submitEdit(host)
+      const patch = calls.find((c) => c.method === 'PATCH')!
+      expect(patch.url).toContain(WS)
+      expect(patch.body).toBe(JSON.stringify({ plan: 'business', limitsOverrides: { storageQuota: GB } }))
+      expect(editForm(host)).toBeNull()
+      const row = rowOf(host, 'Design')
+      expect(row.querySelector('.og-ws-plan')!.textContent).toContain('1 override')
+      expect(row.querySelector('[data-testid="og-ws-overrides"]')!.textContent).toContain('1 GB')
+      expect(host.querySelector('[role="status"], [role="alert"]')!.textContent).toBe('Workspace Design saved.')
+    } finally { cleanup() }
+  })
+
+  it('preselects the row plan and the hints follow the selected plan', async () => {
+    const { host, cleanup } = setup()
+    try {
+      await flush()
+      await click(rowButton(host, 'Design', 'Edit')!)
+      await flush()
+      const select = editForm(host).querySelector('select') as HTMLSelectElement
+      expect(select.value).toBe('business')
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(select, 'free')
+        select.dispatchEvent(new Event('change', { bubbles: true }))
+      })
+      expect(hintOf(field(host, 'Storage quota'))).toBe('inherited: 2 GB')
+    } finally { cleanup() }
+  })
+
+  it('an unedited field sends its stored bytes exactly', async () => {
+    const { host, cleanup } = setup(() => json(200), () => [ws(), ws({ id: 'w2', name: 'Design', limitsOverrides: { storageQuota: 52428800 } })])
+    try {
+      await flush()
+      await click(rowButton(host, 'Design', 'Edit')!)
+      await flush()
+      await submitEdit(host)
+      expect(JSON.parse(calls.find((c) => c.method === 'PATCH')!.body!)).toEqual({ plan: 'business', limitsOverrides: { storageQuota: 52428800 } })
+    } finally { cleanup() }
+  })
+
+  it('invalid text marks the field and sends nothing', async () => {
+    const { host, cleanup } = setup()
+    try {
+      await flush()
+      await click(rowButton(host, 'Design', 'Edit')!)
+      await flush()
+      await setValue(field(host, 'Storage quota'), 'abc')
+      await submitEdit(host)
+      expect(field(host, 'Storage quota').getAttribute('aria-invalid')).toBe('true')
+      expect(calls.some((c) => c.method === 'PATCH')).toBe(false)
+    } finally { cleanup() }
+  })
+
+  it.each([[409, 'The workspace could not be saved. Try again.'], [400, 'Check the values and try again.'], [500, 'The workspace could not be saved. Try again.']])('save status %i shows only generic copy', async (status, text) => {
+    const { host, cleanup } = setup(() => json(status, { code: 'WORKSPACE_DISABLED' }))
+    try {
+      await flush()
+      await click(rowButton(host, 'Design', 'Edit')!)
+      await flush()
+      await submitEdit(host)
+      expect(host.textContent).toContain(text)
+      expect(host.textContent).not.toContain('WORKSPACE_DISABLED')
+    } finally { cleanup() }
+  })
+
+  it('401 on save calls onSessionExpired', async () => {
+    const { host, cleanup, onSessionExpired } = setup(() => json(401))
+    try {
+      await flush()
+      await click(rowButton(host, 'Design', 'Edit')!)
+      await flush()
+      await submitEdit(host)
+      expect(onSessionExpired).toHaveBeenCalled()
+    } finally { cleanup() }
+  })
+
+  it('a failed catalogue leaves "inherited" hints, the current plan only, and Save works', async () => {
+    rememberOrg('u1', ADMIN)
+    stubFetch((url, method) => (isPlans(url) ? json(500) : isList(url, method) ? list([ws({ id: 'w2', name: 'Design' })]) : json(200)))
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      await click(rowButton(host, 'Design', 'Edit')!)
+      await flush()
+      expect(hintOf(field(host, 'Storage quota'))).toBe('inherited')
+      expect(editForm(host).querySelectorAll('option')).toHaveLength(1)
+      await submitEdit(host)
+      expect(calls.some((c) => c.method === 'PATCH')).toBe(true)
+    } finally { cleanup() }
+  })
+
+  it('no catalogue request without Edit', async () => {
+    const { host, cleanup } = setup()
+    try {
+      await flush()
+      expect(host).toBeTruthy()
+      expect(calls.some((c) => isPlans(c.url))).toBe(false)
+    } finally { cleanup() }
+  })
+
+  it('sends disabled chip for a 0 override; marker counts overrides', async () => {
+    const { host, cleanup } = setup(() => json(200), () => [
+      ws({ limitsOverrides: {} }),
+      ws({ id: 'w2', name: 'Design', limitsOverrides: { storageQuota: 0, retentionDays: 3 } }),
+    ])
+    try {
+      await flush()
+      expect(rowOf(host, 'General').querySelector('[data-testid="og-ws-disabled"]')).toBeNull()
+      expect(rowOf(host, 'Design').querySelector('[data-testid="og-ws-disabled"]')).not.toBeNull()
+      expect(rowOf(host, 'Design').querySelector('.og-ws-plan')!.textContent).toContain('2 overrides')
+    } finally { cleanup() }
+  })
+
+  it('AC3: General has Edit and no Archive', async () => {
+    const { host, cleanup } = setup()
+    try {
+      await flush()
+      expect(rowButton(host, 'General', 'Edit')).toBeDefined()
+      expect(rowButton(host, 'General', 'Archive')).toBeUndefined()
+      expect(rowButton(host, 'Design', 'Archive')).toBeDefined()
+    } finally { cleanup() }
+  })
+
+  it('AC2: archive after confirm; row loses its buttons, members show in General', async () => {
+    let archived = false
+    const { host, cleanup } = setup(() => { archived = true; return json(200) }, () => archived
+      ? [ws({ memberCount: 4 }), ws({ id: 'w2', name: 'Design', status: 'archived', memberCount: 0 })]
+      : [ws(), ws({ id: 'w2', name: 'Design', memberCount: 1 })])
+    try {
+      await flush()
+      await click(rowButton(host, 'Design', 'Archive')!)
+      expect(document.body.textContent).toContain('Archive Design?')
+      const confirm = Array.from(document.querySelectorAll('button.pf-modal-confirm'))[0]
+      await click(confirm)
+      await flush()
+      const post = calls.find((c) => c.method === 'POST')!
+      expect(post.url).toContain(`${WS}/archive`)
+      const design = rowOf(host, 'Design')
+      expect(button(design, 'Archive')).toBeUndefined()
+      expect(button(design, 'Edit')).toBeUndefined()
+      expect(design.textContent).toContain('Archived')
+      expect(rowOf(host, 'General').textContent).toContain('4 members')
+      expect(host.textContent).toContain('Workspace Design archived.')
+    } finally { cleanup() }
+  })
+
+  it('cancel in the archive dialog sends nothing', async () => {
+    const { host, cleanup } = setup()
+    try {
+      await flush()
+      await click(rowButton(host, 'Design', 'Archive')!)
+      const cancel = Array.from(document.querySelectorAll('button')).find((b) => b.textContent === 'Cancel')!
+      await click(cancel)
+      expect(calls.some((c) => c.method === 'POST')).toBe(false)
     } finally { cleanup() }
   })
 })

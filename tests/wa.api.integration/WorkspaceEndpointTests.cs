@@ -206,6 +206,8 @@ public class WorkspaceEndpointTests : IAsyncLifetime
         Assert.Equal(0, body.GetProperty("storageBytes").GetInt64());
         Assert.Equal(0, body.GetProperty("activeTransfers").GetInt32());
         Assert.EndsWith("Z", body.GetProperty("createdAt").GetString());
+        Assert.Equal(JsonValueKind.Object, body.GetProperty("limitsOverrides").ValueKind);
+        Assert.Empty(body.GetProperty("limitsOverrides").EnumerateObject());
 
         var id = Guid.ParseExact(body.GetProperty("id").GetString()!, "n");
         var orgPlanId = await _db.Set<Organization>().Where(o => o.Id == _orgId).Select(o => o.PlanId).SingleAsync();
@@ -215,6 +217,37 @@ public class WorkspaceEndpointTests : IAsyncLifetime
         Assert.Equal(OrgAuditEntry.WorkspaceEntityType, audit.EntityType);
         Assert.Equal(id, audit.EntityId);
         Assert.Equal("Marketing", JsonDocument.Parse(audit.DetailsJson!).RootElement.GetProperty("name").GetString());
+    }
+
+    [Fact]
+    public async Task List_LimitsOverrides_PresentKeys_EmptyObjectWhenNone()
+    {
+        var legal = await SeedWorkspaceAsync(_orgId, "Legal");
+        var row = await _db.Set<Workspace>().SingleAsync(w => w.Id == legal);
+        row.LimitsOverrides = "{\"storageQuota\":0,\"retentionDays\":3}";
+        await _db.SaveChangesAsync();
+
+        var items = (await Items()).ToDictionary(i => i.GetProperty("name").GetString()!);
+
+        var overrides = items["Legal"].GetProperty("limitsOverrides");
+        Assert.Equal(2, overrides.EnumerateObject().Count());
+        Assert.Equal(3, overrides.GetProperty("retentionDays").GetInt64());
+        Assert.Equal(0, overrides.GetProperty("storageQuota").GetInt64());
+        Assert.Equal(0, items["Legal"].GetProperty("storageAllowedBytes").GetInt64());
+        Assert.Empty(items["General"].GetProperty("limitsOverrides").EnumerateObject());
+    }
+
+    [Fact]
+    public async Task List_ArchivedRow_InvalidStoredOverrides_FailsClosed500()
+    {
+        var old = await SeedWorkspaceAsync(_orgId, "Old", status: 1);
+        var row = await _db.Set<Workspace>().SingleAsync(w => w.Id == old);
+        row.LimitsOverrides = "{\"diskSpace\":1}";
+        await _db.SaveChangesAsync();
+
+        var response = await List(_adminId);
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
     }
 
     [Fact]

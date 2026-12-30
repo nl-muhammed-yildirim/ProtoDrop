@@ -6,7 +6,7 @@ import type { WorkspaceRow } from './workspacesApi'
 const GB = 1024 ** 3
 const row = (over: Partial<WorkspaceRow> = {}): WorkspaceRow => ({
   id: 'w1', name: 'General', plan: 'business', status: 'active', memberCount: 3, storageBytes: 5 * GB, activeTransfers: 2,
-  storageAllowedBytes: 100 * GB, activeTransfersAllowed: 5, sentBytes30d: 0, sentCount30d: 0, ...over,
+  storageAllowedBytes: 100 * GB, activeTransfersAllowed: 5, sentBytes30d: 0, sentCount30d: 0, limitsOverrides: {}, ...over,
 })
 
 describe('workspaceMeters (T-043-01-02)', () => {
