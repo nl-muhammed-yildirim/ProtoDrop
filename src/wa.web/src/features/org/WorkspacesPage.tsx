@@ -245,7 +245,7 @@ export default function WorkspacesPage({ userId, orgId, onNavigate, onSessionExp
           const unit = unitOf(key)
           const id = `og-ws-${key}-${r.id}`
           const bad = editInvalid.includes(key)
-          const unitText = unit === 'gb' ? ' (GB)' : unit === 'days' ? ` (${i18n.t('org.workspaces.unitDays')})` : ` (${i18n.t('org.workspaces.unlimitedHint')})`
+          const unitText = unit === 'gb' ? ` (${i18n.t('org.workspaces.unitGb')})` : unit === 'days' ? ` (${i18n.t('org.workspaces.unitDays')})` : ` (${i18n.t('org.workspaces.unlimitedHint')})`
           return (
             <div key={key}>
               <label className="pf-label" htmlFor={id}>{limitLabel(key)}{unitText}</label>

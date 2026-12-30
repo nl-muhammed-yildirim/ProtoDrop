@@ -9,6 +9,7 @@ const LOCALES = ['en', 'nl', 'de', 'fr', 'es', 'it', 'pt', 'tr']
 const SAME_AS_EN: Record<string, string[]> = {
   'org.workspaces.usedOf': ['nl', 'de', 'fr', 'es', 'it', 'pt', 'tr'],
   'org.workspaces.planLabel': ['es', 'tr'],
+  'org.workspaces.unitGb': ['nl', 'de', 'fr', 'es', 'it', 'pt', 'tr'],
 }
 
 const en = WORKSPACE_LIST_STRINGS.en
