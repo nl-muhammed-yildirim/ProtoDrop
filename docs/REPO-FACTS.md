@@ -2,7 +2,7 @@
 
 **Purpose:** Architect reads this instead of exploring from scratch. Coder cites it. Reviewer checks against it.
 **Rule:** any API shape below that changes MUST change here in the same commit; `verify_plan.py` fails on drift between plans and these facts.
-**Last updated:** 2026-12-27 (docs close-out #515/#978: +3 ProblemCodes, +`org_invite_expired`, +`org.member.invited`, +4 endpoints, +`f-document-retention`, +`f-org-invite-expire`; 2026-12-26 (T-040-01 create organization: +1 endpoint `POST /orgs`, +ORG_SLUG_TAKEN, +org_created, +org.created, +4 PII columns, +4 tables, +1 idempotent POST; T-068-03-01 collector name on the public collection: no endpoint added; 2026-12-12: US-028-03 re-open collection: +1 endpoint; 2026-12-04: US-027-02 per-entry zip: +1 endpoint, +f-zip entry trigger, +collections entry zip blob; US-027-03 set entry status: +1 endpoint, +collection_status_changed, +collection.entry.status_changed; US-027-01 submissions dashboard: +1 endpoint; US-026-01 guest submission: +2 endpoints, +collection_submitted, +collection.entry.created, +2 PII columns, +collections container; US-025-01 create collection: +2 endpoints, +collection_created; 2026-11-19: F-PRF-001 branding close-out; 2026-11-17: Phase 0 gap sweep: endpoint table, telemetry count, token location; T-014-05 accountLocale key)
+**Last updated:** 2026-12-30 (T-043-05 #1007 workspace docs: +5 endpoints #67–71 (`/orgs/{orgId}/workspaces` CRUD, archive, member assignment), row 14 `workspaceId` filter, +ADR-025, +`OrgMember.WorkspaceId`; 2026-12-27 (docs close-out #515/#978: +3 ProblemCodes, +`org_invite_expired`, +`org.member.invited`, +4 endpoints, +`f-document-retention`, +`f-org-invite-expire`; 2026-12-26 (T-040-01 create organization: +1 endpoint `POST /orgs`, +ORG_SLUG_TAKEN, +org_created, +org.created, +4 PII columns, +4 tables, +1 idempotent POST; T-068-03-01 collector name on the public collection: no endpoint added; 2026-12-12: US-028-03 re-open collection: +1 endpoint; 2026-12-04: US-027-02 per-entry zip: +1 endpoint, +f-zip entry trigger, +collections entry zip blob; US-027-03 set entry status: +1 endpoint, +collection_status_changed, +collection.entry.status_changed; US-027-01 submissions dashboard: +1 endpoint; US-026-01 guest submission: +2 endpoints, +collection_submitted, +collection.entry.created, +2 PII columns, +collections container; US-025-01 create collection: +2 endpoints, +collection_created; 2026-11-19: F-PRF-001 branding close-out; 2026-11-17: Phase 0 gap sweep: endpoint table, telemetry count, token location; T-014-05 accountLocale key)
 
 ## 1. Closed sets (counts are load-bearing — cite them, don't re-enumerate in plans)
 
@@ -75,6 +75,10 @@ Typography/shape: `--fs-display 40px`, `--fs-h1 28px`, `--fs-body 16px`, `--fs-s
 |  | `/api/v1/orgs/{orgId}/members/invite` (cookie; body `{ emails }`; T-040-02) | POST |
 |  | `/api/v1/orgs/{orgId}/members/{userId}` (cookie; PATCH body `{ role }`, DELETE no body; T-040-02) | PATCH · DELETE |
 |  | `/api/v1/orgs/invites/accept` (cookie; T-040-02) | POST |
+|  | `/api/v1/orgs/{orgId}/workspaces` (cookie, OrgAdmin; #67 create body `{ name, description? }`, 409 WORKSPACE_NAME_TAKEN; #68 list `{ items }`, each with `limitsOverrides`; US-043-01) | POST · GET |
+|  | `/api/v1/orgs/{orgId}/workspaces/{wsId}` (cookie, OrgAdmin; #69 PATCH body `{ name?, plan?, limitsOverrides? }`, `limitsOverrides` on the response; US-043-02) | PATCH |
+|  | `/api/v1/orgs/{orgId}/workspaces/{wsId}/archive` (cookie, OrgAdmin; #70, US-043-03) | POST |
+|  | `/api/v1/orgs/{orgId}/workspaces/{wsId}/members/{userId}` (cookie, OrgAdmin; #71, no body, the target workspace is the path; US-043-03) | PATCH |
 | Email | `/unsubscribe/{token}` | GET |
 | Auth | `/api/v1/auth/signup` · `/magic-link` · `/magic-link/redeem` · `/forgot-password` · `/login` · `/logout` | POST (each) |
 | | `/api/v1/auth/me` | GET / PATCH / DELETE |

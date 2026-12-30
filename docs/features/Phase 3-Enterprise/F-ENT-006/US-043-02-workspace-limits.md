@@ -1,6 +1,6 @@
 # US-043-02 — Give a workspace its own plan and limits
 
-**Feature:** F-ENT-006 — Workspaces | **Status:** pending
+**Feature:** F-ENT-006 — Workspaces | **Status:** done
 
 ---
 

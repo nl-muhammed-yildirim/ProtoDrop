@@ -1,6 +1,6 @@
 # US-043-01 — Split the team into workspaces
 
-**Feature:** F-ENT-006 — Workspaces | **Status:** pending
+**Feature:** F-ENT-006 — Workspaces | **Status:** done
 
 ---
 
