@@ -180,3 +180,9 @@ The DetailsForm element is at 154-162 (`workspaceName={workspaceName}` is its la
 - **Bundle headroom.** Only 567 bytes are free. The estimate is about 200 bytes. If another merged task eats the headroom before this one merges, step 6 catches it. Do not raise the budget: that is an owner decision.
 - **Re-send active-transfer and size limits.** These are not in scope. The issue AC covers only the recipient cap. The re-send has no file staging, so the byte caps do not apply on that screen.
 - **`index.html` `lang="en"`** stays as the pre-JS default. A visitor with JS off gets English markup anyway.
+
+## Close-out
+
+- Implemented in `feat` commit c75c921d; review round 1 (FAIL, 2 minor/nit) fixed in 621aae81; review round 2 PASS with zero findings (reviewed sha 621aae81).
+- PR #1031 into `develop`. Review files: `docs/reviews/CHORE-web-small-fixes-review-r1.md`.
+- Landing bundle at close-out: 315576 / 316000 bytes gz; budget not raised.
