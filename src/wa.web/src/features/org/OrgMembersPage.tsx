@@ -11,6 +11,9 @@ import OrgSettingsShell from './OrgSettingsShell'
 import { inviteMembers, listMembers } from './orgMembersApi'
 import type { MemberRole, OrgMemberItem } from './orgMembersApi'
 import { knownOrg, updateKnownRole } from './orgMemory'
+import { fetchWorkspaces } from './workspacesApi'
+import type { WorkspaceRow } from './workspacesApi'
+import { cachedWorkspaces, rememberWorkspaces } from './workspacesCache'
 
 interface OrgMembersPageProps {
   profile: StoredProfile
@@ -31,13 +34,14 @@ function toRow(item: OrgMemberItem, selfId: string): MemberRow {
   return {
     key: item.userId ?? `invite-${item.inviteId ?? ''}`, userId: item.userId, self: item.userId === selfId, name: item.name, email: item.email,
     role: item.role, status: expired ? 'expired' : item.status, joinedAt: item.joinedAt, lastActiveAt: null, expiresAt: item.expiresAt,
+    workspaceId: item.workspaceId,
   }
 }
 
 /**
  * T-040-02-02 / T-040-02-03 (F-ENT-003, FR-040-2/3/4): /org/{orgId}/members. An orgAdmin reads the rows (members, left members and
  * open invites) from GET /orgs/{orgId}/members (TA-4.2 #52) and the page reads them again after an invite, a role change or a
- * remove. Not an orgAdmin: copy only, no control and no request (cosmetic; the server stays the authority).
+ * remove. T-043-01-03: each active row also gets a workspace select (options from #68, cached 30 s; move = #71). Not an orgAdmin: copy only, no control and no request (cosmetic; the server stays the authority).
  */
 function OrgMembersPageView({ profile, orgId, onNavigate, onSessionExpired }: OrgMembersPageProps): ReactElement {
   const userId = profile.userId
@@ -49,6 +53,7 @@ function OrgMembersPageView({ profile, orgId, onNavigate, onSessionExpired }: Or
   const pendingRef = useRef(false) // double-submit guard that holds even before React re-renders
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null)
   const [alreadyLine, setAlreadyLine] = useState<string | null>(null)
+  const [workspaces, setWorkspaces] = useState<WorkspaceRow[] | null>(null)
 
   const org = knownOrg(userId, orgId)
   const isAdmin = org !== null && org.role === 'orgAdmin'
@@ -64,6 +69,26 @@ function OrgMembersPageView({ profile, orgId, onNavigate, onSessionExpired }: Or
     })
     return () => ac.abort()
   }, [orgId, userId, isAdmin, reloadKey])
+
+  useEffect(() => {
+    if (!isAdmin) return
+    let live = true
+    const hit = cachedWorkspaces(userId, orgId)
+    if (hit !== null) {
+      setWorkspaces(hit)
+    } else {
+      void fetchWorkspaces(orgId).then((outcome) => {
+        if (!live) return
+        if (outcome.kind === 'list') {
+          rememberWorkspaces(userId, orgId, outcome.items)
+          setWorkspaces(outcome.items)
+        } else {
+          setWorkspaces(null) // a 401 is reported by the members list itself; no select without options
+        }
+      })
+    }
+    return () => { live = false }
+  }, [orgId, userId, isAdmin])
 
   if (org === null) {
     return (
@@ -138,7 +163,7 @@ function OrgMembersPageView({ profile, orgId, onNavigate, onSessionExpired }: Or
       {list.kind === 'forbidden' && <p className="cc-gate">{i18n.t('org.members.noAccess')}</p>}
       {list.kind === 'notFound' && <p className="cc-gate">{i18n.t('org.settings.unavailable')}</p>}
       {list.kind === 'ready' && (
-        <OrgMembersTable orgId={orgId} rows={list.rows} onRowsChange={onRowsChange} onSessionExpired={onSessionExpired} onOwnRoleChange={onOwnRoleChange} />
+        <OrgMembersTable orgId={orgId} rows={list.rows} onRowsChange={onRowsChange} onSessionExpired={onSessionExpired} onOwnRoleChange={onOwnRoleChange} workspaces={workspaces} />
       )}
     </OrgSettingsShell>
   )

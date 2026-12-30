@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { archiveWorkspace, createWorkspace, fetchWorkspaces, updateWorkspace } from './workspacesApi'
+import { archiveWorkspace, createWorkspace, fetchWorkspaces, moveMemberToWorkspace, updateWorkspace } from './workspacesApi'
 
 const body = (over: Record<string, unknown> = {}) => ({
   id: 'w1', name: 'General', description: null, plan: 'free', status: 'active', memberCount: 2, storageBytes: 10, activeTransfers: 1,
@@ -121,5 +121,32 @@ describe('archiveWorkspace (T-043-02-04)', () => {
   it('a network failure is an error', async () => {
     vi.stubGlobal('fetch', async () => { throw new Error('down') })
     expect(await archiveWorkspace('o1', 'w2')).toEqual({ kind: 'error' })
+  })
+})
+
+describe('moveMemberToWorkspace (T-043-01-03)', () => {
+  it('PATCHes the member route without a body and reads the answer', async () => {
+    stub(200, { userId: 'u2', workspaceId: 'w2', workspaceName: 'Marketing' })
+    expect(await moveMemberToWorkspace('o1', 'w2', 'u2')).toEqual({ kind: 'moved', workspaceId: 'w2', workspaceName: 'Marketing' })
+    expect(init?.method).toBe('PATCH')
+    expect(init?.credentials).toBe('include')
+    expect(init?.body).toBeUndefined()
+    expect((init?.headers as Record<string, string>).traceparent).toBeTruthy()
+    expect(url.endsWith('/orgs/o1/workspaces/w2/members/u2')).toBe(true)
+  })
+
+  it('a 200 without the fields is an error', async () => {
+    stub(200, {})
+    expect(await moveMemberToWorkspace('o1', 'w2', 'u2')).toEqual({ kind: 'error' })
+  })
+
+  it.each([[400, 'archived'], [404, 'notFound'], [401, 'sessionExpired'], [403, 'forbidden'], [500, 'error']])('status %i maps to %s', async (status, kind) => {
+    stub(status, {})
+    expect(await moveMemberToWorkspace('o1', 'w2', 'u2')).toEqual({ kind })
+  })
+
+  it('a network failure is an error', async () => {
+    vi.stubGlobal('fetch', async () => { throw new Error('down') })
+    expect(await moveMemberToWorkspace('o1', 'w2', 'u2')).toEqual({ kind: 'error' })
   })
 })
