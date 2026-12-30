@@ -238,3 +238,4 @@ No new packages; key from `Wa:Blob:AccountKey` (Key Vault unwrap = prod deploy c
 | 2026-12-30 | OPEN: TA-8.4 landing budget after workspace strings | NOT decided. Budget stays at 316_000 B gz (row above, 2026-12-28); do not raise it without an owner decision | open (owner) | — |
 | 2026-12-30 | OPEN: route for workspace delete (not in TA-4.2) | NOT decided. No route number assigned; no delete endpoint built | open (owner) | — |
 | 2026-12-30 | OPEN: telemetry events for workspace actions (`workspace_*`) | NOT decided. Not added to TA-10.2 | open (owner) | — |
+| 2026-12-30 | DECISION (T-040-01-04, #1019): what `PATCH /api/v1/orgs/{orgId}` (TA-4.2 #58) does with a `region` field, and how a rename is audited | Option A: 409 `RESIDENCY_IMMUTABLE`, added to the closed TA-4.1.3 list; a rename writes an `org.updated` audit row (FR-040-5) in the same transaction | FR-041-3 / US-041-01 already name the code; the region cannot change in Phase 3 (D-41) | owner |

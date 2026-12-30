@@ -109,6 +109,20 @@ public class OrgClosedSetTests
     }
 
     [Fact]
+    public void ResidencyImmutable_Is409() // T-040-01-04 (FR-041-3)
+    {
+        Assert.Equal("RESIDENCY_IMMUTABLE", ProblemCodes.ResidencyImmutable);
+        Assert.Equal(409, ProblemCodes.StatusOf(ProblemCodes.ResidencyImmutable));
+        Assert.Equal("Region cannot be changed", ProblemCodes.TitleOf(ProblemCodes.ResidencyImmutable));
+    }
+
+    [Fact]
+    public void OrgUpdatedAction_Value()
+    {
+        Assert.Equal("org.updated", OrgAuditEntry.OrgUpdatedAction);
+    }
+
+    [Fact]
     public void Constants_MatchD41()
     {
         Assert.Equal("westeurope", Organization.DefaultRegion);

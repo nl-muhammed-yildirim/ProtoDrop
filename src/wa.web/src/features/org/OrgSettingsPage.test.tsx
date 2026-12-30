@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { CreatedOrg } from './orgApi'
 import OrgSettingsPage from './OrgSettingsPage'
-import { forgetOrgs, rememberOrg } from './orgMemory'
+import { forgetOrgs, knownOrg, rememberOrg } from './orgMemory'
 
 ;(globalThis as unknown as Record<string, boolean>).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -48,7 +48,7 @@ describe('OrgSettingsPage (T-040-01-02)', () => {
     } finally { cleanup() }
   })
 
-  it('AC3: a member sees the chip "Member" and no change controls', () => {
+  it('AC2 (T-040-01-04): a member sees the chip "Member" and no change controls', () => {
     rememberOrg('u1', { ...ORG, role: 'member' })
     const { host, cleanup } = render()
     try {
@@ -57,12 +57,112 @@ describe('OrgSettingsPage (T-040-01-02)', () => {
     } finally { cleanup() }
   })
 
-  it('AC3: the Overview is read-only for an admin too', () => {
+  it('AC2: an admin sees exactly one Edit name button and no input', () => {
     rememberOrg('u1', ORG)
     const { host, cleanup } = render()
     try {
-      expect(host.querySelectorAll('input, select, textarea, button')).toHaveLength(0)
+      const buttons = host.querySelectorAll('button')
+      expect(buttons).toHaveLength(1)
+      expect(buttons[0]!.textContent).toBe('Edit name')
+      expect(host.querySelectorAll('input, select, textarea')).toHaveLength(0)
     } finally { cleanup() }
+  })
+
+  describe('rename (T-040-01-04)', () => {
+    function setValue(input: HTMLInputElement, value: string): void {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+      act(() => {
+        setter.call(input, value)
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+    }
+
+    async function rename(host: HTMLElement, value: string): Promise<void> {
+      act(() => { host.querySelector<HTMLButtonElement>('button.btn-secondary')!.click() })
+      setValue(host.querySelector<HTMLInputElement>('#og-org-name')!, value)
+      act(() => { host.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })) })
+      await flush()
+    }
+
+    function spyFetch(r: () => Response): ReturnType<typeof vi.fn> {
+      const f = vi.fn(async () => r())
+      vi.stubGlobal('fetch', f)
+      return f
+    }
+
+    it('AC1: an admin renames; the header and Overview show the new name and the cache holds it', async () => {
+      rememberOrg('u1', ORG)
+      const f = spyFetch(() => json({ ...ORG, name: 'Acme Labs' }))
+      const { host, cleanup } = render()
+      try {
+        await rename(host, 'Acme Labs')
+        const [, init] = f.mock.calls[0] as unknown as [string, RequestInit]
+        expect(init.method).toBe('PATCH')
+        expect(init.body).toBe('{"name":"Acme Labs"}')
+        expect(host.querySelector('h1')?.textContent).toBe('Acme Labs')
+        expect(host.querySelector('dd')?.textContent).toBe('Acme Labs')
+        expect(knownOrg('u1', ID)?.name).toBe('Acme Labs')
+        expect(host.querySelector('[role="status"]')?.textContent).toBe('Name saved.')
+        expect(host.querySelector('input')).toBeNull()
+      } finally { cleanup() }
+    })
+
+    it('AC1: after the rename a fresh mount of the page shows the new name without a GET', async () => {
+      rememberOrg('u1', ORG)
+      const f = spyFetch(() => json({ ...ORG, name: 'Acme Labs' }))
+      const first = render()
+      try { await rename(first.host, 'Acme Labs') } finally { first.cleanup() }
+      const second = render()
+      try {
+        expect(second.host.querySelector('h1')?.textContent).toBe('Acme Labs')
+        expect(f).toHaveBeenCalledTimes(1)
+      } finally { second.cleanup() }
+    })
+
+    it('an empty name shows Enter a name. and sends nothing', async () => {
+      rememberOrg('u1', ORG)
+      const f = spyFetch(() => json(ORG))
+      const { host, cleanup } = render()
+      try {
+        await rename(host, '   ')
+        expect(f).not.toHaveBeenCalled()
+        expect(host.querySelector('[role="alert"]')?.textContent).toBe('Enter a name.')
+      } finally { cleanup() }
+    })
+
+    it('a 403 shows the admin-only message and keeps the old name in the cache', async () => {
+      rememberOrg('u1', ORG)
+      spyFetch(() => json({}, 403))
+      const { host, cleanup } = render()
+      try {
+        await rename(host, 'Acme Labs')
+        expect(host.querySelector('[role="alert"]')?.textContent).toBe('Only organization admins can change the name.')
+        expect(knownOrg('u1', ID)?.name).toBe('Acme Files')
+      } finally { cleanup() }
+    })
+
+    it('a 500 keeps the editor open with the failed message; the name is unchanged', async () => {
+      rememberOrg('u1', ORG)
+      spyFetch(() => json({}, 500))
+      const { host, cleanup } = render()
+      try {
+        await rename(host, 'Acme Labs')
+        expect(host.querySelector('#og-org-name')).not.toBeNull()
+        expect(host.querySelector('[role="alert"]')?.textContent).toBe('The name could not be saved. Try again.')
+        expect(knownOrg('u1', ID)?.name).toBe('Acme Files')
+      } finally { cleanup() }
+    })
+
+    it('a 401 calls onSessionExpired', async () => {
+      rememberOrg('u1', ORG)
+      spyFetch(() => json({}, 401))
+      const onSessionExpired = vi.fn()
+      const { host, cleanup } = render(ID, onSessionExpired)
+      try {
+        await rename(host, 'Acme Labs')
+        expect(onSessionExpired).toHaveBeenCalledTimes(1)
+      } finally { cleanup() }
+    })
   })
 
   it('an unknown org shows the unavailable panel', async () => {

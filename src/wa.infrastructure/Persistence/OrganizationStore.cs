@@ -7,7 +7,7 @@ using wa.domain;
 namespace wa.infrastructure.Persistence;
 
 /// <summary>
-/// US-040-01: <see cref="IOrganizationStore"/> over <see cref="WaDbContext"/>. Registered as a singleton; opens a fresh context per call.
+/// US-040-01 (create, list, rename #58): <see cref="IOrganizationStore"/> over <see cref="WaDbContext"/>. Registered as a singleton; opens a fresh context per call.
 /// The org audit rows are insert-only: this store never updates or deletes them.
 /// </summary>
 /// <param name="factory">Factory that creates a short-lived database context per call.</param>
@@ -100,5 +100,43 @@ public sealed class OrganizationStore(IDbContextFactory<WaDbContext> factory) : 
                           join p in db.Set<Plan>().AsNoTracking() on o.PlanId equals p.Id
                           select new MyOrgSummary(o.Id, o.Slug, o.Name, o.Region, p.Code, m.Role)).ToListAsync(ct);
         return rows.OrderByDescending(r => r.Id == primary).ThenBy(r => r.Name, StringComparer.Ordinal).ThenBy(r => r.Id).ToList();
+    }
+
+    /// <inheritdoc />
+    /// <remarks>The Organization row is read under UPDLOCK, ROWLOCK, so two renames of one organization serialise. The audit row uses the database clock (EC-040-6).</remarks>
+    public async Task<MyOrgSummary?> RenameAsync(OrganizationRename rename, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(rename);
+        await using var db = await _factory.CreateDbContextAsync(ct);
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var org = await db.Set<Organization>()
+            .FromSqlRaw("SELECT * FROM [Organization] WITH (UPDLOCK, ROWLOCK) WHERE [Id] = {0}", rename.OrgId)
+            .FirstOrDefaultAsync(ct);
+        if (org is null) return null; // rolled back on dispose
+        var role = await db.Set<OrgMember>().AsNoTracking()
+            .Where(m => m.OrganizationId == rename.OrgId && m.AppUserId == rename.ActorId && m.LeftAtUtc == null)
+            .Select(m => (byte?)m.Role).FirstOrDefaultAsync(ct);
+        if (role is null) return null;
+
+        if (!string.Equals(org.Name, rename.Name, StringComparison.Ordinal))
+        {
+            org.Name = rename.Name;
+            await db.SaveChangesAsync(ct);
+            object[] parameters =
+            [
+                new SqlParameter("@org", SqlDbType.UniqueIdentifier) { Value = rename.OrgId },
+                new SqlParameter("@actor", SqlDbType.UniqueIdentifier) { Value = rename.ActorId },
+                new SqlParameter("@action", SqlDbType.VarChar, OrgAuditEntry.ActionMaxLength) { Value = OrgAuditEntry.OrgUpdatedAction },
+                new SqlParameter("@etype", SqlDbType.VarChar, OrgAuditEntry.EntityTypeMaxLength) { Value = OrgAuditEntry.OrganizationEntityType },
+                new SqlParameter("@eid", SqlDbType.UniqueIdentifier) { Value = rename.OrgId },
+                new SqlParameter("@ip", SqlDbType.VarChar, OrgAuditEntry.HashMaxLength) { Value = (object?)rename.IpHash ?? DBNull.Value },
+                new SqlParameter("@details", SqlDbType.NVarChar, -1) { Value = "{\"changed\":[\"name\"]}" },
+            ];
+            await db.Database.ExecuteSqlRawAsync(InsertAudit, parameters, ct);
+        }
+
+        var planCode = await db.Set<Plan>().AsNoTracking().Where(p => p.Id == org.PlanId).Select(p => p.Code).FirstAsync(ct);
+        await tx.CommitAsync(ct);
+        return new MyOrgSummary(org.Id, org.Slug, org.Name, org.Region, planCode, role.Value);
     }
 }

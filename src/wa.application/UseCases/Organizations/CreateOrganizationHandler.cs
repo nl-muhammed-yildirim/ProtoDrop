@@ -4,7 +4,6 @@ using wa.application.Limits;
 using wa.application.Ports;
 using wa.application.Telemetry;
 using wa.domain;
-using wa.domain.Collections;
 using wa.domain.Correlation;
 using wa.domain.Organizations;
 using wa.domain.Telemetry;
@@ -41,9 +40,7 @@ public sealed class CreateOrganizationHandler(IOrganizationStore store, IPlansSt
         if (!string.Equals((await _plan.GetAsync(cancellationToken)).PlanCode, Plan.BusinessCode, StringComparison.Ordinal))
             throw OrganizationForbiddenException.ForPlan();
 
-        var name = CollectionText.NormalizeTitle(request.Name);
-        if (name.Length == 0) throw OrganizationValidationException.ForNameRequired();
-        if (name.Length > Organization.NameMaxLength) throw OrganizationValidationException.ForNameTooLong();
+        var name = OrganizationName.Validate(request.Name);
 
         var slug = string.IsNullOrWhiteSpace(request.Slug) ? OrgSlug.FromName(name) : OrgSlug.Normalize(request.Slug);
         if (!OrgSlug.IsValid(slug)) throw OrganizationValidationException.ForSlugInvalid();

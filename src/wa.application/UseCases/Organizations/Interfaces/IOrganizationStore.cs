@@ -23,4 +23,10 @@ public interface IOrganizationStore
     /// <param name="ct">Token that cancels the operation.</param>
     /// <returns>One row per active membership; empty when none.</returns>
     Task<IReadOnlyList<MyOrgSummary>> ListForMemberAsync(Guid userId, CancellationToken ct);
+
+    /// <summary>Renames the organization in one transaction (TA-4.2 #58): the Organization row is locked, the name is written and the org.updated audit row is inserted only when the name changed.</summary>
+    /// <param name="rename">What to write.</param>
+    /// <param name="ct">Token that cancels the operation.</param>
+    /// <returns>The organization as stored after the call with the actor's role; null when the organization or the actor's active membership is missing.</returns>
+    Task<MyOrgSummary?> RenameAsync(OrganizationRename rename, CancellationToken ct);
 }

@@ -60,7 +60,8 @@ function str(v: unknown): string | null {
   return typeof v === 'string' ? v : null
 }
 
-function readCreated(json: unknown): CreatedOrg | null {
+/** Parses a #50 / #51 / #58 org body; null when a field is missing. */
+export function readCreated(json: unknown): CreatedOrg | null {
   if (typeof json !== 'object' || json === null) return null
   const o = json as Record<string, unknown>
   const id = str(o.id), slug = str(o.slug), name = str(o.name), region = str(o.region), plan = str(o.plan), role = str(o.role)
