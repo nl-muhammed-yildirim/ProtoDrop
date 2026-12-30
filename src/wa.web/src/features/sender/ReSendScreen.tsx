@@ -8,6 +8,8 @@ import i18n from '../../core/i18n/init'
 interface ReSendScreenProps {
   originalTransferId: string
   onUpload: () => void
+  /** T-040-04-03 (US-040-04): the member's sending workspace; omitted = not in an organization (no line, no toggle). */
+  workspaceName?: string
 }
 
 // T-010-03 (endpoint 16): ResendTransferResult wire shape — mirrors Program.cs L254-268 exactly (id in 'n'-form, status as "Draft").
@@ -43,8 +45,9 @@ type ReSendState =
  * LinkScreen are the NEW draft's minted values (endpoint 16 L68-74), not the original's.
  * T-064-04-01 (US-064-04): the ready state is the sending details form with every original value pre-filled plus a file summary
  * (total line + type-badge rows); filesGone / error are designed cards with focus placed on the heading / Try again. The password is never shown.
+ * T-040-04-03 (US-040-04): an org member sees the 'Sending from' line and the personal-send toggle; the choice goes with the send body.
  */
-export function ReSendScreen({ originalTransferId, onUpload }: ReSendScreenProps) {
+export function ReSendScreen({ originalTransferId, onUpload, workspaceName }: ReSendScreenProps) {
   const [state, setState] = useState<ReSendState>({ phase: 'loading' })
   // T-010-03: retry — bumping the key re-runs the mount effect (same pattern as RecipientPage's ?t= re-query).
   const [loadKey, setLoadKey] = useState(0)
@@ -139,6 +142,7 @@ export function ReSendScreen({ originalTransferId, onUpload }: ReSendScreenProps
       sentHeading={i18n.t('link.resend.newLinkReady')}
       resendFiles={{ files: result.files, totalBytes: result.totalBytes }}
       onSendAgain={() => onUpload()}
+      workspaceName={workspaceName}
     />
   )
 }
