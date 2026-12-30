@@ -107,5 +107,9 @@ describe('html lang follows the language', () => {
     expect(document.documentElement.lang).toBe('fr')
     await i18n.changeLanguage('en')
     expect(document.documentElement.lang).toBe('en')
+    // Clear the stored account locale so later tests start clean.
+    await setAccountLocale(null)
+    expect(i18n.language).toBe('en')
+    expect(document.documentElement.lang).toBe('en')
   })
 })

@@ -412,7 +412,7 @@ describe('CHORE-web-small-fixes re-send recipient cap follows its own switch', (
     expect(getMaxEmails()).toBe(5)
   })
 
-  it('landing on personal, re-send on workspace: workspace cap, toggle flips the hint', async () => {
+  it('landing on personal, re-send on workspace: workspace cap applies and the send goes through', async () => {
     const router = stubRouter([{ status: 200, body: successResult() }])
     setMaxEmails(1)
     const host = mountWs('General', 5)
