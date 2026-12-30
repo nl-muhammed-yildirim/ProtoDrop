@@ -23,6 +23,9 @@ public class OrgAuditEntry
     /// <summary>Action of the row written when an organization is created.</summary>
     public const string OrgCreatedAction = "org.created";
 
+    /// <summary>Action of the row written when an OrgAdmin renames the organization (T-040-01-04).</summary>
+    public const string OrgUpdatedAction = "org.updated";
+
     /// <summary>Entity type of an organization row.</summary>
     public const string OrganizationEntityType = "organization";
 

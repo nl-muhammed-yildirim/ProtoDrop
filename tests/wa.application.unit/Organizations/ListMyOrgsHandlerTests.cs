@@ -41,5 +41,7 @@ public class ListMyOrgsHandlerTests
             SeenUser = userId;
             return Task.FromResult(rows);
         }
+
+        public Task<MyOrgSummary?> RenameAsync(OrganizationRename rename, CancellationToken ct) => throw new NotSupportedException();
     }
 }

@@ -222,6 +222,8 @@ public class CreateOrganizationHandlerTests
             Task.FromResult<IReadOnlySet<string>>(taken.ToHashSet(StringComparer.Ordinal));
 
         public Task<IReadOnlyList<MyOrgSummary>> ListForMemberAsync(Guid userId, CancellationToken ct) => throw new NotSupportedException();
+
+        public Task<MyOrgSummary?> RenameAsync(OrganizationRename rename, CancellationToken ct) => throw new NotSupportedException();
     }
 
     private sealed class StubPlans(Plan business) : IPlansStore
