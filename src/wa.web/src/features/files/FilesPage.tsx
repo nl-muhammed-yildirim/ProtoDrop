@@ -5,8 +5,6 @@ import { API_BASE } from '../../core/config/apiBase'
 import { formatBytes } from '../../core/upload/formatBytes'
 import type { ListTransfersResponse, MyTransferRowDto, WorkspaceTagDto } from './formatting'
 
-// T-030-01-02: off the landing path (TA-8.4)
-const MyDocumentsSection = lazy(() => import('../documents/MyDocumentsSection'))
 import { getTraceParent } from '../../core/traceparent'
 import i18n from '../../core/i18n/init'
 import { DayStrip } from '../../core/ui/DayStrip'
@@ -27,6 +25,9 @@ import {
   rowActions,
   statusChip,
 } from './formatting'
+
+// T-030-01-02: off the landing path (TA-8.4)
+const MyDocumentsSection = lazy(() => import('../documents/MyDocumentsSection'))
 
 interface FilesPageProps {
   onNewTransfer: () => void   // App owns navigation to "/" (goHome precedent — T-008-07)
