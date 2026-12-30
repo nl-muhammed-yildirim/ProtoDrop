@@ -75,6 +75,10 @@ export function resolveInitialLanguage(): string {
 
 const i18n = i18next.createInstance()
 
+// CHORE-web-small-fixes (F-TRF-014): <html lang> follows the UI language at start and on every switch (screen reader pronunciation).
+i18n.on('languageChanged', (lng: string) => {
+  if (typeof document !== 'undefined') document.documentElement.lang = lng
+})
 i18n.init({
   resources,
   lng: resolveInitialLanguage(),

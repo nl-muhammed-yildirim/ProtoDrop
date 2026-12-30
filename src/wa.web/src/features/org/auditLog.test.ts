@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import i18n from '../../core/i18n/init'
 import {
-  AUDIT_EXPORT_MAX_ROWS, EMPTY_FILTER, actionLabel, auditFileName, auditQuery, createCsvRowCounter, entityLabel,
+  AUDIT_ACTIONS, AUDIT_EXPORT_MAX_ROWS, EMPTY_FILTER, actionLabel, auditFileName, auditQuery, createCsvRowCounter, entityLabel,
   fileNameFromDisposition, filterRangeValid, isFiltered, shortHash,
 } from './auditLog'
 
@@ -54,6 +54,15 @@ describe('labels', () => {
 
   it('plain action label', () => {
     expect(actionLabel('org.created', null)).toBe('Organization created')
+  })
+
+  it('org.updated is a known action and is labelled in en and de', async () => {
+    expect(AUDIT_ACTIONS).toContain('org.updated')
+    expect(actionLabel('org.updated', null)).toBe('Organization updated')
+    await i18n.changeLanguage('de')
+    try {
+      expect(actionLabel('org.updated', null)).toBe('Organisation aktualisiert')
+    } finally { await i18n.changeLanguage('en') }
   })
 
   it('workspace action labels', () => {

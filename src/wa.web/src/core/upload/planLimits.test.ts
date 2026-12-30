@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { formatBytes } from './formatBytes'
-import { checkLimits, getGuestLimits, getMaxEmails, getPlanLimits, limitMessage, resetPlanLimits, setMaxEmails, setPlanLimits, setWorkspaceLimits } from './planLimits'
+import { checkLimits, getGuestLimits, getMaxEmails, getPersonalMaxEmails, getPlanLimits, limitMessage, resetPlanLimits, setMaxEmails, setPlanLimits, setWorkspaceLimits } from './planLimits'
 
 // Free-plan seed (LimitsRecord.LimitsJson), the only values this module's default carries.
 const FREE_MAX_TRANSFER = 5368709120 // 5 GB — MAX_TRANSFER_SIZE free.
@@ -132,5 +132,14 @@ describe('limitMessage (copy names the exact limit via formatBytes)', () => {
     const files = [{ id: 'a', size: FREE_MAX_FILE / 4 }]
     const r = checkLimits(files, getPlanLimits())
     expect(limitMessage(files, r, getPlanLimits())).toBeNull()
+  })
+})
+
+describe('getPersonalMaxEmails', () => {
+  it('ignores the workspace overlay', () => {
+    setMaxEmails(3)
+    setWorkspaceLimits({ limits: getPlanLimits(), maxEmails: 5 })
+    expect(getMaxEmails()).toBe(5)
+    expect(getPersonalMaxEmails()).toBe(3)
   })
 })

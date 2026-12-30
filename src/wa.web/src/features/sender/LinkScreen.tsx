@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
 import { useUploadEngine } from '../../core/upload/UploadEngine'
-import { getMaxEmails } from '../../core/upload/planLimits'
+import { getPersonalMaxEmails } from '../../core/upload/planLimits'
 import { parseRecipients, validateAddress } from './recipients'
 import { NOTE_MAX_LENGTH } from './detailLimits'
 import i18n from '../../core/i18n/init'
@@ -33,6 +33,8 @@ interface LinkScreenProps {
   guest?: boolean
   /** US-040-04 (T-040-04-03): the org workspace this re-send is attributed to; omitted = no "Sending from" line and no toggle. */
   workspaceName?: string
+  /** US-040-04: MAX_EMAILS of the workspace's org plan; omitted = no plan facts (personal cap applies). */
+  workspaceMaxEmails?: number
 }
 
 type SendPhase = 'form' | 'sent'
@@ -43,13 +45,14 @@ type SendPhase = 'form' | 'sent'
  * "Get a link without emailing" always posts `emails: []` and never a time: the typed recipients stay in the form but are not sent.
  * The send key is kept for the same body (spec 5.6), so a press that repeats a lost request replays instead of sending twice.
  */
-export function LinkScreen({ linkId, senderName, transferId, onSendAgain, initialRecipients, initialNote, passwordRequired, sentHeading, resendFiles, initialSenderEmail, guest, workspaceName }: LinkScreenProps) {
+export function LinkScreen({ linkId, senderName, transferId, onSendAgain, initialRecipients, initialNote, passwordRequired, sentHeading, resendFiles, initialSenderEmail, guest, workspaceName, workspaceMaxEmails }: LinkScreenProps) {
   // T-016-03 (D-7): route-change focus — the form's heading; the link itself is offered on the sent screen.
   const headingRef = useRef<HTMLHeadingElement>(null)
   useEffect(() => { headingRef.current?.focus() }, [])
 
   // T-010-03 (AC-010-2 client half): pre-fill from the original transfer's snapshot — editable; the send body carries the form values.
   const [details, setDetails] = useState<Details>({ ...EMPTY_DETAILS, recipientsRaw: initialRecipients ?? '', fromName: senderName ?? '', senderEmail: initialSenderEmail ?? '', note: initialNote ?? '' })
+  const maxEmails = details.personal !== true && workspaceMaxEmails !== undefined ? workspaceMaxEmails : getPersonalMaxEmails()
   const [phase, setPhase] = useState<SendPhase>('form')
   const [sending, setSending] = useState(false) // double-click guard
   const [sendError, setSendError] = useState<string | null>(null)
@@ -75,7 +78,7 @@ export function LinkScreen({ linkId, senderName, transferId, onSendAgain, initia
   const findFirstInvalid = (intent: Intent): string | null => {
     if (intent === 'email') {
       const parsed = parseRecipients(details.recipientsRaw)
-      if (parsed.length > getMaxEmails() || parsed.some((addr) => !validateAddress(addr))) return 'recipients-textarea'
+      if (parsed.length > maxEmails || parsed.some((addr) => !validateAddress(addr))) return 'recipients-textarea'
     }
     const email = details.senderEmail.trim()
     if (email.length > 0 && !validateAddress(email)) return 'sender-email'
@@ -159,6 +162,7 @@ export function LinkScreen({ linkId, senderName, transferId, onSendAgain, initia
           onWindowChange={setScheduleWindow}
           showErrorsSeq={errorsSeq}
           workspaceName={workspaceName}
+          maxEmails={maxEmails}
         />
         {/* T-002-08 / EC-064-2.2: Send transfer + link-only — disabled only while in flight; an invalid form moves focus to the first invalid field. */}
         <div className="ls-actions">

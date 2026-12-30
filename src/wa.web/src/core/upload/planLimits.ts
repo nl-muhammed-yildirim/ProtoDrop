@@ -77,6 +77,11 @@ export function getMaxEmails(): number {
   return workspaceOverlay?.maxEmails ?? maxEmails
 }
 
+/** The personal plan's recipient cap, ignoring the workspace overlay (re-send screen with personal send on). */
+export function getPersonalMaxEmails(): number {
+  return maxEmails
+}
+
 /** Swap the recipient cap in place (plan read; tests). */
 export function setMaxEmails(next: number): void {
   maxEmails = next

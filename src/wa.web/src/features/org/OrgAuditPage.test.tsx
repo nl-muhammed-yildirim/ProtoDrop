@@ -86,6 +86,8 @@ describe('OrgAuditPage filter and rows (issue AC1)', () => {
       expect(actionCell.getAttribute('title')).toBe('org.member.role_changed')
       expect(trs[0]!.querySelectorAll('td')[0]!.textContent).toContain('2026')
       expect(trs[0]!.querySelectorAll('td')[4]!.textContent).toBe('abcdef012345…')
+      const orgUpdated = host.querySelector('select option[value="org.updated"]')
+      expect(orgUpdated?.textContent).toBe('Organization updated')
     } finally { cleanup() }
   })
 

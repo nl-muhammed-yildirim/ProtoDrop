@@ -294,7 +294,7 @@ export default function App() {
             <FilesPage onNewTransfer={goHome} />
           ) : session && resendTransferId !== null ? (
             // T-010-03 (FR-010-4): re-send screen — the ORIGINAL transfer's ID from My Files rows; endpoint 16 mints a new draft.
-            <ReSendScreen originalTransferId={resendTransferId} onUpload={goHome} workspaceName={sendingWorkspace?.name} />
+            <ReSendScreen originalTransferId={resendTransferId} onUpload={goHome} workspaceName={sendingWorkspace?.name} workspaceMaxEmails={sendingWorkspace?.plan?.maxEmails} />
           ) : session && adminScreen !== null ? (
             // T-011-10 (FR-011-2): admin console — gated on session like files/profile; role gating inside AdminShell via /auth/me.
             <AdminShell screen={adminScreen} onSessionExpired={handleSessionExpired} />
