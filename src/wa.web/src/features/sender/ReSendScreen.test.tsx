@@ -3,6 +3,7 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import '../org/workspaceStrings'
 import ReSendScreen from './ReSendScreen'
 
 ;(globalThis as unknown as Record<string, boolean>).IS_REACT_ACT_ENVIRONMENT = true
@@ -324,5 +325,62 @@ describe('T-064-04-01 re-send screen (US-064-04)', () => {
       (Array.from(host.querySelectorAll('button')).find((b) => b.textContent === 'Send transfer') as HTMLButtonElement).click()
     })
     expect(Object.keys(JSON.parse(router.sendCalls[0].body) as object)).not.toContain('password')
+  })
+})
+
+function mountWs(workspaceName?: string): HTMLDivElement {
+  return renderClient(createElement(ReSendScreen, { originalTransferId: ID, onUpload: () => {}, workspaceName }))
+}
+
+async function sendTransfer(host: HTMLElement): Promise<void> {
+  await act(async () => {
+    (Array.from(host.querySelectorAll('button')).find((b) => b.textContent === 'Send transfer') as HTMLButtonElement).click()
+  })
+}
+
+describe('T-040-04-03 re-send as a workspace member (US-040-04)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    document.body.innerHTML = ''
+  })
+
+  it('AC-1: an org member sees "Sending from" with the workspace name', async () => {
+    stubRouter([{ status: 200, body: successResult() }])
+    const host = mountWs('General')
+    await act(async () => {})
+    expect(text(host, '.ls-workspace .field-help')).toBe('Sending from General')
+    expect(text(host, '.ls-workspace .field-help strong')).toBe('General')
+    expect(text(host, '.ls-personal-btn')).toBe('Personal send instead')
+  })
+
+  it('AC-2: personal send on -> the send body carries personal true', async () => {
+    const router = stubRouter([{ status: 200, body: successResult() }])
+    const host = mountWs('General')
+    await act(async () => {})
+    act(() => { (host.querySelector('.ls-personal-btn') as HTMLButtonElement).click() })
+    expect(host.querySelector('.ls-workspace .field-help')).toBeNull()
+    await sendTransfer(host)
+    expect(router.sendCalls.length).toBe(1)
+    expect((JSON.parse(router.sendCalls[0].body) as Record<string, unknown>).personal).toBe(true)
+  })
+
+  it('AC-2: toggle left off -> no personal key (org attribution)', async () => {
+    const router = stubRouter([{ status: 200, body: successResult() }])
+    const host = mountWs('General')
+    await act(async () => {})
+    await sendTransfer(host)
+    expect(router.sendCalls.length).toBe(1)
+    expect('personal' in JSON.parse(router.sendCalls[0].body)).toBe(false)
+  })
+
+  it('AC-3: not in an organization -> no line, no toggle, no personal key', async () => {
+    const router = stubRouter([{ status: 200, body: successResult() }])
+    const host = mountWs(undefined)
+    await act(async () => {})
+    expect(host.querySelector('.ls-workspace')).toBeNull()
+    expect(host.querySelector('.ls-personal-btn')).toBeNull()
+    await sendTransfer(host)
+    expect(router.sendCalls.length).toBe(1)
+    expect('personal' in JSON.parse(router.sendCalls[0].body)).toBe(false)
   })
 })

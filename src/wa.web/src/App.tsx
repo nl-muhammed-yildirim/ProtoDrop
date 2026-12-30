@@ -95,6 +95,7 @@ export default function App() {
   // contributor or album page (it empties the shared upload store on mount) asks first; L-2: every other in-app page change asks nothing.
   const warn = useLeaveWarning()
   const flowState = useSendFlow((st) => st.flow.s)
+  const sendingWorkspace = useSendFlow((st) => st.workspace) // T-040-04-03: the re-send screen shows who the member sends as
   useSendFlow((st) => st.limitsTick) // T-040-04-02: re-render so StagingList gets the limits of the attribution in force
   const warnRef = useRef(warn)
   warnRef.current = warn
@@ -293,7 +294,7 @@ export default function App() {
             <FilesPage onNewTransfer={goHome} />
           ) : session && resendTransferId !== null ? (
             // T-010-03 (FR-010-4): re-send screen — the ORIGINAL transfer's ID from My Files rows; endpoint 16 mints a new draft.
-            <ReSendScreen originalTransferId={resendTransferId} onUpload={goHome} />
+            <ReSendScreen originalTransferId={resendTransferId} onUpload={goHome} workspaceName={sendingWorkspace?.name} />
           ) : session && adminScreen !== null ? (
             // T-011-10 (FR-011-2): admin console — gated on session like files/profile; role gating inside AdminShell via /auth/me.
             <AdminShell screen={adminScreen} onSessionExpired={handleSessionExpired} />

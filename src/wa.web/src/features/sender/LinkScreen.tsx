@@ -31,6 +31,8 @@ interface LinkScreenProps {
   initialSenderEmail?: string
   /** T-064-03-01 (AC-064-3.3, EC-064-3.2): true only for a signed-out sender — the sent screen then adds one quiet account invitation. Omitted = never shown. */
   guest?: boolean
+  /** US-040-04 (T-040-04-03): the org workspace this re-send is attributed to; omitted = no "Sending from" line and no toggle. */
+  workspaceName?: string
 }
 
 type SendPhase = 'form' | 'sent'
@@ -41,7 +43,7 @@ type SendPhase = 'form' | 'sent'
  * "Get a link without emailing" always posts `emails: []` and never a time: the typed recipients stay in the form but are not sent.
  * The send key is kept for the same body (spec 5.6), so a press that repeats a lost request replays instead of sending twice.
  */
-export function LinkScreen({ linkId, senderName, transferId, onSendAgain, initialRecipients, initialNote, passwordRequired, sentHeading, resendFiles, initialSenderEmail, guest }: LinkScreenProps) {
+export function LinkScreen({ linkId, senderName, transferId, onSendAgain, initialRecipients, initialNote, passwordRequired, sentHeading, resendFiles, initialSenderEmail, guest, workspaceName }: LinkScreenProps) {
   // T-016-03 (D-7): route-change focus — the form's heading; the link itself is offered on the sent screen.
   const headingRef = useRef<HTMLHeadingElement>(null)
   useEffect(() => { headingRef.current?.focus() }, [])
@@ -156,6 +158,7 @@ export function LinkScreen({ linkId, senderName, transferId, onSendAgain, initia
           scheduleError={scheduleError}
           onWindowChange={setScheduleWindow}
           showErrorsSeq={errorsSeq}
+          workspaceName={workspaceName}
         />
         {/* T-002-08 / EC-064-2.2: Send transfer + link-only — disabled only while in flight; an invalid form moves focus to the first invalid field. */}
         <div className="ls-actions">
