@@ -8,7 +8,7 @@ import MyAlbumsSection from './MyAlbumsSection'
 
 ;(globalThis as unknown as Record<string, boolean>).IS_REACT_ACT_ENVIRONMENT = true
 
-const row = (over: Record<string, unknown> = {}) => ({ id: 'a1', linkId: 'abcd2345', title: 'Summer', itemCount: 3, sizeBytes: 2048, maxSizeBytes: null, status: 'active', createdAt: '2026-12-01T00:00:00Z', ...over })
+const row = (over: Record<string, unknown> = {}) => ({ id: 'a1', linkId: 'abcd2345', title: 'Summer', itemCount: 3, sizeBytes: 2048, maxSizeBytes: null, status: 'active', createdAt: '2026-12-01T00:00:00Z', coverThumbUrl: null, ...over })
 
 function render(): { host: HTMLElement; cleanup: () => void } {
   const host = document.createElement('div')
@@ -67,6 +67,39 @@ describe('MyAlbumsSection (US-034-01)', () => {
       expect(link.getAttribute('href')).toBe('/albums/0123456789abcdef0123456789abcdef')
       await act(async () => { link.click() })
       expect(window.location.pathname).toBe('/albums/0123456789abcdef0123456789abcdef')
+    } finally { cleanup() }
+  })
+
+  it('a row with a cover URL shows it at the thumb slot (T-034-01-02)', async () => {
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ items: [row({ coverThumbUrl: 'https://blob.example/a1' })], nextCursor: null }), { status: 200 }))
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      const img = host.querySelector('.ma-row img.ma-thumb') as HTMLImageElement
+      expect(img.getAttribute('src')).toBe('https://blob.example/a1')
+      expect(img.getAttribute('alt')).toBe('')
+    } finally { cleanup() }
+  })
+
+  it('a row without a cover URL shows the placeholder', async () => {
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ items: [row()], nextCursor: null }), { status: 200 }))
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      expect(host.querySelector('.ma-row span.ma-thumb')).not.toBeNull()
+      expect(host.querySelector('.ma-row img')).toBeNull()
+    } finally { cleanup() }
+  })
+
+  it('a picture that fails to load falls back to the placeholder, not a broken image', async () => {
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ items: [row({ coverThumbUrl: 'https://blob.example/a1' })], nextCursor: null }), { status: 200 }))
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      const img = host.querySelector('.ma-row img.ma-thumb') as HTMLImageElement
+      await act(async () => { img.dispatchEvent(new Event('error')) })
+      expect(host.querySelector('.ma-row img')).toBeNull()
+      expect(host.querySelector('.ma-row span.ma-thumb')).not.toBeNull()
     } finally { cleanup() }
   })
 

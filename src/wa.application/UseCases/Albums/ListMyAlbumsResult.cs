@@ -9,7 +9,8 @@ namespace wa.application.UseCases.Albums;
 /// <param name="MaxSizeBytes">The album's cap in bytes; null = the owner's plan quota (FR-034-1).</param>
 /// <param name="Status">The status byte; see <see cref="wa.domain.AlbumStatus"/>.</param>
 /// <param name="CreatedAtUtc">UTC creation instant.</param>
-public sealed record MyAlbumRow(Guid Id, string LinkId, string Title, int ItemCount, long SizeBytes, long? MaxSizeBytes, byte Status, DateTime CreatedAtUtc);
+/// <param name="CoverThumbUrl">Thumbnail read URL of the cover (the chosen cover, else the first item, EC-034-3); null for an empty album or an item type without a thumbnail.</param>
+public sealed record MyAlbumRow(Guid Id, string LinkId, string Title, int ItemCount, long SizeBytes, long? MaxSizeBytes, byte Status, DateTime CreatedAtUtc, Uri? CoverThumbUrl);
 
 /// <summary>A page of My Albums rows.</summary>
 /// <param name="Items">The rows, newest first.</param>

@@ -55,7 +55,6 @@ public sealed class ListAlbumItemsHandler(IAlbumStore albums, IAlbumItemStore it
     private AlbumItemView View(Guid albumId, AlbumItem item, bool isCover)
     {
         var type = item.ContentType ?? string.Empty;
-        var hasThumb = type.StartsWith("image/", StringComparison.OrdinalIgnoreCase) || type.StartsWith("video/", StringComparison.OrdinalIgnoreCase);
-        return new AlbumItemView(item.Id, item.OriginalName, type, item.SizeBytes, isCover, hasThumb ? _minter.MintAlbumThumb(albumId, item.Id) : null);
+        return new AlbumItemView(item.Id, item.OriginalName, type, item.SizeBytes, isCover, AlbumItemThumb.UrlOrNull(_minter, albumId, item));
     }
 }

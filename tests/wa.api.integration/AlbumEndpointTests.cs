@@ -254,6 +254,7 @@ public class AlbumEndpointTests : IAsyncLifetime
         Assert.Equal(0, items[0].GetProperty("itemCount").GetInt32());
         Assert.Equal(0, items[0].GetProperty("sizeBytes").GetInt64());
         Assert.Equal(JsonValueKind.Null, items[0].GetProperty("maxSizeBytes").ValueKind);
+        Assert.Equal(JsonValueKind.Null, items[0].GetProperty("coverThumbUrl").ValueKind);
         Assert.Equal(JsonValueKind.Null, body.GetProperty("nextCursor").ValueKind);
 
         using var page1 = await _client.SendAsync(Req(HttpMethod.Get, "/api/v1/albums?limit=1", _proUserId));
@@ -264,6 +265,70 @@ public class AlbumEndpointTests : IAsyncLifetime
         var p2 = await JsonOf(page2);
         Assert.Equal("Alpha", p2.GetProperty("items")[0].GetProperty("title").GetString());
         Assert.Equal(JsonValueKind.Null, p2.GetProperty("nextCursor").ValueKind);
+    }
+
+    private async Task<Guid> SeedBlobAsync()
+    {
+        var blob = new BlobRef { Id = Guid.NewGuid(), BlobPath = $"albums/seed-{Guid.NewGuid():n}", SizeBytes = 1, RefCount = 1, CreatedAtUtc = DateTime.UtcNow };
+        _db.Set<BlobRef>().Add(blob);
+        await _db.SaveChangesAsync();
+        return blob.Id;
+    }
+
+    private async Task<(Guid ItemId, Guid BlobId)> SeedItemAsync(Guid albumId, int sortOrder, string contentType)
+    {
+        var blobId = await SeedBlobAsync();
+        var item = new AlbumItem
+        {
+            Id = Guid.NewGuid(),
+            AlbumId = albumId,
+            BlobRefId = blobId,
+            OriginalName = $"p{sortOrder}.bin",
+            SizeBytes = 1,
+            ContentType = contentType,
+            SortOrder = sortOrder,
+            CreatedAtUtc = DateTime.UtcNow
+        };
+        _db.Set<AlbumItem>().Add(item);
+        await _db.SaveChangesAsync();
+        return (item.Id, blobId);
+    }
+
+    private async Task<Guid> CreateAlbumAsync(string title)
+    {
+        using var r = await _client!.SendAsync(Post(_proUserId, $"{{\"title\":\"{title}\"}}"));
+        Assert.Equal(HttpStatusCode.Created, r.StatusCode);
+        return Guid.Parse((await JsonOf(r)).GetProperty("id").GetString()!);
+    }
+
+    [Fact]
+    public async Task List_CoverThumbUrl_ChosenCover_ElseFirstItem_NullWhenEmpty() // T-034-01-02, EC-034-3
+    {
+        await StartAsync(gateOn: true);
+        var chosenId = await CreateAlbumAsync("Chosen");
+        var firstId = await CreateAlbumAsync("First");
+        await CreateAlbumAsync("Empty");
+        var docId = await CreateAlbumAsync("Doc");
+
+        await SeedItemAsync(chosenId, 0, "image/png");
+        var c1 = await SeedItemAsync(chosenId, 1, "image/png");
+        await _db.Set<Album>().Where(x => x.Id == chosenId).ExecuteUpdateAsync(s => s.SetProperty(x => x.CoverBlobRefId, c1.BlobId));
+
+        var f0 = await SeedItemAsync(firstId, 0, "image/png");
+        await SeedItemAsync(firstId, 1, "image/png");
+        var orphan = await SeedBlobAsync();
+        await _db.Set<Album>().Where(x => x.Id == firstId).ExecuteUpdateAsync(s => s.SetProperty(x => x.CoverBlobRefId, orphan));
+
+        await SeedItemAsync(docId, 0, "application/pdf");
+
+        using var list = await _client!.SendAsync(Req(HttpMethod.Get, "/api/v1/albums", _proUserId));
+
+        Assert.Equal(HttpStatusCode.OK, list.StatusCode);
+        var byTitle = (await JsonOf(list)).GetProperty("items").EnumerateArray().ToDictionary(i => i.GetProperty("title").GetString()!);
+        Assert.Contains($"{chosenId:N}/thumbs/{c1.ItemId:N}", byTitle["Chosen"].GetProperty("coverThumbUrl").GetString());
+        Assert.Contains($"{firstId:N}/thumbs/{f0.ItemId:N}", byTitle["First"].GetProperty("coverThumbUrl").GetString());
+        Assert.Equal(JsonValueKind.Null, byTitle["Empty"].GetProperty("coverThumbUrl").ValueKind);
+        Assert.Equal(JsonValueKind.Null, byTitle["Doc"].GetProperty("coverThumbUrl").ValueKind);
     }
 
     [Fact]
