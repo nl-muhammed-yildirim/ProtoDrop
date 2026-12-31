@@ -32,5 +32,12 @@ public sealed class OrganizationConfiguration : IEntityTypeConfiguration<Organiz
         b.HasIndex(o => o.Subdomain).IsUnique().HasDatabaseName("UQ_Org_Subdomain");
 
         b.Property(o => o.CreatedAtUtc).HasColumnType("datetime2");
+
+        // US-039-03: SCIM secret as SHA-256 hashes (owner decision 2026-12-31, ADR-029).
+        b.Property(o => o.ScimSecretHash).HasColumnType("binary(32)");
+        b.Property(o => o.ScimPreviousSecretHash).HasColumnType("binary(32)");
+        b.Property(o => o.ScimPreviousSecretExpiresAtUtc).HasColumnType("datetime2");
+        b.Property(o => o.ScimLastSyncAtUtc).HasColumnType("datetime2");
+        b.Property(o => o.ScimLastRejectedAtUtc).HasColumnType("datetime2");
     }
 }

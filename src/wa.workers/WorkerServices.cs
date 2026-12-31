@@ -145,6 +145,13 @@ public static class WorkerServices
             sp.GetRequiredService<wa.application.Telemetry.WaTelemetryReporter>(),
             sp.GetRequiredService<ILogger<MarkCollectionsPastDueHandler>>(), sp.GetRequiredService<TimeProvider>()));
 
+        // US-039-03: SCIM stale-sync metric sub-step of the f-expire pass — read-only, emits scim.last_sync_age_seconds.
+        services.AddSingleton<wa.application.UseCases.Organizations.IScimSecretStore>(sp => new ScimSecretStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
+        services.AddSingleton<wa.application.UseCases.Organizations.ReportScimSyncAgeHandler>(sp => new wa.application.UseCases.Organizations.ReportScimSyncAgeHandler(
+            sp.GetRequiredService<wa.application.UseCases.Organizations.IScimSecretStore>(),
+            sp.GetRequiredService<wa.application.Telemetry.WaTelemetryReporter>(),
+            sp.GetRequiredService<TimeProvider>()));
+
         // T-005-02: f-delete-transfers job
         services.AddSingleton<IExpiryDeletionStore>(sp => new ExpiryDeletionStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>(), sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton<DeleteExpiredTransfersHandler>(sp => new DeleteExpiredTransfersHandler(

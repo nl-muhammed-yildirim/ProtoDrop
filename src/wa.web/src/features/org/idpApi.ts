@@ -1,5 +1,7 @@
 import { API_BASE } from '../../core/config/apiBase'
 import { getTraceParent } from '../../core/traceparent'
+import { readScim } from './scimApi'
+import type { ScimState } from './scimApi'
 
 /** T-038-01: provider code of Microsoft Entra ID (OIDC) in the idp routes (IdpProvider.EntraOidc). */
 export const ENTRA_PROVIDER = 0
@@ -21,7 +23,7 @@ export type IdpField = 'tenantId' | 'clientId' | 'provider' | 'enforced' | 'requ
 type Failure = { kind: 'forbidden' } | { kind: 'notFound' } | { kind: 'sessionExpired' } | { kind: 'failed' }
 
 /** `unlinkedMembers` (US-038-04): active members who have not signed in with the organization account yet; 0 when the server omits it. */
-export type LoadIdpOutcome = { kind: 'ok'; entra: IdpConfig | null; redirectUri: string; unlinkedMembers: number } | Failure
+export type LoadIdpOutcome = { kind: 'ok'; entra: IdpConfig | null; redirectUri: string; unlinkedMembers: number; scim: ScimState | null } | Failure
 export type SaveIdpOutcome = { kind: 'ok'; config: IdpConfig } | { kind: 'validation'; field: IdpField | null } | Failure
 export type RemoveIdpOutcome = { kind: 'ok' } | Failure
 
@@ -50,12 +52,12 @@ export async function loadIdp(orgId: string): Promise<LoadIdpOutcome> {
   try {
     const res = await fetch(url(orgId), { credentials: 'include', headers: { traceparent: getTraceParent() } })
     if (res.status !== 200) return failure(res.status)
-    const body = (await res.json().catch(() => null)) as { items?: unknown; redirectUri?: unknown; unlinkedMembers?: unknown } | null
+    const body = (await res.json().catch(() => null)) as { items?: unknown; redirectUri?: unknown; unlinkedMembers?: unknown; scim?: unknown } | null
     const redirectUri = str(body?.redirectUri)
     if (body === null || !Array.isArray(body.items) || redirectUri === null) return { kind: 'failed' }
     const entra = body.items.map(readIdpConfig).find((c) => c !== null && c.provider === ENTRA_PROVIDER) ?? null
     const unlinkedMembers = typeof body.unlinkedMembers === 'number' ? body.unlinkedMembers : 0
-    return { kind: 'ok', entra, redirectUri, unlinkedMembers }
+    return { kind: 'ok', entra, redirectUri, unlinkedMembers, scim: readScim(body.scim) }
   } catch {
     return { kind: 'failed' }
   }

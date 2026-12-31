@@ -96,9 +96,9 @@ AC-039-5: A delete then a re-hire with the same email
   ```
 - Endpoints (TA-4.2 extension, ADR note): `POST/GET /scim/{orgSlug}/Users`, `GET/PUT/PATCH/DELETE /scim/{orgSlug}/Users/{id}`, `POST/GET /scim/{orgSlug}/Groups`, `GET /scim/{orgSlug}/Groups/{id}`, `PATCH/DELETE /scim/{orgSlug}/Groups/{id}` (48); admin secret ops: `POST /api/v1/orgs/{orgId}/scim/secret` + `DELETE` (49).
 - MediatR: `ScimCreateUserCommand`, `ScimUpdateUserCommand`, `ScimDeleteUserCommand`, `ScimListUsersQuery`, `ScimUpsertGroupCommand`, `ScimListGroupsQuery`, `RotateScimSecretCommand`.
-- Events (TA-5.3 extension): `scim.user_synced { orgId, userId, action }`, `scim.group_synced { orgId, groupId }`, `scim.sync_failed { orgId, reason }`.
-- Telemetry (TA-10.2 extension): `scim_sync` (userCount, groupCount, durationMs); metric `scim.last_sync_age_seconds` + alert when > 7 d on a `ProvisioningEnabled = 1` org.
-- Auth: `Wa:ScimSecrets` KV per org slug; hashed (SHA-256) at rest; secret compare constant-time.
+- Events (TA-5.3 extension): `scim.user_synced { orgId, userId, action }`, `scim.group_synced { orgId, groupId }`, `scim.sync_failed` is renamed to telemetry `scim_sync_failed {orgSlug, reason}` (TA-10.2; no TA-5.3 domain event in T-039-03, plan D8).
+- Telemetry (TA-10.2 extension): `scim_sync` (userCount, groupCount, durationMs); metric `scim.last_sync_age_seconds` + alert when > 7 d on an org with an active SCIM secret (no ProvisioningEnabled flag, plan D3).
+- Auth: SCIM secret hashed (SHA-256) in SQL, per org (owner decision 2026-12-31, Open-Decisions Part 3; replaces the earlier Key Vault entry); secret compare constant-time.
 
 ## Test plan
 

@@ -105,6 +105,10 @@ public sealed class OrganizationValidationException : Exception
     /// <returns>A new exception for the <c>provider</c> field.</returns>
     public static OrganizationValidationException ForIdpProviderUnsupported() => new("provider", "Only Microsoft Entra ID can be connected here.");
 
+    /// <summary>The scope of a SCIM secret revoke is not empty or <c>previous</c> (US-039-03).</summary>
+    /// <returns>A new exception for the <c>scope</c> field.</returns>
+    public static OrganizationValidationException ForScimScopeInvalid() => new("scope", "Use no scope, or scope=previous.");
+
     /// <summary>The tenant id is not a GUID or a domain name (US-038-01).</summary>
     /// <returns>A new exception for the <c>tenantId</c> field.</returns>
     public static OrganizationValidationException ForTenantIdInvalid() => new("tenantId", "Enter the Directory (tenant) ID as a GUID or your organization's domain.");

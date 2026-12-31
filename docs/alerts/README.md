@@ -1,8 +1,8 @@
 # docs/alerts — TA-10.3 alert rules (T-012-04)
 
-The six TA-10.3 alerts wired in dev as Azure Monitor rule JSON. Committed as the auditable record (same precedent as `docs/dashboards/` from T-012-03); no bicep at M0 — create via az CLI / AI REST API per the procedure below.
+The seven TA-10.3 alerts wired in dev as Azure Monitor rule JSON. Committed as the auditable record (same precedent as `docs/dashboards/` from T-012-03); no bicep at M0 — create via az CLI / AI REST API per the procedure below.
 
-## 1. Exactly six alerts (alert fatigue guard)
+## 1. Exactly seven alerts (alert fatigue guard)
 
 | Rule file | Name | Severity | Condition (TA-10.3 verbatim) | Window |
 |---|---|---|---|---|
@@ -12,6 +12,7 @@ The six TA-10.3 alerts wired in dev as Azure Monitor rule JSON. Committed as the
 | `dlq.json` | DLQ | 1 (P2) | dlq_count > 0 | 5-min count |
 | `5xx-spike.json` | 5xx spike | 0 (P1) | > 5% of requests over 10 min | 10 min |
 | `blob-429s.json` | Blob 429s | 1 (P2) | storage 429 rate > 10/min | 1 min |
+| `scim-stale.json` | SCIM stale | 1 (P2) | scim.last_sync_age_seconds > 604800 s (active secret) | PT1M eval, PT30M window |
 
 No translation_missing or PII alerts — US-012-03 Alternative flows forbid them. Severities stay verbatim per TA-10.3 in prod; dev is informational via the rule description suffix `dev: informational (launch traffic is synthetic)` on all six. metricAlerts/scheduledQueryRules have no custom tags property at M0 — **the description IS the tag**; do not add a tags block.
 

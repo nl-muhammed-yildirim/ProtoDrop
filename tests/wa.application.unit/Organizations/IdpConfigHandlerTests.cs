@@ -239,7 +239,7 @@ public class IdpConfigHandlerTests
     }
 
     private Task<IdpConfigList> Get() =>
-        new GetIdpConfigsHandler(_members, new OrgsWithSlug(_orgId), _store, new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Wa:Url:Api"] = "https://api.test/" }).Build())
+        new GetIdpConfigsHandler(_members, new OrgsWithSlug(_orgId), _store, new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Wa:Url:Api"] = "https://api.test/" }).Build(), new FakeScimSecretStore(_orgId), TimeProvider.System)
             .Handle(new GetIdpConfigsQuery(_orgId, Guid.NewGuid()), CancellationToken.None);
 
     [Fact]

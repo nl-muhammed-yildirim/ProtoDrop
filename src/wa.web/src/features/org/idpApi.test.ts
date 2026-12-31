@@ -20,12 +20,18 @@ describe('idpApi (T-038-01)', () => {
     const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit]
     expect(url.endsWith(`/orgs/${ORG}/idp`)).toBe(true)
     expect(init.credentials).toBe('include')
-    expect(out).toEqual({ kind: 'ok', entra: ITEM, redirectUri: 'https://api.test/cb', unlinkedMembers: 0 })
+    expect(out).toEqual({ kind: 'ok', entra: ITEM, redirectUri: 'https://api.test/cb', unlinkedMembers: 0, scim: null })
+  })
+
+  it('loadIdp: reads the scim object (T-039-03)', async () => {
+    const scim = { active: true, previousExpiresAt: null, baseUrl: 'https://api.test/scim/acme', lastSyncAt: null, lastRejectedAt: null, stale: false }
+    stub(200, { items: [], redirectUri: 'https://api.test/cb', scim })
+    expect(await loadIdp(ORG)).toMatchObject({ kind: 'ok', scim })
   })
 
   it('loadIdp: no item means entra null', async () => {
     stub(200, { items: [], redirectUri: 'https://api.test/cb' })
-    expect(await loadIdp(ORG)).toEqual({ kind: 'ok', entra: null, redirectUri: 'https://api.test/cb', unlinkedMembers: 0 })
+    expect(await loadIdp(ORG)).toEqual({ kind: 'ok', entra: null, redirectUri: 'https://api.test/cb', unlinkedMembers: 0, scim: null })
   })
 
   it('loadIdp: carries unlinkedMembers (US-038-04)', async () => {

@@ -1,7 +1,7 @@
 namespace wa.domain.Telemetry;
 
 /// <summary>
-/// The closed TA-10.2 telemetry contract — "names are code" (TA-10.2): exactly these 27 event names + 7 metric names, no others in M0.
+/// The closed TA-10.2 telemetry contract — "names are code" (TA-10.2): exactly these 48 event names + 8 metric names, no others.
 /// Adding a member later is an architecture change (EC-056-4: it requires adding the name to TA-10.2 first). No renames — wire values are what App Insights queries by.
 /// </summary>
 public static class TelemetryEvents
@@ -114,6 +114,9 @@ public static class TelemetryEvents
     /// <summary>Event <c>sso_login_failed</c> (US-038-02, F-ENT-001): an SSO sign-in failed; server-emitted with properties orgSlug and reason (closed set).</summary>
     public const string SsoLoginFailed = "sso_login_failed";
 
+    /// <summary>Event <c>scim_sync_failed</c> (US-039-03, F-ENT-002): a SCIM request failed; server-emitted with properties orgSlug and reason (closed set).</summary>
+    public const string ScimSyncFailed = "scim_sync_failed";
+
     // ---- Metrics (TA-10.2 line 818) — same pipeline, no separate metrics SDK ----
 
     /// <summary>Metric <c>upload.success_rate</c>: share of successful uploads, evaluated over a 5-minute window.</summary>
@@ -128,6 +131,8 @@ public static class TelemetryEvents
     public const string ActiveTransfers = "active_transfers";
     /// <summary>Metric <c>storage_bytes_active</c>: total blob bytes held by active transfers.</summary>
     public const string StorageBytesActive = "storage_bytes_active";
+    /// <summary>Metric <c>scim.last_sync_age_seconds</c> (US-039-03): seconds since the last successful SCIM sync, per organization with an active secret.</summary>
+    public const string ScimLastSyncAgeSeconds = "scim.last_sync_age_seconds";
     /// <summary>Metric <c>api.requests{status}</c>: API request count split by HTTP status; <c>{status}</c> is the wire suffix, not a member.</summary>
     public const string ApiRequestsByStatus = "api.requests{status}";
 
@@ -137,15 +142,15 @@ public static class TelemetryEvents
         DownloadStarted, DownloadCompleted, ZipGenerated, ZipFailed, EmailSent, EmailFailed, UserCreated, LoginSuccess,
         LoginFailed, AccountDeleted, PlanChanged, TranslationMissing, AdminAction, DlqCount,
         EmailTemplateFallback, TemplateRenderError, BrandingLogoMissing,
-        AdImpression, AdError, CollectionCreated, CollectionSubmitted, CollectionStatusChanged, AlbumCreated, AlbumUnlockFailed, AlbumUploaded, AlbumItemViewed, AlbumShared, AlbumOpened, AlbumDownload, DocumentSent, SignStateViewed, SignatureCreated, DocumentDeclined, DocumentVoided, DocumentFinalGenerated, OrgCreated, OrgInviteExpired, OrgAuditExport, SsoLogin, SsoLoginFailed
+        AdImpression, AdError, CollectionCreated, CollectionSubmitted, CollectionStatusChanged, AlbumCreated, AlbumUnlockFailed, AlbumUploaded, AlbumItemViewed, AlbumShared, AlbumOpened, AlbumDownload, DocumentSent, SignStateViewed, SignatureCreated, DocumentDeclined, DocumentVoided, DocumentFinalGenerated, OrgCreated, OrgInviteExpired, OrgAuditExport, SsoLogin, SsoLoginFailed, ScimSyncFailed
     ];
 
     private static readonly string[] Metrics =
     [
-        UploadSuccessRate, LinkToDownloadSeconds, ExpiryJobLagSeconds, EmailFailures1h, ActiveTransfers, StorageBytesActive, ApiRequestsByStatus
+        UploadSuccessRate, LinkToDownloadSeconds, ExpiryJobLagSeconds, EmailFailures1h, ActiveTransfers, StorageBytesActive, ApiRequestsByStatus, ScimLastSyncAgeSeconds
     ];
 
-    /// <summary>Every closed-set name — events then metrics (52 total). Used by the T-056-04 exit-check test to assert a 1:1 map against the TA-10.2 literals.</summary>
+    /// <summary>Every closed-set name — events then metrics (56 total). Used by the T-056-04 exit-check test to assert a 1:1 map against the TA-10.2 literals.</summary>
     /// <returns>All event names followed by all metric names, as a new array.</returns>
     public static IReadOnlyList<string> AllNames() => Events.Concat(Metrics).ToArray();
 
