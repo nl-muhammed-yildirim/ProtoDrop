@@ -65,6 +65,12 @@ public class OrgAuditEntry
     /// <summary>Entity type of a workspace row; the entity id is the workspace id.</summary>
     public const string WorkspaceEntityType = "workspace";
 
+    /// <summary>Action of the row written when an admin connects, changes or removes the single sign-on configuration (US-038-01).</summary>
+    public const string SsoConfigChangedAction = "sso.config_changed";
+
+    /// <summary>Entity type of an identity-provider configuration row; the entity id is the IdpConfig id.</summary>
+    public const string IdpConfigEntityType = "idp_config";
+
     /// <summary>Page size of the audit query (TA-4.1.4 pin).</summary>
     public const int PageSize = 25;
 

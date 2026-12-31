@@ -5,11 +5,12 @@ import { isPlainLeftClick } from '../../core/ui/linkClick'
 import type { CreatedOrg } from './orgApi'
 import './auditLogStrings'
 import './memberStrings'
+import './securityStrings'
 import './workspaceListStrings'
-import { orgAuditPath, orgMembersPath, orgSettingsPath, orgWorkspacesPath } from './orgRoute'
+import { orgAuditPath, orgMembersPath, orgSecurityPath, orgSettingsPath, orgWorkspacesPath } from './orgRoute'
 
 /** The settings sections. */
-export type OrgSection = 'overview' | 'members' | 'workspaces' | 'audit'
+export type OrgSection = 'overview' | 'members' | 'workspaces' | 'security' | 'audit'
 
 /** Nav entries, in render order. `adminOnly` entries are hidden from a plain member (cosmetic; the server is the authority). */
 export const ORG_SECTIONS: { section: OrgSection; labelKey: string; path: (orgId: string) => string; adminOnly: boolean }[] = [
@@ -17,6 +18,7 @@ export const ORG_SECTIONS: { section: OrgSection; labelKey: string; path: (orgId
   { section: 'members', labelKey: 'org.settings.members', path: orgMembersPath, adminOnly: true },
   { section: 'workspaces', labelKey: 'org.settings.workspaces', path: orgWorkspacesPath, adminOnly: false },
   { section: 'audit', labelKey: 'org.settings.audit', path: orgAuditPath, adminOnly: true },
+  { section: 'security', labelKey: 'org.settings.security', path: orgSecurityPath, adminOnly: true },
 ]
 
 interface OrgSettingsShellProps {

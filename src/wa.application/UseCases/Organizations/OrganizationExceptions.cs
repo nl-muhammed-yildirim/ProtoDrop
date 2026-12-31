@@ -100,6 +100,18 @@ public sealed class OrganizationValidationException : Exception
     /// <param name="error">Error text from the parser; names a key, never a value.</param>
     /// <returns>A new exception for the <c>limitsOverrides</c> field.</returns>
     public static OrganizationValidationException ForLimitsOverrides(string error) => new("limitsOverrides", error);
+
+    /// <summary>The provider in the route is not Microsoft Entra ID (US-038-01; SAML is US-038-03).</summary>
+    /// <returns>A new exception for the <c>provider</c> field.</returns>
+    public static OrganizationValidationException ForIdpProviderUnsupported() => new("provider", "Only Microsoft Entra ID can be connected here.");
+
+    /// <summary>The tenant id is not a GUID or a domain name (US-038-01).</summary>
+    /// <returns>A new exception for the <c>tenantId</c> field.</returns>
+    public static OrganizationValidationException ForTenantIdInvalid() => new("tenantId", "Enter the Directory (tenant) ID as a GUID or your organization's domain.");
+
+    /// <summary>The client id is not a GUID (US-038-01).</summary>
+    /// <returns>A new exception for the <c>clientId</c> field.</returns>
+    public static OrganizationValidationException ForClientIdInvalid() => new("clientId", "Enter the Application (client) ID as a GUID.");
 }
 
 /// <summary>EC-040-5: the slug is taken. The endpoint maps it to 409 ORG_SLUG_TAKEN with the suggestions as errors[] items.</summary>

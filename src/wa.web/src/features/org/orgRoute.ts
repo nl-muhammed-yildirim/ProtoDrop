@@ -69,3 +69,24 @@ export const ORG_INVITE_PATH = '/orgs/invite'
 export function matchOrgInvitePath(pathname: string): boolean {
   return pathname === ORG_INVITE_PATH
 }
+
+export const ORG_SECURITY_RE = /^\/org\/([0-9a-f]{32})\/security$/
+
+/** T-038-01: the org id of an /org/{id}/security path; null for anything else. */
+export function matchOrgSecurityPath(pathname: string): string | null {
+  const m = pathname.match(ORG_SECURITY_RE)
+  return m?.[1] ?? null
+}
+
+/** T-038-01: the Security section path of one organization. */
+export function orgSecurityPath(id: string): string {
+  return `/org/${id}/security`
+}
+
+/** T-038-01: where the API redirects the admin's test sign-in popup ({Wa:Url:Public}/org/sso-test?outcome=...). */
+export const SSO_TEST_PATH = '/org/sso-test'
+
+/** Exact match only (the outcome lives in the query). */
+export function matchSsoTestPath(pathname: string): boolean {
+  return pathname === SSO_TEST_PATH
+}

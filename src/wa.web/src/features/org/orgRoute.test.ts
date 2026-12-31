@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { matchNewOrgPath, matchOrgAuditPath, matchOrgInvitePath, matchOrgMembersPath, matchOrgSettingsPath, matchOrgWorkspacesPath, orgAuditPath, orgMembersPath, orgSettingsPath, orgWorkspacesPath } from './orgRoute'
+import { SSO_TEST_PATH, matchNewOrgPath, matchOrgSecurityPath, matchSsoTestPath, orgSecurityPath, matchOrgAuditPath, matchOrgInvitePath, matchOrgMembersPath, matchOrgSettingsPath, matchOrgWorkspacesPath, orgAuditPath, orgMembersPath, orgSettingsPath, orgWorkspacesPath } from './orgRoute'
 
 const ID = '0a1b2c3d0a1b0a1b0a1b0a1b2c3d4e5f'
 
@@ -96,5 +96,22 @@ describe('orgRoute workspaces (T-043-01-02)', () => {
     expect(matchOrgSettingsPath(`/org/${ID}/workspaces`)).toBeNull()
     expect(matchOrgMembersPath(`/org/${ID}/workspaces`)).toBeNull()
     expect(matchOrgAuditPath(`/org/${ID}/workspaces`)).toBeNull()
+  })
+})
+
+describe('orgRoute security and sso-test (T-038-01)', () => {
+  it('matches /org/{id}/security', () => {
+    expect(matchOrgSecurityPath(`/org/${ID}/security`)).toBe(ID)
+    expect(orgSecurityPath(ID)).toBe(`/org/${ID}/security`)
+    expect(matchOrgSecurityPath(`/org/${ID}/security/`)).toBeNull()
+    expect(matchOrgSecurityPath(`/org/${ID.toUpperCase()}/security`)).toBeNull()
+    expect(matchOrgSettingsPath(`/org/${ID}/security`)).toBeNull()
+  })
+
+  it('matches /org/sso-test exactly and it is not a settings path', () => {
+    expect(SSO_TEST_PATH).toBe('/org/sso-test')
+    expect(matchSsoTestPath('/org/sso-test')).toBe(true)
+    expect(matchSsoTestPath('/org/sso-test/')).toBe(false)
+    expect(matchOrgSettingsPath('/org/sso-test')).toBeNull()
   })
 })

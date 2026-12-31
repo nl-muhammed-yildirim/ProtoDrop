@@ -70,6 +70,13 @@ public static class ApiServices
         services.AddSingleton<wa.application.UseCases.Organizations.IOrganizationStore>(sp => new wa.infrastructure.Persistence.OrganizationStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
         services.AddSingleton<wa.application.UseCases.Organizations.IOrgMemberStore>(sp => new wa.infrastructure.Persistence.OrgMemberStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>())); // US-040-02
         services.AddSingleton<wa.application.UseCases.Organizations.IOrgAuditStore>(sp => new wa.infrastructure.Persistence.OrgAuditStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>())); // US-040-03
+        services.AddSingleton<wa.application.UseCases.Organizations.IIdpConfigStore>(sp => new wa.infrastructure.Persistence.IdpConfigStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>())); // US-038-01
+        // US-038-01 (D9): the signed wa.sso.state cookie codec — the same Wa:Jwt:Secret bytes as the other BCL-only tokens, a domain-separation prefix in the MAC input.
+        services.AddSingleton(sp => new wa.application.UseCases.Sso.SsoStateCookie(System.Text.Encoding.UTF8.GetBytes(configuration["Wa:Jwt:Secret"]!), sp.GetRequiredService<TimeProvider>()));
+        // US-038-01 (D8): Entra OIDC over plain HttpClient (no auth-handler package). 10 s mirrors TA-4.1.7's external-call timeout.
+        services.AddSingleton<wa.application.UseCases.Sso.IEntraOidcClient>(sp => new wa.infrastructure.Sso.EntraOidcClient(
+            new HttpClient { Timeout = TimeSpan.FromSeconds(10) },
+            sp.GetRequiredService<ILogger<wa.infrastructure.Sso.EntraOidcClient>>()));
         services.AddSingleton<wa.application.UseCases.Organizations.IWorkspaceStore>(sp => new wa.infrastructure.Persistence.WorkspaceStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>())); // US-043-01
         services.AddSingleton<wa.application.UseCases.Albums.IAlbumStore>(sp => new wa.infrastructure.Persistence.AlbumStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
         services.AddSingleton<wa.application.UseCases.Documents.IDocumentStore>(sp => new wa.infrastructure.Persistence.DocumentStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));

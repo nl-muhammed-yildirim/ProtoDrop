@@ -214,8 +214,42 @@ internal static class OrganizationEndpoints
                 return Results.Json(new { userId = userId.ToString("n"), workspaceId = wsId.ToString("n"), workspaceName = r.WorkspaceName });
             }));
 
+        // US-038-01 (FR-038-1, TA-4.2 #73): GET /api/v1/orgs/{orgId}/idp — OrgAdmin only; the configured providers and the redirect URI to register at the IdP. No secret exists to return.
+        endpoints.MapGet("/api/v1/orgs/{orgId:guid}/idp", (Guid orgId, HttpContext ctx, ISender sender, CancellationToken ct) =>
+            RunAsync(ctx, async userId =>
+            {
+                var r = await sender.Send(new GetIdpConfigsQuery(orgId, userId), ct);
+                return Results.Json(new { items = r.Items.Select(IdpBody), redirectUri = r.RedirectUri });
+            }));
+
+        // US-038-01 (FR-038-1, TA-4.2 #46): POST /api/v1/orgs/{orgId}/idp/{provider} — OrgAdmin only; upserts the Entra tenant/client id and writes the sso.config_changed audit row in the same transaction.
+        endpoints.MapPost("/api/v1/orgs/{orgId:guid}/idp/{provider:int}", (Guid orgId, int provider, SaveIdpConfigRequest? req, HttpContext ctx, ISender sender, CancellationToken ct) =>
+            RunAsync(ctx, async userId =>
+            {
+                var r = await sender.Send(new SaveIdpConfigCommand(orgId, userId, provider, req?.TenantId, req?.ClientId, ctx.Connection.RemoteIpAddress?.ToString()), ct);
+                return Results.Json(IdpBody(r));
+            }));
+
+        // US-038-01 (FR-038-5, TA-4.2 #46): DELETE /api/v1/orgs/{orgId}/idp/{provider} — OrgAdmin only; removes the row (Enforced goes with it) and writes the audit row.
+        endpoints.MapDelete("/api/v1/orgs/{orgId:guid}/idp/{provider:int}", (Guid orgId, int provider, HttpContext ctx, ISender sender, CancellationToken ct) =>
+            RunAsync(ctx, async userId =>
+            {
+                await sender.Send(new DeleteIdpConfigCommand(orgId, userId, provider, ctx.Connection.RemoteIpAddress?.ToString()), ct);
+                return Results.NoContent();
+            }));
+
         return endpoints;
     }
+
+    /// <summary>The wire shape of one identity-provider configuration, shared by the read (#73) and save (#46) routes.</summary>
+    private static object IdpBody(IdpConfigSummary c) => new
+    {
+        provider = c.Provider,
+        tenantId = c.TenantId,
+        clientId = c.ClientId,
+        enforced = c.Enforced,
+        createdAt = EndpointFormatting.AsUtc(c.CreatedAtUtc)
+    };
 
     /// <summary>The wire shape of one workspace, shared by the create (#67) and list (#68) routes; limitsOverrides has the #69 shape (present keys, {} when none).</summary>
     private static object WorkspaceBody(WorkspaceSummary w) => new
