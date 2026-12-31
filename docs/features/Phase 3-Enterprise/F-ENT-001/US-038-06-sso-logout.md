@@ -6,7 +6,7 @@
 
 **Story:** As a member, I want my sign-out to end the work session, so that a shared computer doesn't keep me signed in.
 **Actor:** Member (SSO sign-in).
-**Goal:** one click, session gone, best-effort IdP logout.
+**Goal:** one click, local session gone. The work account stays signed in (D-45).
 
 ## Preconditions
 
