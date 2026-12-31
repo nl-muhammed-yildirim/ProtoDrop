@@ -267,6 +267,7 @@
   "profile.delete.confirm": "Delete",
   "topbar.header.ariaLabel": "Top bar",
   "topbar.menu.signOut": "Sign out",
+  "topbar.menu.signOutHelp": "Signing out here doesn't sign you out of your work account.",
   "topbar.menu.ariaLabel": "Account menu",
   "topbar.menu.planBilling": "Plan and billing",
   "topbar.menu.admin": "Admin",

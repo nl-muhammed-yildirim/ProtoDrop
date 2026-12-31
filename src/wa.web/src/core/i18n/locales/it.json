@@ -267,6 +267,7 @@
   "profile.delete.confirm": "Elimina",
   "topbar.header.ariaLabel": "Barra superiore",
   "topbar.menu.signOut": "Esci",
+  "topbar.menu.signOutHelp": "Uscire qui non ti disconnette dal tuo account di lavoro.",
   "topbar.menu.ariaLabel": "Menu dell'account",
   "topbar.menu.planBilling": "Piano e fatturazione",
   "topbar.menu.admin": "Amministrazione",

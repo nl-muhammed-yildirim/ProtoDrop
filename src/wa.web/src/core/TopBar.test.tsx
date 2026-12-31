@@ -519,6 +519,39 @@ describe('Account menu (T-060-02-01)', () => {
       click(row)
       expect(onNavigate).toHaveBeenCalledWith(`/org/${id}`)
     })
+
+    const signOutBtn = (host: HTMLElement) => rowByText(host, 'Sign out')
+
+    it('US-038-06: an org member sees the help line right after Sign out, and Sign out is described by it', async () => {
+      setup()
+      rememberOrg('u1', { id: 'a'.repeat(32), slug: 'acme', name: 'Acme', region: 'westeurope', plan: 'business', role: 'orgAdmin' })
+      const { host } = render(profile, '/')
+      await openMenu(host)
+      const btn = signOutBtn(host)
+      const help = btn.nextElementSibling as HTMLElement
+      expect(help.tagName).toBe('P')
+      expect(help.id).toBe('tb-signout-help')
+      expect(help.textContent).toBe("Signing out here doesn't sign you out of your work account.")
+      expect(btn.getAttribute('aria-describedby')).toBe('tb-signout-help')
+    })
+
+    it('US-038-06: no organization means no help line', async () => {
+      setup()
+      stubMeAndOrgs({ userId: 'u1' }, { items: [] })
+      const { host } = render(profile, '/')
+      await openMenu(host)
+      expect(host.querySelector('#tb-signout-help')).toBeNull()
+      expect(signOutBtn(host).hasAttribute('aria-describedby')).toBe(false)
+    })
+
+    it('US-038-06: the help line is localised (de)', async () => {
+      await i18n.changeLanguage('de')
+      setup()
+      rememberOrg('u1', { id: 'a'.repeat(32), slug: 'acme', name: 'Acme', region: 'westeurope', plan: 'business', role: 'orgAdmin' })
+      const { host } = render(profile, '/')
+      await openMenu(host)
+      expect(host.querySelector('#tb-signout-help')?.textContent).toBe('Wenn du dich hier abmeldest, bleibst du bei deinem Arbeitskonto angemeldet.')
+    })
   })
 
   describe('Admin link (AC-060-2.3, EC-060-2.2)', () => {

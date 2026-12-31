@@ -267,6 +267,7 @@
   "profile.delete.confirm": "Verwijderen",
   "topbar.header.ariaLabel": "Balk",
   "topbar.menu.signOut": "Afmelden",
+  "topbar.menu.signOutHelp": "Als je je hier afmeldt, blijf je aangemeld bij je werkaccount.",
   "topbar.menu.ariaLabel": "Accountmenu",
   "topbar.menu.planBilling": "Abonnement en facturering",
   "topbar.menu.admin": "Beheer",
