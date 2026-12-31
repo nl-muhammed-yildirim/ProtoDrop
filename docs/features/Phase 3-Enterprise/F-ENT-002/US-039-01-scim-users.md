@@ -23,7 +23,7 @@
 
 - **Update (PUT/PATCH):** name / display name / email / active — full replace or per-field ops (FR-039-4).
 - **Re-hire:** same email re-pushed after a delete → the soft-deleted row is **revived**, not duplicated (FR-039-8).
-- **Collision with a local user:** same email already exists locally → SCIM create **links** SSO to that existing user (EC-039-1), never creates a twin.
+- **Collision with a local user:** same email already exists locally → never a twin; how the link happens is pending owner decision D-50 (plan T-039-01 recommends: no change to the account until its holder links through D-44 "link after sign-in").
 
 ## Acceptance criteria
 
@@ -43,7 +43,7 @@ And the member's transfers keep working as owner-attributed history
 
 - Missing `userName` → 400 SCIM error schema (`invalidValue`), nothing created.
 - Email case variants of an existing user → same row (case-insensitive lookup, lowercased storage — F-TRF-008 rule).
-- Duplicate POSTs of the same user (IdP retry) → 200 with the existing row, no second event.
+- Duplicate POSTs of the same user (IdP retry) → 409 SCIM error `scimType: uniqueness`, no second event (RFC 7644 3.3 / Entra; corrected 2026-12-31, plan T-039-01 D1).
 
 ## UI notes
 
@@ -53,7 +53,7 @@ And the member's transfers keep working as owner-attributed history
 ## Technical notes
 
 - Endpoints 48 (SCIM base); `ScimCreateUserCommand` / `ScimUpdateUserCommand` / `ScimDeleteUserCommand`.
-- `ExternalId = "{orgId}:{externalId-or-scim:uuid}"` (FR-039-3) — same key shape as SSO JIT, so either path can map a user.
+- ~~`ExternalId = "{orgId}:{externalId-or-scim:uuid}"` — same key shape as SSO JIT~~ — not possible: the SSO key uses the OIDC subject, which SCIM never receives. SCIM keeps its own per-org resource (pending owner decision D-49, plan T-039-01).
 - Telemetry: `scim_sync` (counts, duration); alert: `scim.last_sync_age_seconds > 7d` on a SCIM-enabled org (US-039-03 owns the flag).
 
 ## Links
