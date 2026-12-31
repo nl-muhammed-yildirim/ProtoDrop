@@ -5,13 +5,14 @@ public static class SsoMemberOutcomeWire
 {
     /// <summary>Maps the outcome to its wire string.</summary>
     /// <param name="outcome">The outcome.</param>
-    /// <returns>One of <c>signed_in</c>, <c>link_required</c>, <c>link_conflict</c>, <c>not_entitled</c>, <c>bad_token</c>, <c>state_mismatch</c>, <c>upstream</c>, <c>unavailable</c>.</returns>
+    /// <returns>One of <c>signed_in</c>, <c>link_required</c>, <c>link_conflict</c>, <c>not_entitled</c>, <c>not_in_group</c>, <c>bad_token</c>, <c>state_mismatch</c>, <c>upstream</c>, <c>unavailable</c>.</returns>
     public static string ToWire(SsoMemberOutcome outcome) => outcome switch
     {
         SsoMemberOutcome.SignedIn => "signed_in",
         SsoMemberOutcome.LinkRequired => "link_required",
         SsoMemberOutcome.LinkConflict => "link_conflict",
         SsoMemberOutcome.NotEntitled => "not_entitled",
+        SsoMemberOutcome.NotInGroup => "not_in_group",
         SsoMemberOutcome.BadToken => "bad_token",
         SsoMemberOutcome.StateMismatch => "state_mismatch",
         SsoMemberOutcome.Upstream => "upstream",
@@ -27,7 +28,7 @@ public static class SsoMemberOutcomeWire
         SsoMemberOutcome.BadToken => "bad_token",
         SsoMemberOutcome.StateMismatch => "state_mismatch",
         SsoMemberOutcome.Upstream => "upstream",
-        SsoMemberOutcome.NotEntitled or SsoMemberOutcome.LinkConflict => "not_entitled",
+        SsoMemberOutcome.NotEntitled or SsoMemberOutcome.LinkConflict or SsoMemberOutcome.NotInGroup => "not_entitled",
         _ => null,
     };
 }

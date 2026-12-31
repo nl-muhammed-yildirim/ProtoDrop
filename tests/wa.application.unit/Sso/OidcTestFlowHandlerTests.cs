@@ -162,6 +162,16 @@ public class OidcTestFlowHandlerTests
 
         public Task<IdpConfigSummary?> SetEnforcedAsync(Guid orgId, byte provider, bool enforced, Guid actorId, string? ipHash, CancellationToken ct) => throw new NotSupportedException();
 
+        public Task<IdpConfigSummary?> SetRequiredGroupAsync(Guid orgId, byte provider, string? requiredGroup, Guid actorId, string? ipHash, CancellationToken ct) => throw new NotSupportedException();
+
+        public List<(Guid Org, string? Email, string Group, string Reason)> Denied { get; } = [];
+
+        public Task WriteSsoLoginDeniedAsync(Guid orgId, string? email, string requiredGroup, string reason, string? ipHash, CancellationToken ct)
+        {
+            Denied.Add((orgId, email, requiredGroup, reason));
+            return Task.CompletedTask;
+        }
+
         public Task<int> CountLinkedMembersAsync(Guid orgId, CancellationToken ct) => throw new NotSupportedException();
 
         public Task<int> CountUnlinkedMembersAsync(Guid orgId, bool excludeAdmins, CancellationToken ct) => throw new NotSupportedException();

@@ -130,10 +130,27 @@ public class SsoMemberSignInEndpointTests : IAsyncLifetime
     private async Task SaveConfig() =>
         Assert.Equal(HttpStatusCode.OK, (await _client!.SendAsync(Req(HttpMethod.Post, $"/api/v1/orgs/{_orgId}/idp/0", _adminId, body: $$"""{"tenantId":"contoso.com","clientId":"{{ClientGuid}}"}"""))).StatusCode);
 
+    private async Task SetRequiredGroup(string group) =>
+        Assert.Equal(HttpStatusCode.OK, (await _client!.SendAsync(Req(HttpMethod.Post, $"/api/v1/orgs/{_orgId}/idp/0", _adminId, body: JsonSerializer.Serialize(new { requiredGroup = group })))).StatusCode);
+
+    private async Task<List<OrgAuditEntry>> DeniedAudits()
+    {
+        _db.ChangeTracker.Clear();
+        return await _db.Set<OrgAuditEntry>().AsNoTracking().Where(a => a.OrganizationId == _orgId && a.Action == OrgAuditEntry.SsoLoginDeniedAction).ToListAsync();
+    }
+
+    private async Task LinkAdaAsync(string sub)
+    {
+        var ext = $"{_orgId:n}:{sub}";
+        _db.ChangeTracker.Clear();
+        await _db.Set<AppUser>().Where(u => u.Id == _linkUserId).ExecuteUpdateAsync(s => s.SetProperty(u => u.ExternalId, ext));
+    }
+
     /// <summary>Runs the member start route and the callback for one id_token; returns the callback response.</summary>
-    private async Task<HttpResponseMessage> SignInAsync(string sub, string? email, bool? edov = null, string audience = ClientGuid, string code = "code-1", string? given = "Ada", string? family = "Lovelace", string? stateOverride = null)
+    private async Task<HttpResponseMessage> SignInAsync(string sub, string? email, bool? edov = null, string audience = ClientGuid, string code = "code-1", string? given = "Ada", string? family = "Lovelace", string? stateOverride = null, IReadOnlyList<string>? groups = null, bool overage = false, string? requiredGroup = null)
     {
         await SaveConfig();
+        if (requiredGroup is not null) await SetRequiredGroup(requiredGroup);
         var start = await _client!.SendAsync(Req(HttpMethod.Get, "/api/v1/auth/sso/oidc/acme-sso/start"));
         Assert.Equal(HttpStatusCode.Redirect, start.StatusCode);
         var stateCookie = CookieHeader(start, SsoStateCookie.CookieName)!;
@@ -143,6 +160,8 @@ public class SsoMemberSignInEndpointTests : IAsyncLifetime
         if (edov is { } e) claims["xms_edov"] = e;
         if (given is not null) claims["given_name"] = given;
         if (family is not null) claims["family_name"] = family;
+        if (groups is not null) claims["groups"] = groups.ToArray();
+        if (overage) claims["_claim_names"] = new Dictionary<string, object> { ["groups"] = "src1" };
         _issuer.RegisterCode(code, QueryValue(authorize, "nonce"), QueryValue(authorize, "code_challenge"), audience, subject: sub, extraClaims: claims);
         var state = stateOverride ?? QueryValue(authorize, "state");
         return await _client.SendAsync(Req(HttpMethod.Get, $"/api/v1/auth/sso/oidc/acme-sso/callback?code={code}&state={Uri.EscapeDataString(state)}", cookie: $"{SsoStateCookie.CookieName}={CookieValue(stateCookie)}"));
@@ -198,6 +217,84 @@ public class SsoMemberSignInEndpointTests : IAsyncLifetime
         var payload = JsonSerializer.SerializeToElement(evt.Payload);
         Assert.Equal(["jti", "orgSlug", "provider", "userId"], payload.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal).ToArray());
         Assert.DoesNotContain("@", payload.GetRawText(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task RequiredGroup_LinkedMemberInGroup_CaseInsensitive_SignsIn()
+    {
+        await LinkAdaAsync("sub-grp");
+
+        var callback = await SignInAsync("sub-grp", "ada@contoso.com", groups: ["g-other", "protodrop-USERS"], requiredGroup: "ProtoDrop-Users");
+
+        Assert.Equal(ResultBase + "signed_in", Outcome(callback));
+        Assert.NotNull(CookieHeader(callback, "wa.session"));
+        Assert.Empty(await DeniedAudits());
+    }
+
+    [Fact]
+    public async Task RequiredGroup_OtherGroup_IsNotInGroup_NoSession_WritesAuditRow()
+    {
+        await LinkAdaAsync("sub-grp");
+
+        var callback = await SignInAsync("sub-grp", "ada@contoso.com", groups: ["g-other"], requiredGroup: "ProtoDrop-Users");
+
+        Assert.Equal(ResultBase + "not_in_group", Outcome(callback));
+        Assert.Null(CookieHeader(callback, "wa.session"));
+        var row = Assert.Single(await DeniedAudits());
+        Assert.Equal("sso", row.EntityType);
+        Assert.Equal("ada@contoso.com", row.ActorEmail);
+        Assert.Null(row.ActorAppUserId);
+        var details = JsonDocument.Parse(row.DetailsJson!).RootElement;
+        Assert.Equal("ProtoDrop-Users", details.GetProperty("requiredGroup").GetString());
+        Assert.Equal("no_match", details.GetProperty("reason").GetString());
+        Assert.DoesNotContain("g-other", row.DetailsJson, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(false, "claim_missing")] // the issuer drops an empty groups array, so the claim is absent (the empty-list case is a unit test)
+    [InlineData(true, "overage")]
+    public async Task RequiredGroup_EmptyClaim_And_Overage_AreNotInGroup(bool overage, string reason)
+    {
+        await LinkAdaAsync("sub-grp");
+
+        var callback = await SignInAsync("sub-grp", "ada@contoso.com", groups: overage ? null : [], overage: overage, requiredGroup: "ProtoDrop-Users");
+
+        Assert.Equal(ResultBase + "not_in_group", Outcome(callback));
+        Assert.Equal(reason, JsonDocument.Parse(Assert.Single(await DeniedAudits()).DetailsJson!).RootElement.GetProperty("reason").GetString());
+    }
+
+    [Fact]
+    public async Task RequiredGroup_EmailMatch_NotInGroup_NoLinkCookie_NoExternalId()
+    {
+        var callback = await SignInAsync("sub-new", "ada@contoso.com", groups: ["g-other"], requiredGroup: "ProtoDrop-Users");
+
+        Assert.Equal(ResultBase + "not_in_group", Outcome(callback));
+        Assert.Contains("expires=Thu, 01 Jan 1970", CookieHeader(callback, SsoLinkCookie.CookieName) ?? "expires=Thu, 01 Jan 1970", StringComparison.OrdinalIgnoreCase); // no link cookie issued, only a clear
+        Assert.Null(CookieHeader(callback, "wa.session"));
+        _db.ChangeTracker.Clear();
+        Assert.Null((await _db.Set<AppUser>().SingleAsync(u => u.Id == _linkUserId)).ExternalId);
+    }
+
+    [Fact]
+    public async Task RequiredGroup_UnknownVerifiedEmail_NotInGroup_CreatesNoAccount()
+    {
+        var callback = await SignInAsync("sub-jit", "new.person@contoso.com", edov: true, groups: ["g-other"], requiredGroup: "ProtoDrop-Users");
+
+        Assert.Equal(ResultBase + "not_in_group", Outcome(callback));
+        _db.ChangeTracker.Clear();
+        Assert.False(await _db.Set<AppUser>().AnyAsync(u => u.Email == "new.person@contoso.com"));
+    }
+
+    [Fact]
+    public async Task RequiredGroup_Cleared_TenantSignsInAgain()
+    {
+        await LinkAdaAsync("sub-grp");
+        Assert.Equal(ResultBase + "not_in_group", Outcome(await SignInAsync("sub-grp", "ada@contoso.com", groups: ["g-other"], requiredGroup: "ProtoDrop-Users")));
+
+        await SetRequiredGroup("");
+        var again = await SignInAsync("sub-grp", "ada@contoso.com", code: "code-2");
+
+        Assert.Equal(ResultBase + "signed_in", Outcome(again));
     }
 
     [Fact]

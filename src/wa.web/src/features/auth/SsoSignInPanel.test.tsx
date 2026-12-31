@@ -62,6 +62,7 @@ describe('SsoSignInPanel (US-038-02)', () => {
   it.each([
     ['link_conflict', 'already connected'],
     ['not_entitled', 'cannot sign in here'],
+    ['not_in_group', 'enabled access'],
     ['bad_token', 'did not accept'],
     ['state_mismatch', 'too long'],
     ['upstream', 'could not be reached'],

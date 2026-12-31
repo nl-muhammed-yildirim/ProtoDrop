@@ -110,6 +110,14 @@ public sealed class CompleteOidcHandler(
         if (redeem.Outcome == SsoTestOutcome.Upstream) return Fail(publicBase, slug, slug, SsoMemberOutcome.Upstream);
         if (redeem.Outcome != SsoTestOutcome.Ok || redeem.Identity is not { } identity) return Fail(publicBase, slug, slug, SsoMemberOutcome.BadToken);
 
+        // US-038-05 (FR-038-4): the required group is checked before any lookup, so a refused person gets no session, no link cookie and no account.
+        if (SsoGroupEntitlement.Check(config.RequiredGroup, identity) is { } denial)
+        {
+            var ipHash = string.IsNullOrEmpty(request.ClientIp) ? null : _telemetry.IpSlot(request.ClientIp);
+            await _configs.WriteSsoLoginDeniedAsync(config.OrgId, identity.Email, config.RequiredGroup!, SsoGroupEntitlement.AuditReason(denial), ipHash, ct);
+            return Fail(publicBase, slug, slug, SsoMemberOutcome.NotInGroup);
+        }
+
         var externalId = $"{config.OrgId:n}:{identity.Subject}";
         var now = _time.GetUtcNow().UtcDateTime;
 

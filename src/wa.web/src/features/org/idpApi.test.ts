@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { loadIdp, removeIdp, saveIdp, setIdpEnforced } from './idpApi'
+import { loadIdp, removeIdp, saveIdp, setIdpEnforced, setIdpRequiredGroup } from './idpApi'
 
 afterEach(() => { vi.unstubAllGlobals() })
 
 const ORG = 'a'.repeat(32)
-const ITEM = { provider: 0, tenantId: 'contoso.com', clientId: 'abcdef01-2345-6789-abcd-ef0123456789', enforced: false, createdAt: '2026-12-31T10:00:00Z' }
+const ITEM = { provider: 0, tenantId: 'contoso.com', clientId: 'abcdef01-2345-6789-abcd-ef0123456789', enforced: false, requiredGroup: null, createdAt: '2026-12-31T10:00:00Z' }
 
 function stub(status: number, body: unknown): ReturnType<typeof vi.fn> {
   const f = vi.fn(async () => new Response(status === 204 ? null : typeof body === 'string' ? body : JSON.stringify(body), { status }))
@@ -40,6 +40,20 @@ describe('idpApi (T-038-01)', () => {
     expect(init.body).toBe(JSON.stringify({ enforced: true }))
     stub(400, { code: 'VALIDATION', errors: [{ field: 'enforced' }] })
     expect(await setIdpEnforced(ORG, true)).toEqual({ kind: 'validation', field: 'enforced' })
+  })
+
+  it('loadIdp: reads requiredGroup, null when unset (US-038-05)', async () => {
+    stub(200, { items: [{ ...ITEM, requiredGroup: 'ProtoDrop-Users' }], redirectUri: 'https://api.test/cb' })
+    expect(await loadIdp(ORG)).toMatchObject({ kind: 'ok', entra: { requiredGroup: 'ProtoDrop-Users' } })
+  })
+
+  it('setIdpRequiredGroup: POST /idp/0 with exactly { requiredGroup }; 400 on requiredGroup is a validation field (US-038-05)', async () => {
+    const f = stub(200, { ...ITEM, requiredGroup: 'g' })
+    expect(await setIdpRequiredGroup(ORG, 'g')).toEqual({ kind: 'ok', config: { ...ITEM, requiredGroup: 'g' } })
+    const [, init] = f.mock.calls[0] as unknown as [string, RequestInit]
+    expect(init.body).toBe(JSON.stringify({ requiredGroup: 'g' }))
+    stub(400, { code: 'VALIDATION', errors: [{ field: 'requiredGroup' }] })
+    expect(await setIdpRequiredGroup(ORG, 'g')).toEqual({ kind: 'validation', field: 'requiredGroup' })
   })
 
   it('loadIdp: a broken body is failed', async () => {

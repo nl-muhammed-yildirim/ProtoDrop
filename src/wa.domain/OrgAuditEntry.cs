@@ -71,6 +71,12 @@ public class OrgAuditEntry
     /// <summary>Entity type of an identity-provider configuration row; the entity id is the IdpConfig id.</summary>
     public const string IdpConfigEntityType = "idp_config";
 
+    /// <summary>Action of the row written when a member sign-in through the organization's IdP is refused because the person is outside the required group (US-038-05).</summary>
+    public const string SsoLoginDeniedAction = "sso.login_denied";
+
+    /// <summary>Entity type of a single sign-on event row; it has no entity id (US-038-05).</summary>
+    public const string SsoEntityType = "sso";
+
     /// <summary>Page size of the audit query (TA-4.1.4 pin).</summary>
     public const int PageSize = 25;
 

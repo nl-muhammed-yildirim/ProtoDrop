@@ -331,6 +331,84 @@ public class SsoMemberSignInHandlerTests
         Assert.Null(_accounts.Linked);
     }
 
+    private const string Group = "ProtoDrop-Users";
+
+    private void Require(params string[] groups)
+    {
+        _configs.Config = _configs.Config! with { RequiredGroup = Group };
+        _client.Identity = _client.Identity! with { Groups = groups };
+    }
+
+    [Fact]
+    public async Task Group_InGroup_CaseInsensitive_SignsIn()
+    {
+        _accounts.ByExternalId = User(ExternalId);
+        Require("other", "protodrop-USERS");
+
+        Assert.EndsWith("sso=signed_in", (await Run()).RedirectUrl, StringComparison.Ordinal);
+        Assert.Empty(_configs.Denied);
+    }
+
+    [Fact]
+    public async Task Group_LinkedButNotInGroup_IsNotInGroup_NoSession_AuditRow_AndTelemetry()
+    {
+        _accounts.ByExternalId = User(ExternalId);
+        Require("other");
+
+        var r = await Run();
+
+        Assert.EndsWith("sso=not_in_group", r.RedirectUrl, StringComparison.Ordinal);
+        Assert.Null(r.SessionToken);
+        Assert.Empty(_events.Published);
+        var d = Assert.Single(_configs.Denied);
+        Assert.Equal((OrgId, "ada@contoso.com", Group, "no_match"), d);
+        Assert.Contains(_logger.Entries, x => x.Message == "sso_login_failed acme not_entitled");
+    }
+
+    [Fact]
+    public async Task Group_EmailMatchNotInGroup_IssuesNoLinkCookie()
+    {
+        _users.ByEmail = User();
+        Require("other");
+
+        var r = await Run();
+
+        Assert.EndsWith("sso=not_in_group", r.RedirectUrl, StringComparison.Ordinal);
+        Assert.Null(r.LinkCookieValue);
+    }
+
+    [Fact]
+    public async Task Group_UnknownVerifiedEmailNotInGroup_CreatesNoAccount()
+    {
+        _client.Identity = _client.Identity! with { EmailDomainVerified = true };
+        Require();
+
+        var r = await Run();
+
+        Assert.EndsWith("sso=not_in_group", r.RedirectUrl, StringComparison.Ordinal);
+        Assert.Null(_accounts.Created);
+        Assert.Equal("no_match", Assert.Single(_configs.Denied).Reason);
+    }
+
+    [Fact]
+    public async Task Group_Overage_IsDeniedWithOverageReason()
+    {
+        _accounts.ByExternalId = User(ExternalId);
+        Require();
+        _client.Identity = _client.Identity! with { Groups = null, GroupsOverage = true };
+
+        Assert.EndsWith("sso=not_in_group", (await Run()).RedirectUrl, StringComparison.Ordinal);
+        Assert.Equal("overage", Assert.Single(_configs.Denied).Reason);
+    }
+
+    [Fact]
+    public async Task Group_NotRequired_AndNoClaim_StillSignsIn()
+    {
+        _accounts.ByExternalId = User(ExternalId);
+
+        Assert.EndsWith("sso=signed_in", (await Run()).RedirectUrl, StringComparison.Ordinal);
+    }
+
     internal sealed class FakeAccounts : ISsoAccountStore
     {
         public AppUser? ByExternalId { get; set; }

@@ -22,7 +22,7 @@ Enterprise members sign in with their own identity provider (IdP) instead of a P
 | FR-038-1 | **OIDC (Entra ID):** org admin stores `TenantId` + `ClientId` (per-org app registration) → `IdpConfig` row (provider 0). Sign-in: authorization code + PKCE (S256), scopes `openid profile email`, `RedirectUri = {api}/auth/sso/oidc/{orgSlug}/callback`. Token validation: `iss` = tenant issuer, `aud` = `ClientId`, `exp`, `nonce`. |
 | FR-038-2 | **Just-in-time enrollment and account link (D-44, 2026-12-31):** (a) `ExternalId = "{orgId}:{subject}"` already linked → sign in directly. (b) Unknown email → create `AppUser` (no `PasswordHash`, `ExternalId = "{orgId}:{subject}"`, `EmailConfirmed = 1`, `PrimaryOrgId = org`) + `OrgMember` row; emit `user.created` and `sso.login`. Idempotent per `ExternalId`. (c) Work email belongs to an existing ProtoDrop account not linked to this subject → **no automatic link and no second account**: the person first proves the existing account by signing in the way they already do (password or magic link); then the work subject is linked to that same account. No session is issued from the work sign-in alone until that proof is done. |
 | FR-038-3 | **SAML 2.0:** SP-initiated. Admin saves IdP metadata (metadata URL or raw XML) → parse `SSOUrl`, `EntityId`, X.509 certificate. ACS = `POST /saml/{orgSlug}/acs`: verify signature (RSA-SHA256) and `aud = EntityId`; NameID format `urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress` → user lookup; fallback attributes `userPrincipalName`, `email`. |
-| FR-038-4 | **Group entitlement:** if `RequiredGroup` is set, the member's IdP groups must include it (OIDC `groups` claim / SAML group attribute), else `SSO_NOT_ENTITLED` (403, audit-logged). |
+| FR-038-4 | **Group entitlement:** if `RequiredGroup` is set, the member's IdP groups must include it (OIDC `groups` claim / SAML group attribute), else the callback redirects with outcome `not_in_group` (no session, no account; audit-logged `sso.login_denied`). |
 | FR-038-5 | **Enforcement:** `IdpConfig.Enforced = 1` → members of that org cannot use local password login (`SSO_ENFORCED` → "Sign in with your organization account" screen). Removing the IdP auto-clears `Enforced`. |
 | FR-038-6 | **Logout:** local logout always clears the session. RP-initiated IdP logout is best-effort (OIDC back-channel `initiate_logout_uri`; SAML GET to the IdP); failure = telemetry, never a user-facing error. |
 | FR-038-7 | **Detection:** `GET /api/v1/auth/sso/detect?email=` → `{ orgSlug, provider }` when the email's owner (`PrimaryOrgId`) or domain matches an SSO org — drives the sign-in screen button without a login attempt round-trip. |
@@ -44,7 +44,7 @@ AC-038-3: Enforcement is on
   Then SSO_ENFORCED is returned and the organization sign-in button is shown
 
 AC-038-4: A member who is not in the required group
-  Then SSO_NOT_ENTITLED (403) is returned
+  Then the callback redirects with outcome `not_in_group` and no session is created
   And an audit entry is written
 
 AC-038-5: Logout

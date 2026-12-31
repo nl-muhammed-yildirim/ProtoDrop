@@ -21,7 +21,7 @@
 
 ## Alternative flows
 
-- **Not entitled** (group check, US-038-05): `SSO_NOT_ENTITLED` screen, "Your organization hasn't enabled access for your account" + contact-admin line.
+- **Not entitled** (group check, US-038-05): redirect outcome `not_in_group`, screen, "Your organization hasn't enabled access for your account" + contact-admin line.
 - **Local login still fine** unless enforcement is on (US-038-04).
 - **IdP hiccup** (token endpoint down): `SSO_UNAVAILABLE` with retry (EC-038-5).
 

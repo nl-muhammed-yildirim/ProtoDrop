@@ -61,6 +61,39 @@ public sealed class EntraOidcClientTests : IDisposable
     }
 
     [Fact]
+    public async Task Redeem_MapsGroupsClaim()
+    {
+        Register(claims: new() { ["groups"] = new[] { "g-1", "ProtoDrop-Users" } });
+
+        var r = await RedeemFull();
+
+        Assert.Equal(["g-1", "ProtoDrop-Users"], r.Identity!.Groups);
+        Assert.False(r.Identity.GroupsOverage);
+    }
+
+    [Fact]
+    public async Task Redeem_NoGroupsClaim_GivesNullGroups_AndNoOverage()
+    {
+        Register();
+
+        var r = await RedeemFull();
+
+        Assert.Null(r.Identity!.Groups);
+        Assert.False(r.Identity.GroupsOverage);
+    }
+
+    [Fact]
+    public async Task Redeem_ClaimNamesWithGroups_IsOverage()
+    {
+        Register(claims: new() { ["_claim_names"] = new Dictionary<string, object> { ["groups"] = "src1" } });
+
+        var r = await RedeemFull();
+
+        Assert.Null(r.Identity!.Groups);
+        Assert.True(r.Identity.GroupsOverage);
+    }
+
+    [Fact]
     public async Task Redeem_PreferredUsernameNotAnAddress_GivesNoEmail()
     {
         Register(claims: new() { ["preferred_username"] = "not-an-address" });

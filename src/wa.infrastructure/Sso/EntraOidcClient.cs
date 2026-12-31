@@ -126,8 +126,61 @@ public sealed partial class EntraOidcClient : IEntraOidcClient
             JsonElement { ValueKind: JsonValueKind.True } => true,
             _ => false,
         };
-        return new OidcIdentity(sub, email?.Trim().ToLowerInvariant(), Text(claims, "given_name"), Text(claims, "family_name"), Text(claims, "jti") ?? Text(claims, "uti"), verified);
+        var groups = ReadGroups(claims);
+        var overage = groups is null && (claims.ContainsKey("_claim_names") && HasGroupsKey(claims["_claim_names"]) || claims.TryGetValue("hasgroups", out var hg) && IsTrue(hg));
+        return new OidcIdentity(sub, email?.Trim().ToLowerInvariant(), Text(claims, "given_name"), Text(claims, "family_name"), Text(claims, "jti") ?? Text(claims, "uti"), verified)
+        {
+            Groups = groups,
+            GroupsOverage = overage,
+        };
     }
+
+    /// <summary>US-038-05: reads the <c>groups</c> claim. Null when absent; otherwise the non-blank string items (any other shape gives an empty list).</summary>
+    private static List<string>? ReadGroups(IDictionary<string, object> claims)
+    {
+        if (!claims.TryGetValue("groups", out var raw)) return null;
+        var list = new List<string>();
+        switch (raw)
+        {
+            case string single when !string.IsNullOrWhiteSpace(single):
+                list.Add(single);
+                break;
+            case JsonElement { ValueKind: JsonValueKind.Array } array:
+                foreach (var item in array.EnumerateArray())
+                {
+                    if (item.ValueKind == JsonValueKind.String && item.GetString() is { } text && !string.IsNullOrWhiteSpace(text)) list.Add(text);
+                }
+
+                break;
+            case System.Collections.IEnumerable items and not string:
+                foreach (var item in items)
+                {
+                    if (item is string text && !string.IsNullOrWhiteSpace(text)) list.Add(text);
+                }
+
+                break;
+            default:
+                break;
+        }
+
+        return list;
+    }
+
+    private static bool HasGroupsKey(object? names) => names switch
+    {
+        IDictionary<string, object> d => d.ContainsKey("groups"),
+        JsonElement { ValueKind: JsonValueKind.Object } o => o.TryGetProperty("groups", out _),
+        System.Collections.IDictionary legacy => legacy.Contains("groups"),
+        _ => false,
+    };
+
+    private static bool IsTrue(object? value) => value switch
+    {
+        bool b => b,
+        string s => string.Equals(s, "true", StringComparison.OrdinalIgnoreCase),
+        JsonElement { ValueKind: JsonValueKind.True } => true,
+        _ => false,
+    };
 
     private static string? Text(IDictionary<string, object> claims, string name) =>
         claims.TryGetValue(name, out var v) && v is string s && !string.IsNullOrWhiteSpace(s) ? s : null;
