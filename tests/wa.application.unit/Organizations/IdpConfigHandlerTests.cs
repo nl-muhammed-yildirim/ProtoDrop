@@ -44,6 +44,14 @@ public class IdpConfigHandlerTests
         Assert.Equal("ProtoDrop-Users", r.RequiredGroup);
     }
 
+    [Fact]
+    public async Task Group_WithBackslash_IsStored()
+    {
+        var r = await SetGroup(@"CONTOSO\ProtoDrop-Users");
+
+        Assert.Equal(@"CONTOSO\ProtoDrop-Users", r.RequiredGroup);
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("   ")]
