@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 
 import i18n from '../../core/i18n/init'
 import { SSO_SIGN_IN_STRINGS } from './ssoSignInStrings'
-import { SSO_SIGN_IN_OUTCOMES, ssoOutcomeKey } from './ssoSignIn'
+import { SSO_SIGN_IN_OUTCOMES, ssoLinkFailureKey, ssoOutcomeKey } from './ssoSignIn'
+import { SSO_LINK_FAILURES } from './ssoLinkResult'
 
 // The SSO sign-in strings live outside the locale JSONs (bundle budget), so the locale-quality rules are applied here.
 const LOCALES = ['en', 'nl', 'de', 'fr', 'es', 'it', 'pt', 'tr']
@@ -56,6 +57,13 @@ describe('US-038-02 SSO sign-in strings quality', () => {
     for (const outcome of SSO_SIGN_IN_OUTCOMES) {
       for (const lng of LOCALES) expect(SSO_SIGN_IN_STRINGS[lng][ssoOutcomeKey(outcome)], `${lng}: ${outcome}`).toBeTruthy()
     }
+  })
+
+  it('every ssoLink failure maps to an existing key in every locale', () => {
+    for (const value of SSO_LINK_FAILURES) {
+      for (const lng of LOCALES) expect(SSO_SIGN_IN_STRINGS[lng][ssoLinkFailureKey(value)], `${lng}: ${value}`).toBeTruthy()
+    }
+    for (const lng of LOCALES) expect(SSO_SIGN_IN_STRINGS[lng]['auth.sso.continue'], lng).toBeTruthy()
   })
 
   it('registers with i18n', () => {

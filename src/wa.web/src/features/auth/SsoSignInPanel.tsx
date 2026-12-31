@@ -6,7 +6,8 @@ import type { StoredProfile } from '../../core/auth/session'
 import { writeSession } from '../../core/auth/session'
 import i18n from '../../core/i18n/init'
 import { getTraceParent } from '../../core/traceparent'
-import { parseSsoSignIn, ssoOutcomeKey, ssoSignInStartUrl } from './ssoSignIn'
+import type { SsoLinkFailure } from './ssoLinkResult'
+import { parseSsoSignIn, ssoLinkFailureKey, ssoOutcomeKey, ssoSignInStartUrl } from './ssoSignIn'
 import './ssoSignInStrings'
 
 interface SsoSignInPanelProps {
@@ -67,6 +68,26 @@ export function SsoSignInPanel({ onSsoSignedIn }: SsoSignInPanelProps) {
     <div className="au-sso">
       {message}
       {button}
+    </div>
+  )
+}
+
+interface SsoLinkNoticeProps {
+  /** The failure value the sign-in returned in `ssoLink`. */
+  result: SsoLinkFailure
+  /** Leaves the notice and goes on as the signed-in person. */
+  onContinue: () => void
+}
+
+/**
+ * T-038-02 (D-44): shown after a password or magic-link sign-in whose wa.sso.link step did not connect the work account.
+ * Generic copy only (no email, account or identity-provider detail); the person is already signed in and continues from here.
+ */
+export function SsoLinkNotice({ result, onContinue }: SsoLinkNoticeProps) {
+  return (
+    <div className="au-sso">
+      <p className="au-error" role="alert">{i18n.t(ssoLinkFailureKey(result))}</p>
+      <button type="button" className="au-ghost-btn" onClick={onContinue}>{i18n.t('auth.sso.continue')}</button>
     </div>
   )
 }

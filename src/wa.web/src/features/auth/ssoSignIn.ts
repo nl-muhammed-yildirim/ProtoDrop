@@ -3,6 +3,7 @@
  * `?sso=` query values the callback redirect puts on /account, and building the start URL. No React, no i18n.
  */
 import { API_BASE } from '../../core/config/apiBase'
+import type { SsoLinkFailure } from './ssoLinkResult'
 
 /** The closed set of outcomes the callback puts in `?sso=` (TA-4.2 #44). `signed_in` is the success value. */
 export const SSO_SIGN_IN_OUTCOMES = ['signed_in', 'link_required', 'link_conflict', 'not_entitled', 'bad_token', 'state_mismatch', 'upstream', 'unavailable'] as const
@@ -43,5 +44,15 @@ export function ssoOutcomeKey(outcome: SsoSignInOutcome): string {
     case 'state_mismatch': return 'auth.sso.stateMismatch'
     case 'upstream': return 'auth.sso.upstream'
     case 'unavailable': return 'auth.sso.unavailable'
+  }
+}
+
+/** The i18n key of the generic message for one D-44 link failure. The text never names an email, an account or the identity provider. */
+export function ssoLinkFailureKey(value: SsoLinkFailure): string {
+  switch (value) {
+    case 'other_account': return 'auth.sso.fixOther'
+    case 'unconfirmed': return 'auth.sso.fixUnconfirmed'
+    case 'conflict': return 'auth.sso.fixConflict'
+    case 'expired': return 'auth.sso.fixExpired'
   }
 }

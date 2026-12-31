@@ -17,6 +17,11 @@ export const SSO_SIGN_IN_STRINGS: Record<string, Record<string, string>> = {
     "auth.sso.stateMismatch": "The sign-in took too long or was started twice. Start it again.",
     "auth.sso.upstream": "Microsoft could not be reached. Try again in a moment.",
     "auth.sso.unavailable": "Single sign-on is not available for this organization.",
+    "auth.sso.fixOther": "We could not connect your work account to this sign-in. Start the work sign-in again, or contact your organization admin.",
+    "auth.sso.fixUnconfirmed": "We could not connect your work account yet. Confirm your email with an email link, then start the work sign-in again.",
+    "auth.sso.fixConflict": "We could not connect your work account. Contact your organization admin.",
+    "auth.sso.fixExpired": "The work account step took too long. Start the work sign-in again.",
+    "auth.sso.continue": "Continue",
     "auth.sso.retry": "Try again"
   },
   "nl": {
@@ -30,6 +35,11 @@ export const SSO_SIGN_IN_STRINGS: Record<string, Record<string, string>> = {
     "auth.sso.stateMismatch": "De aanmelding duurde te lang of is twee keer gestart. Begin opnieuw.",
     "auth.sso.upstream": "Microsoft is niet bereikbaar. Probeer het zo meteen opnieuw.",
     "auth.sso.unavailable": "Eenmalige aanmelding is niet beschikbaar voor deze organisatie.",
+    "auth.sso.fixOther": "We konden je werkaccount niet aan deze aanmelding koppelen. Start de werkaanmelding opnieuw of neem contact op met je organisatiebeheerder.",
+    "auth.sso.fixUnconfirmed": "We konden je werkaccount nog niet koppelen. Bevestig je e-mailadres met een e-maillink en start de werkaanmelding daarna opnieuw.",
+    "auth.sso.fixConflict": "We konden je werkaccount niet koppelen. Neem contact op met je organisatiebeheerder.",
+    "auth.sso.fixExpired": "De stap voor het werkaccount duurde te lang. Start de werkaanmelding opnieuw.",
+    "auth.sso.continue": "Doorgaan",
     "auth.sso.retry": "Probeer opnieuw"
   },
   "de": {
@@ -43,6 +53,11 @@ export const SSO_SIGN_IN_STRINGS: Record<string, Record<string, string>> = {
     "auth.sso.stateMismatch": "Die Anmeldung hat zu lange gedauert oder wurde zweimal gestartet. Starten Sie sie neu.",
     "auth.sso.upstream": "Microsoft ist nicht erreichbar. Versuchen Sie es gleich noch einmal.",
     "auth.sso.unavailable": "Single Sign-on ist für diese Organisation nicht verfügbar.",
+    "auth.sso.fixOther": "Wir konnten Ihr Arbeitskonto nicht mit dieser Anmeldung verbinden. Starten Sie die Arbeitsanmeldung erneut oder wenden Sie sich an Ihren Organisationsadmin.",
+    "auth.sso.fixUnconfirmed": "Wir konnten Ihr Arbeitskonto noch nicht verbinden. Bestätigen Sie Ihre E-Mail mit einem E-Mail-Link und starten Sie die Arbeitsanmeldung dann erneut.",
+    "auth.sso.fixConflict": "Wir konnten Ihr Arbeitskonto nicht verbinden. Wenden Sie sich an Ihren Organisationsadmin.",
+    "auth.sso.fixExpired": "Der Schritt für das Arbeitskonto hat zu lange gedauert. Starten Sie die Arbeitsanmeldung erneut.",
+    "auth.sso.continue": "Weiter",
     "auth.sso.retry": "Erneut versuchen"
   },
   "fr": {
@@ -56,6 +71,11 @@ export const SSO_SIGN_IN_STRINGS: Record<string, Record<string, string>> = {
     "auth.sso.stateMismatch": "La connexion a pris trop de temps ou a été lancée deux fois. Recommencez.",
     "auth.sso.upstream": "Microsoft est injoignable. Réessayez dans un instant.",
     "auth.sso.unavailable": "L'authentification unique n'est pas disponible pour cette organisation.",
+    "auth.sso.fixOther": "Nous n'avons pas pu relier votre compte professionnel à cette connexion. Relancez la connexion professionnelle ou contactez l'administrateur de votre organisation.",
+    "auth.sso.fixUnconfirmed": "Nous n'avons pas encore pu relier votre compte professionnel. Confirmez votre adresse avec un lien par e-mail, puis relancez la connexion professionnelle.",
+    "auth.sso.fixConflict": "Nous n'avons pas pu relier votre compte professionnel. Contactez l'administrateur de votre organisation.",
+    "auth.sso.fixExpired": "L'étape du compte professionnel a pris trop de temps. Relancez la connexion professionnelle.",
+    "auth.sso.continue": "Continuer",
     "auth.sso.retry": "Réessayer"
   },
   "es": {
@@ -69,6 +89,11 @@ export const SSO_SIGN_IN_STRINGS: Record<string, Record<string, string>> = {
     "auth.sso.stateMismatch": "El inicio de sesión tardó demasiado o se inició dos veces. Empieza de nuevo.",
     "auth.sso.upstream": "No se pudo contactar con Microsoft. Inténtalo de nuevo en un momento.",
     "auth.sso.unavailable": "El inicio de sesión único no está disponible para esta organización.",
+    "auth.sso.fixOther": "No pudimos conectar tu cuenta de trabajo con este inicio de sesión. Inicia de nuevo el acceso de trabajo o contacta con el administrador de tu organización.",
+    "auth.sso.fixUnconfirmed": "Aún no pudimos conectar tu cuenta de trabajo. Confirma tu correo con un enlace por correo y vuelve a iniciar el acceso de trabajo.",
+    "auth.sso.fixConflict": "No pudimos conectar tu cuenta de trabajo. Contacta con el administrador de tu organización.",
+    "auth.sso.fixExpired": "El paso de la cuenta de trabajo tardó demasiado. Inicia de nuevo el acceso de trabajo.",
+    "auth.sso.continue": "Continuar",
     "auth.sso.retry": "Intentar de nuevo"
   },
   "it": {
@@ -82,6 +107,11 @@ export const SSO_SIGN_IN_STRINGS: Record<string, Record<string, string>> = {
     "auth.sso.stateMismatch": "L'accesso ha richiesto troppo tempo o è stato avviato due volte. Ricomincia.",
     "auth.sso.upstream": "Impossibile raggiungere Microsoft. Riprova tra un momento.",
     "auth.sso.unavailable": "L'accesso singolo non è disponibile per questa organizzazione.",
+    "auth.sso.fixOther": "Non siamo riusciti a collegare il tuo account di lavoro a questo accesso. Riavvia l'accesso di lavoro o contatta l'amministratore della tua organizzazione.",
+    "auth.sso.fixUnconfirmed": "Non siamo ancora riusciti a collegare il tuo account di lavoro. Conferma l'email con un link via email, poi riavvia l'accesso di lavoro.",
+    "auth.sso.fixConflict": "Non siamo riusciti a collegare il tuo account di lavoro. Contatta l'amministratore della tua organizzazione.",
+    "auth.sso.fixExpired": "Il passaggio dell'account di lavoro ha richiesto troppo tempo. Riavvia l'accesso di lavoro.",
+    "auth.sso.continue": "Continua",
     "auth.sso.retry": "Riprova"
   },
   "pt": {
@@ -95,6 +125,11 @@ export const SSO_SIGN_IN_STRINGS: Record<string, Record<string, string>> = {
     "auth.sso.stateMismatch": "O início de sessão demorou demasiado ou foi iniciado duas vezes. Comece de novo.",
     "auth.sso.upstream": "Não foi possível contactar a Microsoft. Tente novamente daqui a pouco.",
     "auth.sso.unavailable": "O início de sessão único não está disponível para esta organização.",
+    "auth.sso.fixOther": "Não foi possível ligar a sua conta de trabalho a este início de sessão. Inicie de novo o acesso de trabalho ou contacte o administrador da sua organização.",
+    "auth.sso.fixUnconfirmed": "Ainda não foi possível ligar a sua conta de trabalho. Confirme o e-mail com um link por e-mail e inicie de novo o acesso de trabalho.",
+    "auth.sso.fixConflict": "Não foi possível ligar a sua conta de trabalho. Contacte o administrador da sua organização.",
+    "auth.sso.fixExpired": "O passo da conta de trabalho demorou demasiado. Inicie de novo o acesso de trabalho.",
+    "auth.sso.continue": "Continuar",
     "auth.sso.retry": "Tentar novamente"
   },
   "tr": {
@@ -108,6 +143,11 @@ export const SSO_SIGN_IN_STRINGS: Record<string, Record<string, string>> = {
     "auth.sso.stateMismatch": "Oturum açma çok uzun sürdü veya iki kez başlatıldı. Yeniden başlatın.",
     "auth.sso.upstream": "Microsoft'a ulaşılamadı. Birazdan tekrar deneyin.",
     "auth.sso.unavailable": "Çoklu oturum açma bu kuruluş için kullanılamıyor.",
+    "auth.sso.fixOther": "İş hesabınızı bu oturum açmaya bağlayamadık. İş oturumunu yeniden başlatın veya kuruluş yöneticinize başvurun.",
+    "auth.sso.fixUnconfirmed": "İş hesabınızı henüz bağlayamadık. E-postanızı e-posta bağlantısıyla doğrulayın, sonra iş oturumunu yeniden başlatın.",
+    "auth.sso.fixConflict": "İş hesabınızı bağlayamadık. Kuruluş yöneticinize başvurun.",
+    "auth.sso.fixExpired": "İş hesabı adımı çok uzun sürdü. İş oturumunu yeniden başlatın.",
+    "auth.sso.continue": "Devam",
     "auth.sso.retry": "Tekrar dene"
   }
 }

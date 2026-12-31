@@ -201,3 +201,27 @@ describe('MagicLinkRedeemPage', () => {
     cleanup()
   })
 })
+
+describe('MagicLinkRedeemPage ssoLink (T-038-02 D-44)', () => {
+  it('conflict: shows the generic alert, no sign-in yet, Continue signs in', async () => {
+    stubFetch(() => new Response(JSON.stringify({ ...dto, ssoLink: 'conflict' }), { status: 200 }))
+    const onSignedIn = vi.fn()
+    const { host, cleanup } = await mount('tok-sso-conflict', onSignedIn)
+    for (let i = 0; i < 20 && host.querySelector('[role="alert"]') === null; i++) await flush() // lazy chunk
+    expect(host.querySelector('p.au-error[role="alert"]')).not.toBeNull()
+    expect(host.textContent).not.toContain('a@b.c')
+    expect(onSignedIn).not.toHaveBeenCalled()
+    act(() => { host.querySelector('button')?.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
+    expect(onSignedIn).toHaveBeenCalledTimes(1)
+    cleanup()
+  })
+
+  it('linked: no error panel, signs in at once', async () => {
+    stubFetch(() => new Response(JSON.stringify({ ...dto, ssoLink: 'linked' }), { status: 200 }))
+    const onSignedIn = vi.fn()
+    const { host, cleanup } = await mount('tok-sso-linked', onSignedIn)
+    expect(host.querySelector('[role="alert"]')).toBeNull()
+    expect(onSignedIn).toHaveBeenCalledTimes(1)
+    cleanup()
+  })
+})

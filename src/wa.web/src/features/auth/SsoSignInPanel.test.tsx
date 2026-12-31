@@ -4,7 +4,9 @@ import { createRoot } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import SsoSignInPanel from './SsoSignInPanel'
+import SsoSignInPanel, { SsoLinkNotice } from './SsoSignInPanel'
+import { SSO_LINK_FAILURES, ssoLinkFailure } from './ssoLinkResult'
+import { SSO_SIGN_IN_STRINGS } from './ssoSignInStrings'
 import i18n from '../../core/i18n/init'
 import type { StoredProfile } from '../../core/auth/session'
 
@@ -107,5 +109,47 @@ describe('SsoSignInPanel (US-038-02)', () => {
     expect(onSignedIn).not.toHaveBeenCalled()
     expect(host.querySelector('[role="alert"]')?.textContent).toContain('too long')
     cleanup()
+  })
+})
+
+describe('SsoLinkNotice (T-038-02 D-44 ssoLink)', () => {
+  beforeEach(() => { void i18n.changeLanguage('en') })
+  afterEach(() => { document.body.innerHTML = '' })
+
+  const mountNotice = (result: (typeof SSO_LINK_FAILURES)[number], onContinue = vi.fn()) => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const root = createRoot(host)
+    act(() => { void root.render(createElement(SsoLinkNotice, { result, onContinue })) })
+    return { host, onContinue, cleanup: () => { root.unmount(); host.remove() } }
+  }
+
+  for (const value of SSO_LINK_FAILURES) {
+    it(`${value}: shows one au-error role=alert message and a continue button`, () => {
+      const { host, onContinue, cleanup } = mountNotice(value)
+      const alert = host.querySelector('p.au-error[role="alert"]')
+      expect(alert?.textContent?.length).toBeGreaterThan(10)
+      host.querySelector('button')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      expect(onContinue).toHaveBeenCalledTimes(1)
+      cleanup()
+    })
+  }
+
+  it('ssoLinkFailure: failure values map, linked/absent/unknown give null (no error panel)', () => {
+    for (const v of SSO_LINK_FAILURES) expect(ssoLinkFailure({ ssoLink: v })).toBe(v)
+    expect(ssoLinkFailure({ ssoLink: 'linked' })).toBeNull()
+    expect(ssoLinkFailure({})).toBeNull()
+    expect(ssoLinkFailure({ ssoLink: 'x' })).toBeNull()
+    expect(ssoLinkFailure(null)).toBeNull()
+  })
+
+  it('messages in every locale carry no email, domain or another-account wording', () => {
+    for (const [lng, bundle] of Object.entries(SSO_SIGN_IN_STRINGS)) {
+      for (const key of ['auth.sso.fixOther', 'auth.sso.fixUnconfirmed', 'auth.sso.fixConflict', 'auth.sso.fixExpired']) {
+        const v = bundle[key]
+        expect(v, `${lng}: ${key}`).toBeTruthy()
+        expect(v, `${lng}: ${key}`).not.toMatch(/@|\{\{|contoso|microsoft|entra|\.com|\.nl/i)
+      }
+    }
   })
 })

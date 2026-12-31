@@ -8,10 +8,13 @@ import { getTraceParent } from '../../core/traceparent'
 import { getGuestLimits } from '../../core/upload/planLimits'
 import i18n from '../../core/i18n/init'
 import { RESEND_COOLDOWN_SECONDS } from './resendCooldown'
+import { ssoLinkFailure } from './ssoLinkResult'
+import type { SsoLinkFailure } from './ssoLinkResult'
 
 // US-038-02: the work-account sign-in lives in its own chunk (strings and helpers included), loaded only when the address
 // carries ?org= or ?sso= (TA-8.4 landing budget).
 const SsoSignInPanel = lazy(() => import('./SsoSignInPanel'))
+const SsoLinkNotice = lazy(() => import('./SsoSignInPanel').then((m) => ({ default: m.SsoLinkNotice })))
 
 interface AuthPageProps {
   onSignedIn: (p: StoredProfile) => void
@@ -73,6 +76,7 @@ export function AuthPage({ onSignedIn, onSsoSignedIn }: AuthPageProps) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [formError, setFormError] = useState<FormError | null>(null) // form-level message (non-2xx details verbatim).
+  const [linkNotice, setLinkNotice] = useState<{ result: SsoLinkFailure; profile: StoredProfile } | null>(null) // D-44: signed in, work account not connected.
   const [phase, setPhase] = useState<Phase>('form')
   const [sentEmail, setSentEmail] = useState('')
   const [sentFlow, setSentFlow] = useState<LinkFlow>('magic-link')
@@ -159,6 +163,8 @@ export function AuthPage({ onSignedIn, onSsoSignedIn }: AuthPageProps) {
       if (res.ok) {
         const dto = (await res.json()) as StoredProfile
         writeSession(dto) // client persistence (T-008-03 NOTES).
+        const failure = ssoLinkFailure(dto)
+        if (failure !== null) { setLinkNotice({ result: failure, profile: dto }); return } // D-44: tell why before leaving.
         onSignedIn(dto) // App navigates home via pushState+popstate.
         return
       }
@@ -204,6 +210,16 @@ export function AuthPage({ onSignedIn, onSsoSignedIn }: AuthPageProps) {
     <p className="au-error" role="alert" id="auth-form-error">{formError.message}</p>   // T-016-03 (EC-016-4): aria-describedby target for both inputs.
   )
   const describedBy = formError ? 'auth-form-error' : undefined   // T-016-03 (EC-016-4): link the form-level error to both inputs.
+
+  if (linkNotice !== null) {
+    return (
+      <section className="au" aria-label={i18n.t('auth.linkSent.sectionAria')}>
+        <div className="au-card">
+          <Suspense fallback={null}><SsoLinkNotice result={linkNotice.result} onContinue={() => onSignedIn(linkNotice.profile)} /></Suspense>
+        </div>
+      </section>
+    )
+  }
 
   if (phase === 'link-sent') {
     // "Link sent to {email}" state — form removed entirely (no double-submission possible).
