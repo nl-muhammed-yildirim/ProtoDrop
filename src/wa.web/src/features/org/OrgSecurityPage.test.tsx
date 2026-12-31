@@ -30,7 +30,7 @@ function stubFetch(r: Responder): void {
   })
 }
 
-const getBody = (items: unknown[]): Response => new Response(JSON.stringify({ items, redirectUri: REDIRECT }), { status: 200 })
+const getBody = (items: unknown[], unlinkedMembers = 0): Response => new Response(JSON.stringify({ items, redirectUri: REDIRECT, unlinkedMembers }), { status: 200 })
 
 function render() {
   const host = document.createElement('div')
@@ -162,6 +162,49 @@ describe('OrgSecurityPage (T-038-01)', () => {
       await click(button(document.querySelector('[role="dialog"]')!, 'Remove'))
       expect(calls.some((c) => c.method === 'DELETE' && c.url.endsWith(`/orgs/${ID}/idp/0`))).toBe(true)
       expect(status(host)).toBe('Not connected')
+    } finally { cleanup() }
+  })
+
+  it('enforce: chip shows the unlinked count, the dialog confirms, then POSTs { enforced: true } and shows Enforced (US-038-04)', async () => {
+    rememberOrg('u1', ADMIN)
+    stubFetch((_u, m) => (m === 'POST' ? new Response(JSON.stringify({ ...ITEM, enforced: true }), { status: 200 }) : getBody([ITEM], 2)))
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      expect(host.querySelector('[data-testid="og-idp-unlinked"]')?.textContent).toBe('2 members have not signed in with their organization account yet')
+      await click(button(host, 'Require organization sign-in'))
+      expect(calls.some((c) => c.method === 'POST')).toBe(false)
+      expect(document.querySelector('[role="dialog"]')?.textContent).toContain('no longer be able to sign in with their password')
+      await click(button(document.querySelector('[role="dialog"]')!, 'Require'))
+      expect(JSON.parse(calls.find((c) => c.method === 'POST')!.body!)).toEqual({ enforced: true })
+      expect(host.querySelector('[data-testid="og-idp-enforced"]')?.textContent).toBe('Enforced')
+      expect(host.querySelector('[data-testid="og-idp-unlinked"]')).toBeNull()
+    } finally { cleanup() }
+  })
+
+  it('enforce: a 400 on enforced shows the sign-in-first message and keeps the dialog open (US-038-04)', async () => {
+    rememberOrg('u1', ADMIN)
+    stubFetch((_u, m) => (m === 'POST' ? new Response(JSON.stringify({ code: 'VALIDATION', errors: [{ field: 'enforced' }] }), { status: 400 }) : getBody([ITEM], 1)))
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      await click(button(host, 'Require organization sign-in'))
+      await click(button(document.querySelector('[role="dialog"]')!, 'Require'))
+      expect(document.querySelector('[role="dialog"]')?.textContent).toContain('Sign in once with your organization account')
+    } finally { cleanup() }
+  })
+
+  it('unenforce: no confirm, POSTs { enforced: false } (US-038-04)', async () => {
+    rememberOrg('u1', ADMIN)
+    const on = { ...ITEM, enforced: true }
+    stubFetch((_u, m) => (m === 'POST' ? new Response(JSON.stringify(ITEM), { status: 200 }) : getBody([on])))
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      expect(host.querySelector('[data-testid="og-idp-enforced"]')).not.toBeNull()
+      await click(button(host, 'Stop requiring'))
+      expect(JSON.parse(calls.find((c) => c.method === 'POST')!.body!)).toEqual({ enforced: false })
+      expect(host.querySelector('[data-testid="og-idp-enforced"]')).toBeNull()
     } finally { cleanup() }
   })
 

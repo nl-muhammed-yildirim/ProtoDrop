@@ -14,11 +14,12 @@ export interface IdpConfig {
 }
 
 /** The fields the server can reject on save (Problem+JSON VALIDATION, errors[].field). */
-export type IdpField = 'tenantId' | 'clientId' | 'provider'
+export type IdpField = 'tenantId' | 'clientId' | 'provider' | 'enforced'
 
 type Failure = { kind: 'forbidden' } | { kind: 'notFound' } | { kind: 'sessionExpired' } | { kind: 'failed' }
 
-export type LoadIdpOutcome = { kind: 'ok'; entra: IdpConfig | null; redirectUri: string } | Failure
+/** `unlinkedMembers` (US-038-04): active members who have not signed in with the organization account yet; 0 when the server omits it. */
+export type LoadIdpOutcome = { kind: 'ok'; entra: IdpConfig | null; redirectUri: string; unlinkedMembers: number } | Failure
 export type SaveIdpOutcome = { kind: 'ok'; config: IdpConfig } | { kind: 'validation'; field: IdpField | null } | Failure
 export type RemoveIdpOutcome = { kind: 'ok' } | Failure
 
@@ -47,11 +48,12 @@ export async function loadIdp(orgId: string): Promise<LoadIdpOutcome> {
   try {
     const res = await fetch(url(orgId), { credentials: 'include', headers: { traceparent: getTraceParent() } })
     if (res.status !== 200) return failure(res.status)
-    const body = (await res.json().catch(() => null)) as { items?: unknown; redirectUri?: unknown } | null
+    const body = (await res.json().catch(() => null)) as { items?: unknown; redirectUri?: unknown; unlinkedMembers?: unknown } | null
     const redirectUri = str(body?.redirectUri)
     if (body === null || !Array.isArray(body.items) || redirectUri === null) return { kind: 'failed' }
     const entra = body.items.map(readIdpConfig).find((c) => c !== null && c.provider === ENTRA_PROVIDER) ?? null
-    return { kind: 'ok', entra, redirectUri }
+    const unlinkedMembers = typeof body.unlinkedMembers === 'number' ? body.unlinkedMembers : 0
+    return { kind: 'ok', entra, redirectUri, unlinkedMembers }
   } catch {
     return { kind: 'failed' }
   }
@@ -59,12 +61,21 @@ export async function loadIdp(orgId: string): Promise<LoadIdpOutcome> {
 
 /** POST /orgs/{orgId}/idp/0 (TA-4.2 #46): connect or update Entra ID. Never throws. */
 export async function saveIdp(orgId: string, tenantId: string, clientId: string): Promise<SaveIdpOutcome> {
+  return postIdp(orgId, { tenantId, clientId })
+}
+
+/** POST /orgs/{orgId}/idp/0 with `{ enforced }` only (US-038-04, FR-038-5): turn "Require organization sign-in" on or off. Never throws. */
+export async function setIdpEnforced(orgId: string, enforced: boolean): Promise<SaveIdpOutcome> {
+  return postIdp(orgId, { enforced })
+}
+
+async function postIdp(orgId: string, payload: Record<string, unknown>): Promise<SaveIdpOutcome> {
   try {
     const res = await fetch(url(orgId, `/${ENTRA_PROVIDER}`), {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json', traceparent: getTraceParent() },
-      body: JSON.stringify({ tenantId, clientId }),
+      body: JSON.stringify(payload),
     })
     if (res.status === 200) {
       const config = readIdpConfig(await res.json().catch(() => null))
@@ -73,7 +84,7 @@ export async function saveIdp(orgId: string, tenantId: string, clientId: string)
     if (res.status === 400) {
       const body = (await res.json().catch(() => null)) as { errors?: { field?: unknown }[] } | null
       const field = body?.errors?.[0]?.field
-      return { kind: 'validation', field: field === 'tenantId' || field === 'clientId' || field === 'provider' ? field : null }
+      return { kind: 'validation', field: field === 'tenantId' || field === 'clientId' || field === 'provider' || field === 'enforced' ? field : null }
     }
     return failure(res.status)
   } catch {

@@ -9,4 +9,8 @@ namespace wa.application.UseCases.Organizations;
 /// <param name="TenantId">Tenant id as typed.</param>
 /// <param name="ClientId">Client id as typed.</param>
 /// <param name="ClientIp">Raw client IP; only its HMAC reaches the audit row (TA-9.4).</param>
-public sealed record SaveIdpConfigCommand(Guid OrgId, Guid UserId, int Provider, string? TenantId, string? ClientId, string? ClientIp) : IRequest<IdpConfigSummary>;
+public sealed record SaveIdpConfigCommand(Guid OrgId, Guid UserId, int Provider, string? TenantId, string? ClientId, string? ClientIp) : IRequest<IdpConfigSummary>
+{
+    /// <summary>Gets the new "Require SSO" value (US-038-04); set alone, without a tenant or client id.</summary>
+    public bool? Enforced { get; init; }
+}

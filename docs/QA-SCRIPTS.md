@@ -189,6 +189,22 @@ Status: **OPEN** (needs a real Microsoft Entra tenant; the automated tests use a
 
 Record PASS/FAIL per step. A FAIL becomes a fix task, not a waiver.
 
+### S-ENT.2 Real-tenant enforcement pass (US-038-04, T-038-04)
+
+Status: **OPEN** (needs a real Microsoft Entra tenant; the automated tests use `FakeEntraIssuer`). Preconditions: S-ENT.1 steps 1-2 passed on the same tenant; the org has an Entra config saved (Security card) and at least one member linked through S-ENT.1; a second member with a local password and no link; an OrgAdmin account.
+
+1. Security card, Enforced toggle with zero linked members: the save is refused (400 on `enforced`) and nothing changes.
+2. Turn Enforced on (after step 1 has a linked member): the confirm dialog shows "{n} members have not signed in with their organization account yet" with the right count; confirm; the chip reads "enforced".
+3. Local password sign-in by the unlinked member: "Sign in with your organization account" is the only button; the password form is hidden. No session is created.
+4. Local password sign-in by the OrgAdmin: signs in as before (DECISION-1 A).
+5. Magic-link request and redeem for the unlinked member: the redeem shows the organization sign-in button and creates no session. The member who already holds a `wa.sso.link` cookie from S-ENT.1 step 4 still links.
+6. Work-account sign-in by a linked member: signs in directly, as before.
+7. Session cookie from before the toggle: still works until it expires (no forced logout).
+8. Remove the IdP config: the confirm dialog says enforcement turns off; after removal the local password works again and the chip is gone. One transaction: no state where the config is gone and enforcement is still on.
+9. Check 375 px and 1280 px, light and dark: the enforced screen and the confirm dialog are readable, tap targets at least 44 px.
+
+Record PASS/FAIL per step. A FAIL becomes a fix task, not a waiver.
+
 ---
 
 ## Runbook per task

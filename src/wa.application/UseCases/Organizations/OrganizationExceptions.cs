@@ -112,6 +112,14 @@ public sealed class OrganizationValidationException : Exception
     /// <summary>The client id is not a GUID (US-038-01).</summary>
     /// <returns>A new exception for the <c>clientId</c> field.</returns>
     public static OrganizationValidationException ForClientIdInvalid() => new("clientId", "Enter the Application (client) ID as a GUID.");
+
+    /// <summary>The enforcement flag came together with an identifier (US-038-04).</summary>
+    /// <returns>A new exception for the <c>enforced</c> field.</returns>
+    public static OrganizationValidationException ForEnforcedAlone() => new("enforced", "Change enforcement on its own.");
+
+    /// <summary>No member has signed in with the organization account yet, so enforcement cannot be turned on (US-038-04).</summary>
+    /// <returns>A new exception for the <c>enforced</c> field.</returns>
+    public static OrganizationValidationException ForEnforceNeedsLinkedMember() => new("enforced", "Sign in once with your organization account before you require it.");
 }
 
 /// <summary>EC-040-5: the slug is taken. The endpoint maps it to 409 ORG_SLUG_TAKEN with the suggestions as errors[] items.</summary>

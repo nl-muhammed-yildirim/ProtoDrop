@@ -13,6 +13,8 @@ import './ssoSignInStrings'
 interface SsoSignInPanelProps {
   /** Called with the profile of the signed-in member after `?sso=signed_in`; App stores it and moves to My Files. */
   onSsoSignedIn?: (p: StoredProfile) => void
+  /** US-038-04: the org slug of a 403 SSO_ENFORCED answer; replaces `?org=` and shows why only the work account works. */
+  enforcedOrg?: string
 }
 
 /**
@@ -22,8 +24,10 @@ interface SsoSignInPanelProps {
  * `link_required` explains the D-44 link step (a normal sign-in in this browser connects the work account), and every other
  * outcome shows a friendly inline panel with a retry button. Lazy chunk: loaded only when `org` or `sso` is present.
  */
-export function SsoSignInPanel({ onSsoSignedIn }: SsoSignInPanelProps) {
-  const { org, outcome } = parseSsoSignIn(window.location.search)
+export function SsoSignInPanel({ onSsoSignedIn, enforcedOrg }: SsoSignInPanelProps) {
+  const parsed = parseSsoSignIn(window.location.search)
+  const org = enforcedOrg ?? parsed.org
+  const outcome = enforcedOrg === undefined ? parsed.outcome : null
   const [busy, setBusy] = useState(false)
   const [meFailed, setMeFailed] = useState(false)
 
@@ -60,7 +64,8 @@ export function SsoSignInPanel({ onSsoSignedIn }: SsoSignInPanelProps) {
   )
 
   let message: ReactNode = null
-  if (shown === 'signed_in') message = <p className="au-helper" role="status">{i18n.t(ssoOutcomeKey('signed_in'))}</p>
+  if (enforcedOrg !== undefined) message = <p className="au-helper" role="status">{i18n.t('auth.sso.enforced')}</p>
+  else if (shown === 'signed_in') message = <p className="au-helper" role="status">{i18n.t(ssoOutcomeKey('signed_in'))}</p>
   else if (shown === 'link_required') message = <p className="au-helper" role="status">{i18n.t(ssoOutcomeKey('link_required'))}</p>
   else if (shown !== null) message = <p className="au-error" role="alert">{i18n.t(ssoOutcomeKey(shown))}</p>
 

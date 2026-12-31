@@ -160,6 +160,12 @@ public class OidcTestFlowHandlerTests
 
         public Task<bool> DeleteAsync(Guid orgId, byte provider, Guid actorId, string? ipHash, CancellationToken ct) => throw new NotSupportedException();
 
+        public Task<IdpConfigSummary?> SetEnforcedAsync(Guid orgId, byte provider, bool enforced, Guid actorId, string? ipHash, CancellationToken ct) => throw new NotSupportedException();
+
+        public Task<int> CountLinkedMembersAsync(Guid orgId, CancellationToken ct) => throw new NotSupportedException();
+
+        public Task<int> CountUnlinkedMembersAsync(Guid orgId, bool excludeAdmins, CancellationToken ct) => throw new NotSupportedException();
+
         public Task<OidcLoginConfig?> FindOidcBySlugAsync(string slug, CancellationToken ct) => Task.FromResult(slug == "acme" ? Config : null);
     }
 

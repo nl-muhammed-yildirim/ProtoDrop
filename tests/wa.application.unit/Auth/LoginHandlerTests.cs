@@ -3,7 +3,9 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using wa.application.Ports;
 using wa.application.Telemetry;
+using wa.application.unit.Sso;
 using wa.application.UseCases.Auth;
+using wa.application.UseCases.Sso;
 using wa.domain;
 using wa.domain.Telemetry;
 
@@ -19,6 +21,7 @@ public class LoginHandlerTests
     private readonly StubPlansStore _plans;
     private readonly SessionTokenService _minter;
     private readonly Plan _freePlan;
+    private readonly StubEnforcementLookup _enforcement = new();
     private readonly LoginHandler _handler;
 
     public LoginHandlerTests()
@@ -32,7 +35,8 @@ public class LoginHandlerTests
             _users,
             _plans,
             new WaTelemetryReporter(_telemetryLogger, System.Text.Encoding.UTF8.GetBytes("unit-test-key")),
-            _minter);
+            _minter,
+            new SsoEnforcementGate(_enforcement, new SsoLinkCookie(System.Text.Encoding.UTF8.GetBytes("unit-test-link-key-unit-test-link-key"), TimeProvider.System)));
     }
 
     private AppUser SeedRealAppUser(Guid id) =>
@@ -171,6 +175,43 @@ public class LoginHandlerTests
 
         Assert.Empty(_users.Created);
         Assert.Empty(_telemetryLogger.Entries); // no telemetry on the validation path
+    }
+
+    // ---- US-038-04 (FR-038-5, AC-038-3): enforced SSO blocks a proven password; D2: never before the credential is proven ----
+
+    [Fact]
+    public async Task Login_EnforcedMember_ThrowsSsoEnforced_EmitsLoginFailed_NoMint()
+    {
+        _users.ExistingUser = SeedRealAppUser(Guid.NewGuid());
+        _enforcement.Result = new SsoEnforcement(Guid.NewGuid(), "acme", OrgMemberRole.Member);
+
+        var ex = await Assert.ThrowsAsync<SsoEnforcedException>(async () =>
+            await _handler.Handle(new LoginCommand("real@example.com", "password123"), CancellationToken.None));
+
+        Assert.Equal("acme", ex.OrgSlug);
+        Assert.Single(_telemetryLogger.Entries, e => e.RenderedText == TelemetryEvents.LoginFailed);
+        Assert.DoesNotContain(_telemetryLogger.Entries, e => e.RenderedText == TelemetryEvents.LoginSuccess);
+    }
+
+    [Fact]
+    public async Task Login_EnforcedMember_WrongPassword_StillWrongPassword()
+    {
+        _users.ExistingUser = SeedRealAppUser(Guid.NewGuid());
+        _enforcement.Result = new SsoEnforcement(Guid.NewGuid(), "acme", OrgMemberRole.Member);
+
+        await Assert.ThrowsAsync<LoginWrongPasswordException>(async () =>
+            await _handler.Handle(new LoginCommand("real@example.com", "wrong-pass-9"), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Login_EnforcedOrgAdmin_SignsIn()
+    {
+        _users.ExistingUser = SeedRealAppUser(Guid.NewGuid());
+        _enforcement.Result = new SsoEnforcement(Guid.NewGuid(), "acme", OrgMemberRole.OrgAdmin);
+
+        var result = await _handler.Handle(new LoginCommand("real@example.com", "password123"), CancellationToken.None);
+
+        Assert.NotEmpty(result.SessionToken);
     }
 
     // ---- Stubs (T-008-01 style — hand-written stubs, no Moq) ----

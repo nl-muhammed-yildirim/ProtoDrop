@@ -219,14 +219,14 @@ internal static class OrganizationEndpoints
             RunAsync(ctx, async userId =>
             {
                 var r = await sender.Send(new GetIdpConfigsQuery(orgId, userId), ct);
-                return Results.Json(new { items = r.Items.Select(IdpBody), redirectUri = r.RedirectUri });
+                return Results.Json(new { items = r.Items.Select(IdpBody), redirectUri = r.RedirectUri, unlinkedMembers = r.UnlinkedMembers });
             }));
 
         // US-038-01 (FR-038-1, TA-4.2 #46): POST /api/v1/orgs/{orgId}/idp/{provider} — OrgAdmin only; upserts the Entra tenant/client id and writes the sso.config_changed audit row in the same transaction.
         endpoints.MapPost("/api/v1/orgs/{orgId:guid}/idp/{provider:int}", (Guid orgId, int provider, SaveIdpConfigRequest? req, HttpContext ctx, ISender sender, CancellationToken ct) =>
             RunAsync(ctx, async userId =>
             {
-                var r = await sender.Send(new SaveIdpConfigCommand(orgId, userId, provider, req?.TenantId, req?.ClientId, ctx.Connection.RemoteIpAddress?.ToString()), ct);
+                var r = await sender.Send(new SaveIdpConfigCommand(orgId, userId, provider, req?.TenantId, req?.ClientId, ctx.Connection.RemoteIpAddress?.ToString()) { Enforced = req?.Enforced }, ct);
                 return Results.Json(IdpBody(r));
             }));
 

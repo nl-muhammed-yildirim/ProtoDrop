@@ -27,6 +27,9 @@ public sealed class GetIdpConfigsHandler(IOrgMemberStore members, IOrganizationS
         var mine = await _orgs.ListForMemberAsync(request.UserId, cancellationToken);
         var org = mine.FirstOrDefault(o => o.Id == request.OrgId) ?? throw new OrgNotFoundException();
         var items = await _store.ListAsync(request.OrgId, cancellationToken);
-        return new IdpConfigList(items, SsoUrls.CallbackUri(SsoConfigUrls.Api(_configuration), org.Slug));
+        return new IdpConfigList(items, SsoUrls.CallbackUri(SsoConfigUrls.Api(_configuration), org.Slug))
+        {
+            UnlinkedMembers = await _store.CountUnlinkedMembersAsync(request.OrgId, true, cancellationToken),
+        };
     }
 }

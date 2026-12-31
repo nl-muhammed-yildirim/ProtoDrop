@@ -75,6 +75,18 @@ describe('SsoSignInPanel (US-038-02)', () => {
     cleanup()
   })
 
+  it('enforcedOrg shows the reason and the button for that org, ignoring ?org= (US-038-04)', () => {
+    window.history.replaceState({}, '', '/auth')
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const root = createRoot(host)
+    act(() => { void root.render(createElement(SsoSignInPanel, { enforcedOrg: 'acme-files' })) })
+    expect(host.querySelector('[role="status"]')?.textContent).toContain('requires you to sign in with your organization account')
+    expect(host.querySelector('button')?.textContent).toBe('Sign in with your organization account')
+    root.unmount()
+    host.remove()
+  })
+
   it('link_required shows a status panel and no button', () => {
     const { host, cleanup } = mount('?org=acme&sso=link_required')
     expect(host.querySelector('[role="status"]')?.textContent).toContain('in this browser')

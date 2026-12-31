@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using MediatR;
 using wa.application.Ports;
 using wa.application.Telemetry;
+using wa.application.UseCases.Sso;
 using wa.domain;
 using wa.domain.Telemetry;
 
@@ -19,13 +20,15 @@ namespace wa.application.UseCases.Auth;
 /// <param name="telemetry">Reporter for the <c>user_created</c> and <c>login_success</c> events.</param>
 /// <param name="minter">Mints the session token returned to the caller.</param>
 /// <param name="timeProvider">Clock source; <see cref="TimeProvider.System"/> in production.</param>
+/// <param name="gate">US-038-04: blocks local sign-in for members of an organization that requires SSO.</param>
 public sealed class RedeemMagicLinkHandler(
     IAuthTokenStore tokens,
     IAppUserStore users,
     IPlansStore plans,
     WaTelemetryReporter telemetry,
     ISessionTokenMinter minter,
-    TimeProvider timeProvider) : IRequestHandler<RedeemMagicLinkCommand, RedeemMagicLinkResult>
+    TimeProvider timeProvider,
+    SsoEnforcementGate gate) : IRequestHandler<RedeemMagicLinkCommand, RedeemMagicLinkResult>
 {
     /// <summary>Lifetime of a magic link in seconds (10 minutes, frozen in Open-Decisions-and-Constants Part 2 and TA-9.1).</summary>
     public const int TtlSeconds = 600;
@@ -36,6 +39,7 @@ public sealed class RedeemMagicLinkHandler(
     private readonly WaTelemetryReporter _telemetry = telemetry;
     private readonly ISessionTokenMinter _minter = minter;
     private readonly TimeProvider _timeProvider = timeProvider;
+    private readonly SsoEnforcementGate _gate = gate;
 
     /// <inheritdoc />
     public async Task<RedeemMagicLinkResult> Handle(RedeemMagicLinkCommand request, CancellationToken cancellationToken)
@@ -86,6 +90,14 @@ public sealed class RedeemMagicLinkHandler(
             // CHORE-staging-blockers: a soft-deleted account is never signed in — same shape as an expired link (no-leak), like login/signup.
             if (existingUser.DeletedAtUtc is not null)
                 throw LinkExpiredException.ForLinkExpired();
+
+            // US-038-04 (FR-038-5): redeem proves the mailbox, so the D-44 first link stays possible. Before the confirm step: a blocked member leaves no side effect but the burned token.
+            try { await _gate.EnsureLocalSignInAllowedAsync(existingUser, request.SsoLinkCookieValue, true, cancellationToken); }
+            catch (SsoEnforcedException)
+            {
+                _telemetry.LogEvent(TelemetryEvents.LoginFailed);
+                throw;
+            }
 
             // CHORE-staging-blockers: redeeming proves ownership of the email. An account that was never confirmed may have been pre-registered
             // by someone else with a password they chose, so confirm it and discard that unverified password (the owner sets a new one via forgot-password).

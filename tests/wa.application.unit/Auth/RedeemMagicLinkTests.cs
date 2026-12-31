@@ -4,7 +4,9 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using wa.application.Ports;
 using wa.application.Telemetry;
+using wa.application.unit.Sso;
 using wa.application.UseCases.Auth;
+using wa.application.UseCases.Sso;
 using wa.domain;
 using wa.domain.Telemetry;
 
@@ -19,6 +21,7 @@ public class RedeemMagicLinkTests
     private readonly LoginHandlerTests.TelemetryRecorder _telemetryLogger;
     private readonly StubPlansStore _plans;
     private readonly SessionTokenService _minter;
+    private readonly StubEnforcementLookup _enforcement = new();
     private readonly RedeemMagicLinkHandler _handler;
 
     public RedeemMagicLinkTests()
@@ -33,7 +36,8 @@ public class RedeemMagicLinkTests
             _users,
             _plans,
             new WaTelemetryReporter(_telemetryLogger, System.Text.Encoding.UTF8.GetBytes("unit-test-key")),
-            _minter, TimeProvider.System);
+            _minter, TimeProvider.System,
+            new SsoEnforcementGate(_enforcement, new SsoLinkCookie(System.Text.Encoding.UTF8.GetBytes("unit-test-link-key-unit-test-link-key"), TimeProvider.System)));
     }
 
     private string GenerateRawToken() => Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
@@ -92,6 +96,22 @@ public class RedeemMagicLinkTests
     }
 
     // ---- CHORE-staging-blockers: redeem confirms an unconfirmed account and discards its unverified password ----
+
+    [Fact]
+    public async Task Redeem_EnforcedMember_Unconfirmed_ThrowsSsoEnforced_DoesNotConfirm_NoSession()
+    {
+        _users.ExistingUser = SeedRealAppUser(Guid.NewGuid(), _plans.Plan.Id); // unconfirmed
+        SeedLiveToken("real@example.com");
+        _enforcement.Result = new SsoEnforcement(Guid.NewGuid(), "acme", OrgMemberRole.Member);
+
+        var ex = await Assert.ThrowsAsync<SsoEnforcedException>(async () =>
+            await _handler.Handle(new RedeemMagicLinkCommand(_tokens.Raw!), CancellationToken.None));
+
+        Assert.Equal("acme", ex.OrgSlug);
+        Assert.Empty(_users.ConfirmedAndWiped); // D6: the gate runs before the confirm step
+        Assert.Single(_telemetryLogger.Entries, e => e.RenderedText == TelemetryEvents.LoginFailed);
+        Assert.DoesNotContain(_telemetryLogger.Entries, e => e.RenderedText == TelemetryEvents.LoginSuccess);
+    }
 
     [Fact]
     public async Task Redeem_ExistingUnconfirmedAccount_ConfirmsEmail_AndWipesUnverifiedPassword()

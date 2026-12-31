@@ -34,6 +34,29 @@ public interface IIdpConfigStore
     /// <returns>True when a row was deleted; false when there was none.</returns>
     Task<bool> DeleteAsync(Guid orgId, byte provider, Guid actorId, string? ipHash, CancellationToken ct);
 
+    /// <summary>Sets <c>Enforced</c> of the row of (organization, provider) and inserts the <c>sso.config_changed</c> audit row in one transaction (US-038-04).</summary>
+    /// <param name="orgId">The organization.</param>
+    /// <param name="provider">The provider code.</param>
+    /// <param name="enforced">The new value.</param>
+    /// <param name="actorId">The acting admin.</param>
+    /// <param name="ipHash">HMAC slot of the client IP; null when unknown.</param>
+    /// <param name="ct">Token that cancels the operation.</param>
+    /// <returns>The row as stored; null when there is none.</returns>
+    Task<IdpConfigSummary?> SetEnforcedAsync(Guid orgId, byte provider, bool enforced, Guid actorId, string? ipHash, CancellationToken ct);
+
+    /// <summary>Counts the active members linked to this organization's Entra tenant (<c>AppUser.ExternalId</c> starts with <c>{orgId:n}:</c>).</summary>
+    /// <param name="orgId">The organization.</param>
+    /// <param name="ct">Token that cancels the operation.</param>
+    /// <returns>The number of linked active members.</returns>
+    Task<int> CountLinkedMembersAsync(Guid orgId, CancellationToken ct);
+
+    /// <summary>Counts the active members not yet linked to this organization's Entra tenant.</summary>
+    /// <param name="orgId">The organization.</param>
+    /// <param name="excludeAdmins">True to leave OrgAdmins out (they are exempt from enforcement).</param>
+    /// <param name="ct">Token that cancels the operation.</param>
+    /// <returns>The number of unlinked active members.</returns>
+    Task<int> CountUnlinkedMembersAsync(Guid orgId, bool excludeAdmins, CancellationToken ct);
+
     /// <summary>Finds the Entra configuration of the organization with the slug.</summary>
     /// <param name="slug">Organization slug.</param>
     /// <param name="ct">Token that cancels the operation.</param>

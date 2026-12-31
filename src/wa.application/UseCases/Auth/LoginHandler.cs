@@ -2,6 +2,7 @@ using System.Net.Mail;
 using MediatR;
 using wa.application.Ports;
 using wa.application.Telemetry;
+using wa.application.UseCases.Sso;
 using wa.domain;
 using wa.domain.Telemetry;
 
@@ -17,16 +18,19 @@ namespace wa.application.UseCases.Auth;
 /// <param name="plans">Store used to resolve the plan code of the account.</param>
 /// <param name="telemetry">Reporter for the <c>login_success</c> and <c>login_failed</c> events.</param>
 /// <param name="tokens">Mints the session token returned to the caller.</param>
+/// <param name="gate">US-038-04: blocks local sign-in for members of an organization that requires SSO.</param>
 public sealed class LoginHandler(
     IAppUserStore users,
     IPlansStore plans,
     WaTelemetryReporter telemetry,
-    ISessionTokenMinter tokens) : IRequestHandler<LoginCommand, LoginResult>
+    ISessionTokenMinter tokens,
+    SsoEnforcementGate gate) : IRequestHandler<LoginCommand, LoginResult>
 {
     private readonly IAppUserStore _users = users;
     private readonly IPlansStore _plans = plans;
     private readonly WaTelemetryReporter _telemetry = telemetry;
     private readonly ISessionTokenMinter _tokens = tokens;
+    private readonly SsoEnforcementGate _gate = gate;
 
     /// <inheritdoc />
     public async Task<LoginResult> Handle(LoginCommand request, CancellationToken cancellationToken)
@@ -57,6 +61,14 @@ public sealed class LoginHandler(
         var plan = await _plans.GetByIdAsync(user.PlanId, cancellationToken);
         if (plan is null)
             throw LoginWrongPasswordException.ForWrongPassword(); // plan row missing → same shape (no-leak; never a new code)
+
+        // US-038-04 (FR-038-5): only after the credential is proven, so SSO_ENFORCED never tells an outsider which org enforces SSO.
+        try { await _gate.EnsureLocalSignInAllowedAsync(user, request.SsoLinkCookieValue, false, cancellationToken); }
+        catch (SsoEnforcedException)
+        {
+            _telemetry.LogEvent(TelemetryEvents.LoginFailed);
+            throw;
+        }
 
         _telemetry.LogEvent(TelemetryEvents.LoginSuccess); // AC-008-1: login_success emitted exactly once on success
 

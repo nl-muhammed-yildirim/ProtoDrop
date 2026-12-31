@@ -105,6 +105,8 @@ public static class ProblemCodes
     public const string WorkspaceDisabled = "WORKSPACE_DISABLED";
     /// <summary>HTTP 409: T-040-01-04 (FR-041-3): PATCH /api/v1/orgs/{orgId} carried a region field; the region cannot change in Phase 3 and nothing was written.</summary>
     public const string ResidencyImmutable = "RESIDENCY_IMMUTABLE";
+    /// <summary>HTTP 403: FR-038-5 (AC-038-3, US-038-04): the account belongs to an organization that requires SSO and the caller proved a local credential; the Problem carries the org slug in errors[].</summary>
+    public const string SsoEnforced = "SSO_ENFORCED";
     /// <summary>HTTP 500: an unexpected server error; the body carries only the correlation id, never internals.</summary>
     public const string Internal = "INTERNAL";
 
@@ -148,6 +150,7 @@ public static class ProblemCodes
         [WorkspaceNameTaken] = (409, "Workspace name taken"), // US-043-01
         [WorkspaceDisabled] = (409, "Workspace disabled"), // US-043-02 (EC-043-5)
         [ResidencyImmutable] = (409, "Region cannot be changed"), // T-040-01-04 (FR-041-3), owner decision 2026-12-30
+        [SsoEnforced] = (403, "Sign in with your organization account"), // US-038-04 (FR-038-5, AC-038-3)
         [Internal] = (500, "Internal server error") // /health's component-unreachable variant writes an explicit 503 through the same writer
     };
 
