@@ -47,6 +47,14 @@ public interface IAlbumContributionStore
     /// <param name="ct">Token that cancels the operation.</param>
     /// <returns>The status before the call, or null when the album is unknown or not the user's (nothing written).</returns>
     Task<byte?> SetStatusAsync(Guid albumId, Guid ownerId, byte status, CancellationToken ct);
+
+    /// <summary>T-036-02-02: makes one item of the album its cover, in one transaction under a lock on the album row; writes <c>CoverBlobRefId</c> = the item's blob reference only when it changes.</summary>
+    /// <param name="albumId">The album.</param>
+    /// <param name="ownerId">The session user; another user's album answers like an unknown one.</param>
+    /// <param name="itemId">The item to show first.</param>
+    /// <param name="ct">Token that cancels the operation.</param>
+    /// <returns><see cref="AlbumCoverOutcome.Set"/> when stored; every other outcome has written nothing.</returns>
+    Task<AlbumCoverOutcome> SetCoverAsync(Guid albumId, Guid ownerId, Guid itemId, CancellationToken ct);
 }
 
 /// <summary>Number and size of the items of one album.</summary>

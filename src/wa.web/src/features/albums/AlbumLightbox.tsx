@@ -6,6 +6,7 @@ import i18n from '../../core/i18n/init'
 import { useFocusTrap } from '../../core/ui/useFocusTrap'
 import { downloadPlatform } from './albumDownload'
 import { fetchAlbumItemUrl } from './albumItemUrl'
+import { fetchOwnerAlbumItemUrl } from './ownerAlbum'
 import { swipeAction } from './albumSwipe'
 import type { AlbumGridItem } from './publicAlbum'
 
@@ -25,14 +26,16 @@ const DOWNLOADED_MS = 2_000 // US-037-03: how long the button reads "Downloaded"
  * anything else as a file card. The original comes from a short-lived read URL minted on demand (cached until a minute before it ends); Download
  * mints a fresh attachment SAS and lets the browser save the file (US-037-03: Files on iOS, Downloads on Android). Prev/next wrap around the loaded items; Escape closes (focus trap).
  * On a phone a swipe left/right shows the next/previous item and a swipe up closes; pinch-zoom stays native on the media (US-037-02).
+ * T-036-02-02: with `owner` the URLs come from the owner routes (no password) and an item that is not the cover offers Set as cover.
  */
-export default function AlbumLightbox({ linkId, items, index, onIndexChange, onClose, onGated }: {
+export default function AlbumLightbox({ linkId, items, index, onIndexChange, onClose, onGated, owner }: {
   linkId: string
   items: AlbumGridItem[]
   index: number
   onIndexChange: (index: number) => void
   onClose: () => void
   onGated: () => void
+  owner?: { albumId: string; onSetCover: (itemId: string) => Promise<boolean> }
 }): ReactElement {
   const dialogRef = useRef<HTMLDivElement>(null)
   const touchStart = useRef<{ x: number; y: number } | null>(null)
@@ -42,6 +45,7 @@ export default function AlbumLightbox({ linkId, items, index, onIndexChange, onC
   const [view, setView] = useState<View>({ id: '', status: 'loading' })
   const [brokenId, setBrokenId] = useState<string | null>(null)
   const [download, setDownload] = useState<{ id: string; state: 'busy' | 'done' | 'failed' } | null>(null)
+  const [cover, setCover] = useState<{ id: string; state: 'busy' | 'failed' } | null>(null)
 
   const item = items[index]
   const count = items.length
@@ -55,7 +59,7 @@ export default function AlbumLightbox({ linkId, items, index, onIndexChange, onC
     }
     setView({ id: item.id, status: 'loading' })
     let current = true
-    void fetchAlbumItemUrl(linkId, item.id).then((outcome) => {
+    void (owner ? fetchOwnerAlbumItemUrl(owner.albumId, item.id) : fetchAlbumItemUrl(linkId, item.id)).then((outcome) => {
       if (!current) return // a late reply for an item the guest already left
       if (outcome.kind === 'url') {
         cache.current.set(item.id, { url: outcome.url, expiresAt: outcome.expiresAt })
@@ -67,7 +71,7 @@ export default function AlbumLightbox({ linkId, items, index, onIndexChange, onC
       }
     })
     return () => { current = false }
-  }, [linkId, item.id])
+  }, [linkId, item.id, owner?.albumId])
 
   useEffect(() => {
     if (count < 2) return undefined
@@ -113,7 +117,7 @@ export default function AlbumLightbox({ linkId, items, index, onIndexChange, onC
     if (download?.state === 'busy') return
     const id = item.id
     setDownload({ id, state: 'busy' })
-    void fetchAlbumItemUrl(linkId, id, undefined, downloadPlatform()).then((outcome) => {
+    void (owner ? fetchOwnerAlbumItemUrl(owner.albumId, id, downloadPlatform()) : fetchAlbumItemUrl(linkId, id, undefined, downloadPlatform())).then((outcome) => {
       if (outcome.kind === 'url') {
         window.location.href = outcome.url // attachment SAS: iOS Safari saves to Files, Android to Downloads; the page stays (FR-037-3)
         setDownload({ id, state: 'done' })
@@ -125,6 +129,14 @@ export default function AlbumLightbox({ linkId, items, index, onIndexChange, onC
       }
     })
   }
+  const onSetCover = (): void => {
+    if (owner === undefined || cover?.state === 'busy') return
+    const id = item.id
+    setCover({ id, state: 'busy' })
+    void owner.onSetCover(id).then((ok) => { if (!ok) setCover({ id, state: 'failed' }) }) // on success the grid closes this view
+  }
+  const coverBusy = cover?.id === item.id && cover.state === 'busy'
+  const coverFailed = cover?.id === item.id && cover.state === 'failed'
   const done = download?.id === item.id && download.state === 'done'
   const failed = download?.id === item.id && download.state === 'failed'
 
@@ -157,6 +169,12 @@ export default function AlbumLightbox({ linkId, items, index, onIndexChange, onC
           </a>
         )}
         {failed && <p role="alert" className="al-lb-download-error">{i18n.t('albums.lightbox.loadFailed')}</p>}
+        {owner !== undefined && !item.isCover && (
+          <button type="button" className="btn-secondary al-lb-cover" aria-disabled={coverBusy || undefined} onClick={onSetCover}>
+            {i18n.t('albums.grid.setCover')}
+          </button>
+        )}
+        {coverFailed && <p role="alert" className="al-lb-download-error">{i18n.t('albums.grid.coverFailed')}</p>}
       </div>
     </div>
   )

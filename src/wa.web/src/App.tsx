@@ -33,7 +33,6 @@ import { matchFilesPath } from './features/files/filesRoute'
 import CreateAlbumPage from './features/albums/CreateAlbumPage'
 import AlbumPage from './features/albums/AlbumPage'
 import ContributePage from './features/albums/ContributePage'
-import AlbumDetailPage from './features/albums/AlbumDetailPage'
 import { matchAlbumDetailPath, matchAlbumPath, matchContributePath, matchNewAlbumPath } from './features/albums/albumsRoute'
 import { matchDocumentTrackingPath, matchFinalPartyPath, matchNewDocumentPath, matchSignerPath } from './features/documents/documentsRoute'
 import CreateCollectionPage from './features/collections/CreateCollectionPage'
@@ -56,6 +55,7 @@ import ErrorScreen from './features/errors/ErrorScreen'
 // US-030-01: the document pages load on demand to keep the landing payload inside its budget (TA-8.4).
 const PlanPage = lazy(() => import('./features/billing/PlanPage')) // T-040-04-02: off the landing path (TA-8.4)
 const CreateOrgPage = lazy(() => import('./features/org/CreateOrgPage')) // T-040-01-02: off the landing path (TA-8.4)
+const AlbumDetailPage = lazy(() => import('./features/albums/AlbumDetailPage')) // T-036-02-02: off the landing path (TA-8.4)
 const OrgSettingsPage = lazy(() => import('./features/org/OrgSettingsPage'))
 const OrgMembersPage = lazy(() => import('./features/org/OrgMembersPage')) // T-040-02-02
 const OrgAuditPage = lazy(() => import('./features/org/OrgAuditPage')) // T-040-03-02
@@ -320,7 +320,7 @@ export default function App() {
             session ? <CreateAlbumPage /> : <AuthPage onSignedIn={handleSignedIn} />
           ) : albumDetailId !== null ? (
             // US-036-01: the owner's album page; a signed-out visitor gets the sign-in card.
-            session ? <AlbumDetailPage key={albumDetailId} id={albumDetailId} /> : <AuthPage onSignedIn={handleSignedIn} />
+            session ? <Suspense fallback={null}><AlbumDetailPage key={albumDetailId} id={albumDetailId} /></Suspense> : <AuthPage onSignedIn={handleSignedIn} />
           ) : matchNewDocumentPath(pathname) ? (
             // US-030-01 (F-SGN-001): send-a-document screen; a signed-out visitor gets the sign-in card.
             session ? <Suspense fallback={null}><CreateDocumentPage /></Suspense> : <AuthPage onSignedIn={handleSignedIn} />

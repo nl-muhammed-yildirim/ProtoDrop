@@ -24,8 +24,9 @@ internal sealed record InviteContributorRequest(string? Email);
 internal sealed record InviteToAlbumRequest(List<string?>? Emails);
 
 /// <summary>Body of PATCH /api/v1/albums/{id} (US-036-04).</summary>
-/// <param name="Status">The new status: <c>active</c> or <c>closed</c>.</param>
-internal sealed record SetAlbumStatusRequest(string? Status);
+/// <param name="Status">The new status: <c>active</c> or <c>closed</c>; optional when a cover is given.</param>
+/// <param name="CoverItemId">T-036-02-02: an item of this album to show first; optional.</param>
+internal sealed record SetAlbumStatusRequest(string? Status, string? CoverItemId);
 
 /// <summary>Body of POST /api/v1/albums/{id}/contributions/draft (TA-4.2 #42).</summary>
 /// <param name="ContributorToken">The contributor link token; absent when the owner uploads.</param>
@@ -37,6 +38,7 @@ internal sealed record ContributionDraftRequest(string? ContributorToken, List<C
 /// US-036-01 (F-ALB-003): the owner's album detail and contributor invite, the contribute page state, and the contribution draft and finalize (TA-4.2 #42/#43), which take a
 /// contributor link token from the body or the owner's session.
 /// US-036-04: the owner's status change (close / re-open).
+/// T-036-02-02 (option A): the owner's own items and download-url routes (TA-4.2 #36/#37, no password) and the cover in the PATCH body.
 /// US-035-01 (F-ALB-002): the owner's invite by email (TA-4.2 #41).
 /// All sit behind the <c>feature.albums</c> phase gate (404 FEATURE_DISABLED while it is off).
 /// </summary>
@@ -79,9 +81,7 @@ internal static class AlbumEndpoints
             if (ctx.Items[SessionMiddleware.SessionUserIdKey] is not Guid userId)
                 return Results.Json(ProblemWriter.Build(401, ProblemCodes.Unauthenticated, ProblemCodes.TitleOf(ProblemCodes.Unauthenticated)), statusCode: 401);
 
-            var limitParam = request.Query["limit"].FirstOrDefault() ?? "25";
-            if (!int.TryParse(limitParam, out var limit) || limit is <= 0 or > 25)
-                throw new BusinessException(ProblemCodes.Validation, "limit must be a positive integer at most 25.");
+            var limit = ItemLimitOf(request);
 
             ListMyAlbumsResult r;
             try { r = await sender.Send(new ListMyAlbumsQuery(userId, request.Query["cursor"].FirstOrDefault(), limit), ct); }
@@ -116,9 +116,7 @@ internal static class AlbumEndpoints
         // GET /api/v1/public/albums/{linkId}/items?t=&cursor=&limit= (US-036-02, TA-4.1.4) — anonymous, under the /api/v1/public/* WAF rate rule (TA-9.5). Cover first, then upload order; a password album without a valid ?t= answers 401.
         endpoints.MapGet("/api/v1/public/albums/{linkId}/items", async (string linkId, HttpRequest request, ISender sender, CancellationToken ct) =>
         {
-            var limitParam = request.Query["limit"].FirstOrDefault() ?? "25";
-            if (!int.TryParse(limitParam, out var limit) || limit is <= 0 or > 25)
-                throw new BusinessException(ProblemCodes.Validation, "limit must be a positive integer at most 25.");
+            var limit = ItemLimitOf(request);
 
             ListAlbumItemsResult? r;
             try { r = await sender.Send(new ListAlbumItemsQuery(linkId, request.Query["t"].FirstOrDefault(), request.Query["cursor"].FirstOrDefault(), limit), ct); }
@@ -126,19 +124,7 @@ internal static class AlbumEndpoints
 
             if (r is null) throw NotFound();
             if (r.Gated) return Unauthenticated();
-            return Results.Json(new
-            {
-                items = r.Items.Select(i => new
-                {
-                    id = i.Id.ToString("n"),
-                    name = i.Name,
-                    contentType = i.ContentType,
-                    sizeBytes = i.SizeBytes,
-                    isCover = i.IsCover,
-                    thumbUrl = i.ThumbUrl?.ToString()
-                }),
-                nextCursor = r.NextCursor
-            }, statusCode: 200);
+            return ItemsJson(r);
         }).RequireFeature(FeatureGates.Albums);
 
         // GET /api/v1/public/albums/{linkId}/items/{itemId}/download-url?t= (US-036-03, TA-4.2#6 pattern) — anonymous, under the /api/v1/public/* WAF rate rule (TA-9.5).
@@ -226,7 +212,32 @@ internal static class AlbumEndpoints
             });
         }).RequireFeature(FeatureGates.Albums);
 
-        // US-036-04 (FR-036-6, AC-036-4): PATCH /api/v1/albums/{id} — owner only; body { status: "active" | "closed" } -> 200 { id, status }.
+        // T-036-02-02 (TA-4.2 #36, option A): GET /api/v1/albums/{id}/items?cursor=&limit= — owner only, no password; same shape and paging as the public items route, cover first.
+        endpoints.MapGet("/api/v1/albums/{id:guid}/items", async (Guid id, HttpContext ctx, HttpRequest request, ISender sender, CancellationToken ct) =>
+        {
+            if (SessionUser(ctx) is not { } userId) return Unauthenticated();
+            var limit = ItemLimitOf(request);
+            return await Guard(async () =>
+            {
+                ListAlbumItemsResult r;
+                try { r = await sender.Send(new ListMyAlbumItemsQuery(userId, id, request.Query["cursor"].FirstOrDefault(), limit), ct); }
+                catch (wa.domain.Transfers.CursorFormatException ex) { throw new BusinessException(ProblemCodes.Validation, ex.Message, ex); }
+                return ItemsJson(r);
+            });
+        }).RequireFeature(FeatureGates.Albums);
+
+        // T-036-02-02 (TA-4.2 #37, option A): GET /api/v1/albums/{id}/items/{itemId}/download-url?platform= — owner only; the same 30-minute attachment read SAS as the public route.
+        endpoints.MapGet("/api/v1/albums/{id:guid}/items/{itemId}/download-url", async (Guid id, string itemId, HttpContext ctx, HttpRequest request, ISender sender, CancellationToken ct) =>
+        {
+            if (SessionUser(ctx) is not { } userId) return Unauthenticated();
+            return await Guard(async () =>
+            {
+                var r = await sender.Send(new GetMyAlbumItemUrlQuery(userId, id, itemId, request.Query["platform"].FirstOrDefault()), ct) ?? throw NotFound();
+                return Results.Json(new { url = r.Url!.ToString(), expiresAt = r.ExpiresAt!.Value }, statusCode: 200);
+            });
+        }).RequireFeature(FeatureGates.Albums);
+
+        // US-036-04 (FR-036-6, AC-036-4): PATCH /api/v1/albums/{id} — owner only; body { status?: "active" | "closed", coverItemId? } -> 200 { id, status } (T-036-02-02: a cover-only body answers the current status).
         // Same status = 200 no-op without an event; unknown/foreign/malformed id = 404; links are not revoked, so a re-open brings them back.
         endpoints.MapPatch("/api/v1/albums/{id}", async (string id, SetAlbumStatusRequest? req, HttpContext ctx, ISender sender, CancellationToken ct) =>
         {
@@ -234,7 +245,7 @@ internal static class AlbumEndpoints
             var albumId = AlbumIdOf(id);
             return await Guard(async () =>
             {
-                var r = await sender.Send(new SetAlbumStatusCommand(userId, albumId, req?.Status), ct);
+                var r = await sender.Send(new SetAlbumStatusCommand(userId, albumId, req?.Status, req?.CoverItemId), ct);
                 return Results.Json(new { id = r.AlbumId.ToString("n"), status = AlbumStatus.WireName(r.Status) }, statusCode: 200);
             });
         }).RequireFeature(FeatureGates.Albums);
@@ -304,6 +315,31 @@ internal static class AlbumEndpoints
 
     private static IResult Unauthenticated() =>
         Results.Json(ProblemWriter.Build(401, ProblemCodes.Unauthenticated, ProblemCodes.TitleOf(ProblemCodes.Unauthenticated)), statusCode: 401);
+
+    /// <summary>Reads the page size of an items route: default 25, 1 to 25 (TA-4.1.4).</summary>
+    private static int ItemLimitOf(HttpRequest request)
+    {
+        var limitParam = request.Query["limit"].FirstOrDefault() ?? "25";
+        if (!int.TryParse(limitParam, out var limit) || limit is <= 0 or > 25)
+            throw new BusinessException(ProblemCodes.Validation, "limit must be a positive integer at most 25.");
+        return limit;
+    }
+
+    /// <summary>The wire shape of one page of album items, shared by the public and the owner route.</summary>
+    private static IResult ItemsJson(ListAlbumItemsResult r) =>
+        Results.Json(new
+        {
+            items = r.Items.Select(i => new
+            {
+                id = i.Id.ToString("n"),
+                name = i.Name,
+                contentType = i.ContentType,
+                sizeBytes = i.SizeBytes,
+                isCover = i.IsCover,
+                thumbUrl = i.ThumbUrl?.ToString()
+            }),
+            nextCursor = r.NextCursor
+        }, statusCode: 200);
 
     private static BusinessException NotFound() => new(ProblemCodes.NotFound, ProblemCodes.TitleOf(ProblemCodes.NotFound));
 

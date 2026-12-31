@@ -12,7 +12,22 @@ const json = (status: number, body: unknown): Response => new Response(JSON.stri
 const album = (over: Record<string, unknown> = {}): Response =>
   json(200, { id: 'al1', linkId: 'abcd2345', title: 'Summer', status: 'active', itemCount: 2, sizeBytes: 2048, maxSizeBytes: null, limits: { maxTransferSize: 100, maxSingleFile: 100, maxEmails: 20 }, ...over })
 
+const gridPage = (): Response => json(200, {
+  items: [
+    { id: 'a', name: 'a.png', contentType: 'image/png', sizeBytes: 1, isCover: true, thumbUrl: 'https://blob.example/a' },
+    { id: 'b', name: 'b.png', contentType: 'image/png', sizeBytes: 1, isCover: false, thumbUrl: 'https://blob.example/b' },
+  ],
+  nextCursor: null,
+})
+
+/** Routes the owner's items request to a fixed page; every other request goes to the test's own stub (T-036-02-02). */
+function routeGrid(): void {
+  const inner = globalThis.fetch
+  vi.stubGlobal('fetch', (url: unknown, init?: RequestInit) => (String(url).includes('/albums/al1/items') ? Promise.resolve(gridPage()) : inner(url as RequestInfo, init)))
+}
+
 async function render(): Promise<{ host: HTMLElement; cleanup: () => void }> {
+  routeGrid()
   const host = document.createElement('div')
   document.body.appendChild(host)
   const root = createRoot(host)
@@ -46,6 +61,15 @@ describe('AlbumDetailPage (US-036-01)', () => {
     const { host, cleanup } = await render()
     expect(host.querySelector('.al-empty')!.textContent).toBe('No photos yet.')
     expect(host.querySelector('button.cp-submit')).not.toBeNull()
+    cleanup()
+  })
+
+  it('an album with items shows the grid without a password, the cover first with its chip (T-036-02-02, AC1)', async () => {
+    vi.stubGlobal('fetch', async () => album())
+    const { host, cleanup } = await render()
+    await vi.waitFor(() => expect(host.querySelectorAll('.al-grid li')).toHaveLength(2))
+    expect(host.querySelector('.al-grid li:first-child .al-cover-chip')).not.toBeNull()
+    expect(host.querySelector('input[type="password"]')).toBeNull()
     cleanup()
   })
 

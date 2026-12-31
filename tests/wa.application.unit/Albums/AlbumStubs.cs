@@ -21,6 +21,8 @@ internal sealed class StubContributionStore : IAlbumContributionStore
     public AlbumSaveOutcome SaveOutcome { get; set; } = AlbumSaveOutcome.Saved;
     public bool ThrowOnSave { get; set; }
     public List<(Guid AlbumId, byte Status)> StatusWrites { get; } = [];
+    public List<AlbumItem> Items { get; } = [];
+    public List<(Guid AlbumId, Guid BlobRefId)> CoverWrites { get; } = [];
 
     public Task<Album?> FindAlbumAsync(Guid albumId, CancellationToken ct) => Task.FromResult(Albums.FirstOrDefault(a => a.Id == albumId));
 
@@ -53,6 +55,20 @@ internal sealed class StubContributionStore : IAlbumContributionStore
             StatusWrites.Add((albumId, status));
         }
         return Task.FromResult<byte?>(prev);
+    }
+
+    public Task<AlbumCoverOutcome> SetCoverAsync(Guid albumId, Guid ownerId, Guid itemId, CancellationToken ct)
+    {
+        var a = Albums.FirstOrDefault(x => x.Id == albumId);
+        if (a is null || a.OwnerAppUserId != ownerId) return Task.FromResult(AlbumCoverOutcome.NotFound);
+        var item = Items.FirstOrDefault(i => i.AlbumId == albumId && i.Id == itemId);
+        if (item is null) return Task.FromResult(AlbumCoverOutcome.NotInAlbum);
+        if (a.CoverBlobRefId != item.BlobRefId)
+        {
+            a.CoverBlobRefId = item.BlobRefId;
+            CoverWrites.Add((albumId, item.BlobRefId));
+        }
+        return Task.FromResult(AlbumCoverOutcome.Set);
     }
 }
 

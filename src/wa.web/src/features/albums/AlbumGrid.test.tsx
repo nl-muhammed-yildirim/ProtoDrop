@@ -4,11 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import AlbumGrid from './AlbumGrid'
 import * as albumItemUrl from './albumItemUrl'
+import * as ownerAlbum from './ownerAlbum'
 import * as publicAlbum from './publicAlbum'
 import type { AlbumGridItem, AlbumItemsOutcome } from './publicAlbum'
 
 vi.mock('./publicAlbum', () => ({ fetchAlbumItems: vi.fn() }))
 vi.mock('./albumItemUrl', () => ({ fetchAlbumItemUrl: vi.fn() }))
+vi.mock('./ownerAlbum', () => ({ fetchOwnerAlbumItems: vi.fn(), fetchOwnerAlbumItemUrl: vi.fn(), setAlbumCover: vi.fn() }))
 
 const item = (id: string, over: Partial<AlbumGridItem> = {}): AlbumGridItem => ({
   id, name: `${id}.png`, contentType: 'image/png', sizeBytes: 1, isCover: false, thumbUrl: `https://blob.example/${id}`, ...over,
@@ -23,6 +25,80 @@ beforeEach(() => {
   fetchUrl.mockImplementation((_link, id) => Promise.resolve({ kind: 'url', url: `https://blob.example/full/${id}`, expiresAt: Date.now() + 1_800_000 }))
 })
 afterEach(cleanup)
+
+describe('AlbumGrid owner mode (T-036-02-02)', () => {
+  const fetchOwner = vi.mocked(ownerAlbum.fetchOwnerAlbumItems)
+  const fetchOwnerUrl = vi.mocked(ownerAlbum.fetchOwnerAlbumItemUrl)
+  const setCover = vi.mocked(ownerAlbum.setAlbumCover)
+  const gridOf = (container: HTMLElement): string[] => Array.from(container.querySelectorAll('li img')).map((i) => i.getAttribute('src') ?? '')
+
+  beforeEach(() => {
+    fetchOwner.mockReset()
+    fetchOwnerUrl.mockReset()
+    setCover.mockReset()
+    fetchOwnerUrl.mockImplementation((_album, id) => Promise.resolve({ kind: 'url', url: `https://blob.example/full/${id}`, expiresAt: Date.now() + 1_800_000 }))
+  })
+
+  it('loads through the owner route, never the public one, the cover first with its chip (AC1)', async () => {
+    fetchOwner.mockResolvedValue(page([item('c', { isCover: true }), item('a')]))
+    const { container } = render(<AlbumGrid linkId="abcd2345" onGated={() => undefined} owner={{ albumId: 'al1' }} />)
+    await screen.findAllByRole('img')
+    expect(fetchOwner).toHaveBeenCalledWith('al1', null)
+    expect(fetchItems).not.toHaveBeenCalled()
+    expect(gridOf(container)).toEqual(['https://blob.example/c', 'https://blob.example/a'])
+    expect(container.querySelector('li:first-child .al-cover-chip')).not.toBeNull()
+  })
+
+  it('Set as cover by keyboard reloads the grid with the new cover first, announces it and focuses the first tile (AC2)', async () => {
+    fetchOwner
+      .mockResolvedValueOnce(page([item('c', { isCover: true }), item('a')]))
+      .mockResolvedValueOnce(page([item('a', { isCover: true }), item('c')]))
+    setCover.mockResolvedValue({ kind: 'ok' })
+    const { container } = render(<AlbumGrid linkId="abcd2345" onGated={() => undefined} owner={{ albumId: 'al1' }} />)
+    await screen.findAllByRole('img')
+    const tile = container.querySelectorAll<HTMLButtonElement>('li .al-tile-btn')[1]
+    tile.focus()
+    fireEvent.click(tile) // Enter or Space on a button is a click
+    fireEvent.click(await screen.findByRole('button', { name: 'Set as cover' }))
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Cover changed.'))
+    await waitFor(() => expect(gridOf(container)[0]).toBe('https://blob.example/a'))
+    expect(setCover).toHaveBeenCalledWith('al1', 'a')
+    expect(container.querySelector('li:first-child .al-cover-chip')).not.toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await waitFor(() => expect(document.activeElement).toBe(container.querySelector('li:first-child .al-tile-btn')))
+  })
+
+  it('the cover item has no Set as cover button', async () => {
+    fetchOwner.mockResolvedValue(page([item('c', { isCover: true }), item('a')]))
+    const { container } = render(<AlbumGrid linkId="abcd2345" onGated={() => undefined} owner={{ albumId: 'al1' }} />)
+    await screen.findAllByRole('img')
+    fireEvent.click(container.querySelectorAll<HTMLButtonElement>('li .al-tile-btn')[0])
+    await screen.findByRole('dialog')
+    expect(screen.queryByRole('button', { name: 'Set as cover' })).toBeNull()
+  })
+
+  it('a failed set shows the alert and keeps the lightbox open', async () => {
+    fetchOwner.mockResolvedValue(page([item('c', { isCover: true }), item('a')]))
+    setCover.mockResolvedValue({ kind: 'error' })
+    const { container } = render(<AlbumGrid linkId="abcd2345" onGated={() => undefined} owner={{ albumId: 'al1' }} />)
+    await screen.findAllByRole('img')
+    fireEvent.click(container.querySelectorAll<HTMLButtonElement>('li .al-tile-btn')[1])
+    fireEvent.click(await screen.findByRole('button', { name: 'Set as cover' }))
+    expect(await screen.findByText('The cover could not be changed. Try again.')).toBeTruthy()
+    expect(screen.getByRole('dialog')).toBeTruthy()
+    expect(fetchOwner).toHaveBeenCalledTimes(1)
+  })
+
+  it('a guest grid has no Set as cover button (AC4)', async () => {
+    fetchItems.mockResolvedValue(page([item('c', { isCover: true }), item('a')]))
+    const { container } = render(<AlbumGrid linkId="abcd2345" onGated={() => undefined} />)
+    await screen.findAllByRole('img')
+    fireEvent.click(container.querySelectorAll<HTMLButtonElement>('li .al-tile-btn')[1])
+    await screen.findByRole('dialog')
+    expect(screen.queryByRole('button', { name: 'Set as cover' })).toBeNull()
+    expect(fetchOwner).not.toHaveBeenCalled()
+  })
+})
 
 describe('AlbumGrid (US-036-02)', () => {
   it('shows the cover first with the chip, then the rest in order (AC1)', async () => {

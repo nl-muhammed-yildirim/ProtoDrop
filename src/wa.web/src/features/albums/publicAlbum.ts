@@ -88,6 +88,24 @@ export async function fetchPublicAlbum(linkId: string, token: string | null = re
   }
 }
 
+/** Maps an items response (public or owner route) to an outcome; 401 = `gated`, 404 = `notFound`. A thumbnail URL is re-signed for local Azurite only. */
+export async function readItemsPage(res: Response): Promise<AlbumItemsOutcome> {
+  if (res.status === 401) return { kind: 'gated' }
+  if (res.status === 404) return { kind: 'notFound' }
+  if (!res.ok) return await errorOutcome(res)
+  const dto = (await res.json()) as { items?: unknown; nextCursor?: unknown }
+  if (!Array.isArray(dto.items)) return { kind: 'error' }
+  const items = await Promise.all((dto.items as Array<Omit<AlbumGridItem, 'thumbUrl'> & { thumbUrl?: string | null }>).map(async (i) => ({
+    id: i.id,
+    name: i.name,
+    contentType: i.contentType,
+    sizeBytes: i.sizeBytes,
+    isCover: i.isCover === true,
+    thumbUrl: i.thumbUrl ? await toBrowserBlobUrl(i.thumbUrl, AZURITE_LOOPBACK_ORIGIN) : null,
+  })))
+  return { kind: 'page', items, nextCursor: typeof dto.nextCursor === 'string' ? dto.nextCursor : null }
+}
+
 /**
  * One page of the album's items, the cover first (US-036-02). `gated` = the unlock token is missing or expired (401), so the page asks
  * for the password again. A thumbnail URL is re-signed for local Azurite only; a production SAS is used as it is.
@@ -99,20 +117,7 @@ export async function fetchAlbumItems(linkId: string, cursor: string | null = nu
     if (cursor !== null) params.set('cursor', cursor)
     const query = params.size === 0 ? '' : `?${params.toString()}`
     const res = await fetch(`${API_BASE}/public/albums/${linkId}/items${query}`, { headers: { traceparent: getTraceParent() } })
-    if (res.status === 401) return { kind: 'gated' }
-    if (res.status === 404) return { kind: 'notFound' }
-    if (!res.ok) return await errorOutcome(res)
-    const dto = (await res.json()) as { items?: unknown; nextCursor?: unknown }
-    if (!Array.isArray(dto.items)) return { kind: 'error' }
-    const items = await Promise.all((dto.items as Array<Omit<AlbumGridItem, 'thumbUrl'> & { thumbUrl?: string | null }>).map(async (i) => ({
-      id: i.id,
-      name: i.name,
-      contentType: i.contentType,
-      sizeBytes: i.sizeBytes,
-      isCover: i.isCover === true,
-      thumbUrl: i.thumbUrl ? await toBrowserBlobUrl(i.thumbUrl, AZURITE_LOOPBACK_ORIGIN) : null,
-    })))
-    return { kind: 'page', items, nextCursor: typeof dto.nextCursor === 'string' ? dto.nextCursor : null }
+    return await readItemsPage(res)
   } catch {
     return { kind: 'error' }
   }

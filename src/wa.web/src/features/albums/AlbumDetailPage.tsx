@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactElement } from 'react'
 
 import i18n from '../../core/i18n/init'
@@ -9,6 +9,11 @@ import AlbumShareSection from './AlbumShareSection'
 import AlbumUploader from './AlbumUploader'
 import { inviteContributor, loadMyAlbum, sendContribution, setAlbumStatus } from './contribution'
 import type { ContributionOutcome, MyAlbumOutcome } from './contribution'
+
+const AlbumGrid = lazy(() => import('./AlbumGrid')) // T-036-02-02: the grid chunk the guest page shares
+
+/** The owner has no password gate, so the grid never gates. */
+const noGate = (): void => undefined
 
 type Phase = { kind: 'loading' } | MyAlbumOutcome
 
@@ -22,6 +27,7 @@ function navigate(path: string): void {
  * album is closed; a new link turns off the earlier one) and the owner's own upload (allowed also while closed).
  * US-036-04: Close album (confirm) / Re-open in the summary card.
  * US-035-01: the Share section (link + invite by email) for active and closed albums.
+ * T-036-02-02: the album's items in the shared grid and lightbox (no password), with Set as cover.
  */
 export default function AlbumDetailPage({ id }: { id: string }): ReactElement {
   const [phase, setPhase] = useState<Phase>({ kind: 'loading' })
@@ -35,6 +41,7 @@ export default function AlbumDetailPage({ id }: { id: string }): ReactElement {
   const [toggleProblem, setToggleProblem] = useState<string | null>(null) // a failed re-open
   const [toggling, setToggling] = useState(false)
   const [statusNote, setStatusNote] = useState('')
+  const [gridKey, setGridKey] = useState(0) // a new upload reloads the grid
   const sectionRef = useRef<HTMLElement>(null)
   const toggleRef = useRef<HTMLButtonElement>(null)
   const refocusToggle = useRef(false)
@@ -134,7 +141,10 @@ export default function AlbumDetailPage({ id }: { id: string }): ReactElement {
 
   const send = async (): Promise<ContributionOutcome> => {
     const outcome = await sendContribution({ albumId: id, token: null }, { name: '' })
-    if (outcome.kind === 'added') await refresh()
+    if (outcome.kind === 'added') {
+      await refresh()
+      setGridKey((k) => k + 1)
+    }
     else if (outcome.kind === 'notFound') setPhase({ kind: 'notFound' })
     return outcome
   }
@@ -183,7 +193,9 @@ export default function AlbumDetailPage({ id }: { id: string }): ReactElement {
           </div>
         </form>
       )}
-      {album.itemCount === 0 && <p className="al-empty">{i18n.t('albums.grid.empty')}</p>}
+      {album.itemCount === 0
+        ? <p className="al-empty">{i18n.t('albums.grid.empty')}</p>
+        : <Suspense fallback={null}><AlbumGrid key={gridKey} linkId={album.linkId} onGated={noGate} owner={{ albumId: id }} /></Suspense>}
       <AlbumUploader limits={album.limits} cap={album.maxSizeBytes === null ? null : { maxSizeBytes: album.maxSizeBytes, usedBytes: album.sizeBytes }} onSend={send} />
     </section>
   )
