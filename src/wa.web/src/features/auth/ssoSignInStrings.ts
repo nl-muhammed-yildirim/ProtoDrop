@@ -64,7 +64,7 @@ export const SSO_SIGN_IN_STRINGS: Record<string, Record<string, string>> = {
     "auth.sso.continue": "Weiter",
     "auth.sso.retry": "Erneut versuchen",
     "auth.sso.noticeAria": "Ergebnis der Arbeitsanmeldung",
-    "auth.sso.enforced": "Deine Organisation verlangt die Anmeldung mit deinem Organisationskonto."
+    "auth.sso.enforced": "Ihre Organisation verlangt die Anmeldung mit Ihrem Organisationskonto."
   },
   "fr": {
     "auth.sso.button": "Se connecter avec votre compte d'organisation",

@@ -284,7 +284,7 @@ public class SsoEnforcementEndpointTests : IAsyncLifetime
         Assert.Equal("linked", json.RootElement.GetProperty("ssoLink").GetString());
         _db.ChangeTracker.Clear();
         Assert.Equal($"{_orgId:n}:sub-linker", (await _db.Set<AppUser>().SingleAsync(u => u.Id == _linkerId)).ExternalId);
-        // Without the cookie the same member is blocked.
+        // Without the cookie another member is blocked.
         await AssertEnforcedAsync(await LoginAsync("grace@contoso.com"));
     }
 
@@ -307,7 +307,7 @@ public class SsoEnforcementEndpointTests : IAsyncLifetime
     public async Task Enforce_WritesAuditRow_WithEnforcedTrue()
     {
         await EnforcedOrgAsync();
-        await EnforceAsync(false);
+        Assert.Equal(HttpStatusCode.OK, (await EnforceAsync(false)).StatusCode);
 
         _db.ChangeTracker.Clear();
         var details = await _db.Set<OrgAuditEntry>().Where(a => a.OrganizationId == _orgId && a.Action == OrgAuditEntry.SsoConfigChangedAction)

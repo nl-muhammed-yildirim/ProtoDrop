@@ -113,7 +113,7 @@ function OrgSecurityPageView({ userId, orgId, onNavigate, onSessionExpired }: Or
     }
   }
 
-  /** US-038-04 (FR-038-5): turn enforcement on (after the confirm dialog) or off. Returns false when the call failed. */
+  /** US-038-04 (FR-038-5): turn enforcement on (after the confirm dialog) or off. Resolves once the call settled; failures surface via the dialog error. */
   async function applyEnforced(enforced: boolean): Promise<void> {
     setDialogError(null)
     const res = await setIdpEnforced(orgId, enforced)
