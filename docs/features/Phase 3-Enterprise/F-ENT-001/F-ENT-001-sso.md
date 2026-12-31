@@ -24,7 +24,7 @@ Enterprise members sign in with their own identity provider (IdP) instead of a P
 | FR-038-3 | **SAML 2.0:** SP-initiated. Admin saves IdP metadata (metadata URL or raw XML) → parse `SSOUrl`, `EntityId`, X.509 certificate. ACS = `POST /saml/{orgSlug}/acs`: verify signature (RSA-SHA256) and `aud = EntityId`; NameID format `urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress` → user lookup; fallback attributes `userPrincipalName`, `email`. |
 | FR-038-4 | **Group entitlement:** if `RequiredGroup` is set, the member's IdP groups must include it (OIDC `groups` claim / SAML group attribute), else the callback redirects with outcome `not_in_group` (no session, no account; audit-logged `sso.login_denied`). |
 | FR-038-5 | **Enforcement:** `IdpConfig.Enforced = 1` → members of that org cannot use local password login (`SSO_ENFORCED` → "Sign in with your organization account" screen). Removing the IdP auto-clears `Enforced`. |
-| FR-038-6 | **Logout:** local logout always clears the session. RP-initiated IdP logout is best-effort (OIDC back-channel `initiate_logout_uri`; SAML GET to the IdP); failure = telemetry, never a user-facing error. |
+| FR-038-6 | **Logout:** local logout clears the session. **No IdP logout leg** (D-45, 2026-12-31, owner option B): a server-side call cannot end the work account's browser session (Microsoft Learn, OIDC sign-out). The account menu help line says so under Sign out, for org members. |
 | FR-038-7 | **Detection:** `GET /api/v1/auth/sso/detect?email=` → `{ orgSlug, provider }` when the email's owner (`PrimaryOrgId`) or domain matches an SSO org — drives the sign-in screen button without a login attempt round-trip. |
 
 ## Acceptance criteria
@@ -49,7 +49,7 @@ AC-038-4: A member who is not in the required group
 
 AC-038-5: Logout
   Then the local session is cleared
-  And a best-effort IdP logout is attempted without surfacing an error
+  And the work account stays signed in (D-45); the account menu says so
 ```
 
 ## Edge cases

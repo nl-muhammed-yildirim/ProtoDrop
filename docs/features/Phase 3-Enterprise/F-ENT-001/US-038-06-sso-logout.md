@@ -16,11 +16,11 @@
 
 1. Avatar menu → **Sign out** (same control as local sessions — no separate button).
 2. Local `wa.session` cookie cleared immediately (TA-9.1).
-3. Best-effort IdP logout: OIDC back-channel `initiate_logout_uri` if the org configured one / SAML GET to the IdP with a `SAMLRequest` — fire and forget (FR-038-6).
+3. No IdP logout (D-45): the work account stays signed in. The help line under the button says so.
 
 ## Alternative flows
 
-- **IdP logout endpoint slow or down:** no user-visible delay (request issued after the response, `async` fire-forget) — failure is telemetry only (`sso_logout_failed`).
+- **Work account:** not signed out by this action (D-45, owner option B). No telemetry is emitted for it.
 - **Local session:** no IdP leg at all (we can't know the IdP from a password login — documented).
 
 ## Acceptance criteria
@@ -29,27 +29,22 @@
 Given I am signed in via SSO
 When I sign out
 Then my session cookie is cleared and the landing page shows "Sign in"
-And an IdP logout attempt is made (verifiable in telemetry, never surfaced)
-
-Given the IdP logout endpoint is down
-When I sign out
-Then I am still signed out locally
-And sso_login_failed/sso_logout_failed telemetry records the upstream failure
+And the help line says signing out here does not sign me out of my work account
 ```
 
 ## Edge cases
 
-- Double-click / back-button after sign-out → no error, just re-rendered sign-in screen (cookie already gone; the IdP leg is idempotent GET/POST with a fresh nonce).
+- Double-click / back-button after sign-out → no error, just re-rendered sign-in screen (cookie already gone; nothing else to undo).
 - Session still rolling (30 d) but user closed the browser → cookie survives on the machine; "Sign out" is the only explicit kill (same as local accounts — no new mechanic).
 
 ## UI notes
 
-- No new UI: the existing sign-out control covers both. Help line under the button (account menu, `--fs-tiny`): "Signing out here doesn't sign you out of your work account." (honest best-effort copy)
+- No new UI: the existing sign-out control covers both. Help line under the button (account menu, `--fs-tiny`, shown to org members only): "Signing out here doesn't sign you out of your work account." (honest best-effort copy)
 
 ## Technical notes
 
-- `POST /auth/logout` (TA-4.2 #12) gains an optional IdP leg resolved from the session's `PrimaryOrgId` + `IdpConfig.LogoutUrl`.
-- Telemetry: `sso_logout { ok, provider }` (extend `sso_login_failed` reason set with `logout_upstream` — one event name, `sso_logout_failed`).
+- `POST /auth/logout` (TA-4.2 #12) is unchanged: it clears `wa.session` and `wa.sso.link`. No IdP leg (D-45). No `IdpConfig.LogoutUrl` use.
+- No new telemetry for sign-out.
 - No new endpoint; the dedicated `POST /api/v1/auth/sso/{orgSlug}/logout` (47) exists for the "force full logout" admin action, not the user path.
 
 ## Links
