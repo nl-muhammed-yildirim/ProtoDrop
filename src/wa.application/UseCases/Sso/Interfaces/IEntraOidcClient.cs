@@ -17,6 +17,6 @@ public interface IEntraOidcClient
     /// <param name="codeVerifier">PKCE verifier.</param>
     /// <param name="expectedNonce">Nonce sent at authorize time.</param>
     /// <param name="ct">Token that cancels the operation.</param>
-    /// <returns>Ok, BadToken or Upstream.</returns>
-    Task<SsoTestOutcome> RedeemAsync(string tenantId, string clientId, string code, string redirectUri, string codeVerifier, string expectedNonce, CancellationToken ct);
+    /// <returns>Ok with the identity claims, BadToken or Upstream.</returns>
+    Task<OidcRedeemResult> RedeemAsync(string tenantId, string clientId, string code, string redirectUri, string codeVerifier, string expectedNonce, CancellationToken ct);
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 
 import { API_BASE } from '../../core/config/apiBase'
@@ -9,8 +9,14 @@ import { getGuestLimits } from '../../core/upload/planLimits'
 import i18n from '../../core/i18n/init'
 import { RESEND_COOLDOWN_SECONDS } from './resendCooldown'
 
+// US-038-02: the work-account sign-in lives in its own chunk (strings and helpers included), loaded only when the address
+// carries ?org= or ?sso= (TA-8.4 landing budget).
+const SsoSignInPanel = lazy(() => import('./SsoSignInPanel'))
+
 interface AuthPageProps {
   onSignedIn: (p: StoredProfile) => void
+  /** US-038-02: called after a work-account sign-in came back signed in; only the /account route passes it. */
+  onSsoSignedIn?: (p: StoredProfile) => void
 }
 
 type Tab = 'sign-in' | 'sign-up'
@@ -61,7 +67,8 @@ async function requestLink(flow: LinkFlow, address: string): Promise<string | nu
  * Link flows (magic link, forgot password) → "Link sent to {email}" state with a working resend after the cooldown
  * (AC-067-1.2), form removed entirely. Enter binds to the action next to the focused field (EC-067-1.3).
  */
-export function AuthPage({ onSignedIn }: AuthPageProps) {
+export function AuthPage({ onSignedIn, onSsoSignedIn }: AuthPageProps) {
+  const showSso = new URLSearchParams(window.location.search).has('org') || new URLSearchParams(window.location.search).has('sso')
   const [tab, setTab] = useState<Tab>('sign-in')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -299,6 +306,7 @@ export function AuthPage({ onSignedIn }: AuthPageProps) {
             {formError?.at === 'password' && errorEl}
           </>
         )}
+        {showSso && <Suspense fallback={null}><SsoSignInPanel onSsoSignedIn={onSsoSignedIn} /></Suspense>}
       </form>
 
       <section className="au-benefits" aria-labelledby="auth-benefits-heading">

@@ -41,6 +41,13 @@ public class AppUser
     /// <summary>F-ENT-003 (EC-040-1): the user's first organization; set once on creating or joining, never overwritten (first-org-wins).</summary>
     public Guid? PrimaryOrgId { get; set; }
 
+    /// <summary>F-ENT-001 (US-038-02): the linked IdP identity as <c>{orgId:n}:{subject}</c>; null while the account is not linked to an SSO subject. PII (TA-9.4).</summary>
+    [Pii]
+    public string? ExternalId { get; set; }
+
+    /// <summary>F-ENT-001: the VARCHAR width of <see cref="ExternalId"/>.</summary>
+    public const int ExternalIdMaxLength = 256;
+
     /// <summary>F-XCT-003 FR-046-1: owner notification emails. Null = never touched = on; false = off; true = explicitly on.</summary>
     public bool? EmailNotificationsEnabled { get; set; }
 

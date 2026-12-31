@@ -108,6 +108,12 @@ public static class TelemetryEvents
     /// <summary>Event <c>org_audit_export</c> (US-040-03, F-ENT-003): an admin exported the audit log; server-emitted with the row count only.</summary>
     public const string OrgAuditExport = "org_audit_export";
 
+    /// <summary>Event <c>sso_login</c> (US-038-02, F-ENT-001): a member signed in through SSO; server-emitted with property orgSlug.</summary>
+    public const string SsoLogin = "sso_login";
+
+    /// <summary>Event <c>sso_login_failed</c> (US-038-02, F-ENT-001): an SSO sign-in failed; server-emitted with properties orgSlug and reason (closed set).</summary>
+    public const string SsoLoginFailed = "sso_login_failed";
+
     // ---- Metrics (TA-10.2 line 818) — same pipeline, no separate metrics SDK ----
 
     /// <summary>Metric <c>upload.success_rate</c>: share of successful uploads, evaluated over a 5-minute window.</summary>
@@ -131,7 +137,7 @@ public static class TelemetryEvents
         DownloadStarted, DownloadCompleted, ZipGenerated, ZipFailed, EmailSent, EmailFailed, UserCreated, LoginSuccess,
         LoginFailed, AccountDeleted, PlanChanged, TranslationMissing, AdminAction, DlqCount,
         EmailTemplateFallback, TemplateRenderError, BrandingLogoMissing,
-        AdImpression, AdError, CollectionCreated, CollectionSubmitted, CollectionStatusChanged, AlbumCreated, AlbumUnlockFailed, AlbumUploaded, AlbumItemViewed, AlbumShared, AlbumOpened, AlbumDownload, DocumentSent, SignStateViewed, SignatureCreated, DocumentDeclined, DocumentVoided, DocumentFinalGenerated, OrgCreated, OrgInviteExpired, OrgAuditExport
+        AdImpression, AdError, CollectionCreated, CollectionSubmitted, CollectionStatusChanged, AlbumCreated, AlbumUnlockFailed, AlbumUploaded, AlbumItemViewed, AlbumShared, AlbumOpened, AlbumDownload, DocumentSent, SignStateViewed, SignatureCreated, DocumentDeclined, DocumentVoided, DocumentFinalGenerated, OrgCreated, OrgInviteExpired, OrgAuditExport, SsoLogin, SsoLoginFailed
     ];
 
     private static readonly string[] Metrics =

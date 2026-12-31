@@ -10,12 +10,13 @@ public static class ErasureScope
     private const string OrgRetained = "org data outlives a member's account; org deletion and audit scrub are later F-ENT-003 tasks";
     private const string ExpiryDelete = "row removed by f-delete-transfers (ExpiryDeletionStore.DeleteTransfersAsync)";
 
-    /// <summary>All 26 raw-PII columns with their erasure disposition as implemented today.</summary>
+    /// <summary>All 27 raw-PII columns with their erasure disposition as implemented today.</summary>
     public static IReadOnlyList<ErasureColumn> AllColumns { get; } =
     [
         new(typeof(AppUser), nameof(AppUser.Email), ErasureDisposition.AccountSoftDelete, SoftDelete),
         new(typeof(AppUser), nameof(AppUser.DisplayName), ErasureDisposition.AccountSoftDelete, SoftDelete),
         new(typeof(AppUser), nameof(AppUser.OrgName), ErasureDisposition.AccountSoftDelete, SoftDelete),
+        new(typeof(AppUser), nameof(AppUser.ExternalId), ErasureDisposition.AccountSoftDelete, SoftDelete),
         new(typeof(EmailRecipient), nameof(EmailRecipient.Address), ErasureDisposition.TransferHardDelete, ExpiryDelete),
         new(typeof(FileItem), nameof(FileItem.OriginalName), ErasureDisposition.TransferHardDelete, ExpiryDelete),
         new(typeof(AuthToken), nameof(AuthToken.Email), ErasureDisposition.Retained, "magic-link rows are never purged; scrub is a follow-up"),

@@ -139,6 +139,15 @@ public sealed class WaTelemetryReporter(ILogger<WaTelemetryReporter> logger, byt
     /// <param name="rows">Number of rows in the export.</param>
     public void OrgAuditExport(long rows) => _logger.LogInformation("org_audit_export {count} rows", rows);
 
+    /// <summary>US-038-02: a member signed in through SSO (TA-10.2 <c>sso_login</c>). The slug is an organization identifier, not personal data.</summary>
+    /// <param name="orgSlug">Slug from the verified state or link payload, or <c>unknown</c>.</param>
+    public void SsoLogin(string orgSlug) => _logger.LogInformation("sso_login {orgSlug}", orgSlug);
+
+    /// <summary>US-038-02: an SSO sign-in failed (TA-10.2 <c>sso_login_failed</c>).</summary>
+    /// <param name="orgSlug">Slug from the verified state payload, or <c>unknown</c>.</param>
+    /// <param name="reason">One of <c>bad_token | state_mismatch | not_entitled | upstream</c> (<see cref="UseCases.Sso.SsoMemberOutcomeWire.TelemetryReason"/>).</param>
+    public void SsoLoginFailed(string orgSlug, string reason) => _logger.LogInformation("sso_login_failed {orgSlug} {reason}", orgSlug, reason);
+
     // ---- TA-9.4 PII slots — "the reporter's property slots are where those transforms live" ----
 
     /// <summary>TA-9.4: file name → SHA-256 (deterministic). Call this before putting a file name into an event property.</summary>

@@ -76,7 +76,11 @@ public static class ApiServices
         // US-038-01 (D8): Entra OIDC over plain HttpClient (no auth-handler package). 10 s mirrors TA-4.1.7's external-call timeout.
         services.AddSingleton<wa.application.UseCases.Sso.IEntraOidcClient>(sp => new wa.infrastructure.Sso.EntraOidcClient(
             new HttpClient { Timeout = TimeSpan.FromSeconds(10) },
-            sp.GetRequiredService<ILogger<wa.infrastructure.Sso.EntraOidcClient>>()));
+            sp.GetRequiredService<ILogger<wa.infrastructure.Sso.EntraOidcClient>>(),
+            sp.GetRequiredService<Microsoft.Extensions.Caching.Memory.IMemoryCache>()));
+        // US-038-02 (D6): the signed wa.sso.link cookie codec (D-44 pending link) — same Wa:Jwt:Secret bytes, its own MAC prefix.
+        services.AddSingleton(sp => new wa.application.UseCases.Sso.SsoLinkCookie(System.Text.Encoding.UTF8.GetBytes(configuration["Wa:Jwt:Secret"]!), sp.GetRequiredService<TimeProvider>()));
+        services.AddSingleton<wa.application.UseCases.Sso.ISsoAccountStore, wa.infrastructure.Persistence.SsoAccountStore>();
         services.AddSingleton<wa.application.UseCases.Organizations.IWorkspaceStore>(sp => new wa.infrastructure.Persistence.WorkspaceStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>())); // US-043-01
         services.AddSingleton<wa.application.UseCases.Albums.IAlbumStore>(sp => new wa.infrastructure.Persistence.AlbumStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
         services.AddSingleton<wa.application.UseCases.Documents.IDocumentStore>(sp => new wa.infrastructure.Persistence.DocumentStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));
