@@ -17,6 +17,7 @@ public class ScimSecretHandlerTests
     private readonly RecordingLogger _log = new();
     private readonly ManualTimeProvider _clock = new(T0);
     private readonly WaTelemetryReporter _telemetry;
+    private readonly RecordingScimRejections _rejections = new();
     private readonly IConfiguration _config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Wa:Url:Api"] = "https://api.test" }).Build();
 
     public ScimSecretHandlerTests()
@@ -32,7 +33,7 @@ public class ScimSecretHandlerTests
         new RevokeScimSecretHandler(_members, _store, _telemetry, _clock).Handle(new RevokeScimSecretCommand(_orgId, Guid.NewGuid(), previousOnly, "203.0.113.7"), CancellationToken.None);
 
     private Task<Guid?> Auth(string? secret, string slug = "acme") =>
-        new AuthenticateScimHandler(_store, _telemetry, _clock).Handle(new AuthenticateScimCommand(slug, secret is null ? null : "Bearer " + secret), CancellationToken.None);
+        new AuthenticateScimHandler(_store, _telemetry, _clock, _rejections).Handle(new AuthenticateScimCommand(slug, secret is null ? null : "Bearer " + secret), CancellationToken.None);
 
     private int FailureLines() => _log.Entries.Count(e => e.RenderedText.StartsWith("scim_sync_failed", StringComparison.Ordinal));
 
@@ -97,7 +98,7 @@ public class ScimSecretHandlerTests
         Assert.Null(await Auth(secret));
         Assert.Equal(1, FailureLines());
         Assert.Contains(_log.Entries, e => e.RenderedText == "scim_sync_failed acme unauthorized");
-        Assert.Equal(1, _store.RejectedCount);
+        Assert.Equal(_orgId, Assert.Single(_rejections.OrgIds));
         Assert.False(ScimStatusFactory.From(await _store.GetAsync(_orgId, default), "u", T0.UtcDateTime).Active);
     }
 
@@ -127,7 +128,7 @@ public class ScimSecretHandlerTests
 
         Assert.Null(await Auth(secret, "nope"));
         Assert.Contains(_log.Entries, e => e.RenderedText == "scim_sync_failed unknown unauthorized");
-        Assert.Equal(0, _store.RejectedCount);
+        Assert.Empty(_rejections.OrgIds);
     }
 
     [Theory]
@@ -138,7 +139,7 @@ public class ScimSecretHandlerTests
     public async Task MalformedOrMissingHeader_Null(string? header)
     {
         await Rotate();
-        var r = await new AuthenticateScimHandler(_store, _telemetry, _clock).Handle(new AuthenticateScimCommand("acme", header), CancellationToken.None);
+        var r = await new AuthenticateScimHandler(_store, _telemetry, _clock, _rejections).Handle(new AuthenticateScimCommand("acme", header), CancellationToken.None);
 
         Assert.Null(r);
         Assert.Equal(1, FailureLines());

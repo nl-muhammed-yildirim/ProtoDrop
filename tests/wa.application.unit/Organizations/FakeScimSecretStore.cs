@@ -12,6 +12,7 @@ internal sealed class FakeScimSecretStore(Guid orgId, string slug = "acme") : IS
     public DateTime? LastSync { get; set; }
     public DateTime? LastRejected { get; private set; }
     public int RejectedCount { get; private set; }
+    public Func<Task>? OnMarkRejected { get; set; }
     public Guid? LastActor { get; private set; }
     public string? LastIpHash { get; private set; }
     public ScimSecretChange? LastChange { get; private set; }
@@ -65,7 +66,7 @@ internal sealed class FakeScimSecretStore(Guid orgId, string slug = "acme") : IS
     {
         LastRejected = nowUtc;
         RejectedCount++;
-        return Task.CompletedTask;
+        return OnMarkRejected?.Invoke() ?? Task.CompletedTask;
     }
 
     public Task<IReadOnlyList<ScimSyncAge>> ListSyncAgesAsync(CancellationToken ct) =>

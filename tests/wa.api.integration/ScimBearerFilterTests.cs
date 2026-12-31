@@ -118,6 +118,17 @@ public class ScimBearerFilterTests : IAsyncLifetime
         return (called, http, await new StreamReader(http.Response.Body).ReadToEndAsync());
     }
 
+    /// <summary>The rejected time is written in the background, so read until it shows up (10 s at most).</summary>
+    private async Task<DateTime?> WaitForRejectedAtAsync()
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            var at = (await _db.Set<Organization>().AsNoTracking().FirstAsync(o => o.Id == _orgId)).ScimLastRejectedAtUtc;
+            if (at is not null || attempt == 100) return at;
+            await Task.Delay(TimeSpan.FromMilliseconds(100));
+        }
+    }
+
     private static void AssertScim401((bool NextCalled, DefaultHttpContext Http, string Body) r)
     {
         Assert.False(r.NextCalled);
@@ -160,6 +171,6 @@ public class ScimBearerFilterTests : IAsyncLifetime
         AssertScim401(await Run("no-such-org", "Bearer " + secret));
         await RevokeAsync(previousOnly: false);
         AssertScim401(await Run("acme-scim", "Bearer " + secret));
-        Assert.NotNull((await _db.Set<Organization>().AsNoTracking().FirstAsync(o => o.Id == _orgId)).ScimLastRejectedAtUtc);
+        Assert.NotNull(await WaitForRejectedAtAsync());
     }
 }

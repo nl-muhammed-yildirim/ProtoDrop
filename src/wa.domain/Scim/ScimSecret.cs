@@ -27,6 +27,9 @@ public static class ScimSecret
     /// <summary>Time without a successful sync after which the card shows the stale chip (US-039-03).</summary>
     public static readonly TimeSpan StaleAfter = TimeSpan.FromDays(7);
 
+    /// <summary>Shortest time between two "last rejected" writes for one organization (US-039-03, EC-039-3).</summary>
+    public static readonly TimeSpan RejectedWriteInterval = TimeSpan.FromMinutes(15);
+
     /// <summary>Creates a new random secret.</summary>
     /// <returns>The prefix followed by 64 lowercase hex characters.</returns>
     public static string Generate() => Prefix + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(RandomBytes));
