@@ -6,7 +6,7 @@ import { API_BASE } from '../../core/config/apiBase'
 import type { SsoLinkFailure } from './ssoLinkResult'
 
 /** The closed set of outcomes the callback puts in `?sso=` (TA-4.2 #44). `signed_in` is the success value. */
-export const SSO_SIGN_IN_OUTCOMES = ['signed_in', 'link_required', 'link_conflict', 'not_entitled', 'bad_token', 'state_mismatch', 'upstream', 'unavailable'] as const
+export const SSO_SIGN_IN_OUTCOMES = ['signed_in', 'link_required', 'link_conflict', 'not_entitled', 'not_in_group', 'bad_token', 'state_mismatch', 'upstream', 'unavailable'] as const
 export type SsoSignInOutcome = (typeof SSO_SIGN_IN_OUTCOMES)[number]
 
 /** Org slugs are lowercase letters, digits and hyphens (TA-3.5); anything else is ignored so it never reaches a URL. */
@@ -40,6 +40,7 @@ export function ssoOutcomeKey(outcome: SsoSignInOutcome): string {
     case 'link_required': return 'auth.sso.linkRequired'
     case 'link_conflict': return 'auth.sso.linkConflict'
     case 'not_entitled': return 'auth.sso.notEntitled'
+    case 'not_in_group': return 'auth.sso.notInGroup'
     case 'bad_token': return 'auth.sso.badToken'
     case 'state_mismatch': return 'auth.sso.stateMismatch'
     case 'upstream': return 'auth.sso.upstream'

@@ -17,7 +17,7 @@ public sealed class IdpConfigStore(IDbContextFactory<WaDbContext> factory) : IId
 {
     private const string InsertAudit =
         "INSERT INTO dbo.OrgAuditEntry (OrganizationId, ActorAppUserId, ActorEmail, Action, EntityType, EntityId, IpHash, AtUtc, DetailsJson) " +
-        "VALUES (@org, @actor, NULL, @action, @etype, @eid, @ip, SYSUTCDATETIME(), @details)";
+        "VALUES (@org, @actor, @email, @action, @etype, @eid, @ip, SYSUTCDATETIME(), @details)";
 
     private readonly IDbContextFactory<WaDbContext> _factory = factory;
 
@@ -26,7 +26,7 @@ public sealed class IdpConfigStore(IDbContextFactory<WaDbContext> factory) : IId
     {
         await using var db = await _factory.CreateDbContextAsync(ct);
         var rows = await db.Set<IdpConfig>().AsNoTracking().Where(i => i.OrganizationId == orgId).OrderBy(i => i.Provider)
-            .Select(i => new IdpConfigSummary(i.Provider, i.TenantId, i.ClientId, i.Enforced, i.CreatedAtUtc)).ToListAsync(ct);
+            .Select(i => new IdpConfigSummary(i.Provider, i.TenantId, i.ClientId, i.Enforced, i.CreatedAtUtc) { RequiredGroup = i.RequiredGroup }).ToListAsync(ct);
         return rows;
     }
 
@@ -65,7 +65,7 @@ public sealed class IdpConfigStore(IDbContextFactory<WaDbContext> factory) : IId
         await db.SaveChangesAsync(ct);
         await WriteAuditAsync(db, orgId, actorId, row.Id, ipHash, provider, change, tenantId, clientId, ct);
         await tx.CommitAsync(ct);
-        return new IdpConfigSummary(row.Provider, row.TenantId, row.ClientId, row.Enforced, row.CreatedAtUtc);
+        return new IdpConfigSummary(row.Provider, row.TenantId, row.ClientId, row.Enforced, row.CreatedAtUtc) { RequiredGroup = row.RequiredGroup };
     }
 
     /// <inheritdoc />
@@ -97,7 +97,32 @@ public sealed class IdpConfigStore(IDbContextFactory<WaDbContext> factory) : IId
         await db.SaveChangesAsync(ct);
         await WriteAuditAsync(db, orgId, actorId, row.Id, ipHash, provider, enforced ? "enforced" : "unenforced", row.TenantId, row.ClientId, ct, enforced);
         await tx.CommitAsync(ct);
-        return new IdpConfigSummary(row.Provider, row.TenantId, row.ClientId, row.Enforced, row.CreatedAtUtc);
+        return new IdpConfigSummary(row.Provider, row.TenantId, row.ClientId, row.Enforced, row.CreatedAtUtc) { RequiredGroup = row.RequiredGroup };
+    }
+
+    /// <inheritdoc />
+    public async Task<IdpConfigSummary?> SetRequiredGroupAsync(Guid orgId, byte provider, string? requiredGroup, Guid actorId, string? ipHash, CancellationToken ct)
+    {
+        await using var db = await _factory.CreateDbContextAsync(ct);
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var row = await db.Set<IdpConfig>()
+            .FromSqlRaw("SELECT * FROM [IdpConfig] WITH (UPDLOCK, HOLDLOCK) WHERE [OrganizationId] = {0} AND [Provider] = {1}", orgId, provider)
+            .FirstOrDefaultAsync(ct);
+        if (row is null) return null; // rolled back on dispose
+        row.RequiredGroup = requiredGroup;
+        await db.SaveChangesAsync(ct);
+        var details = JsonSerializer.Serialize(new { provider, change = requiredGroup is null ? "group_cleared" : "group_set", requiredGroup });
+        await InsertAuditAsync(db, orgId, actorId, null, OrgAuditEntry.SsoConfigChangedAction, OrgAuditEntry.IdpConfigEntityType, row.Id, ipHash, details, ct);
+        await tx.CommitAsync(ct);
+        return new IdpConfigSummary(row.Provider, row.TenantId, row.ClientId, row.Enforced, row.CreatedAtUtc) { RequiredGroup = row.RequiredGroup };
+    }
+
+    /// <inheritdoc />
+    public async Task WriteSsoLoginDeniedAsync(Guid orgId, string? email, string requiredGroup, string reason, string? ipHash, CancellationToken ct)
+    {
+        await using var db = await _factory.CreateDbContextAsync(ct);
+        var details = JsonSerializer.Serialize(new { provider = "entra", requiredGroup, reason });
+        await InsertAuditAsync(db, orgId, null, email, OrgAuditEntry.SsoLoginDeniedAction, OrgAuditEntry.SsoEntityType, null, ipHash, details, ct);
     }
 
     /// <inheritdoc />
@@ -132,7 +157,7 @@ public sealed class IdpConfigStore(IDbContextFactory<WaDbContext> factory) : IId
                       where o.Slug == slug
                       join i in db.Set<IdpConfig>().AsNoTracking() on o.Id equals i.OrganizationId
                       where i.Provider == IdpProvider.EntraOidc && i.TenantId != null && i.ClientId != null
-                      select new OidcLoginConfig(o.Id, o.Slug, i.TenantId!, i.ClientId!)).FirstOrDefaultAsync(ct);
+                      select new OidcLoginConfig(o.Id, o.Slug, i.TenantId!, i.ClientId!) { RequiredGroup = i.RequiredGroup }).FirstOrDefaultAsync(ct);
     }
 
     private static async Task<DateTime> DbNowAsync(WaDbContext db, CancellationToken ct) =>
@@ -143,13 +168,19 @@ public sealed class IdpConfigStore(IDbContextFactory<WaDbContext> factory) : IId
         var details = enforced is null
             ? JsonSerializer.Serialize(new { provider, change, tenantId, clientId })
             : JsonSerializer.Serialize(new { provider, change, tenantId, clientId, enforced });
+        await InsertAuditAsync(db, orgId, actorId, null, OrgAuditEntry.SsoConfigChangedAction, OrgAuditEntry.IdpConfigEntityType, entityId, ipHash, details, ct);
+    }
+
+    private static async Task InsertAuditAsync(WaDbContext db, Guid orgId, Guid? actorId, string? actorEmail, string action, string entityType, Guid? entityId, string? ipHash, string details, CancellationToken ct)
+    {
         object[] parameters =
         [
             new SqlParameter("@org", SqlDbType.UniqueIdentifier) { Value = orgId },
-            new SqlParameter("@actor", SqlDbType.UniqueIdentifier) { Value = actorId },
-            new SqlParameter("@action", SqlDbType.VarChar, OrgAuditEntry.ActionMaxLength) { Value = OrgAuditEntry.SsoConfigChangedAction },
-            new SqlParameter("@etype", SqlDbType.VarChar, OrgAuditEntry.EntityTypeMaxLength) { Value = OrgAuditEntry.IdpConfigEntityType },
-            new SqlParameter("@eid", SqlDbType.UniqueIdentifier) { Value = entityId },
+            new SqlParameter("@actor", SqlDbType.UniqueIdentifier) { Value = (object?)actorId ?? DBNull.Value },
+            new SqlParameter("@email", SqlDbType.VarChar, OrgAuditEntry.ActorEmailMaxLength) { Value = (object?)actorEmail ?? DBNull.Value },
+            new SqlParameter("@action", SqlDbType.VarChar, OrgAuditEntry.ActionMaxLength) { Value = action },
+            new SqlParameter("@etype", SqlDbType.VarChar, OrgAuditEntry.EntityTypeMaxLength) { Value = entityType },
+            new SqlParameter("@eid", SqlDbType.UniqueIdentifier) { Value = (object?)entityId ?? DBNull.Value },
             new SqlParameter("@ip", SqlDbType.VarChar, OrgAuditEntry.HashMaxLength) { Value = (object?)ipHash ?? DBNull.Value },
             new SqlParameter("@details", SqlDbType.NVarChar, -1) { Value = details },
         ];

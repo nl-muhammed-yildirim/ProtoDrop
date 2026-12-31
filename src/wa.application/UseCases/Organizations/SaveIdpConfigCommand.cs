@@ -13,4 +13,7 @@ public sealed record SaveIdpConfigCommand(Guid OrgId, Guid UserId, int Provider,
 {
     /// <summary>Gets the new "Require SSO" value (US-038-04); set alone, without a tenant or client id.</summary>
     public bool? Enforced { get; init; }
+
+    /// <summary>Gets the new required group (US-038-05); null means not sent, empty means clear. Set alone, without a tenant id, client id or Enforced.</summary>
+    public string? RequiredGroup { get; init; }
 }

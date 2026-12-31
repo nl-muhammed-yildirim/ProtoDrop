@@ -226,7 +226,7 @@ internal static class OrganizationEndpoints
         endpoints.MapPost("/api/v1/orgs/{orgId:guid}/idp/{provider:int}", (Guid orgId, int provider, SaveIdpConfigRequest? req, HttpContext ctx, ISender sender, CancellationToken ct) =>
             RunAsync(ctx, async userId =>
             {
-                var r = await sender.Send(new SaveIdpConfigCommand(orgId, userId, provider, req?.TenantId, req?.ClientId, ctx.Connection.RemoteIpAddress?.ToString()) { Enforced = req?.Enforced }, ct);
+                var r = await sender.Send(new SaveIdpConfigCommand(orgId, userId, provider, req?.TenantId, req?.ClientId, ctx.Connection.RemoteIpAddress?.ToString()) { Enforced = req?.Enforced, RequiredGroup = req?.RequiredGroup }, ct);
                 return Results.Json(IdpBody(r));
             }));
 
@@ -248,6 +248,7 @@ internal static class OrganizationEndpoints
         tenantId = c.TenantId,
         clientId = c.ClientId,
         enforced = c.Enforced,
+        requiredGroup = c.RequiredGroup,
         createdAt = EndpointFormatting.AsUtc(c.CreatedAtUtc)
     };
 

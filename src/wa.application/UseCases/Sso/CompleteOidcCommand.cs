@@ -9,4 +9,8 @@ namespace wa.application.UseCases.Sso;
 /// <param name="Code">The <c>code</c> query value.</param>
 /// <param name="State">The <c>state</c> query value.</param>
 /// <param name="Error">The <c>error</c> query value; its text is never shown.</param>
-public sealed record CompleteOidcCommand(string Slug, Guid? UserId, string? CookieValue, string? Code, string? State, string? Error) : IRequest<CompleteOidcResult>;
+public sealed record CompleteOidcCommand(string Slug, Guid? UserId, string? CookieValue, string? Code, string? State, string? Error) : IRequest<CompleteOidcResult>
+{
+    /// <summary>Gets the raw client IP; only its HMAC reaches the audit row of a refused sign-in (TA-9.4).</summary>
+    public string? ClientIp { get; init; }
+}

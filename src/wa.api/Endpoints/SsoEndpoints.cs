@@ -40,7 +40,7 @@ internal static class SsoEndpoints
             var cookieValue = ctx.Request.Cookies[SsoStateCookie.CookieName];
             ctx.Response.Cookies.Delete(SsoStateCookie.CookieName, StateCookieOptions(null));
             Guid? userId = ctx.Items[SessionMiddleware.SessionUserIdKey] is Guid id ? id : null;
-            var result = await sender.Send(new CompleteOidcCommand(orgSlug, userId, cookieValue, code, state, error), ct);
+            var result = await sender.Send(new CompleteOidcCommand(orgSlug, userId, cookieValue, code, state, error) { ClientIp = ctx.Connection.RemoteIpAddress?.ToString() }, ct);
             // A fresh link cookie replaces any older one; otherwise the old one is cleared (one Set-Cookie per name).
             if (result.LinkCookieValue is null) ctx.Response.Cookies.Delete(SsoLinkCookie.CookieName, LinkCookieOptions(null));
             if (result.SessionToken is not null)

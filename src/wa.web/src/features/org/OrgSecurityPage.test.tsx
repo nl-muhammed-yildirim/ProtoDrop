@@ -15,7 +15,7 @@ const ID = 'a'.repeat(32)
 const ADMIN: CreatedOrg = { id: ID, slug: 'acme-files', name: 'Acme Files', region: 'westeurope', plan: 'business', role: 'orgAdmin' }
 const MEMBER: CreatedOrg = { ...ADMIN, role: 'member' }
 const CLIENT = 'abcdef01-2345-6789-abcd-ef0123456789'
-const ITEM = { provider: 0, tenantId: 'contoso.com', clientId: CLIENT, enforced: false, createdAt: '2026-12-31T10:00:00Z' }
+const ITEM = { provider: 0, tenantId: 'contoso.com', clientId: CLIENT, enforced: false, requiredGroup: null, createdAt: '2026-12-31T10:00:00Z' }
 const REDIRECT = 'https://api.test/api/v1/auth/sso/oidc/acme-files/callback'
 
 let calls: { url: string; method: string; body?: string }[] = []
@@ -205,6 +205,51 @@ describe('OrgSecurityPage (T-038-01)', () => {
       await click(button(host, 'Stop requiring'))
       expect(JSON.parse(calls.find((c) => c.method === 'POST')!.body!)).toEqual({ enforced: false })
       expect(host.querySelector('[data-testid="og-idp-enforced"]')).toBeNull()
+    } finally { cleanup() }
+  })
+
+  it('group: saving a group POSTs { requiredGroup } and shows the state line (US-038-05)', async () => {
+    rememberOrg('u1', ADMIN)
+    stubFetch((_u, m) => (m === 'POST' ? new Response(JSON.stringify({ ...ITEM, requiredGroup: 'ProtoDrop-Users' }), { status: 200 }) : getBody([ITEM])))
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      expect(host.querySelector('[data-testid="og-idp-group-state"]')).toBeNull()
+      await setValue(host.querySelector('#og-idp-group-input') as HTMLInputElement, ' ProtoDrop-Users ')
+      await click(host.querySelector('[data-testid="og-idp-group-save"]')!)
+      expect(JSON.parse(calls.find((c) => c.method === 'POST')!.body!)).toEqual({ requiredGroup: 'ProtoDrop-Users' })
+      const state = host.querySelector('[data-testid="og-idp-group-state"]')!
+      expect(state.textContent).toBe('Only group ProtoDrop-Users can sign in')
+      expect(state.querySelector('strong')?.textContent).toBe('ProtoDrop-Users')
+    } finally { cleanup() }
+  })
+
+  it('group: clearing POSTs an empty group and shows the tenant-open banner (US-038-05)', async () => {
+    rememberOrg('u1', ADMIN)
+    stubFetch((_u, m) => (m === 'POST' ? new Response(JSON.stringify(ITEM), { status: 200 }) : getBody([{ ...ITEM, requiredGroup: 'g' }])))
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      const input = host.querySelector('#og-idp-group-input') as HTMLInputElement
+      expect(input.value).toBe('g')
+      await setValue(input, '')
+      await click(host.querySelector('[data-testid="og-idp-group-save"]')!)
+      expect(JSON.parse(calls.find((c) => c.method === 'POST')!.body!)).toEqual({ requiredGroup: '' })
+      expect(host.textContent).toContain('Every account in your tenant can sign in again.')
+      expect(host.querySelector('[data-testid="og-idp-group-state"]')).toBeNull()
+    } finally { cleanup() }
+  })
+
+  it('group: a 400 on requiredGroup shows the inline error (US-038-05)', async () => {
+    rememberOrg('u1', ADMIN)
+    stubFetch((_u, m) => (m === 'POST' ? new Response(JSON.stringify({ code: 'VALIDATION', errors: [{ field: 'requiredGroup' }] }), { status: 400 }) : getBody([ITEM])))
+    const { host, cleanup } = render()
+    try {
+      await flush()
+      await setValue(host.querySelector('#og-idp-group-input') as HTMLInputElement, 'Gruppé')
+      await click(host.querySelector('[data-testid="og-idp-group-save"]')!)
+      expect(host.querySelector('#og-idp-group-err')?.textContent).toContain('128 plain characters')
+      expect(host.querySelector('#og-idp-group-input')?.getAttribute('aria-invalid')).toBe('true')
     } finally { cleanup() }
   })
 

@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { ReactElement } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 
 import i18n from '../../core/i18n/init'
 import { formatDate } from '../../core/i18n/format'
 import { ConfirmDialog } from '../../core/ui/ConfirmDialog'
 import { toastRole } from '../../core/ui/toastRole'
-import { loadIdp, removeIdp, saveIdp, setIdpEnforced } from './idpApi'
+import { loadIdp, removeIdp, saveIdp, setIdpEnforced, setIdpRequiredGroup } from './idpApi'
 import type { IdpConfig, IdpField } from './idpApi'
 import MyOrgGate from './MyOrgGate'
 import OrgSettingsShell from './OrgSettingsShell'
@@ -25,6 +25,14 @@ type Banner = { text: string; error: boolean }
 type Phase = 'loading' | 'ready' | 'forbidden' | 'failed'
 type Dialog = 'connect' | 'remove' | 'enforce' | null
 
+const GROUP_MARK = '\u0001'
+
+/** US-038-05: "Only group X can sign in" with X in bold; the i18n string carries a marker that is split here, so no HTML string is needed. */
+function groupStateText(group: string): ReactNode {
+  const [before, after] = i18n.t('org.security.groupState', { group: GROUP_MARK }).split(GROUP_MARK)
+  return <>{before}<strong>{group}</strong>{after ?? ''}</>
+}
+
 /**
  * T-038-01 (F-ENT-001, US-038-01, D10): /org/{orgId}/security. One Microsoft Entra ID row: status, tenant and client, and the
  * Connect/Edit, Test and Remove actions. No client secret exists (public client, PKCE). The server is the authority: this
@@ -39,6 +47,8 @@ function OrgSecurityPageView({ userId, orgId, onNavigate, onSessionExpired }: Or
   const [dialog, setDialog] = useState<Dialog>(null)
   const [tenant, setTenant] = useState('')
   const [client, setClient] = useState('')
+  const [group, setGroup] = useState('') // US-038-05: required group as typed.
+  const [groupError, setGroupError] = useState(false)
   const [fieldError, setFieldError] = useState<IdpField | null>(null)
   const [dialogError, setDialogError] = useState<string | null>(null)
   const [banner, setBanner] = useState<Banner | null>(null)
@@ -48,7 +58,7 @@ function OrgSecurityPageView({ userId, orgId, onNavigate, onSessionExpired }: Or
   const load = useCallback(async () => {
     setPhase('loading')
     const res = await loadIdp(orgId)
-    if (res.kind === 'ok') { setEntra(res.entra); setRedirectUri(res.redirectUri); setUnlinked(res.unlinkedMembers); setPhase('ready') }
+    if (res.kind === 'ok') { setEntra(res.entra); setGroup(res.entra?.requiredGroup ?? ''); setRedirectUri(res.redirectUri); setUnlinked(res.unlinkedMembers); setPhase('ready') }
     else if (res.kind === 'sessionExpired') onSessionExpired()
     else if (res.kind === 'forbidden' || res.kind === 'notFound') setPhase('forbidden')
     else setPhase('failed')
@@ -133,6 +143,24 @@ function OrgSecurityPageView({ userId, orgId, onNavigate, onSessionExpired }: Or
     }
   }
 
+  /** US-038-05 (FR-038-4): saves the required group on its own; an empty value clears it and re-opens the tenant. */
+  async function onSaveGroup(): Promise<void> {
+    setGroupError(false)
+    setBanner(null)
+    const res = await setIdpRequiredGroup(orgId, group.trim())
+    if (res.kind === 'ok') {
+      setEntra(res.config)
+      setGroup(res.config.requiredGroup ?? '')
+      setBanner({ text: i18n.t(res.config.requiredGroup === null ? 'org.security.groupClearedBanner' : 'org.security.groupSavedBanner'), error: false })
+    } else if (res.kind === 'validation' && res.field === 'requiredGroup') {
+      setGroupError(true)
+    } else if (res.kind === 'sessionExpired') {
+      onSessionExpired()
+    } else {
+      setBanner({ text: i18n.t('org.security.errGeneric'), error: true })
+    }
+  }
+
   function onTest(): void {
     if (org === null) return
     setOutcome(null)
@@ -180,6 +208,20 @@ function OrgSecurityPageView({ userId, orgId, onNavigate, onSessionExpired }: Or
             <p className="og-ws-sent">{i18n.t('org.security.tenant', { tenant: entra.tenantId })}</p>
             <p className="og-ws-sent">{i18n.t('org.security.client', { client: entra.clientId })}</p>
           </>
+        )}
+        {entra !== null && (
+          <div data-testid="og-idp-group">
+            <label className="pf-label" htmlFor="og-idp-group-input">{i18n.t('org.security.groupLabel')}</label>
+            <input id="og-idp-group-input" className="cc-input" type="text" value={group} maxLength={128} autoComplete="off" spellCheck={false}
+              aria-invalid={groupError} aria-describedby={groupError ? 'og-idp-group-help og-idp-group-err' : 'og-idp-group-help'}
+              onChange={(e) => setGroup(e.target.value)} />
+            <p id="og-idp-group-help" className="og-members-note">{i18n.t('org.security.groupHelp')}</p>
+            {groupError && <p id="og-idp-group-err" className="pf-error" role="alert">{i18n.t('org.security.errGroup')}</p>}
+            <button type="button" className="btn-secondary" data-testid="og-idp-group-save" onClick={() => { void onSaveGroup() }}>{i18n.t('org.security.groupSave')}</button>
+            {entra.requiredGroup !== null && (
+              <p className="og-ws-sent" data-testid="og-idp-group-state">{groupStateText(entra.requiredGroup)}</p>
+            )}
+          </div>
         )}
         <div className="og-audit-actions">
           <button type="button" className="mf-new-btn" onClick={openConnect}>{i18n.t(entra === null ? 'org.security.connect' : 'org.security.edit')}</button>

@@ -117,6 +117,14 @@ public sealed class OrganizationValidationException : Exception
     /// <returns>A new exception for the <c>enforced</c> field.</returns>
     public static OrganizationValidationException ForEnforcedAlone() => new("enforced", "Change enforcement on its own.");
 
+    /// <summary>The required group came together with another field (US-038-05).</summary>
+    /// <returns>A new exception for the <c>requiredGroup</c> field.</returns>
+    public static OrganizationValidationException ForRequiredGroupAlone() => new("requiredGroup", "Change the group on its own.");
+
+    /// <summary>The required group is too long or holds characters the column cannot keep (US-038-05).</summary>
+    /// <returns>A new exception for the <c>requiredGroup</c> field.</returns>
+    public static OrganizationValidationException ForRequiredGroupInvalid() => new("requiredGroup", "Use up to 128 plain characters, or paste the group's object ID.");
+
     /// <summary>No member has signed in with the organization account yet, so enforcement cannot be turned on (US-038-04).</summary>
     /// <returns>A new exception for the <c>enforced</c> field.</returns>
     public static OrganizationValidationException ForEnforceNeedsLinkedMember() => new("enforced", "Sign in once with your organization account before you require it.");

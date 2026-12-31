@@ -142,6 +142,72 @@ public class IdpConfigEndpointTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task SaveRequiredGroup_Trims_Stores_AuditHasRequiredGroup_GetReturnsIt()
+    {
+        await Save(_adminId, Body());
+
+        var response = await Save(_adminId, """{"requiredGroup":"  ProtoDrop-Users "}""");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("ProtoDrop-Users", (await JsonOf(response)).GetProperty("requiredGroup").GetString());
+        Assert.Equal("ProtoDrop-Users", Assert.Single(await Rows()).RequiredGroup);
+        var audits = await Audits();
+        var details = JsonDocument.Parse(audits[^1].DetailsJson!).RootElement;
+        Assert.Equal("group_set", details.GetProperty("change").GetString());
+        Assert.Equal("ProtoDrop-Users", details.GetProperty("requiredGroup").GetString());
+        var item = Assert.Single((await JsonOf(await Get(_adminId))).GetProperty("items").EnumerateArray());
+        Assert.Equal("ProtoDrop-Users", item.GetProperty("requiredGroup").GetString());
+    }
+
+    [Fact]
+    public async Task SaveRequiredGroup_Empty_ClearsToNull_AuditGroupCleared()
+    {
+        await Save(_adminId, Body());
+        await Save(_adminId, """{"requiredGroup":"g"}""");
+
+        var response = await Save(_adminId, """{"requiredGroup":""}""");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(JsonValueKind.Null, (await JsonOf(response)).GetProperty("requiredGroup").ValueKind);
+        Assert.Null(Assert.Single(await Rows()).RequiredGroup);
+        Assert.Equal("group_cleared", JsonDocument.Parse((await Audits())[^1].DetailsJson!).RootElement.GetProperty("change").GetString());
+    }
+
+    [Fact]
+    public async Task SaveRequiredGroup_WithTenantId_Is400_OnRequiredGroupField()
+    {
+        await Save(_adminId, Body());
+
+        var response = await Save(_adminId, """{"tenantId":"contoso.com","requiredGroup":"g"}""");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("requiredGroup", (await JsonOf(response)).GetProperty("errors")[0].GetProperty("field").GetString());
+    }
+
+    [Fact]
+    public async Task SaveRequiredGroup_NonAscii_Is400()
+    {
+        await Save(_adminId, Body());
+
+        var response = await Save(_adminId, """{"requiredGroup":"Gruppé"}""");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Null(Assert.Single(await Rows()).RequiredGroup);
+    }
+
+    [Fact]
+    public async Task SaveRequiredGroup_PlainMember_403()
+    {
+        await Save(_adminId, Body());
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await Save(_memberId, """{"requiredGroup":"g"}""")).StatusCode);
+    }
+
+    [Fact]
+    public async Task SaveRequiredGroup_NoConfig_404() =>
+        Assert.Equal(HttpStatusCode.NotFound, (await Save(_adminId, """{"requiredGroup":"g"}""")).StatusCode);
+
+    [Fact]
     public async Task SecondSave_UpdatesSameRow_KeepsCreatedAt_TwoAuditRows()
     {
         await Save(_adminId, Body());

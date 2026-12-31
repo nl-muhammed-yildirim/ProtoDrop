@@ -44,6 +44,26 @@ public interface IIdpConfigStore
     /// <returns>The row as stored; null when there is none.</returns>
     Task<IdpConfigSummary?> SetEnforcedAsync(Guid orgId, byte provider, bool enforced, Guid actorId, string? ipHash, CancellationToken ct);
 
+    /// <summary>Sets <c>RequiredGroup</c> of the row of (organization, provider) and inserts the <c>sso.config_changed</c> audit row in one transaction (US-038-05).</summary>
+    /// <param name="orgId">The organization.</param>
+    /// <param name="provider">The provider code.</param>
+    /// <param name="requiredGroup">The normalized group; null clears it.</param>
+    /// <param name="actorId">The acting admin.</param>
+    /// <param name="ipHash">HMAC slot of the client IP; null when unknown.</param>
+    /// <param name="ct">Token that cancels the operation.</param>
+    /// <returns>The row as stored; null when there is none.</returns>
+    Task<IdpConfigSummary?> SetRequiredGroupAsync(Guid orgId, byte provider, string? requiredGroup, Guid actorId, string? ipHash, CancellationToken ct);
+
+    /// <summary>Inserts the <c>sso.login_denied</c> audit row for a member refused by the required-group check (US-038-05). The member's own groups are never stored.</summary>
+    /// <param name="orgId">The organization.</param>
+    /// <param name="email">The email of the refused person; null when the token had none.</param>
+    /// <param name="requiredGroup">The group that was required.</param>
+    /// <param name="reason">One of <c>claim_missing</c>, <c>overage</c>, <c>no_match</c>.</param>
+    /// <param name="ipHash">HMAC slot of the client IP; null when unknown.</param>
+    /// <param name="ct">Token that cancels the operation.</param>
+    /// <returns>A task that completes when the row is written.</returns>
+    Task WriteSsoLoginDeniedAsync(Guid orgId, string? email, string requiredGroup, string reason, string? ipHash, CancellationToken ct);
+
     /// <summary>Counts the active members linked to this organization's Entra tenant (<c>AppUser.ExternalId</c> starts with <c>{orgId:n}:</c>).</summary>
     /// <param name="orgId">The organization.</param>
     /// <param name="ct">Token that cancels the operation.</param>

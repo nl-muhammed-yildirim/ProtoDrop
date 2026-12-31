@@ -10,11 +10,13 @@ export interface IdpConfig {
   tenantId: string
   clientId: string
   enforced: boolean
+  /** US-038-05: the group a member must belong to for SSO; null when the whole tenant may sign in. */
+  requiredGroup: string | null
   createdAt: string
 }
 
 /** The fields the server can reject on save (Problem+JSON VALIDATION, errors[].field). */
-export type IdpField = 'tenantId' | 'clientId' | 'provider' | 'enforced'
+export type IdpField = 'tenantId' | 'clientId' | 'provider' | 'enforced' | 'requiredGroup'
 
 type Failure = { kind: 'forbidden' } | { kind: 'notFound' } | { kind: 'sessionExpired' } | { kind: 'failed' }
 
@@ -31,7 +33,7 @@ export function readIdpConfig(raw: unknown): IdpConfig | null {
   const o = raw as Record<string, unknown>
   const tenantId = str(o.tenantId), clientId = str(o.clientId), createdAt = str(o.createdAt)
   if (typeof o.provider !== 'number' || tenantId === null || clientId === null || createdAt === null || typeof o.enforced !== 'boolean') return null
-  return { provider: o.provider, tenantId, clientId, enforced: o.enforced, createdAt }
+  return { provider: o.provider, tenantId, clientId, enforced: o.enforced, requiredGroup: str(o.requiredGroup), createdAt }
 }
 
 function failure(status: number): Failure {
@@ -69,6 +71,11 @@ export async function setIdpEnforced(orgId: string, enforced: boolean): Promise<
   return postIdp(orgId, { enforced })
 }
 
+/** POST /orgs/{orgId}/idp/0 with `{ requiredGroup }` only (US-038-05, FR-038-4): restrict SSO to one group; an empty string clears it. Never throws. */
+export async function setIdpRequiredGroup(orgId: string, group: string): Promise<SaveIdpOutcome> {
+  return postIdp(orgId, { requiredGroup: group })
+}
+
 async function postIdp(orgId: string, payload: Record<string, unknown>): Promise<SaveIdpOutcome> {
   try {
     const res = await fetch(url(orgId, `/${ENTRA_PROVIDER}`), {
@@ -84,7 +91,7 @@ async function postIdp(orgId: string, payload: Record<string, unknown>): Promise
     if (res.status === 400) {
       const body = (await res.json().catch(() => null)) as { errors?: { field?: unknown }[] } | null
       const field = body?.errors?.[0]?.field
-      return { kind: 'validation', field: field === 'tenantId' || field === 'clientId' || field === 'provider' || field === 'enforced' ? field : null }
+      return { kind: 'validation', field: field === 'tenantId' || field === 'clientId' || field === 'provider' || field === 'enforced' || field === 'requiredGroup' ? field : null }
     }
     return failure(res.status)
   } catch {

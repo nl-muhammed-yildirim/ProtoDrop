@@ -15,6 +15,9 @@ public enum SsoMemberOutcome
     /// <summary>The person may not use SSO here: deleted account, no JIT entitlement or the JIT gate refused.</summary>
     NotEntitled,
 
+    /// <summary>The person is outside the group the organization requires for SSO (US-038-05).</summary>
+    NotInGroup,
+
     /// <summary>The IdP refused the request or the token failed validation (EC-038-1, EC-038-2).</summary>
     BadToken,
 
