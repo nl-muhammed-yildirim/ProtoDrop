@@ -39,7 +39,7 @@ And the help line says signing out here does not sign me out of my work account
 
 ## UI notes
 
-- No new UI: the existing sign-out control covers both. Help line under the button (account menu, `--fs-tiny`, shown to org members only): "Signing out here doesn't sign you out of your work account." (honest best-effort copy)
+- No new UI: the existing sign-out control covers both. Help line under the button (account menu, `--fs-tiny`, shown to org members only): "Signing out here doesn't sign you out of your work account."
 
 ## Technical notes
 
