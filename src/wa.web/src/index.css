@@ -1177,6 +1177,11 @@ main:has(.sl) .dz.dz-landing {
   align-items: flex-start;
 }
 
+/* T-038-02 D12: the SSO sign-in button is a full-width ghost button under the password form; the 44 px floor comes from the shared .au-ghost-btn block. */
+.au-sso .au-ghost-btn {
+  width: 100%;
+}
+
 .au-ghost-btn.ls-personal-btn {
   font-weight: 400;
   text-decoration: underline;

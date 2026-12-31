@@ -9,6 +9,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Testcontainers.Azurite;
+using wa.application.Ports;
 using wa.application.unit.Sso;
 using wa.application.UseCases.Sso;
 using wa.domain;
@@ -25,6 +26,7 @@ public class SsoMemberSignInEndpointTests : IAsyncLifetime
     private const string ResultBase = "http://localhost:5173/account?org=acme-sso&sso=";
 
     private readonly FakeEntraIssuer _issuer = new();
+    private readonly RecordingPublisher _publisher = new();
     private SharedAzurite _azurite = null!;
     private SharedMsSql _sql = null!;
     private WaDbContext _db = null!;
@@ -61,7 +63,7 @@ public class SsoMemberSignInEndpointTests : IAsyncLifetime
         _unconfirmedId = await SeedUserAsync("grace@contoso.com", password: Password, confirmed: false);
         _orgId = await SeedOrgAsync();
 
-        _factory = new TestFactory(_issuer);
+        _factory = new TestFactory(_issuer, _publisher);
         _client = _factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
     }
 
@@ -190,6 +192,12 @@ public class SsoMemberSignInEndpointTests : IAsyncLifetime
         var me = await _client!.SendAsync(Req(HttpMethod.Get, "/api/v1/auth/me", cookie: $"wa.session={CookieValue(session)}"));
         Assert.Equal(HttpStatusCode.OK, me.StatusCode);
         Assert.Contains("ada@contoso.com", await me.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        EventEnvelope[] ssoEvents;
+        lock (_publisher.Published) ssoEvents = [.. _publisher.Published.Where(e => e.Type == EventType.SsoLogin)];
+        var evt = Assert.Single(ssoEvents);
+        var payload = JsonSerializer.SerializeToElement(evt.Payload);
+        Assert.Equal(["jti", "orgSlug", "provider", "userId"], payload.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal).ToArray());
+        Assert.DoesNotContain("@", payload.GetRawText(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -253,6 +261,63 @@ public class SsoMemberSignInEndpointTests : IAsyncLifetime
         _db.ChangeTracker.Clear();
         Assert.Null((await _db.Set<AppUser>().SingleAsync(u => u.Id == _linkUserId)).ExternalId);
         Assert.Null((await _db.Set<AppUser>().SingleAsync(u => u.Id == _unconfirmedId)).ExternalId);
+    }
+
+    [Fact]
+    public async Task PasswordSignIn_UnconfirmedAccount_WithLinkCookie_IsUnconfirmed_AndWritesNoExternalId()
+    {
+        var first = await SignInAsync("sub-unconf", "grace@contoso.com");
+        var link = CookieValue(CookieHeader(first, SsoLinkCookie.CookieName)!);
+
+        var login = await PasswordLoginWithLinkAsync(link, "grace@contoso.com");
+
+        using var json = JsonDocument.Parse(await login.Content.ReadAsStringAsync());
+        Assert.Equal("unconfirmed", json.RootElement.GetProperty("ssoLink").GetString());
+        _db.ChangeTracker.Clear();
+        Assert.Null((await _db.Set<AppUser>().SingleAsync(u => u.Id == _unconfirmedId)).ExternalId);
+    }
+
+    private async Task<string> SeedMagicLinkAsync(string email)
+    {
+        var raw = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(raw))).ToLowerInvariant();
+        _db.Set<AuthToken>().Add(new AuthToken { Id = Guid.NewGuid(), Email = email, TokenHash = hash, Purpose = 1, ExpiresAtUtc = DateTime.UtcNow.AddMinutes(10), CreatedAtUtc = DateTime.UtcNow });
+        await _db.SaveChangesAsync();
+        return raw;
+    }
+
+    private async Task<HttpResponseMessage> RedeemAsync(string raw, string? linkCookieValue) =>
+        await _client!.SendAsync(Req(HttpMethod.Post, "/api/v1/auth/magic-link/redeem", cookie: linkCookieValue is null ? null : $"{SsoLinkCookie.CookieName}={linkCookieValue}", body: JsonSerializer.Serialize(new { token = raw })));
+
+    [Fact]
+    public async Task MagicLinkRedeem_WithLinkCookie_LinksTheSubject()
+    {
+        var first = await SignInAsync("sub-magic", "ada@contoso.com");
+        var link = CookieValue(CookieHeader(first, SsoLinkCookie.CookieName)!);
+        var raw = await SeedMagicLinkAsync("ada@contoso.com");
+
+        var redeem = await RedeemAsync(raw, link);
+
+        Assert.Equal(HttpStatusCode.OK, redeem.StatusCode);
+        using var json = JsonDocument.Parse(await redeem.Content.ReadAsStringAsync());
+        Assert.Equal("linked", json.RootElement.GetProperty("ssoLink").GetString());
+        _db.ChangeTracker.Clear();
+        Assert.Equal($"{_orgId:n}:sub-magic", (await _db.Set<AppUser>().SingleAsync(u => u.Id == _linkUserId)).ExternalId);
+    }
+
+    [Fact]
+    public async Task MagicLinkRedeem_WithoutLinkCookie_LinksNothing()
+    {
+        await SignInAsync("sub-magic2", "ada@contoso.com");
+        var raw = await SeedMagicLinkAsync("ada@contoso.com");
+
+        var redeem = await RedeemAsync(raw, null);
+
+        Assert.Equal(HttpStatusCode.OK, redeem.StatusCode);
+        using var json = JsonDocument.Parse(await redeem.Content.ReadAsStringAsync());
+        Assert.False(json.RootElement.TryGetProperty("ssoLink", out _));
+        _db.ChangeTracker.Clear();
+        Assert.Null((await _db.Set<AppUser>().SingleAsync(u => u.Id == _linkUserId)).ExternalId);
     }
 
     [Fact]
@@ -366,13 +431,26 @@ public class SsoMemberSignInEndpointTests : IAsyncLifetime
         Assert.Contains("expires=Thu, 01 Jan 1970", CookieHeader(logout, SsoLinkCookie.CookieName) ?? "", StringComparison.OrdinalIgnoreCase);
     }
 
-    private sealed class TestFactory(FakeEntraIssuer issuer) : WebApplicationFactory<Program>
+    private sealed class RecordingPublisher : IEventPublisher
+    {
+        public List<EventEnvelope> Published { get; } = [];
+
+        public Task<DomainEventRecord> PublishAsync(EventEnvelope envelope, CancellationToken cancellationToken)
+        {
+            lock (Published) Published.Add(envelope);
+            return Task.FromResult(new DomainEventRecord { EventId = envelope.EventId, IsPublished = true });
+        }
+    }
+
+    private sealed class TestFactory(FakeEntraIssuer issuer, RecordingPublisher publisher) : WebApplicationFactory<Program>
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.UseSetting("Wa:AdminEmails", "boss@contoso.com");
             builder.ConfigureServices(services =>
             {
+                services.RemoveAll<IEventPublisher>();
+                services.AddSingleton<IEventPublisher>(publisher);
                 services.RemoveAll<IEntraOidcClient>();
                 services.AddSingleton<IEntraOidcClient>(new EntraOidcClient(new HttpClient(issuer, disposeHandler: false)));
             });
