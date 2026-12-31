@@ -63,7 +63,7 @@ export default function ProvisioningCard({ orgId, scim, onChanged, onSessionExpi
   }
 
   /** Runs one secret change at a time; null when another one is still running. */
-  async function guarded<T>(button: HTMLButtonElement, request: () => Promise<T>): Promise<T | null> {
+  async function guarded<T>(button: HTMLButtonElement | null, request: () => Promise<T>): Promise<T | null> {
     if (inFlight.current) return null
     inFlight.current = true
     setBusy(true)
@@ -74,7 +74,7 @@ export default function ProvisioningCard({ orgId, scim, onChanged, onSessionExpi
       inFlight.current = false
       flushSync(() => setBusy(false))
       // The disabled button dropped focus to body: give it back, so a dialog opened next returns focus to it.
-      if (document.activeElement === document.body) button.focus()
+      if (document.activeElement === document.body) button?.focus()
     }
   }
 
@@ -103,7 +103,9 @@ export default function ProvisioningCard({ orgId, scim, onChanged, onSessionExpi
 
   async function onTurnOff(): Promise<void> {
     setDialogError(null)
-    const res = await revokeScimSecret(orgId, false)
+    // No button to refocus: the confirm dialog keeps focus and returns it to its trigger.
+    const res = await guarded(null, () => revokeScimSecret(orgId, false))
+    if (res === null) return
     if (res.kind === 'ok' || res.kind === 'notFound') {
       setDialog(null)
       onChanged()
@@ -149,7 +151,7 @@ export default function ProvisioningCard({ orgId, scim, onChanged, onSessionExpi
         )}
         <button type="button" className="mf-new-btn" data-testid="og-scim-new" disabled={busy} aria-disabled={busy} onClick={(e) => { void onNewSecret(e.currentTarget) }}>{i18n.t('org.provisioning.newSecret')}</button>
         {rotating && <button type="button" className="btn-secondary" data-testid="og-scim-revoke-old" disabled={busy} aria-disabled={busy} onClick={(e) => { void onRevokeOld(e.currentTarget) }}>{i18n.t('org.provisioning.revokeOld')}</button>}
-        {active && <button type="button" className="btn-secondary" data-testid="og-scim-off" onClick={() => { setDialogError(null); setDialog('turnOff') }}>{i18n.t('org.provisioning.turnOff')}</button>}
+        {active && <button type="button" className="btn-secondary" data-testid="og-scim-off" disabled={busy} aria-disabled={busy} onClick={() => { setDialogError(null); setDialog('turnOff') }}>{i18n.t('org.provisioning.turnOff')}</button>}
       </div>
       {dialog === 'secret' && secret !== null && (
         <ConfirmDialog titleId="og-scim-secret-title" title={i18n.t('org.provisioning.secretTitle')} error={null}

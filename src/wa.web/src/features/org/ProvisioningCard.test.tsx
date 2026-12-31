@@ -135,6 +135,27 @@ describe('ProvisioningCard', () => {
     }
   })
 
+  it('disables Turn off while New secret is pending, so no DELETE is sent', async () => {
+    calls = []
+    let release: (r: Response) => void = () => undefined
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+      calls.push({ url, method: init?.method ?? 'GET' })
+      return new Promise<Response>((resolve) => { release = resolve })
+    })
+    const { host, cleanup } = render(BASE)
+    await click(q(host, 'og-scim-new'))
+    const off = q(host, 'og-scim-off') as HTMLButtonElement
+    expect(off.disabled).toBe(true)
+    expect(off.getAttribute('aria-disabled')).toBe('true')
+    await click(off)
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+    expect(calls.filter((c) => c.method === 'DELETE')).toHaveLength(0)
+    await act(async () => { release(new Response(JSON.stringify({ secret: SECRET }), { status: 200 })) })
+    await flush()
+    expect(off.disabled).toBe(false)
+    cleanup()
+  })
+
   it('keeps the secret dialog open on Escape and backdrop click; only Done closes it', async () => {
     stubFetch(() => 200, { secret: SECRET })
     const { host, cleanup } = render(BASE)
