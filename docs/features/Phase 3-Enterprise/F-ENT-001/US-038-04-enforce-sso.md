@@ -21,7 +21,7 @@
 ## Alternative flows
 
 - **Remove SSO:** confirm modal warns "Enforcement turns off automatically" → `Enforced` cleared in the same transaction.
-- **Admin grace:** enforcement applies to members; the `OrgAdmin` role keeps local login unless they flip a "self-enforce" note (kept out of Phase 3 — documented: admins are also enforced, they know their own account).
+- **Admin grace (owner decision DECISION-1 A, 2026-12-31):** enforcement applies to members only; an `OrgAdmin` keeps local password and magic-link login as break-glass, so an admin can turn enforcement off if Entra breaks. The original "admins are also enforced" wording is superseded by this decision.
 
 ## Acceptance criteria
 
@@ -43,7 +43,7 @@ And no partial state remains (single transaction)
 
 ## UI notes
 
-- Toggle with `--warning` chip preview in the confirm modal ("{n} members currently using local password" — live count from audit log of recent `login_success` local events).
+- Toggle with `--warning` chip preview in the confirm modal: "{n} members have not signed in with their organization account yet" (owner decision DECISION-6 A, 2026-12-31). The count is live: active members whose `AppUser.ExternalId` is null or has another org's prefix, OrgAdmins excluded. The audit log holds no login rows, so "recent local logins" is not used.
 - State chip on the card row: "enforced" (blue) when on.
 
 ## Technical notes
