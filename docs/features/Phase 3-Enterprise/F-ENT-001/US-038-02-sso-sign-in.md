@@ -16,7 +16,7 @@
 
 1. Sign-in screen: **Sign in with your organization account** appears (detected from the email domain, `GET /auth/sso/detect?email=`, or `?org={slug}` in the URL).
 2. Click → redirected to the IdP (Entra or SAML SP-initiated) → back to the callback/ACS.
-3. First time: account created just-in-time (FR-038-2) — no "check your email" step, the IdP already proved identity.
+3. First time with an unknown email: account created just-in-time (FR-038-2). If the email already has a ProtoDrop account, see the edge case below: the account is linked after a proof sign-in, not created.
 4. Standard `wa.session` cookie (TA-9.1) — everything downstream (My Files, admin, workspaces) works exactly as with a local account.
 
 ## Alternative flows
@@ -37,7 +37,7 @@ And an sso.login event was emitted
 
 ## Edge cases
 
-- Email in the IdP token differs from a known user → JIT creates a **new** account (the IdP is truth for the `ExternalId`, never the email) (EC: documented in FR-038-2).
+- Work email already belongs to a ProtoDrop account that is not linked to this IdP subject → **no new account and no automatic link** (D-44). The person signs in the way they already do (password or magic link) to prove the account; then the work identity is linked to that account and later work sign-ins go straight in. No session is issued from the work sign-in alone until that proof is done.
 - Nonce/state replay → `SSO_STATE_MISMATCH`, no session (EC-038-6).
 - Clock skew / expired token → `SSO_INVALID_TOKEN` + retry (EC-038-1).
 
