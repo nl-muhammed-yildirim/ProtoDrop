@@ -5,7 +5,7 @@
   "location": "global",
   "properties": {
     "description": "TA-10.3 'SCIM stale' (P2, T-039-03): scim.last_sync_age_seconds > 604800 (7 days) for an org with an active SCIM secret. Emitted every 15 min by the f-expire timer, one value per such org (dimension orgSlug). Custom metric under Azure.ApplicationInsights namespace — verify in wa-dev-ai Metrics explorer before create (namespace registers lazily on first emission). dev: informational",
-    "severity": 2,
+    "severity": 1,
     "enabled": true,
     "scopes": [
       "/subscriptions/{SUB}/resourceGroups/rg-wa-dev/providers/Microsoft.Insights/components/wa-dev-ai"
