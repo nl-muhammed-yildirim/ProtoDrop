@@ -10,6 +10,8 @@ namespace wa.application.UseCases.Albums;
 /// Same status = no-op (no write, no event).
 /// T-036-02-02: the body may also carry <c>coverItemId</c>; the cover is checked and stored first, so a refused cover changes nothing. A status-only body leaves the cover;
 /// a cover-only body answers the current status; a cover change publishes no event.
+/// A combined body (cover plus status) is NOT atomic: the cover commits in its own transaction before the status write, so a later non-validation status write failure leaves the cover changed.
+/// Refusals checked up front (bad status, bad cover id, foreign item, non-owner) still leave nothing changed.
 /// </summary>
 /// <param name="store">Persistence port.</param>
 /// <param name="events">Publishes the event.</param>
