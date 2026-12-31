@@ -7,7 +7,7 @@ public sealed class AlbumValidationException : Exception
 {
     private AlbumValidationException(string field, string message) : base(message) => Field = field;
 
-    /// <summary>The request field that failed: <c>title</c>, <c>maxSizeBytes</c>, <c>password</c>, <c>email</c>, <c>files</c> or <c>contributorName</c>.</summary>
+    /// <summary>The request field that failed: <c>title</c>, <c>maxSizeBytes</c>, <c>password</c>, <c>email</c>, <c>files</c> or <c>contributorName</c>, <c>status</c> or <c>coverItemId</c>.</summary>
     public string Field { get; }
 
     /// <summary>The title is empty after normalization.</summary>
@@ -41,6 +41,10 @@ public sealed class AlbumValidationException : Exception
     /// <summary>The requested status is not <c>active</c> or <c>closed</c> (US-036-04).</summary>
     /// <returns>A new exception for the <c>status</c> field.</returns>
     public static AlbumValidationException ForStatusInvalid() => new("status", "Status must be active or closed.");
+
+    /// <summary>The cover item id is not a GUID, or the item is not in this album (T-036-02-02).</summary>
+    /// <returns>A new exception for the <c>coverItemId</c> field.</returns>
+    public static AlbumValidationException ForCoverItemInvalid() => new("coverItemId", "Choose an item of this album as the cover.");
 
     /// <summary>The invite list is empty after normalization (US-035-01).</summary>
     /// <returns>A new exception for the <c>emails</c> field.</returns>

@@ -7,9 +7,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { formatBytes } from '../../core/upload/formatBytes'
 import AlbumLightbox, { wrapIndex } from './AlbumLightbox'
 import * as albumItemUrl from './albumItemUrl'
+import * as ownerAlbum from './ownerAlbum'
 import type { AlbumGridItem } from './publicAlbum'
 
 vi.mock('./albumItemUrl', () => ({ fetchAlbumItemUrl: vi.fn() }))
+vi.mock('./ownerAlbum', () => ({ fetchOwnerAlbumItems: vi.fn(), fetchOwnerAlbumItemUrl: vi.fn(), setAlbumCover: vi.fn() }))
 
 const item = (id: string, over: Partial<AlbumGridItem> = {}): AlbumGridItem => ({
   id, name: `${id}.png`, contentType: 'image/png', sizeBytes: 2048, isCover: false, thumbUrl: null, ...over,
@@ -26,6 +28,18 @@ beforeEach(() => {
   fetchUrl.mockImplementation((_link, id, _token, platform) => Promise.resolve({ kind: 'url', url: platform ? `https://blob.example/dl/${id}` : `https://blob.example/full/${id}`, expiresAt: Date.now() + 1_800_000 }))
 })
 afterEach(cleanup)
+
+describe('AlbumLightbox owner mode (T-036-02-02)', () => {
+  it('reads the URL from the owner route, not the public one', async () => {
+    vi.mocked(ownerAlbum.fetchOwnerAlbumItemUrl).mockResolvedValue({ kind: 'url', url: 'https://blob.example/owner/a', expiresAt: Date.now() + 1_800_000 })
+    render(<AlbumLightbox linkId="abcd2345" items={[item('a')]} index={0} onIndexChange={() => undefined} onClose={() => undefined} onGated={() => undefined}
+      owner={{ albumId: 'al1', onSetCover: () => Promise.resolve(true) }} />)
+    expect((await screen.findByRole('img')).getAttribute('src')).toBe('https://blob.example/owner/a')
+    expect(ownerAlbum.fetchOwnerAlbumItemUrl).toHaveBeenCalledWith('al1', 'a')
+    expect(fetchUrl).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Set as cover' })).toBeTruthy()
+  })
+})
 
 type Pt = [number, number]
 function touch(el: Element, type: 'touchStart' | 'touchEnd', prop: 'touches' | 'changedTouches', pts: Pt[]): void {

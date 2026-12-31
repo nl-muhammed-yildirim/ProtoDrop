@@ -4,6 +4,7 @@ import type { ReactElement } from 'react'
 import i18n from '../../core/i18n/init'
 import AlbumLightbox from './AlbumLightbox'
 import { isHorizontalSwipe } from './albumSwipe'
+import { fetchOwnerAlbumItems, setAlbumCover } from './ownerAlbum'
 import { fetchAlbumItems } from './publicAlbum'
 import type { AlbumGridItem } from './publicAlbum'
 
@@ -12,8 +13,9 @@ import type { AlbumGridItem } from './publicAlbum'
  * An image or video shows the thumbnail the uploader's browser made; any other type, and a thumbnail that fails to load, shows a file
  * icon and the name. Pages come from the cursor; "Show more" appends the next one. A tap or a sideways swipe on a tile opens the lightbox (US-036-03, US-037-01); closing it puts
  * focus back on that tile.
+ * T-036-02-02: with `owner` the pages come from the owner route (no password), and the lightbox offers Set as cover: the grid then reloads its first page, so the new cover is first with the chip, and focus moves to the first tile.
  */
-export default function AlbumGrid({ linkId, onGated }: { linkId: string; onGated: () => void }): ReactElement | null {
+export default function AlbumGrid({ linkId, onGated, owner }: { linkId: string; onGated: () => void; owner?: { albumId: string } }): ReactElement | null {
   const [items, setItems] = useState<AlbumGridItem[] | null>(null)
   const [cursor, setCursor] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
@@ -22,6 +24,10 @@ export default function AlbumGrid({ linkId, onGated }: { linkId: string; onGated
   const loadingRef = useRef(false)
   const [openIndex, setOpenIndex] = useState<number | null>(null)
   const openerRef = useRef<HTMLButtonElement | null>(null)
+  const [coverNote, setCoverNote] = useState('')
+  const focusFirst = useRef(false)
+  const listRef = useRef<HTMLUListElement>(null)
+  const ownerAlbumId = owner?.albumId
 
   const load = useCallback((after: string | null) => {
     if (loadingRef.current) return
@@ -29,7 +35,7 @@ export default function AlbumGrid({ linkId, onGated }: { linkId: string; onGated
     setLoading(true)
     setFailed(false)
     const mine = generation.current
-    void fetchAlbumItems(linkId, after).then((outcome) => {
+    void (ownerAlbumId === undefined ? fetchAlbumItems(linkId, after) : fetchOwnerAlbumItems(ownerAlbumId, after)).then((outcome) => {
       if (mine !== generation.current) return
       loadingRef.current = false
       setLoading(false)
@@ -42,7 +48,7 @@ export default function AlbumGrid({ linkId, onGated }: { linkId: string; onGated
         setFailed(true)
       }
     })
-  }, [linkId, onGated])
+  }, [linkId, onGated, ownerAlbumId])
 
   useEffect(() => {
     generation.current += 1
@@ -51,7 +57,7 @@ export default function AlbumGrid({ linkId, onGated }: { linkId: string; onGated
     setCursor(null)
     load(null)
     return () => { generation.current += 1 }
-  }, [linkId])
+  }, [linkId, ownerAlbumId])
 
   // Focus goes back to the opened tile after the lightbox unmounts (Safari does not focus a clicked button, so the trap's own restore is not enough); preventScroll keeps the grid where the guest left it (US-037-02).
   useEffect(() => {
@@ -60,6 +66,28 @@ export default function AlbumGrid({ linkId, onGated }: { linkId: string; onGated
       openerRef.current = null
     }
   }, [openIndex])
+
+  // After Set as cover the reloaded grid puts the new cover first; focus follows it (the opened tile is gone).
+  useEffect(() => {
+    if (focusFirst.current && items !== null && items.length > 0) {
+      focusFirst.current = false
+      listRef.current?.querySelector('button')?.focus({ preventScroll: true })
+    }
+  }, [items])
+
+  const setCover = useCallback(async (itemId: string): Promise<boolean> => {
+    if (ownerAlbumId === undefined) return false
+    const outcome = await setAlbumCover(ownerAlbumId, itemId)
+    if (outcome.kind !== 'ok') return false
+    openerRef.current = null
+    focusFirst.current = true
+    setOpenIndex(null)
+    generation.current += 1
+    loadingRef.current = false
+    load(null)
+    setCoverNote(i18n.t('albums.grid.coverSet'))
+    return true
+  }, [ownerAlbumId, load])
 
   const open = useCallback((el: HTMLButtonElement, index: number) => {
     openerRef.current = el
@@ -73,7 +101,8 @@ export default function AlbumGrid({ linkId, onGated }: { linkId: string; onGated
 
   return (
     <>
-      <ul className="al-grid">
+      {ownerAlbumId !== undefined && <p className="al-added" role="status">{coverNote}</p>}
+      <ul className="al-grid" ref={listRef}>
         {items.map((item, index) => <Tile key={item.id} item={item} index={index} onOpen={open} />)}
       </ul>
       {(cursor !== null || failed) && (
@@ -85,7 +114,8 @@ export default function AlbumGrid({ linkId, onGated }: { linkId: string; onGated
         </div>
       )}
       {openIndex !== null && items[openIndex] && (
-        <AlbumLightbox linkId={linkId} items={items} index={openIndex} onIndexChange={setOpenIndex} onClose={() => setOpenIndex(null)} onGated={onGated} />
+        <AlbumLightbox linkId={linkId} items={items} index={openIndex} onIndexChange={setOpenIndex} onClose={() => setOpenIndex(null)} onGated={onGated}
+          owner={ownerAlbumId === undefined ? undefined : { albumId: ownerAlbumId, onSetCover: setCover }} />
       )}
     </>
   )

@@ -1,7 +1,6 @@
 using MediatR;
 using wa.application.Ports;
 using wa.application.UseCases.Transfers;
-using wa.domain;
 using wa.domain.ValueObjects;
 
 namespace wa.application.UseCases.Albums;
@@ -35,26 +34,6 @@ public sealed class ListAlbumItemsHandler(IAlbumStore albums, IAlbumItemStore it
         if (album.PasswordHash is not null && !_tokens.Verify(request.UnlockToken, AlbumUnlockSubject.For(album.Id)))
             return new ListAlbumItemsResult(true, [], null);
 
-        int? after = string.IsNullOrEmpty(request.Cursor) ? null : AlbumItemCursor.Decode(request.Cursor);
-        var cover = await _items.FindCoverAsync(album.Id, album.CoverBlobRefId, cancellationToken);
-        var page = new List<AlbumItem>(request.Limit);
-        if (after is null && cover is not null) page.Add(cover);
-
-        var room = request.Limit - page.Count;
-        var rows = await _items.ListAsync(album.Id, cover?.Id, after, room + 1, cancellationToken);
-        var hasMore = rows.Count > room;
-        var taken = rows.Take(room).ToList();
-        page.AddRange(taken);
-
-        // The cursor tracks the last NON-cover item (-1 when none yet), so a cover that sits later in upload order skips no item.
-        var next = hasMore ? AlbumItemCursor.Encode(taken.Count > 0 ? taken[^1].SortOrder : -1) : null;
-        var views = page.Select(i => View(album.Id, i, cover is not null && i.Id == cover.Id)).ToList();
-        return new ListAlbumItemsResult(false, views, next);
-    }
-
-    private AlbumItemView View(Guid albumId, AlbumItem item, bool isCover)
-    {
-        var type = item.ContentType ?? string.Empty;
-        return new AlbumItemView(item.Id, item.OriginalName, type, item.SizeBytes, isCover, AlbumItemThumb.UrlOrNull(_minter, albumId, item));
+        return await AlbumItemPage.ReadAsync(_items, _minter, album, request.Cursor, request.Limit, cancellationToken);
     }
 }

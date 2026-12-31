@@ -22,8 +22,6 @@ public sealed class GetAlbumItemUrlHandler(
     IAlbumStore albums, IAlbumItemStore items, IUnlockTokenMinter tokens, IAlbumSasMinter minter, WaTelemetryReporter telemetry, TimeProvider timeProvider)
     : IRequestHandler<GetAlbumItemUrlQuery, AlbumItemUrlResult?>
 {
-    private const int TtlMinutes = 30;
-
     private readonly IAlbumStore _albums = albums;
     private readonly IAlbumItemStore _items = items;
     private readonly IUnlockTokenMinter _tokens = tokens;
@@ -41,27 +39,6 @@ public sealed class GetAlbumItemUrlHandler(
         if (album.PasswordHash is not null && !_tokens.Verify(request.UnlockToken, AlbumUnlockSubject.For(album.Id)))
             return new AlbumItemUrlResult(true, null, null);
 
-        if (!Guid.TryParse(request.ItemId, out var id) || id == Guid.Empty) return null;
-        var item = await _items.FindAsync(album.Id, id, cancellationToken);
-        if (item is null) return null;
-
-        var url = _minter.MintAlbumFile(album.Id, item.Id, $"attachment;filename*=UTF-8''{Uri.EscapeDataString(item.OriginalName)}");
-        if (request.Platform is not null)
-        {
-            _telemetry.AlbumDownload(album.Id, NormalizePlatform(request.Platform));
-        }
-        else
-        {
-            var isVideo = (item.ContentType ?? string.Empty).StartsWith("video/", StringComparison.OrdinalIgnoreCase);
-            _telemetry.AlbumItemViewed(album.Id, isVideo);
-        }
-
-        return new AlbumItemUrlResult(false, url, _time.GetUtcNow().AddMinutes(TtlMinutes));
+        return await AlbumItemUrlMint.MintAsync(_items, _minter, _telemetry, _time, album, request.ItemId, request.Platform, cancellationToken);
     }
-
-    /// <summary>Maps the client's platform hint to the closed set ios, android or other (US-037-03).</summary>
-    private static string NormalizePlatform(string platform) =>
-        string.Equals(platform, "ios", StringComparison.OrdinalIgnoreCase) ? "ios"
-        : string.Equals(platform, "android", StringComparison.OrdinalIgnoreCase) ? "android"
-        : "other";
 }

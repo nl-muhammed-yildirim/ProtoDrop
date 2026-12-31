@@ -4143,7 +4143,8 @@ html.al-no-pull body {
   color: var(--fg-muted);
 }
 
-.al-lb-download {
+.al-lb-download,
+.al-lb-cover {
   min-height: 44px;
   display: inline-flex;
   align-items: center;

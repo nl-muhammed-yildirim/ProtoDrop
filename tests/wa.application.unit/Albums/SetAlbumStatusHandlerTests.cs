@@ -9,9 +9,16 @@ public class SetAlbumStatusHandlerTests
 {
     private readonly AlbumWorld _w = new();
 
-    private Task<SetAlbumStatusResult> Set(string? status, Guid? owner = null, Guid? albumId = null) =>
+    private Task<SetAlbumStatusResult> Set(string? status, Guid? owner = null, Guid? albumId = null, string? cover = null) =>
         new SetAlbumStatusHandler(_w.Store, _w.Events, _w.Time)
-            .Handle(new SetAlbumStatusCommand(owner ?? _w.Album.OwnerAppUserId, albumId ?? _w.Album.Id, status), CancellationToken.None);
+            .Handle(new SetAlbumStatusCommand(owner ?? _w.Album.OwnerAppUserId, albumId ?? _w.Album.Id, status, cover), CancellationToken.None);
+
+    private AlbumItem AddItem(Guid? albumId = null)
+    {
+        var item = new AlbumItem { Id = Guid.NewGuid(), AlbumId = albumId ?? _w.Album.Id, BlobRefId = Guid.NewGuid(), OriginalName = "a.jpg", SortOrder = _w.Store.Items.Count };
+        _w.Store.Items.Add(item);
+        return item;
+    }
 
     private static void AssertPayload(EventEnvelope env, Guid albumId, string from, string to)
     {
@@ -123,5 +130,77 @@ public class SetAlbumStatusHandlerTests
 
         Assert.Null(_w.Row.RevokedAtUtc);
         Assert.Empty(_w.Store.Issued);
+    }
+
+    [Fact]
+    public async Task Cover_ItemOfAlbum_WritesBlobRef_NoEvent_AnswersCurrentStatus() // AC2
+    {
+        AddItem();
+        var item = AddItem();
+
+        var r = await Set(null, cover: item.Id.ToString("n"));
+
+        Assert.Equal(item.BlobRefId, _w.Album.CoverBlobRefId);
+        Assert.Empty(_w.Events.Published);
+        Assert.Empty(_w.Store.StatusWrites);
+        Assert.Equal(AlbumStatus.Active, r.Status);
+    }
+
+    [Fact]
+    public async Task Cover_ItemOfOtherAlbum_ValidationCoverItemId_NothingChanges() // AC3
+    {
+        var foreign = AddItem(Guid.NewGuid());
+
+        var ex = await Assert.ThrowsAsync<AlbumValidationException>(() => Set("closed", cover: foreign.Id.ToString("n")));
+
+        Assert.Equal("coverItemId", ex.Field);
+        Assert.Empty(_w.Store.StatusWrites);
+        Assert.Empty(_w.Store.CoverWrites);
+        Assert.Equal(AlbumStatus.Active, _w.Album.Status);
+        Assert.Empty(_w.Events.Published);
+    }
+
+    [Theory]
+    [InlineData("x")]
+    [InlineData("")]
+    [InlineData("00000000-0000-0000-0000-000000000000")]
+    public async Task Cover_Malformed_Validation(string cover)
+    {
+        var ex = await Assert.ThrowsAsync<AlbumValidationException>(() => Set(null, cover: cover));
+
+        Assert.Equal("coverItemId", ex.Field);
+        Assert.Empty(_w.Store.CoverWrites);
+    }
+
+    [Fact]
+    public async Task Cover_NotOwner_NotFound() // AC4
+    {
+        var item = AddItem();
+
+        var ex = await Assert.ThrowsAsync<AlbumContributionException>(() => Set(null, Guid.NewGuid(), cover: item.Id.ToString("n")));
+
+        Assert.Equal(AlbumContributionReason.NotFound, ex.Reason);
+        Assert.Empty(_w.Store.CoverWrites);
+        Assert.Null(_w.Album.CoverBlobRefId);
+    }
+
+    [Fact]
+    public async Task StatusOnly_LeavesCover() // AC5
+    {
+        var item = AddItem();
+        _w.Album.CoverBlobRefId = item.BlobRefId;
+
+        await Set("closed");
+
+        Assert.Equal(item.BlobRefId, _w.Album.CoverBlobRefId);
+        Assert.Empty(_w.Store.CoverWrites);
+    }
+
+    [Fact]
+    public async Task EmptyBody_StillStatusValidation()
+    {
+        var ex = await Assert.ThrowsAsync<AlbumValidationException>(() => Set(null));
+
+        Assert.Equal("status", ex.Field);
     }
 }
