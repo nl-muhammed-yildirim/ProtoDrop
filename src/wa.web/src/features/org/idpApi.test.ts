@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { loadIdp, removeIdp, saveIdp } from './idpApi'
+import { loadIdp, removeIdp, saveIdp, setIdpEnforced } from './idpApi'
 
 afterEach(() => { vi.unstubAllGlobals() })
 
@@ -20,12 +20,26 @@ describe('idpApi (T-038-01)', () => {
     const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit]
     expect(url.endsWith(`/orgs/${ORG}/idp`)).toBe(true)
     expect(init.credentials).toBe('include')
-    expect(out).toEqual({ kind: 'ok', entra: ITEM, redirectUri: 'https://api.test/cb' })
+    expect(out).toEqual({ kind: 'ok', entra: ITEM, redirectUri: 'https://api.test/cb', unlinkedMembers: 0 })
   })
 
   it('loadIdp: no item means entra null', async () => {
     stub(200, { items: [], redirectUri: 'https://api.test/cb' })
-    expect(await loadIdp(ORG)).toEqual({ kind: 'ok', entra: null, redirectUri: 'https://api.test/cb' })
+    expect(await loadIdp(ORG)).toEqual({ kind: 'ok', entra: null, redirectUri: 'https://api.test/cb', unlinkedMembers: 0 })
+  })
+
+  it('loadIdp: carries unlinkedMembers (US-038-04)', async () => {
+    stub(200, { items: [ITEM], redirectUri: 'https://api.test/cb', unlinkedMembers: 3 })
+    expect(await loadIdp(ORG)).toMatchObject({ kind: 'ok', unlinkedMembers: 3 })
+  })
+
+  it('setIdpEnforced: POST /idp/0 with exactly { enforced }; 400 on enforced is a validation field (US-038-04)', async () => {
+    const f = stub(200, { ...ITEM, enforced: true })
+    expect(await setIdpEnforced(ORG, true)).toEqual({ kind: 'ok', config: { ...ITEM, enforced: true } })
+    const [, init] = f.mock.calls[0] as unknown as [string, RequestInit]
+    expect(init.body).toBe(JSON.stringify({ enforced: true }))
+    stub(400, { code: 'VALIDATION', errors: [{ field: 'enforced' }] })
+    expect(await setIdpEnforced(ORG, true)).toEqual({ kind: 'validation', field: 'enforced' })
   })
 
   it('loadIdp: a broken body is failed', async () => {

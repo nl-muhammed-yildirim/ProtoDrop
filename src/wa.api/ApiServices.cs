@@ -80,6 +80,14 @@ public static class ApiServices
             sp.GetRequiredService<Microsoft.Extensions.Caching.Memory.IMemoryCache>()));
         // US-038-02 (D6): the signed wa.sso.link cookie codec (D-44 pending link) — same Wa:Jwt:Secret bytes, its own MAC prefix.
         services.AddSingleton(sp => new wa.application.UseCases.Sso.SsoLinkCookie(System.Text.Encoding.UTF8.GetBytes(configuration["Wa:Jwt:Secret"]!), sp.GetRequiredService<TimeProvider>()));
+        // US-038-04 (FR-038-5): "Require SSO" gate — lookup cached for the shared TA-3.4 TTL (ADR-008), no new constant.
+        services.AddSingleton<wa.application.UseCases.Sso.ISsoEnforcementLookup>(sp => new wa.infrastructure.Persistence.SsoEnforcementLookup(
+            sp.GetRequiredService<IDbContextFactory<WaDbContext>>(),
+            sp.GetRequiredService<Microsoft.Extensions.Caching.Memory.IMemoryCache>(),
+            limitsTtl));
+        services.AddSingleton(sp => new wa.application.UseCases.Sso.SsoEnforcementGate(
+            sp.GetRequiredService<wa.application.UseCases.Sso.ISsoEnforcementLookup>(),
+            sp.GetRequiredService<wa.application.UseCases.Sso.SsoLinkCookie>()));
         services.AddSingleton<wa.application.UseCases.Sso.ISsoAccountStore, wa.infrastructure.Persistence.SsoAccountStore>();
         services.AddSingleton<wa.application.UseCases.Organizations.IWorkspaceStore>(sp => new wa.infrastructure.Persistence.WorkspaceStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>())); // US-043-01
         services.AddSingleton<wa.application.UseCases.Albums.IAlbumStore>(sp => new wa.infrastructure.Persistence.AlbumStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>()));

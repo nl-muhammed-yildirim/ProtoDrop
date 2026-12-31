@@ -24,9 +24,25 @@ public sealed class SaveIdpConfigHandler(IOrgMemberStore members, IIdpConfigStor
         ArgumentNullException.ThrowIfNull(request);
         await OrgAdminAccess.RequireAdminAsync(_members, request.OrgId, request.UserId, cancellationToken);
         if (request.Provider != IdpProvider.EntraOidc) throw OrganizationValidationException.ForIdpProviderUnsupported();
+        var ipHash = string.IsNullOrEmpty(request.ClientIp) ? null : _telemetry.IpSlot(request.ClientIp);
+        if (request.Enforced is { } enforced)
+        {
+            // US-038-04 (FR-038-5): enforcement is a partial update, never mixed with the identifiers.
+            if (request.TenantId is not null || request.ClientId is not null) throw OrganizationValidationException.ForEnforcedAlone();
+            // D-4 B: proof the configuration works end to end — at least one member already signed in with it.
+            if (enforced)
+            {
+                var rows = await _store.ListAsync(request.OrgId, cancellationToken);
+                if (!rows.Any(r => r.Provider == IdpProvider.EntraOidc)) throw new OrgNotFoundException(); // no config → 404 before the member check
+                if (await _store.CountLinkedMembersAsync(request.OrgId, cancellationToken) == 0)
+                    throw OrganizationValidationException.ForEnforceNeedsLinkedMember();
+            }
+            return await _store.SetEnforcedAsync(request.OrgId, IdpProvider.EntraOidc, enforced, request.UserId, ipHash, cancellationToken)
+                ?? throw new OrgNotFoundException();
+        }
+
         if (!IdpIdentifiers.TryNormalizeTenantId(request.TenantId, out var tenantId)) throw OrganizationValidationException.ForTenantIdInvalid();
         if (!IdpIdentifiers.TryNormalizeClientId(request.ClientId, out var clientId)) throw OrganizationValidationException.ForClientIdInvalid();
-        var ipHash = string.IsNullOrEmpty(request.ClientIp) ? null : _telemetry.IpSlot(request.ClientIp);
         return await _store.SaveAsync(request.OrgId, IdpProvider.EntraOidc, tenantId, clientId, request.UserId, ipHash, cancellationToken);
     }
 }

@@ -85,6 +85,77 @@ public class IdpConfigHandlerTests
         Assert.True(_store.Deleted);
     }
 
+    private Task<IdpConfigSummary> Enforce(bool? enforced, string? tenant = null, string? client = null) =>
+        new SaveIdpConfigHandler(_members, _store, Telemetry()).Handle(new SaveIdpConfigCommand(_orgId, Guid.NewGuid(), 0, tenant, client, "203.0.113.7") { Enforced = enforced }, CancellationToken.None);
+
+    [Fact]
+    public async Task Enforce_On_SetsEnforced()
+    {
+        var r = await Enforce(true);
+
+        Assert.True(r.Enforced);
+        Assert.True(_store.EnforcedSet);
+        Assert.Null(_store.SavedTenant); // partial update: no identifier write
+    }
+
+    [Fact]
+    public async Task Enforce_Off_IsAlwaysAllowed_EvenWithNoLinkedMember()
+    {
+        _store.Linked = 0;
+
+        var r = await Enforce(false);
+
+        Assert.False(r.Enforced);
+        Assert.False(_store.EnforcedSet);
+    }
+
+    [Fact]
+    public async Task Enforce_On_ZeroLinkedMembers_IsEnforcedValidation()
+    {
+        _store.Linked = 0;
+
+        var ex = await Assert.ThrowsAsync<OrganizationValidationException>(() => Enforce(true));
+
+        Assert.Equal("enforced", ex.Field);
+        Assert.Null(_store.EnforcedSet);
+    }
+
+    [Fact]
+    public async Task Enforce_WithTenantId_IsEnforcedValidation()
+    {
+        var ex = await Assert.ThrowsAsync<OrganizationValidationException>(() => Enforce(true, tenant: "contoso.com"));
+
+        Assert.Equal("enforced", ex.Field);
+        Assert.Null(_store.EnforcedSet);
+    }
+
+    [Fact]
+    public async Task Enforce_NoRow_IsNotFound()
+    {
+        _store.HasRow = false;
+
+        await Assert.ThrowsAsync<OrgNotFoundException>(() => Enforce(true));
+        await Assert.ThrowsAsync<OrgNotFoundException>(() => Enforce(false));
+    }
+
+    [Fact]
+    public async Task Enforce_PlainMember_IsForbidden()
+    {
+        _members.CallerRole = OrgMemberRole.Member;
+
+        await Assert.ThrowsAsync<OrganizationForbiddenException>(() => Enforce(true));
+        Assert.Null(_store.EnforcedSet);
+    }
+
+    [Fact]
+    public async Task Get_CarriesUnlinkedMemberCount_WithoutAdmins()
+    {
+        var r = await Get();
+
+        Assert.Equal(3, r.UnlinkedMembers);
+        Assert.True(_store.UnlinkedExcludedAdmins);
+    }
+
     private Task<IdpConfigList> Get() =>
         new GetIdpConfigsHandler(_members, new OrgsWithSlug(_orgId), _store, new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Wa:Url:Api"] = "https://api.test/" }).Build())
             .Handle(new GetIdpConfigsQuery(_orgId, Guid.NewGuid()), CancellationToken.None);
@@ -123,7 +194,7 @@ public class IdpConfigHandlerTests
         public bool Deleted { get; private set; }
 
         public Task<IReadOnlyList<IdpConfigSummary>> ListAsync(Guid orgId, CancellationToken ct) =>
-            Task.FromResult<IReadOnlyList<IdpConfigSummary>>([new IdpConfigSummary(0, "contoso.com", Guid1.ToLowerInvariant(), false, DateTime.UtcNow)]);
+            Task.FromResult<IReadOnlyList<IdpConfigSummary>>(HasRow ? [new IdpConfigSummary(0, "contoso.com", Guid1.ToLowerInvariant(), false, DateTime.UtcNow)] : []);
 
         public Task<IdpConfigSummary> SaveAsync(Guid orgId, byte provider, string tenantId, string clientId, Guid actorId, string? ipHash, CancellationToken ct)
         {
@@ -135,6 +206,26 @@ public class IdpConfigHandlerTests
         {
             Deleted = DeleteResult;
             return Task.FromResult(DeleteResult);
+        }
+
+        public bool HasRow { get; set; } = true;
+        public int Linked { get; set; } = 1;
+        public int Unlinked { get; set; } = 3;
+        public bool? EnforcedSet { get; private set; }
+        public bool? UnlinkedExcludedAdmins { get; private set; }
+
+        public Task<IdpConfigSummary?> SetEnforcedAsync(Guid orgId, byte provider, bool enforced, Guid actorId, string? ipHash, CancellationToken ct)
+        {
+            EnforcedSet = enforced;
+            return Task.FromResult<IdpConfigSummary?>(HasRow ? new IdpConfigSummary(provider, "contoso.com", Guid1.ToLowerInvariant(), enforced, DateTime.UtcNow) : null);
+        }
+
+        public Task<int> CountLinkedMembersAsync(Guid orgId, CancellationToken ct) => Task.FromResult(Linked);
+
+        public Task<int> CountUnlinkedMembersAsync(Guid orgId, bool excludeAdmins, CancellationToken ct)
+        {
+            UnlinkedExcludedAdmins = excludeAdmins;
+            return Task.FromResult(Unlinked);
         }
 
         public Task<OidcLoginConfig?> FindOidcBySlugAsync(string slug, CancellationToken ct) => throw new NotSupportedException();

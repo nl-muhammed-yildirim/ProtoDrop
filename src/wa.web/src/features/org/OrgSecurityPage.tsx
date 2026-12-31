@@ -5,7 +5,7 @@ import i18n from '../../core/i18n/init'
 import { formatDate } from '../../core/i18n/format'
 import { ConfirmDialog } from '../../core/ui/ConfirmDialog'
 import { toastRole } from '../../core/ui/toastRole'
-import { loadIdp, removeIdp, saveIdp } from './idpApi'
+import { loadIdp, removeIdp, saveIdp, setIdpEnforced } from './idpApi'
 import type { IdpConfig, IdpField } from './idpApi'
 import MyOrgGate from './MyOrgGate'
 import OrgSettingsShell from './OrgSettingsShell'
@@ -23,7 +23,7 @@ interface OrgSecurityPageProps {
 
 type Banner = { text: string; error: boolean }
 type Phase = 'loading' | 'ready' | 'forbidden' | 'failed'
-type Dialog = 'connect' | 'remove' | null
+type Dialog = 'connect' | 'remove' | 'enforce' | null
 
 /**
  * T-038-01 (F-ENT-001, US-038-01, D10): /org/{orgId}/security. One Microsoft Entra ID row: status, tenant and client, and the
@@ -35,6 +35,7 @@ function OrgSecurityPageView({ userId, orgId, onNavigate, onSessionExpired }: Or
   const [phase, setPhase] = useState<Phase>('loading')
   const [entra, setEntra] = useState<IdpConfig | null>(null)
   const [redirectUri, setRedirectUri] = useState('')
+  const [unlinked, setUnlinked] = useState(0) // US-038-04 (D-6 A): active members not yet signed in with the org account.
   const [dialog, setDialog] = useState<Dialog>(null)
   const [tenant, setTenant] = useState('')
   const [client, setClient] = useState('')
@@ -47,7 +48,7 @@ function OrgSecurityPageView({ userId, orgId, onNavigate, onSessionExpired }: Or
   const load = useCallback(async () => {
     setPhase('loading')
     const res = await loadIdp(orgId)
-    if (res.kind === 'ok') { setEntra(res.entra); setRedirectUri(res.redirectUri); setPhase('ready') }
+    if (res.kind === 'ok') { setEntra(res.entra); setRedirectUri(res.redirectUri); setUnlinked(res.unlinkedMembers); setPhase('ready') }
     else if (res.kind === 'sessionExpired') onSessionExpired()
     else if (res.kind === 'forbidden' || res.kind === 'notFound') setPhase('forbidden')
     else setPhase('failed')
@@ -112,6 +113,26 @@ function OrgSecurityPageView({ userId, orgId, onNavigate, onSessionExpired }: Or
     }
   }
 
+  /** US-038-04 (FR-038-5): turn enforcement on (after the confirm dialog) or off. Returns false when the call failed. */
+  async function applyEnforced(enforced: boolean): Promise<void> {
+    setDialogError(null)
+    const res = await setIdpEnforced(orgId, enforced)
+    if (res.kind === 'ok') {
+      setEntra(res.config)
+      setBanner({ text: i18n.t(enforced ? 'org.security.enforcedBanner' : 'org.security.unenforcedBanner'), error: false })
+      setDialog(null)
+    } else if (res.kind === 'validation') {
+      setDialogError(i18n.t(res.field === 'enforced' ? 'org.security.errEnforceFirst' : 'org.security.errGeneric'))
+      if (dialog === null) setBanner({ text: i18n.t(res.field === 'enforced' ? 'org.security.errEnforceFirst' : 'org.security.errGeneric'), error: true })
+    } else if (res.kind === 'sessionExpired') {
+      setDialog(null)
+      onSessionExpired()
+    } else {
+      setDialogError(i18n.t('org.security.errGeneric'))
+      if (dialog === null) setBanner({ text: i18n.t('org.security.errGeneric'), error: true })
+    }
+  }
+
   function onTest(): void {
     if (org === null) return
     setOutcome(null)
@@ -149,6 +170,10 @@ function OrgSecurityPageView({ userId, orgId, onNavigate, onSessionExpired }: Or
           <span className={entra === null ? 'chip' : 'chip chip-ok'} data-testid="og-idp-status">
             {entra === null ? i18n.t('org.security.notConnected') : i18n.t('org.security.connected', { date: formatDate(entra.createdAt) })}
           </span>
+          {entra?.enforced === true && <span className="chip chip-info" data-testid="og-idp-enforced">{i18n.t('org.security.enforcedChip')}</span>}
+          {entra !== null && !entra.enforced && unlinked > 0 && (
+            <span className="chip chip-warn" data-testid="og-idp-unlinked">{i18n.t('org.security.unlinked', { count: unlinked })}</span>
+          )}
         </div>
         {entra !== null && (
           <>
@@ -159,6 +184,12 @@ function OrgSecurityPageView({ userId, orgId, onNavigate, onSessionExpired }: Or
         <div className="og-audit-actions">
           <button type="button" className="mf-new-btn" onClick={openConnect}>{i18n.t(entra === null ? 'org.security.connect' : 'org.security.edit')}</button>
           {entra !== null && <button type="button" className="btn-secondary" onClick={onTest}>{i18n.t('org.security.test')}</button>}
+          {entra !== null && (
+            <button type="button" className="btn-secondary" data-testid="og-idp-enforce-toggle"
+              onClick={() => { if (entra.enforced) { void applyEnforced(false) } else { setDialogError(null); setDialog('enforce') } }}>
+              {i18n.t(entra.enforced ? 'org.security.unenforce' : 'org.security.enforce')}
+            </button>
+          )}
           {entra !== null && (
             <button type="button" className="btn-secondary" onClick={() => { setDialogError(null); setDialog('remove') }}>{i18n.t('org.security.remove')}</button>
           )}
@@ -209,6 +240,15 @@ function OrgSecurityPageView({ userId, orgId, onNavigate, onSessionExpired }: Or
           cancelLabel={i18n.t('org.security.cancel')} confirmLabel={i18n.t('org.security.remove')} busyLabel={i18n.t('org.security.removing')}
           confirmClassName="pf-modal-confirm" onClose={() => setDialog(null)} onConfirm={onRemove}>
           <p className="pf-modal-copy">{i18n.t('org.security.removeBody')}</p>
+          {entra?.enforced === true && <p className="pf-modal-copy">{i18n.t('org.security.removeEnforcedBody')}</p>}
+        </ConfirmDialog>
+      )}
+      {dialog === 'enforce' && (
+        <ConfirmDialog titleId="og-idp-enforce-title" title={i18n.t('org.security.enforceTitle')} error={dialogError}
+          cancelLabel={i18n.t('org.security.cancel')} confirmLabel={i18n.t('org.security.enforceConfirm')} busyLabel={i18n.t('org.security.saving')}
+          confirmClassName="btn-primary" onClose={() => setDialog(null)} onConfirm={() => applyEnforced(true)}>
+          <p className="pf-modal-copy">{i18n.t('org.security.enforceBody')}</p>
+          {unlinked > 0 && <p className="pf-modal-copy"><span className="chip chip-warn">{i18n.t('org.security.unlinked', { count: unlinked })}</span></p>}
         </ConfirmDialog>
       )}
     </>

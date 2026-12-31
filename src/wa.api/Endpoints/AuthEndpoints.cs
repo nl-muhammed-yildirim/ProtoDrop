@@ -43,6 +43,11 @@ internal static class AuthEndpoints
                 // The inner exception is for debugging only: a 4xx logs its code and status, never the chain (TA-9.4). The wire shape comes from Code + the pipeline.
                 throw new BusinessException(ProblemCodes.Validation, ex.Message, ex);
             }
+            catch (SsoEnforcedException ex)
+            {
+                // US-038-04 (FR-038-5, AC-038-3): the credential was proven but the org requires SSO — 403, no session; the slug rides in errors[] like ORG_SLUG_TAKEN.
+                throw new BusinessException(ProblemCodes.SsoEnforced, ex.Message, ex) { Errors = [new ProblemFieldError("orgSlug", ex.OrgSlug)] };
+            }
             catch (LoginWrongPasswordException ex)
             {
                 // CHORE-staging-blockers: known email + wrong/absent password or deleted account → 401 WRONG_PASSWORD, same as login (no new code).
@@ -88,7 +93,7 @@ internal static class AuthEndpoints
         {
             try
             {
-                var result = await sender.Send(cmd, ct);
+                var result = await sender.Send(cmd with { SsoLinkCookieValue = httpContext.Request.Cookies[SsoLinkCookie.CookieName] }, ct);
 
                 // TA-9.1: set wa.session cookie from the minted token (cookie value == body's sessionToken; httpOnly, SameSite=Lax).
                 httpContext.Response.Cookies.Append("wa.session", result.SessionToken, new CookieOptions
@@ -125,6 +130,11 @@ internal static class AuthEndpoints
                     sessionToken = result.SessionToken
                 }, statusCode: 200);
             }
+            catch (SsoEnforcedException ex)
+            {
+                // US-038-04 (FR-038-5, AC-038-3): the credential was proven but the org requires SSO — 403, no session; the slug rides in errors[] like ORG_SLUG_TAKEN.
+                throw new BusinessException(ProblemCodes.SsoEnforced, ex.Message, ex) { Errors = [new ProblemFieldError("orgSlug", ex.OrgSlug)] };
+            }
             catch (RedeemValidationException ex)
             {
                 // TA-4.1.3: malformed/missing token → VALIDATION (400), NOT LINK_EXPIRED (plan §ERROR CASES).
@@ -142,7 +152,7 @@ internal static class AuthEndpoints
         {
             try
             {
-                var result = await sender.Send(cmd, ct);
+                var result = await sender.Send(cmd with { SsoLinkCookieValue = httpContext.Request.Cookies[SsoLinkCookie.CookieName] }, ct);
 
                 // TA-9.1: set wa.session cookie from the minted token (cookie value == body's sessionToken; httpOnly, SameSite=Lax).
                 httpContext.Response.Cookies.Append("wa.session", result.SessionToken, new CookieOptions
@@ -179,6 +189,11 @@ internal static class AuthEndpoints
                     planCode = result.PlanCode,
                     sessionToken = result.SessionToken
                 }, statusCode: 200);
+            }
+            catch (SsoEnforcedException ex)
+            {
+                // US-038-04 (FR-038-5, AC-038-3): the credential was proven but the org requires SSO — 403, no session; the slug rides in errors[] like ORG_SLUG_TAKEN.
+                throw new BusinessException(ProblemCodes.SsoEnforced, ex.Message, ex) { Errors = [new ProblemFieldError("orgSlug", ex.OrgSlug)] };
             }
             catch (LoginWrongPasswordException ex)
             {

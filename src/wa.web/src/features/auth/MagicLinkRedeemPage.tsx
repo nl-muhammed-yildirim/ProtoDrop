@@ -6,11 +6,12 @@ import { writeSession } from '../../core/auth/session'
 import { getTraceParent } from '../../core/traceparent'
 import i18n from '../../core/i18n/init'
 import { MAGIC_LINK_PATH } from './authRoute'
-import { ssoLinkFailure } from './ssoLinkResult'
+import { ssoEnforcedOrg, ssoLinkFailure } from './ssoLinkResult'
 import type { SsoLinkFailure } from './ssoLinkResult'
 
 // T-038-02 (D-44): the link-failure copy lives in the lazy SSO chunk (TA-8.4 landing budget).
 const SsoLinkNotice = lazy(() => import('./SsoSignInPanel').then((m) => ({ default: m.SsoLinkNotice })))
+const SsoSignInPanel = lazy(() => import('./SsoSignInPanel')) // US-038-04: the enforced screen
 
 interface MagicLinkRedeemPageProps {
   token: string
@@ -21,6 +22,7 @@ interface MagicLinkRedeemPageProps {
 type RedeemFailure = 'link' | 'error'
 
 type RedeemOutcome = { ok: true; profile: StoredProfile; link: SsoLinkFailure | null } | { ok: false; message: string; failure: RedeemFailure }
+  | { ok: false; enforcedOrg: string }
 
 // Single-use tokens: a second POST would 410 and overwrite the success. React StrictMode double-runs effects in dev,
 // so the request is memoised per token for the page lifetime (one entry per token per load; never re-POSTed).
@@ -42,13 +44,16 @@ async function redeem(token: string): Promise<RedeemOutcome> {
 
     // Non-2xx: Problem+JSON details verbatim (400 malformed, 410 LINK_EXPIRED) — same rule as AuthPage.
     let message = i18n.t('auth.error.generic')
+    let enforcedOrg: string | null = null
     try {
       const body = (await res.json()) as { details?: string; title?: string }
+      if (res.status === 403) enforcedOrg = ssoEnforcedOrg(body) // US-038-04 (FR-038-5): the org requires SSO.
       if (body.details) message = body.details
       else if (body.title) message = body.title
     } catch {
       // Non-JSON/unparseable body — keep the generic message.
     }
+    if (enforcedOrg !== null) return { ok: false, enforcedOrg }
     return { ok: false, message, failure: res.status === 400 || res.status === 410 ? 'link' : 'error' }
   } catch {
     return { ok: false, message: i18n.t('auth.error.generic'), failure: 'error' }
@@ -72,6 +77,7 @@ function redeemOnce(token: string): Promise<RedeemOutcome> {
 export function MagicLinkRedeemPage({ token, onSignedIn }: MagicLinkRedeemPageProps) {
   const [notice, setNotice] = useState<{ result: SsoLinkFailure; profile: StoredProfile } | null>(null)
   const [failure, setFailure] = useState<{ message: string; kind: RedeemFailure } | null>(null)
+  const [enforcedOrg, setEnforcedOrg] = useState<string | null>(null)
 
   useEffect(() => {
     // EC-067-3.1: take the token out of the address bar before the request; App keeps its own `search` state, so this page stays mounted.
@@ -87,6 +93,9 @@ export function MagicLinkRedeemPage({ token, onSignedIn }: MagicLinkRedeemPagePr
         window.history.replaceState(null, '', '/')
         if (r.link !== null) setNotice({ result: r.link, profile: r.profile }) // D-44: tell why the work account is not connected.
         else onSignedIn(r.profile)
+      } else if ('enforcedOrg' in r) {
+        window.history.replaceState(null, '', '/auth')
+        setEnforcedOrg(r.enforcedOrg)
       } else {
         // Drop the token from the address bar; App's `search` state only refreshes on popstate, so this error UI stays mounted.
         window.history.replaceState(null, '', '/auth')
@@ -99,6 +108,16 @@ export function MagicLinkRedeemPage({ token, onSignedIn }: MagicLinkRedeemPagePr
   const goToAccount = (): void => {
     window.history.pushState('', '', '/account')
     window.dispatchEvent(new PopStateEvent('popstate'))
+  }
+
+  if (enforcedOrg !== null) {
+    return (
+      <section className="au au-state" aria-label={i18n.t('auth.page.ariaLabel')}>
+        <div className="au-card">
+          <Suspense fallback={null}><SsoSignInPanel enforcedOrg={enforcedOrg} /></Suspense>
+        </div>
+      </section>
+    )
   }
 
   if (notice !== null) {

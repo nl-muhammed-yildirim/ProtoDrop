@@ -1,4 +1,5 @@
 using System.Text.Json;
+using wa.domain.Errors;
 using wa.domain.Telemetry;
 
 namespace wa.domain.unit.Sso;
@@ -20,6 +21,13 @@ public class SsoClosedSetTests
         Assert.Equal("sso_login_failed", TelemetryEvents.SsoLoginFailed);
         Assert.True(TelemetryEvents.IsEvent(TelemetryEvents.SsoLogin));
         Assert.True(TelemetryEvents.IsEvent(TelemetryEvents.SsoLoginFailed));
+    }
+
+    [Fact]
+    public void SsoEnforced_Is403_AndWireValue()
+    {
+        Assert.Equal("SSO_ENFORCED", ProblemCodes.SsoEnforced);
+        Assert.Equal(403, ProblemCodes.StatusOf(ProblemCodes.SsoEnforced));
     }
 
     [Fact]

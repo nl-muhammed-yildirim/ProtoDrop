@@ -3,7 +3,9 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using wa.application.Ports;
 using wa.application.Telemetry;
+using wa.application.unit.Sso;
 using wa.application.UseCases.Auth;
+using wa.application.UseCases.Sso;
 using wa.domain;
 using wa.domain.Telemetry;
 
@@ -19,6 +21,7 @@ public class SignupHandlerTests
     private readonly SessionTokenService _minter;
     private readonly Plan _freePlan;
     private readonly CapturingLogger<SignupHandler> _log = new();
+    private readonly StubEnforcementLookup _enforcement = new();
     private readonly SignupHandler _handler;
 
     public SignupHandlerTests()
@@ -33,7 +36,8 @@ public class SignupHandlerTests
             _plans,
             new WaTelemetryReporter(_telemetryLogger, System.Text.Encoding.UTF8.GetBytes("unit-test-key")),
             _minter,
-            _log);
+            _log,
+            new SsoEnforcementGate(_enforcement, new SsoLinkCookie(System.Text.Encoding.UTF8.GetBytes("unit-test-link-key-unit-test-link-key"), TimeProvider.System)));
     }
 
     // ---- T-012-06 (AC-012-3 / TA-9.4): the plain ILogger line carries the user id, never the email or its local part ----
@@ -146,6 +150,21 @@ public class SignupHandlerTests
         Assert.DoesNotContain(_telemetryLogger.Entries, e => e.RenderedText == TelemetryEvents.UserCreated);
         Assert.Single(_telemetryLogger.Entries, e => e.RenderedText == TelemetryEvents.LoginSuccess);
         Assert.Empty(_store.Created);
+    }
+
+    [Fact]
+    public async Task Signup_KnownEmail_EnforcedMember_ThrowsSsoEnforced_EmitsLoginFailed_NoToken()
+    {
+        var id = Guid.NewGuid();
+        SeedExisting(id, new PasswordHasher<string>().HashPassword(id.ToString("n"), "password123"));
+        _enforcement.Result = new SsoEnforcement(Guid.NewGuid(), "acme", OrgMemberRole.Member);
+
+        var ex = await Assert.ThrowsAsync<SsoEnforcedException>(async () =>
+            await _handler.Handle(new SignupCommand("existing@proto.drop", "password123"), CancellationToken.None));
+
+        Assert.Equal("acme", ex.OrgSlug);
+        Assert.Single(_telemetryLogger.Entries, e => e.RenderedText == TelemetryEvents.LoginFailed);
+        Assert.DoesNotContain(_telemetryLogger.Entries, e => e.RenderedText == TelemetryEvents.LoginSuccess);
     }
 
     [Fact]

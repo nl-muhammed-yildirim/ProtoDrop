@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
 using wa.application.Ports;
 using wa.application.Telemetry;
+using wa.application.UseCases.Sso;
 using wa.domain;
 using wa.domain.Telemetry;
 
@@ -20,18 +21,21 @@ namespace wa.application.UseCases.Auth;
 /// <param name="telemetry">Reporter for the <c>user_created</c> and <c>login_success</c> events.</param>
 /// <param name="tokens">Mints the session token returned to the caller.</param>
 /// <param name="logger">Logger used to log the id of a newly created user.</param>
+/// <param name="gate">US-038-04: blocks the known-email sign-in for members of an organization that requires SSO.</param>
 public sealed partial class SignupHandler(
     IAppUserStore users,
     IPlansStore plans,
     WaTelemetryReporter telemetry,
     ISessionTokenMinter tokens,
-    ILogger<SignupHandler> logger) : IRequestHandler<SignupCommand, SignupResult>
+    ILogger<SignupHandler> logger,
+    SsoEnforcementGate gate) : IRequestHandler<SignupCommand, SignupResult>
 {
     private readonly IAppUserStore _users = users;
     private readonly IPlansStore _plans = plans;
     private readonly WaTelemetryReporter _telemetry = telemetry;
     private readonly ISessionTokenMinter _tokens = tokens;
     private readonly ILogger<SignupHandler> _logger = logger;
+    private readonly SsoEnforcementGate _gate = gate;
 
     /// <inheritdoc />
     public async Task<SignupResult> Handle(SignupCommand request, CancellationToken cancellationToken)
@@ -96,6 +100,14 @@ public sealed partial class SignupHandler(
 
         var plan = await _plans.GetByIdAsync(user.PlanId, cancellationToken)
             ?? throw LoginWrongPasswordException.ForWrongPassword(); // plan row missing → same shape as login (no-leak)
+
+        // US-038-04 (FR-038-5): signup carries no link cookie (T-038-02 D5), so no first-link exemption here.
+        try { await _gate.EnsureLocalSignInAllowedAsync(user, null, false, cancellationToken); }
+        catch (SsoEnforcedException)
+        {
+            _telemetry.LogEvent(TelemetryEvents.LoginFailed);
+            throw;
+        }
 
         _telemetry.LogEvent(TelemetryEvents.LoginSuccess);
         return new SignupResult(user.Id, user.Email, user.DisplayName, user.Theme, plan.Code, _tokens.Mint(user.Id));

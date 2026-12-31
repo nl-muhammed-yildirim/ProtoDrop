@@ -79,9 +79,49 @@ public sealed class IdpConfigStore(IDbContextFactory<WaDbContext> factory) : IId
         if (row is null) return false; // rolled back on dispose
         db.Set<IdpConfig>().Remove(row);
         await db.SaveChangesAsync(ct);
-        await WriteAuditAsync(db, orgId, actorId, row.Id, ipHash, provider, "removed", row.TenantId, row.ClientId, ct);
+        await WriteAuditAsync(db, orgId, actorId, row.Id, ipHash, provider, "removed", row.TenantId, row.ClientId, ct, row.Enforced);
         await tx.CommitAsync(ct);
         return true;
+    }
+
+    /// <inheritdoc />
+    public async Task<IdpConfigSummary?> SetEnforcedAsync(Guid orgId, byte provider, bool enforced, Guid actorId, string? ipHash, CancellationToken ct)
+    {
+        await using var db = await _factory.CreateDbContextAsync(ct);
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var row = await db.Set<IdpConfig>()
+            .FromSqlRaw("SELECT * FROM [IdpConfig] WITH (UPDLOCK, HOLDLOCK) WHERE [OrganizationId] = {0} AND [Provider] = {1}", orgId, provider)
+            .FirstOrDefaultAsync(ct);
+        if (row is null) return null; // rolled back on dispose
+        row.Enforced = enforced;
+        await db.SaveChangesAsync(ct);
+        await WriteAuditAsync(db, orgId, actorId, row.Id, ipHash, provider, enforced ? "enforced" : "unenforced", row.TenantId, row.ClientId, ct, enforced);
+        await tx.CommitAsync(ct);
+        return new IdpConfigSummary(row.Provider, row.TenantId, row.ClientId, row.Enforced, row.CreatedAtUtc);
+    }
+
+    /// <inheritdoc />
+    public async Task<int> CountLinkedMembersAsync(Guid orgId, CancellationToken ct)
+    {
+        await using var db = await _factory.CreateDbContextAsync(ct);
+        var prefix = orgId.ToString("n") + ":";
+        return await (from m in db.Set<OrgMember>().AsNoTracking()
+                      where m.OrganizationId == orgId && m.LeftAtUtc == null
+                      join u in db.Set<AppUser>().AsNoTracking() on m.AppUserId equals u.Id
+                      where u.DeletedAtUtc == null && u.ExternalId != null && u.ExternalId.StartsWith(prefix)
+                      select u.Id).CountAsync(ct);
+    }
+
+    /// <inheritdoc />
+    public async Task<int> CountUnlinkedMembersAsync(Guid orgId, bool excludeAdmins, CancellationToken ct)
+    {
+        await using var db = await _factory.CreateDbContextAsync(ct);
+        var prefix = orgId.ToString("n") + ":";
+        return await (from m in db.Set<OrgMember>().AsNoTracking()
+                      where m.OrganizationId == orgId && m.LeftAtUtc == null && (!excludeAdmins || m.Role != OrgMemberRole.OrgAdmin)
+                      join u in db.Set<AppUser>().AsNoTracking() on m.AppUserId equals u.Id
+                      where u.DeletedAtUtc == null && (u.ExternalId == null || !u.ExternalId.StartsWith(prefix))
+                      select u.Id).CountAsync(ct);
     }
 
     /// <inheritdoc />
@@ -98,9 +138,11 @@ public sealed class IdpConfigStore(IDbContextFactory<WaDbContext> factory) : IId
     private static async Task<DateTime> DbNowAsync(WaDbContext db, CancellationToken ct) =>
         await db.Database.SqlQueryRaw<DateTime>("SELECT SYSUTCDATETIME() AS [Value]").FirstAsync(ct);
 
-    private static async Task WriteAuditAsync(WaDbContext db, Guid orgId, Guid actorId, Guid entityId, string? ipHash, byte provider, string change, string? tenantId, string? clientId, CancellationToken ct)
+    private static async Task WriteAuditAsync(WaDbContext db, Guid orgId, Guid actorId, Guid entityId, string? ipHash, byte provider, string change, string? tenantId, string? clientId, CancellationToken ct, bool? enforced = null)
     {
-        var details = JsonSerializer.Serialize(new { provider, change, tenantId, clientId });
+        var details = enforced is null
+            ? JsonSerializer.Serialize(new { provider, change, tenantId, clientId })
+            : JsonSerializer.Serialize(new { provider, change, tenantId, clientId, enforced });
         object[] parameters =
         [
             new SqlParameter("@org", SqlDbType.UniqueIdentifier) { Value = orgId },
