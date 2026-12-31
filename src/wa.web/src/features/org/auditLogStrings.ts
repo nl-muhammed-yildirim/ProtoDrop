@@ -31,6 +31,7 @@ export const AUDIT_LOG_STRINGS: Record<string, Record<string, string>> = {
     "org.audit.entityMember": "Member",
     "org.audit.entityInvite": "Invite",
     "org.audit.entityWorkspace": "Workspace",
+    "org.audit.entityIdpConfig": "Single sign-on",
     "org.audit.empty": "No activity yet",
     "org.audit.noMatch": "No activity matches these filters.",
     "org.audit.loading": "Loading…",
@@ -54,7 +55,8 @@ export const AUDIT_LOG_STRINGS: Record<string, Record<string, string>> = {
     "audit.workspace.created": "Workspace created",
     "audit.workspace.updated": "Workspace updated",
     "audit.workspace.archived": "Workspace archived",
-    "audit.workspace.member_changed": "Member moved to another workspace"
+    "audit.workspace.member_changed": "Member moved to another workspace",
+    "audit.sso.config_changed": "Single sign-on settings changed"
   },
   "nl": {
     "org.settings.audit": "Auditlogboek",
@@ -81,6 +83,7 @@ export const AUDIT_LOG_STRINGS: Record<string, Record<string, string>> = {
     "org.audit.entityMember": "Lid",
     "org.audit.entityInvite": "Uitnodiging",
     "org.audit.entityWorkspace": "Werkruimte",
+    "org.audit.entityIdpConfig": "Eenmalige aanmelding",
     "org.audit.empty": "Nog geen activiteit",
     "org.audit.noMatch": "Geen activiteit komt overeen met deze filters.",
     "org.audit.loading": "Laden…",
@@ -104,7 +107,8 @@ export const AUDIT_LOG_STRINGS: Record<string, Record<string, string>> = {
     "audit.workspace.created": "Werkruimte gemaakt",
     "audit.workspace.updated": "Werkruimte bijgewerkt",
     "audit.workspace.archived": "Werkruimte gearchiveerd",
-    "audit.workspace.member_changed": "Lid verplaatst naar een andere werkruimte"
+    "audit.workspace.member_changed": "Lid verplaatst naar een andere werkruimte",
+    "audit.sso.config_changed": "Instellingen voor single sign-on gewijzigd"
   },
   "fr": {
     "org.settings.audit": "Journal d'audit",
@@ -131,6 +135,7 @@ export const AUDIT_LOG_STRINGS: Record<string, Record<string, string>> = {
     "org.audit.entityMember": "Membre",
     "org.audit.entityInvite": "Invitation",
     "org.audit.entityWorkspace": "Espace de travail",
+    "org.audit.entityIdpConfig": "Authentification unique",
     "org.audit.empty": "Aucune activité pour le moment",
     "org.audit.noMatch": "Aucune activité ne correspond à ces filtres.",
     "org.audit.loading": "Chargement…",
@@ -154,7 +159,8 @@ export const AUDIT_LOG_STRINGS: Record<string, Record<string, string>> = {
     "audit.workspace.created": "Espace de travail créé",
     "audit.workspace.updated": "Espace de travail mis à jour",
     "audit.workspace.archived": "Espace de travail archivé",
-    "audit.workspace.member_changed": "Membre déplacé vers un autre espace de travail"
+    "audit.workspace.member_changed": "Membre déplacé vers un autre espace de travail",
+    "audit.sso.config_changed": "Paramètres d'authentification unique modifiés"
   },
   "es": {
     "org.settings.audit": "Registro de auditoría",
@@ -181,6 +187,7 @@ export const AUDIT_LOG_STRINGS: Record<string, Record<string, string>> = {
     "org.audit.entityMember": "Miembro",
     "org.audit.entityInvite": "Invitación",
     "org.audit.entityWorkspace": "Espacio de trabajo",
+    "org.audit.entityIdpConfig": "Inicio de sesión único",
     "org.audit.empty": "Aún no hay actividad",
     "org.audit.noMatch": "Ninguna actividad coincide con estos filtros.",
     "org.audit.loading": "Cargando…",
@@ -204,7 +211,8 @@ export const AUDIT_LOG_STRINGS: Record<string, Record<string, string>> = {
     "audit.workspace.created": "Espacio de trabajo creado",
     "audit.workspace.updated": "Espacio de trabajo actualizado",
     "audit.workspace.archived": "Espacio de trabajo archivado",
-    "audit.workspace.member_changed": "Miembro movido a otro espacio de trabajo"
+    "audit.workspace.member_changed": "Miembro movido a otro espacio de trabajo",
+    "audit.sso.config_changed": "Ajustes del inicio de sesión único cambiados"
   },
   "pt": {
     "org.settings.audit": "Registo de auditoria",
@@ -231,6 +239,7 @@ export const AUDIT_LOG_STRINGS: Record<string, Record<string, string>> = {
     "org.audit.entityMember": "Membro",
     "org.audit.entityInvite": "Convite",
     "org.audit.entityWorkspace": "Espaço de trabalho",
+    "org.audit.entityIdpConfig": "Início de sessão único",
     "org.audit.empty": "Ainda sem atividade",
     "org.audit.noMatch": "Nenhuma atividade corresponde a estes filtros.",
     "org.audit.loading": "A carregar…",
@@ -254,7 +263,8 @@ export const AUDIT_LOG_STRINGS: Record<string, Record<string, string>> = {
     "audit.workspace.created": "Espaço de trabalho criado",
     "audit.workspace.updated": "Espaço de trabalho atualizado",
     "audit.workspace.archived": "Espaço de trabalho arquivado",
-    "audit.workspace.member_changed": "Membro movido para outro espaço de trabalho"
+    "audit.workspace.member_changed": "Membro movido para outro espaço de trabalho",
+    "audit.sso.config_changed": "Definições do início de sessão único alteradas"
   },
   "it": {
     "org.settings.audit": "Registro di audit",
@@ -281,6 +291,7 @@ export const AUDIT_LOG_STRINGS: Record<string, Record<string, string>> = {
     "org.audit.entityMember": "Membro",
     "org.audit.entityInvite": "Invito",
     "org.audit.entityWorkspace": "Spazio di lavoro",
+    "org.audit.entityIdpConfig": "Accesso singolo",
     "org.audit.empty": "Ancora nessuna attività",
     "org.audit.noMatch": "Nessuna attività corrisponde a questi filtri.",
     "org.audit.loading": "Caricamento…",
@@ -304,7 +315,8 @@ export const AUDIT_LOG_STRINGS: Record<string, Record<string, string>> = {
     "audit.workspace.created": "Spazio di lavoro creato",
     "audit.workspace.updated": "Spazio di lavoro aggiornato",
     "audit.workspace.archived": "Spazio di lavoro archiviato",
-    "audit.workspace.member_changed": "Membro spostato in un altro spazio di lavoro"
+    "audit.workspace.member_changed": "Membro spostato in un altro spazio di lavoro",
+    "audit.sso.config_changed": "Impostazioni del single sign-on modificate"
   },
   "de": {
     "org.settings.audit": "Auditprotokoll",
@@ -331,6 +343,7 @@ export const AUDIT_LOG_STRINGS: Record<string, Record<string, string>> = {
     "org.audit.entityMember": "Mitglied",
     "org.audit.entityInvite": "Einladung",
     "org.audit.entityWorkspace": "Arbeitsbereich",
+    "org.audit.entityIdpConfig": "Single Sign-on",
     "org.audit.empty": "Noch keine Aktivität",
     "org.audit.noMatch": "Keine Aktivität passt zu diesen Filtern.",
     "org.audit.loading": "Wird geladen…",
@@ -354,7 +367,8 @@ export const AUDIT_LOG_STRINGS: Record<string, Record<string, string>> = {
     "audit.workspace.created": "Arbeitsbereich erstellt",
     "audit.workspace.updated": "Arbeitsbereich aktualisiert",
     "audit.workspace.archived": "Arbeitsbereich archiviert",
-    "audit.workspace.member_changed": "Mitglied in einen anderen Arbeitsbereich verschoben"
+    "audit.workspace.member_changed": "Mitglied in einen anderen Arbeitsbereich verschoben",
+    "audit.sso.config_changed": "Single-Sign-on-Einstellungen geändert"
   },
   "tr": {
     "org.settings.audit": "Denetim günlüğü",
@@ -381,6 +395,7 @@ export const AUDIT_LOG_STRINGS: Record<string, Record<string, string>> = {
     "org.audit.entityMember": "Üye",
     "org.audit.entityInvite": "Davet",
     "org.audit.entityWorkspace": "Çalışma alanı",
+    "org.audit.entityIdpConfig": "Tek oturum açma",
     "org.audit.empty": "Henüz etkinlik yok",
     "org.audit.noMatch": "Bu filtrelerle eşleşen etkinlik yok.",
     "org.audit.loading": "Yükleniyor…",
@@ -404,7 +419,8 @@ export const AUDIT_LOG_STRINGS: Record<string, Record<string, string>> = {
     "audit.workspace.created": "Çalışma alanı oluşturuldu",
     "audit.workspace.updated": "Çalışma alanı güncellendi",
     "audit.workspace.archived": "Çalışma alanı arşivlendi",
-    "audit.workspace.member_changed": "Üye başka bir çalışma alanına taşındı"
+    "audit.workspace.member_changed": "Üye başka bir çalışma alanına taşındı",
+    "audit.sso.config_changed": "Tek oturum açma ayarları değiştirildi"
   }
 }
 

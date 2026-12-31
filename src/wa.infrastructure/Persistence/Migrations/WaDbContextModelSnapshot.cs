@@ -1223,6 +1223,64 @@ namespace wa.infrastructure.Persistence.Migrations
                     b.ToTable("IdempotencyKey", (string)null);
                 });
 
+            modelBuilder.Entity("wa.domain.IdpConfig", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CertBase64")
+                        .HasColumnType("VARCHAR(MAX)");
+
+                    b.Property<string>("ClientId")
+                        .HasColumnType("VARCHAR(128)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("Enforced")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false, "DF_Idp_Enforced");
+
+                    b.Property<string>("EntityId")
+                        .HasColumnType("VARCHAR(500)");
+
+                    b.Property<string>("Issuer")
+                        .HasColumnType("VARCHAR(500)");
+
+                    b.Property<string>("LogoutUrl")
+                        .HasColumnType("VARCHAR(500)");
+
+                    b.Property<string>("MetadataUrl")
+                        .HasColumnType("VARCHAR(500)");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte>("Provider")
+                        .HasColumnType("TINYINT")
+                        .HasComment("0 Entra OIDC, 1 SAML");
+
+                    b.Property<string>("RequiredGroup")
+                        .HasColumnType("VARCHAR(128)");
+
+                    b.Property<string>("SsoUrl")
+                        .HasColumnType("VARCHAR(500)");
+
+                    b.Property<string>("TenantId")
+                        .HasColumnType("VARCHAR(64)");
+
+                    b.HasKey("Id")
+                        .HasName("PK_IdpConfig");
+
+                    b.HasIndex("OrganizationId", "Provider")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_IdpConfig_Org_Provider");
+
+                    b.ToTable("IdpConfig", (string)null);
+                });
+
             modelBuilder.Entity("wa.domain.JobRun", b =>
                 {
                     b.Property<string>("JobKey")
@@ -1837,6 +1895,16 @@ namespace wa.infrastructure.Persistence.Migrations
                         .HasForeignKey("TransferId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .HasConstraintName("FK_FileItem_T");
+                });
+
+            modelBuilder.Entity("wa.domain.IdpConfig", b =>
+                {
+                    b.HasOne("wa.domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_Idp_Org");
                 });
 
             modelBuilder.Entity("wa.domain.OrgAuditEntry", b =>

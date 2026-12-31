@@ -16,6 +16,8 @@
     <Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
     <!-- T-006-05: the E2E test renders the real f-email templates; link them (no ProjectReference to wa.workers: Program clash). -->
     <Content Include="..\..\src\wa.workers\Emails\templates\**\*" Link="Emails\templates\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <!-- T-038-01: the in-process Entra issuer shared with the unit tests. -->
+    <Compile Include="..\wa.application.unit\Sso\FakeEntraIssuer.cs" Link="Sso\FakeEntraIssuer.cs" />
   </ItemGroup>
 
   <ItemGroup>

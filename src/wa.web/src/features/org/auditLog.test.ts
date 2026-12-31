@@ -77,7 +77,7 @@ describe('labels', () => {
     const on = (_l: readonly string[], _n: string, key: string): void => { seen.push(key) }
     i18n.on('missingKey', on)
     try {
-      expect(actionLabel('sso.config_changed', null)).toBe('sso.config_changed')
+      expect(actionLabel('scim.token_rotated', null)).toBe('scim.token_rotated')
     } finally { i18n.off('missingKey', on) }
     expect(seen).toEqual([])
   })

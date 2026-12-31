@@ -214,12 +214,12 @@ describe('OrgSettingsPage (T-040-01-02)', () => {
     } finally { cleanup() }
   })
 
-  it('the nav has four items for an admin (Overview current, Members, Workspaces, Audit log); a plain click navigates in-app', () => {
+  it('the nav has five items for an admin (Overview current, Members, Workspaces, Audit log, Security); a plain click navigates in-app', () => {
     rememberOrg('u1', ORG)
     const { host, onNavigate, cleanup } = render()
     try {
       const items = host.querySelectorAll('nav a')
-      expect(items).toHaveLength(4)
+      expect(items).toHaveLength(5)
       expect(items[0]!.getAttribute('aria-current')).toBe('page')
       expect(items[0]!.textContent).toBe('Overview')
       expect(items[1]!.textContent).toBe('Members')
@@ -230,6 +230,8 @@ describe('OrgSettingsPage (T-040-01-02)', () => {
       expect(items[3]!.textContent).toBe('Audit log')
       expect(items[3]!.getAttribute('href')).toBe(`/org/${ID}/audit`)
       expect(items[3]!.getAttribute('aria-current')).toBeNull()
+      expect(items[4]!.textContent).toBe('Security')
+      expect(items[4]!.getAttribute('href')).toBe(`/org/${ID}/security`)
       act(() => { items[0]!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 })) })
       expect(onNavigate).toHaveBeenCalledWith(`/org/${ID}`)
     } finally { cleanup() }
