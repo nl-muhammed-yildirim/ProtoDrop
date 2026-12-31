@@ -1093,6 +1093,14 @@ main:has(.sl) .dz.dz-landing {
   font-size: var(--fs-small);
 }
 
+/* T-038-06 (US-038-06): honest best-effort copy under Sign out, org members only */
+.tb-signout-help {
+  margin: 0;
+  padding: 0 12px 4px;
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+}
+
 .tb-theme-options {
   display: flex;
   flex-wrap: wrap;

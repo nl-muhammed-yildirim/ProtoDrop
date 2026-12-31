@@ -267,6 +267,7 @@
   "profile.delete.confirm": "Sil",
   "topbar.header.ariaLabel": "Üst çubuk",
   "topbar.menu.signOut": "Çıkış yap",
+  "topbar.menu.signOutHelp": "Buradan çıkış yapmak iş hesabınızdan çıkış yapmaz.",
   "topbar.menu.ariaLabel": "Hesap menüsü",
   "topbar.menu.planBilling": "Plan ve faturalandırma",
   "topbar.menu.admin": "Yönetim",

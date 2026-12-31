@@ -74,6 +74,7 @@ export function TopBar({ profile, pathname, onNavigate, onNavigateAccount, onThe
 
 const THEMES = ['system', 'light', 'dark'] as const
 const MENU_ID = 'tb-account-menu'
+const SIGN_OUT_HELP_ID = 'tb-signout-help'
 
 interface AccountMenuProps {
   profile: StoredProfile
@@ -170,7 +171,8 @@ function AccountMenu({ profile, pathname, onNavigate, onThemeChange, onSignOut }
                 ))}
               </div>
             </div>
-            <button type="button" className="tb-dropdown-row" onClick={onSignOut}>{i18n.t('topbar.menu.signOut')}</button>
+            <button type="button" className="tb-dropdown-row" aria-describedby={orgId !== null ? SIGN_OUT_HELP_ID : undefined} onClick={onSignOut}>{i18n.t('topbar.menu.signOut')}</button>
+            {orgId !== null && <p id={SIGN_OUT_HELP_ID} className="tb-signout-help">{i18n.t('topbar.menu.signOutHelp')}</p>}
           </div>
         </>
       )}

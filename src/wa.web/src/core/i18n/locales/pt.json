@@ -267,6 +267,7 @@
   "profile.delete.confirm": "Excluir",
   "topbar.header.ariaLabel": "Barra superior",
   "topbar.menu.signOut": "Sair",
+  "topbar.menu.signOutHelp": "Sair aqui não termina a sessão da sua conta de trabalho.",
   "topbar.menu.ariaLabel": "Menu da conta",
   "topbar.menu.planBilling": "Plano e faturação",
   "topbar.menu.admin": "Administração",

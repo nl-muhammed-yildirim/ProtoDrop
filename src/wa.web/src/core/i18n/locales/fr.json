@@ -267,6 +267,7 @@
   "profile.delete.confirm": "Supprimer",
   "topbar.header.ariaLabel": "Barre supérieure",
   "topbar.menu.signOut": "Déconnexion",
+  "topbar.menu.signOutHelp": "Vous déconnecter ici ne vous déconnecte pas de votre compte professionnel.",
   "topbar.menu.ariaLabel": "Menu du compte",
   "topbar.menu.planBilling": "Forfait et facturation",
   "topbar.menu.admin": "Administration",

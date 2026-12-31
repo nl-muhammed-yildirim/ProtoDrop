@@ -267,6 +267,7 @@
   "profile.delete.confirm": "Löschen",
   "topbar.header.ariaLabel": "Leiste",
   "topbar.menu.signOut": "Abmelden",
+  "topbar.menu.signOutHelp": "Wenn du dich hier abmeldest, bleibst du bei deinem Arbeitskonto angemeldet.",
   "topbar.menu.ariaLabel": "Kontomenü",
   "topbar.menu.planBilling": "Tarif und Abrechnung",
   "topbar.menu.admin": "Administration",

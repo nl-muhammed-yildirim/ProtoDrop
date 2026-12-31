@@ -521,6 +521,20 @@ public class SsoMemberSignInEndpointTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Logout_AfterSsoSignIn_DeletesTheSessionCookie()
+    {
+        await LinkAdaAsync("sub-logout");
+        var callback = await SignInAsync("sub-logout", "ada@contoso.com");
+        var sessionHeader = CookieHeader(callback, "wa.session");
+        Assert.NotNull(sessionHeader);
+
+        var logout = await _client!.SendAsync(Req(HttpMethod.Post, "/api/v1/auth/logout", cookie: $"wa.session={CookieValue(sessionHeader!)}"));
+
+        Assert.Equal(HttpStatusCode.OK, logout.StatusCode);
+        Assert.Contains("expires=Thu, 01 Jan 1970", CookieHeader(logout, "wa.session") ?? "", StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public async Task Logout_DeletesTheLinkCookie()
     {
         var logout = await _client!.SendAsync(Req(HttpMethod.Post, "/api/v1/auth/logout", cookie: $"{SsoLinkCookie.CookieName}=x"));
