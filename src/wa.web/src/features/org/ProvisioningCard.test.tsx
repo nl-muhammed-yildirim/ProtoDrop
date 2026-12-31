@@ -83,7 +83,8 @@ describe('ProvisioningCard', () => {
 
   it('shows the stale chip and the rejected hint only when due', () => {
     const { host, cleanup } = render({ ...BASE, stale: true, lastSyncAt: '2026-12-01T10:00:00Z', lastRejectedAt: '2026-12-30T10:00:00Z' })
-    expect(q(host, 'og-scim-stale')).not.toBeNull()
+    const days = Math.floor((Date.now() - Date.parse('2026-12-01T10:00:00Z')) / 86_400_000)
+    expect(q(host, 'og-scim-stale')?.textContent).toBe(`last sync ${days} d ago`)
     expect(q(host, 'og-scim-rejected')).not.toBeNull()
     cleanup()
     const second = render({ ...BASE, lastSyncAt: '2026-12-30T10:00:00Z', lastRejectedAt: '2026-12-01T10:00:00Z' })
@@ -112,6 +113,37 @@ describe('ProvisioningCard', () => {
     await click(done ?? null)
     expect(q(host, 'og-scim-secret')).toBeNull()
     expect(document.body.textContent).not.toContain(SECRET)
+    cleanup()
+  })
+
+  it('a double-click sends one request, for New secret and for Revoke old', async () => {
+    const expires = new Date(Date.now() + 3_600_000).toISOString()
+    for (const [id, method, status] of [['og-scim-new', 'POST', 200], ['og-scim-revoke-old', 'DELETE', 204]] as const) {
+      stubFetch(() => status, { secret: SECRET })
+      const { host, cleanup } = render({ ...BASE, previousExpiresAt: expires })
+      const button = q(host, id) as HTMLButtonElement
+      act(() => {
+        button.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+        button.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      })
+      expect(button.getAttribute('aria-disabled')).toBe('true')
+      expect(button.disabled).toBe(true)
+      await flush()
+      expect(calls.filter((c) => c.method === method)).toHaveLength(1)
+      expect(button.disabled).toBe(false)
+      cleanup()
+    }
+  })
+
+  it('keeps the secret dialog open on Escape and backdrop click; only Done closes it', async () => {
+    stubFetch(() => 200, { secret: SECRET })
+    const { host, cleanup } = render(BASE)
+    await click(q(host, 'og-scim-new'))
+    act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })) })
+    await click(document.querySelector('.pf-modal-backdrop'))
+    expect(q(host, 'og-scim-secret')).not.toBeNull()
+    await click(Array.from(document.querySelectorAll('button')).find((b) => b.textContent === 'Done') ?? null)
+    expect(q(host, 'og-scim-secret')).toBeNull()
     cleanup()
   })
 

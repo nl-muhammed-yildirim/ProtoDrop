@@ -4,7 +4,9 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Testcontainers.Azurite;
+using wa.application.UseCases.Organizations;
 using wa.domain;
 using wa.infrastructure.Persistence;
 
@@ -180,6 +182,36 @@ public class ScimSecretEndpointTests : IAsyncLifetime
         Assert.Null(org.ScimPreviousSecretHash);
         Assert.False((await ScimOf(_adminId)).GetProperty("active").GetBoolean());
         Assert.Equal(HttpStatusCode.NotFound, (await Del(_adminId)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Store_MarkSynced_ListsAge_OnlyForActiveSecret_AndRegenerateClearsSyncAndRejectedTimes()
+    {
+        var store = _factory!.Services.GetRequiredService<IScimSecretStore>();
+        var now = new DateTime(2026, 12, 31, 10, 0, 0, DateTimeKind.Utc);
+        await store.MarkSyncedAsync(_orgId, now, CancellationToken.None);
+        Assert.Empty(await store.ListSyncAgesAsync(CancellationToken.None)); // synced but no secret
+        await Post(_adminId);
+        Assert.Null((await Org()).ScimLastSyncAtUtc);
+
+        await store.MarkSyncedAsync(_orgId, now, CancellationToken.None);
+        await store.MarkRejectedAsync(_orgId, now, CancellationToken.None);
+
+        var age = Assert.Single(await store.ListSyncAgesAsync(CancellationToken.None));
+        Assert.Equal("acme-scim", age.OrgSlug);
+        Assert.Equal(now.Ticks, age.LastSyncAtUtc.Ticks);
+        await Post(_adminId); // a rotation keeps the history
+        Assert.NotNull((await Org()).ScimLastSyncAtUtc);
+        Assert.NotNull((await Org()).ScimLastRejectedAtUtc);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await Del(_adminId)).StatusCode);
+        Assert.Empty(await store.ListSyncAgesAsync(CancellationToken.None));
+        await Post(_adminId);
+
+        var org = await Org();
+        Assert.Null(org.ScimLastSyncAtUtc);
+        Assert.Null(org.ScimLastRejectedAtUtc);
+        Assert.Empty(await store.ListSyncAgesAsync(CancellationToken.None));
     }
 
     [Fact]

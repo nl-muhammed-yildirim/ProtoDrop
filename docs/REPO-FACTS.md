@@ -6,23 +6,23 @@
 
 ## 1. Closed sets (counts are load-bearing — cite them, don't re-enumerate in plans)
 
-### ProblemCodes (`src/wa.domain/Errors/ProblemCodes.cs`) — **40 members**
+### ProblemCodes (`src/wa.domain/Errors/ProblemCodes.cs`) — **41 members**
 `VALIDATION`, `UNAUTHENTICATED`, `FORBIDDEN`, `NOT_FOUND`, `TRANSFER_NOT_FINALIZED`,
 `TRANSFER_SIZE_EXCEEDED`, `STORAGE_QUOTA_EXCEEDED`, `MAX_DOWNLOADS_REACHED`, `WRONG_PASSWORD`,
 `TRANSFER_EXPIRED`, `TRANSFER_DELETED`, `FILES_GONE`, `IDEMPOTENCY_CONFLICT`, `RATE_LIMITED`,
 `STRIPE_WEBHOOK_MISMATCH`, `EMAIL_UNSUBSCRIBED`, `LINK_EXPIRED`, `BILLING_UNAVAILABLE`,
 `ACTIVE_TRANSFERS_EXCEEDED`, `FLAG_INVALID`, `FLAG_UNKNOWN`, `FEATURE_DISABLED`, `EXPORT_IN_FLIGHT`,
-`LOGO_TOO_LARGE`, `LOGO_TYPE_INVALID`, `SCHEDULE_OUT_OF_WINDOW`, `Q_TOO_LONG`, `COLLECTION_FULL`, `SIGNATURE_TOO_LARGE`, `SIGN_STATE_CHANGED`, `ORG_SLUG_TAKEN` (US-040-01), `INVITE_REDEEMED`, `SELF_INVITE`, `ORG_LAST_ADMIN` (T-040-02), `AUDIT_EXPORT_TOO_LARGE`, `WORKSPACE_NAME_TAKEN`, `WORKSPACE_DISABLED`, `RESIDENCY_IMMUTABLE` (T-040-01-04), `SSO_ENFORCED` (T-038-04), `INTERNAL`.
+`LOGO_TOO_LARGE`, `LOGO_TYPE_INVALID`, `SCHEDULE_OUT_OF_WINDOW`, `Q_TOO_LONG`, `COLLECTION_FULL`, `SIGNATURE_TOO_LARGE`, `SIGN_STATE_CHANGED`, `ORG_SLUG_TAKEN` (US-040-01), `INVITE_REDEEMED`, `SELF_INVITE`, `ORG_LAST_ADMIN` (T-040-02), `AUDIT_EXPORT_TOO_LARGE`, `WORKSPACE_NAME_TAKEN`, `WORKSPACE_DISABLED`, `RESIDENCY_IMMUTABLE` (T-040-01-04), `SSO_ENFORCED` (T-038-04), `SCIM_UNAUTHORIZED` (T-039-03), `INTERNAL`.
 
-### Telemetry (`src/wa.domain/Telemetry/TelemetryEvents.cs`) — **36 events + 7 metrics = 43 names** (TA-10.2, "names are code")
+### Telemetry (`src/wa.domain/Telemetry/TelemetryEvents.cs`) — **48 events + 8 metrics = 56 names** (TA-10.2, "names are code")
 Events: `upload_started`, `upload_completed`, `upload_failed`, `transfer_page_viewed`,
 `transfer_not_found`, `password_correct`, `password_wrong`, `download_started`,
 `download_completed`, `zip_generated`, `zip_failed`, `email_sent`, `email_failed`,
 `user_created`, `login_success`, `login_failed`, `account_deleted`, `plan_changed`,
 `translation_missing`, `admin_action`, `dlq_count`, `email.template_fallback`, `template_render_error`,
-`branding_logo_missing`, `ad_impression`, `ad_error` (client-only, F-PRF-004), `collection_created` (server-only, property-free, US-025-01), `collection_submitted` (server-only; sizeBytes, durationMs, retries; US-026-01), `collection_status_changed` (server-only, property-free; submission status US-027-03, collection status US-028-03), `album_created` (server-only, property-free, US-034-01), `album_unlock_failed` (server-only; albumId, US-034-02), `album_uploaded` (server-emitted; sizeBytes, durationMs, retries, US-036-01), `album_item_viewed` (server-emitted; albumId, isVideo, US-036-03), `album_shared` (server-only, property-free, US-035-01), `album_opened` (server-emitted; albumId, isMobile, US-037-01), `org_created` (server-only, property-free, US-040-01).
+`branding_logo_missing`, `ad_impression`, `ad_error` (client-only, F-PRF-004), `collection_created` (server-only, property-free, US-025-01), `collection_submitted` (server-only; sizeBytes, durationMs, retries; US-026-01), `collection_status_changed` (server-only, property-free; submission status US-027-03, collection status US-028-03), `album_created` (server-only, property-free, US-034-01), `album_unlock_failed` (server-only; albumId, US-034-02), `album_uploaded` (server-emitted; sizeBytes, durationMs, retries, US-036-01), `album_item_viewed` (server-emitted; albumId, isVideo, US-036-03), `album_shared` (server-only, property-free, US-035-01), `album_opened` (server-emitted; albumId, isMobile, US-037-01), `org_created` (server-only, property-free, US-040-01), `album_download`, `document_sent`, `sign_state_viewed`, `signature_created`, `document_declined`, `document_voided`, `document_final_generated`, `org_invite_expired`, `org_audit_export`, `sso_login`, `sso_login_failed`, `scim_sync_failed` (server-emitted; orgSlug, reason, US-039-03).
 Metrics: `upload.success_rate`, `link_to_download_seconds`, `expiry_job_lag_seconds`,
-`email_failures_1h`, `active_transfers`, `storage_bytes_active`, `api.requests{status}`.
+`email_failures_1h`, `active_transfers`, `storage_bytes_active`, `api.requests{status}`, `scim.last_sync_age_seconds`.
 
 ### Event types (`src/wa.domain/EventType.cs`) — **24 members** (TA-5.3 wire names)
 transfer.created, transfer.expired, transfer.deleted, email.sent, email.failed, download.completed, zip.generated, user.created, account.deleted, plan.changed, admin.action, auth.magic_link_requested, billing.email_requested, collection.created, collection.entry.created (US-026-01), collection.entry.status_changed (US-027-03), collection.status_changed (US-028-01), album.created (US-034-01), album.contributor_invited and album.item_added (US-036-01), album.status_changed (US-036-04), album.invited (US-035-01), org.created (US-040-01), org.member.invited (T-040-02). Unbackticked on purpose: verify_plan.py checks backticked dotted names against TelemetryEvents.

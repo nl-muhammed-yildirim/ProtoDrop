@@ -1,7 +1,7 @@
 namespace wa.domain.Telemetry;
 
 /// <summary>
-/// The closed TA-10.2 telemetry contract — "names are code" (TA-10.2): exactly these 27 event names + 7 metric names, no others in M0.
+/// The closed TA-10.2 telemetry contract — "names are code" (TA-10.2): exactly these 48 event names + 8 metric names, no others.
 /// Adding a member later is an architecture change (EC-056-4: it requires adding the name to TA-10.2 first). No renames — wire values are what App Insights queries by.
 /// </summary>
 public static class TelemetryEvents
@@ -150,7 +150,7 @@ public static class TelemetryEvents
         UploadSuccessRate, LinkToDownloadSeconds, ExpiryJobLagSeconds, EmailFailures1h, ActiveTransfers, StorageBytesActive, ApiRequestsByStatus, ScimLastSyncAgeSeconds
     ];
 
-    /// <summary>Every closed-set name — events then metrics (52 total). Used by the T-056-04 exit-check test to assert a 1:1 map against the TA-10.2 literals.</summary>
+    /// <summary>Every closed-set name — events then metrics (56 total). Used by the T-056-04 exit-check test to assert a 1:1 map against the TA-10.2 literals.</summary>
     /// <returns>All event names followed by all metric names, as a new array.</returns>
     public static IReadOnlyList<string> AllNames() => Events.Concat(Metrics).ToArray();
 

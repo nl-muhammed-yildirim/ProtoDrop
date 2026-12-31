@@ -19,6 +19,8 @@ interface ConfirmDialogProps {
   confirmClassName: 'pf-modal-confirm' | 'btn-primary'
   /** Extra class on the dialog box. */
   className?: string
+  /** False: Escape and the backdrop do nothing, only the Cancel button closes (content that cannot be shown again). */
+  dismissible?: boolean
   onClose: () => void
   /** Runs the request and resolves when it is settled. It must handle its own failure (set `error`) and unmount the dialog on success. */
   onConfirm: () => Promise<void>
@@ -30,7 +32,7 @@ interface ConfirmDialogProps {
  * aria-disabled, not disabled, because a disabled button drops focus to body.
  */
 export function ConfirmDialog({
-  titleId, title, children, error, cancelLabel, confirmLabel, busyLabel = confirmLabel, confirmClassName, className, onClose, onConfirm,
+  titleId, title, children, error, cancelLabel, confirmLabel, busyLabel = confirmLabel, confirmClassName, className, dismissible = true, onClose, onConfirm,
 }: ConfirmDialogProps): ReactElement {
   const dialogRef = useRef<HTMLDivElement>(null)
   const [busy, setBusy] = useState(false)
@@ -57,10 +59,14 @@ export function ConfirmDialog({
     }
   }
 
-  useFocusTrap(dialogRef, { onEscape: close })
+  function dismiss(): void {
+    if (dismissible) close()
+  }
+
+  useFocusTrap(dialogRef, { onEscape: dismiss })
 
   return (
-    <div className="pf-modal-backdrop" onClick={close}>
+    <div className="pf-modal-backdrop" onClick={dismiss}>
       <div className={className ? `pf-modal ${className}` : 'pf-modal'} role="dialog" aria-modal="true" aria-labelledby={titleId} ref={dialogRef} onClick={(e) => e.stopPropagation()}>
         <h2 className="pf-modal-title" id={titleId}>{title}</h2>
         {children}

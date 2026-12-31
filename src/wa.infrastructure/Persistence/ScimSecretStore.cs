@@ -53,6 +53,9 @@ public sealed class ScimSecretStore(IDbContextFactory<WaDbContext> factory) : IS
         {
             org.ScimPreviousSecretHash = null;
             org.ScimPreviousSecretExpiresAtUtc = null;
+            // A fresh secret has no history: the times of the revoked one would show a false stale chip or rejected hint.
+            org.ScimLastSyncAtUtc = null;
+            org.ScimLastRejectedAtUtc = null;
         }
 
         org.ScimSecretHash = newHash;

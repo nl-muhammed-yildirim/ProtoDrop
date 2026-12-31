@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { ReactElement } from 'react'
+import { flushSync } from 'react-dom'
 
 import i18n from '../../core/i18n/init'
 import { formatDate } from '../../core/i18n/format'
@@ -20,10 +21,16 @@ interface ProvisioningCardProps {
 type Dialog = 'secret' | 'turnOff' | null
 
 const HOUR_MS = 3_600_000
+const DAY_MS = 24 * HOUR_MS
 
 /** Whole hours left until the old secret stops working, rounded up, at least 1. */
 export function hoursLeft(expiresAt: string, now: number = Date.now()): number {
   return Math.max(1, Math.ceil((new Date(expiresAt).getTime() - now) / HOUR_MS))
+}
+
+/** Whole days since the last successful sync. */
+function daysAgo(at: string, now: number = Date.now()): number {
+  return Math.floor((now - new Date(at).getTime()) / DAY_MS)
 }
 
 /**
@@ -38,6 +45,8 @@ export default function ProvisioningCard({ orgId, scim, onChanged, onSessionExpi
   const [urlCopied, setUrlCopied] = useState(false)
   const [dialogError, setDialogError] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const inFlight = useRef(false) // set synchronously: a double-click must not rotate twice (that drops the live previous secret)
 
   const active = scim?.active === true
   const rotating = active && scim.previousExpiresAt !== null
@@ -53,9 +62,25 @@ export default function ProvisioningCard({ orgId, scim, onChanged, onSessionExpi
     setDialog(null)
   }
 
-  async function onNewSecret(): Promise<void> {
+  /** Runs one secret change at a time; null when another one is still running. */
+  async function guarded<T>(button: HTMLButtonElement, request: () => Promise<T>): Promise<T | null> {
+    if (inFlight.current) return null
+    inFlight.current = true
+    setBusy(true)
     setError(null)
-    const res = await rotateScimSecret(orgId)
+    try {
+      return await request()
+    } finally {
+      inFlight.current = false
+      flushSync(() => setBusy(false))
+      // The disabled button dropped focus to body: give it back, so a dialog opened next returns focus to it.
+      if (document.activeElement === document.body) button.focus()
+    }
+  }
+
+  async function onNewSecret(button: HTMLButtonElement): Promise<void> {
+    const res = await guarded(button, () => rotateScimSecret(orgId))
+    if (res === null) return
     if (res.kind === 'ok') {
       setSecret(res.secret)
       setSecretCopied(false)
@@ -68,9 +93,9 @@ export default function ProvisioningCard({ orgId, scim, onChanged, onSessionExpi
     }
   }
 
-  async function onRevokeOld(): Promise<void> {
-    setError(null)
-    const res = await revokeScimSecret(orgId, true)
+  async function onRevokeOld(button: HTMLButtonElement): Promise<void> {
+    const res = await guarded(button, () => revokeScimSecret(orgId, true))
+    if (res === null) return
     if (res.kind === 'ok' || res.kind === 'notFound') onChanged()
     else if (res.kind === 'sessionExpired') onSessionExpired()
     else setError(i18n.t('org.provisioning.error'))
@@ -104,7 +129,9 @@ export default function ProvisioningCard({ orgId, scim, onChanged, onSessionExpi
       <div className="og-ws-head">
         <h3 className="og-ws-name">{i18n.t('org.provisioning.heading')}</h3>
         <span className={active ? 'chip chip-ok' : 'chip'} data-testid="og-scim-status">{status}</span>
-        {scim?.stale === true && <span className="chip chip-warn" data-testid="og-scim-stale">{i18n.t('org.provisioning.stale')}</span>}
+        {scim?.stale === true && scim.lastSyncAt !== null && (
+          <span className="chip chip-warn" data-testid="og-scim-stale">{i18n.t('org.provisioning.stale', { days: daysAgo(scim.lastSyncAt) })}</span>
+        )}
       </div>
       <p className="og-members-note">{i18n.t('org.provisioning.intro')}</p>
       {active && (
@@ -120,14 +147,14 @@ export default function ProvisioningCard({ orgId, scim, onChanged, onSessionExpi
             {i18n.t(urlCopied ? 'org.provisioning.copied' : 'org.provisioning.copyUrl')}
           </button>
         )}
-        <button type="button" className="mf-new-btn" data-testid="og-scim-new" onClick={() => { void onNewSecret() }}>{i18n.t('org.provisioning.newSecret')}</button>
-        {rotating && <button type="button" className="btn-secondary" data-testid="og-scim-revoke-old" onClick={() => { void onRevokeOld() }}>{i18n.t('org.provisioning.revokeOld')}</button>}
+        <button type="button" className="mf-new-btn" data-testid="og-scim-new" disabled={busy} aria-disabled={busy} onClick={(e) => { void onNewSecret(e.currentTarget) }}>{i18n.t('org.provisioning.newSecret')}</button>
+        {rotating && <button type="button" className="btn-secondary" data-testid="og-scim-revoke-old" disabled={busy} aria-disabled={busy} onClick={(e) => { void onRevokeOld(e.currentTarget) }}>{i18n.t('org.provisioning.revokeOld')}</button>}
         {active && <button type="button" className="btn-secondary" data-testid="og-scim-off" onClick={() => { setDialogError(null); setDialog('turnOff') }}>{i18n.t('org.provisioning.turnOff')}</button>}
       </div>
       {dialog === 'secret' && secret !== null && (
         <ConfirmDialog titleId="og-scim-secret-title" title={i18n.t('org.provisioning.secretTitle')} error={null}
           cancelLabel={i18n.t('org.provisioning.secretDone')} confirmLabel={i18n.t(secretCopied ? 'org.provisioning.copied' : 'org.provisioning.secretCopy')}
-          confirmClassName="btn-primary" onClose={closeSecret} onConfirm={() => copy(secret, setSecretCopied)}>
+          confirmClassName="btn-primary" dismissible={false} onClose={closeSecret} onConfirm={() => copy(secret, setSecretCopied)}>
           <p className="pf-modal-copy">{i18n.t('org.provisioning.secretNote')}</p>
           <input className="cc-input" type="text" readOnly value={secret} aria-label={i18n.t('org.provisioning.secretTitle')} data-testid="og-scim-secret" />
         </ConfirmDialog>
