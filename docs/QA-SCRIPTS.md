@@ -205,6 +205,20 @@ Status: **OPEN** (needs a real Microsoft Entra tenant; the automated tests use `
 
 Record PASS/FAIL per step. A FAIL becomes a fix task, not a waiver.
 
+### S-ENT.3 Real-tenant group pass (US-038-05, T-038-05)
+
+Status: **OPEN** (needs a real Microsoft Entra tenant; the automated tests use `FakeEntraIssuer`). Preconditions: S-ENT.1 steps 1-2 passed on the same tenant; the org has an Entra config saved (Security card); two members, one in the test group and one not in it; an OrgAdmin account.
+
+1. In the Entra app registration, Token configuration: add the `groups` claim (or set `groupMembershipClaims` in the manifest). With `None`, every member is denied with `claim_missing`.
+2. Keep the default object IDs. Save the Security card group field with the test group's object ID. Member in the group signs in: session created.
+3. Member not in the group signs in: callback redirects with outcome `not_in_group`; no session; no account created; `sso.login_denied` org audit row present with the email and the group, no group list.
+4. Switch the app to send names with "Groups assigned to the application". A cloud-only group display name saves and matches. A direct member of the assigned group passes; a nested-group member is denied (nested groups are not included). A `DOMAIN\name` on-prem group saves and matches.
+5. Overage: a user in more than 200 groups is denied (the `groups` claim is missing and `_claim_names` appears).
+6. Clear the group field: all tenant users sign in again (including non-org emails, JIT per the documented blast radius).
+7. Check the helper text and the claim notes in all 8 locales; light and dark; 375 px and 1280 px; tap targets at least 44 px.
+
+Record PASS/FAIL per step. A FAIL becomes a fix task, not a waiver.
+
 ---
 
 ## Runbook per task
