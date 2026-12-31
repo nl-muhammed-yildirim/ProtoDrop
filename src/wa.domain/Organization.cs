@@ -44,4 +44,19 @@ public class Organization
 
     /// <summary>UTC instant the organization was created.</summary>
     public DateTime CreatedAtUtc { get; set; }
+
+    /// <summary>SHA-256 hash of the current SCIM secret; null while provisioning is off (US-039-03). Never the secret itself.</summary>
+    public byte[]? ScimSecretHash { get; set; }
+
+    /// <summary>SHA-256 hash of the previous SCIM secret during the rotation grace; null otherwise (US-039-03).</summary>
+    public byte[]? ScimPreviousSecretHash { get; set; }
+
+    /// <summary>UTC instant the previous SCIM secret stops working; null when there is none (US-039-03).</summary>
+    public DateTime? ScimPreviousSecretExpiresAtUtc { get; set; }
+
+    /// <summary>UTC instant of the last successful SCIM sync; null if none yet (US-039-03).</summary>
+    public DateTime? ScimLastSyncAtUtc { get; set; }
+
+    /// <summary>UTC instant of the last SCIM request refused for its secret; null if none (US-039-03).</summary>
+    public DateTime? ScimLastRejectedAtUtc { get; set; }
 }

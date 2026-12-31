@@ -148,6 +148,16 @@ public sealed class WaTelemetryReporter(ILogger<WaTelemetryReporter> logger, byt
     /// <param name="reason">One of <c>bad_token | state_mismatch | not_entitled | upstream</c> (<see cref="UseCases.Sso.SsoMemberOutcomeWire.TelemetryReason"/>).</param>
     public void SsoLoginFailed(string orgSlug, string reason) => _logger.LogInformation("sso_login_failed {orgSlug} {reason}", orgSlug, reason);
 
+    /// <summary>US-039-03: a SCIM request failed (TA-10.2 <c>scim_sync_failed</c>). Never the secret, its hash or the header.</summary>
+    /// <param name="orgSlug">Slug of the matched organization, or <c>unknown</c>.</param>
+    /// <param name="reason">One of <c>unauthorized | bad_body | upstream</c>.</param>
+    public void ScimSyncFailed(string orgSlug, string reason) => _logger.LogInformation("scim_sync_failed {orgSlug} {reason}", orgSlug, reason);
+
+    /// <summary>US-039-03: seconds since the last successful SCIM sync of an organization (TA-10.2 metric <c>scim.last_sync_age_seconds</c>).</summary>
+    /// <param name="orgSlug">Slug of the organization.</param>
+    /// <param name="seconds">Age in seconds.</param>
+    public void ScimLastSyncAgeSeconds(string orgSlug, long seconds) => _logger.LogInformation("scim.last_sync_age_seconds {orgSlug} {seconds}", orgSlug, seconds);
+
     // ---- TA-9.4 PII slots — "the reporter's property slots are where those transforms live" ----
 
     /// <summary>TA-9.4: file name → SHA-256 (deterministic). Call this before putting a file name into an event property.</summary>

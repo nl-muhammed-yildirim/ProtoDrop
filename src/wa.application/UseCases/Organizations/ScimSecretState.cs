@@ -1,0 +1,18 @@
+namespace wa.application.UseCases.Organizations;
+
+/// <summary>Stored SCIM state of one organization (US-039-03). Holds hashes only; they never leave the application layer.</summary>
+/// <param name="OrgId">The organization.</param>
+/// <param name="Slug">The organization slug.</param>
+/// <param name="CurrentHash">SHA-256 of the current secret, or null when provisioning is off.</param>
+/// <param name="PreviousHash">SHA-256 of the previous secret during the grace period, or null.</param>
+/// <param name="PreviousExpiresAtUtc">UTC instant the previous secret stops working, or null.</param>
+/// <param name="LastSyncAtUtc">UTC instant of the last successful sync, or null.</param>
+/// <param name="LastRejectedAtUtc">UTC instant of the last request refused for its secret, or null.</param>
+public sealed record ScimSecretState(
+    Guid OrgId,
+    string Slug,
+    byte[]? CurrentHash,
+    byte[]? PreviousHash,
+    DateTime? PreviousExpiresAtUtc,
+    DateTime? LastSyncAtUtc,
+    DateTime? LastRejectedAtUtc);

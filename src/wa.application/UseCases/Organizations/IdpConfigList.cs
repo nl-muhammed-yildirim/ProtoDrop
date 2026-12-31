@@ -7,4 +7,7 @@ public sealed record IdpConfigList(IReadOnlyList<IdpConfigSummary> Items, string
 {
     /// <summary>Gets the number of active non-admin members who have not signed in with the organization account yet (US-038-04).</summary>
     public int UnlinkedMembers { get; init; }
+
+    /// <summary>Gets the SCIM provisioning state of the organization (US-039-03).</summary>
+    public ScimStatus? Scim { get; init; }
 }

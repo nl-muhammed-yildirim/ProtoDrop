@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using wa.application.Ports;
 using wa.application.UseCases.Billing;
 using wa.application.UseCases.Collections;
+using wa.application.UseCases.Organizations;
 using wa.application.UseCases.Transfers;
 using wa.domain.Correlation;
 
@@ -24,6 +25,7 @@ namespace wa.workers;
 /// <param name="billingEmails">Handler that queues the payment-failed reminder emails.</param>
 /// <param name="billingGrace">Handler that downgrades users whose billing grace ended.</param>
 /// <param name="collectionDue">Handler that flips due Open collections to PastDue and PastDue collections past their grace to Closed.</param>
+/// <param name="scimSyncAge">Handler that reports the age of the last SCIM sync per organization (US-039-03).</param>
 /// <param name="outbox">Relay that re-sends unpublished outbox rows (TA-4.1.7 at least once).</param>
 /// <param name="logger">Logger for the job run (carries the generated correlation ids).</param>
 /// <param name="config">Configuration source for the <c>Wa:Jobs:SignKey</c> that guards the HTTP trigger.</param>
@@ -34,6 +36,7 @@ public partial class ExpireFunction(
     SendBillingEmailsHandler billingEmails,
     EndBillingGraceHandler billingGrace,
     MarkCollectionsPastDueHandler collectionDue,
+    ReportScimSyncAgeHandler scimSyncAge,
     IOutboxRelay outbox,
     ILogger<ExpireFunction> logger,
     IConfiguration config,
@@ -44,6 +47,7 @@ public partial class ExpireFunction(
     private readonly SendBillingEmailsHandler _billingEmails = billingEmails;
     private readonly EndBillingGraceHandler _billingGrace = billingGrace;
     private readonly MarkCollectionsPastDueHandler _collectionDue = collectionDue;
+    private readonly ReportScimSyncAgeHandler _scimSyncAge = scimSyncAge;
     private readonly IOutboxRelay _outbox = outbox;
     private readonly ILogger<ExpireFunction> _logger = logger;
     private readonly IConfiguration _config = config;
@@ -88,6 +92,10 @@ public partial class ExpireFunction(
             // emitting collection.status_changed for each (own JobRun claim).
             var due = await _collectionDue.RunAsync(now, context.CancellationToken);
             LogCollectionsDue(_logger, due.PastDue, due.Closed);
+
+            // US-039-03: report the age of the last SCIM sync (metric scim.last_sync_age_seconds), after the collection step.
+            var scimReported = await _scimSyncAge.RunAsync(context.CancellationToken);
+            LogScimSyncAge(_logger, scimReported);
         }
         catch (Exception ex)
         {
@@ -134,6 +142,9 @@ public partial class ExpireFunction(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "f-expire collection due: {PastDue} past due, {Closed} closed")]
     private static partial void LogCollectionsDue(ILogger logger, int pastDue, int closed);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "f-expire scim sync age: {Count} organizations reported")]
+    private static partial void LogScimSyncAge(ILogger logger, int count);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "f-expire failed")]
     private static partial void LogFailed(ILogger logger, Exception exception);

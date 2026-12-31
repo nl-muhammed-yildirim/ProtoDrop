@@ -77,6 +77,9 @@ public class OrgAuditEntry
     /// <summary>Entity type of a single sign-on event row; it has no entity id (US-038-05).</summary>
     public const string SsoEntityType = "sso";
 
+    /// <summary>Action of the row written when an admin generates, rotates or revokes the SCIM secret (US-039-03). The details never hold the secret or its hash.</summary>
+    public const string ScimSecretChangedAction = "scim.secret_changed";
+
     /// <summary>Page size of the audit query (TA-4.1.4 pin).</summary>
     public const int PageSize = 25;
 

@@ -1413,6 +1413,21 @@ namespace wa.infrastructure.Persistence.Migrations
                         .HasColumnType("VARCHAR(16)")
                         .HasDefaultValue("westeurope", "DF_Org_Region");
 
+                    b.Property<DateTime?>("ScimLastRejectedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("ScimLastSyncAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("ScimPreviousSecretExpiresAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<byte[]>("ScimPreviousSecretHash")
+                        .HasColumnType("binary(32)");
+
+                    b.Property<byte[]>("ScimSecretHash")
+                        .HasColumnType("binary(32)");
+
                     b.Property<string>("Slug")
                         .IsRequired()
                         .HasColumnType("VARCHAR(32)");

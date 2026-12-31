@@ -22,6 +22,7 @@ export const AUDIT_ACTIONS = [
   'workspace.member_changed',
   'sso.config_changed',
   'sso.login_denied',
+  'scim.secret_changed',
 ] as const
 
 /** The entity types of the audit rows (OrgAuditEntry), with the label key of each. */

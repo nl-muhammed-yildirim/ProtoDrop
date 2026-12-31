@@ -219,7 +219,7 @@ internal static class OrganizationEndpoints
             RunAsync(ctx, async userId =>
             {
                 var r = await sender.Send(new GetIdpConfigsQuery(orgId, userId), ct);
-                return Results.Json(new { items = r.Items.Select(IdpBody), redirectUri = r.RedirectUri, unlinkedMembers = r.UnlinkedMembers });
+                return Results.Json(new { items = r.Items.Select(IdpBody), redirectUri = r.RedirectUri, unlinkedMembers = r.UnlinkedMembers, scim = ScimBody(r.Scim) });
             }));
 
         // US-038-01 (FR-038-1, TA-4.2 #46): POST /api/v1/orgs/{orgId}/idp/{provider} — OrgAdmin only; upserts the Entra tenant/client id and writes the sso.config_changed audit row in the same transaction.
@@ -238,8 +238,36 @@ internal static class OrganizationEndpoints
                 return Results.NoContent();
             }));
 
+        // US-039-03 (FR-039-2, TA-4.2 #49): POST /api/v1/orgs/{orgId}/scim/secret — OrgAdmin only; generates the SCIM secret or rotates it (old one valid 24 h). The plain secret is in this response only.
+        endpoints.MapPost("/api/v1/orgs/{orgId:guid}/scim/secret", (Guid orgId, HttpContext ctx, ISender sender, CancellationToken ct) =>
+            RunAsync(ctx, async userId =>
+            {
+                var r = await sender.Send(new RotateScimSecretCommand(orgId, userId, ctx.Connection.RemoteIpAddress?.ToString()), ct);
+                return Results.Json(new { secret = r.Secret, scim = ScimBody(r.Status) });
+            }));
+
+        // US-039-03 (FR-039-2, EC-039-3, TA-4.2 #49): DELETE /api/v1/orgs/{orgId}/scim/secret[?scope=previous] — OrgAdmin only; turns provisioning off, or removes only the old secret.
+        endpoints.MapDelete("/api/v1/orgs/{orgId:guid}/scim/secret", (Guid orgId, string? scope, HttpContext ctx, ISender sender, CancellationToken ct) =>
+            RunAsync(ctx, async userId =>
+            {
+                if (!string.IsNullOrEmpty(scope) && scope != "previous") throw OrganizationValidationException.ForScimScopeInvalid();
+                await sender.Send(new RevokeScimSecretCommand(orgId, userId, scope == "previous", ctx.Connection.RemoteIpAddress?.ToString()), ct);
+                return Results.NoContent();
+            }));
+
         return endpoints;
     }
+
+    /// <summary>The wire shape of the SCIM provisioning state (US-039-03); never a secret or hash.</summary>
+    private static object? ScimBody(ScimStatus? s) => s is null ? null : new
+    {
+        active = s.Active,
+        previousExpiresAt = s.PreviousExpiresAtUtc is { } p ? EndpointFormatting.AsUtc(p) : (DateTime?)null,
+        baseUrl = s.BaseUrl,
+        lastSyncAt = s.LastSyncAtUtc is { } l ? EndpointFormatting.AsUtc(l) : (DateTime?)null,
+        lastRejectedAt = s.LastRejectedAtUtc is { } r ? EndpointFormatting.AsUtc(r) : (DateTime?)null,
+        stale = s.Stale
+    };
 
     /// <summary>The wire shape of one identity-provider configuration, shared by the read (#73) and save (#46) routes.</summary>
     private static object IdpBody(IdpConfigSummary c) => new

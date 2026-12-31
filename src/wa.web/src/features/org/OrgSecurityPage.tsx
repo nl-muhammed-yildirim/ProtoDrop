@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
 import type { ReactElement, ReactNode } from 'react'
 
 import i18n from '../../core/i18n/init'
@@ -10,9 +10,13 @@ import type { IdpConfig, IdpField } from './idpApi'
 import MyOrgGate from './MyOrgGate'
 import OrgSettingsShell from './OrgSettingsShell'
 import { knownOrg } from './orgMemory'
+import type { ScimState } from './scimApi'
 import './securityStrings'
 import { SSO_TEST_MESSAGE_TYPE, parseSsoOutcome, ssoOutcomeKey, ssoTestStartUrl } from './ssoTest'
 import type { SsoOutcome } from './ssoTest'
+
+/** US-039-03: the Provisioning card is its own chunk inside this already lazy page, so the landing bundle does not grow. */
+const ProvisioningCard = lazy(() => import('./ProvisioningCard'))
 
 interface OrgSecurityPageProps {
   userId: string
@@ -43,6 +47,7 @@ function OrgSecurityPageView({ userId, orgId, onNavigate, onSessionExpired }: Or
   const [phase, setPhase] = useState<Phase>('loading')
   const [entra, setEntra] = useState<IdpConfig | null>(null)
   const [redirectUri, setRedirectUri] = useState('')
+  const [scim, setScim] = useState<ScimState | null>(null) // US-039-03: provisioning state from the same GET.
   const [unlinked, setUnlinked] = useState(0) // US-038-04 (D-6 A): active members not yet signed in with the org account.
   const [dialog, setDialog] = useState<Dialog>(null)
   const [tenant, setTenant] = useState('')
@@ -58,10 +63,17 @@ function OrgSecurityPageView({ userId, orgId, onNavigate, onSessionExpired }: Or
   const load = useCallback(async () => {
     setPhase('loading')
     const res = await loadIdp(orgId)
-    if (res.kind === 'ok') { setEntra(res.entra); setGroup(res.entra?.requiredGroup ?? ''); setRedirectUri(res.redirectUri); setUnlinked(res.unlinkedMembers); setPhase('ready') }
+    if (res.kind === 'ok') { setEntra(res.entra); setGroup(res.entra?.requiredGroup ?? ''); setRedirectUri(res.redirectUri); setUnlinked(res.unlinkedMembers); setScim(res.scim); setPhase('ready') }
     else if (res.kind === 'sessionExpired') onSessionExpired()
     else if (res.kind === 'forbidden' || res.kind === 'notFound') setPhase('forbidden')
     else setPhase('failed')
+  }, [orgId, onSessionExpired])
+
+  /** US-039-03: refreshes only the SCIM state after a change, so the rest of the page keeps its edit state. */
+  const reloadScim = useCallback(async () => {
+    const res = await loadIdp(orgId)
+    if (res.kind === 'ok') setScim(res.scim)
+    else if (res.kind === 'sessionExpired') onSessionExpired()
   }, [orgId, onSessionExpired])
 
   useEffect(() => { void load() }, [load])
@@ -251,6 +263,11 @@ function OrgSecurityPageView({ userId, orgId, onNavigate, onSessionExpired }: Or
       <p className="og-members-note">{i18n.t('org.security.intro')}</p>
       {banner !== null && <p className={banner.error ? 'pf-error' : 'og-members-note'} role={toastRole(banner.error ? 'error' : 'success')}>{banner.text}</p>}
       {content}
+      {phase === 'ready' && (
+        <Suspense fallback={null}>
+          <ProvisioningCard orgId={orgId} scim={scim} onChanged={() => { void reloadScim() }} onSessionExpired={onSessionExpired} />
+        </Suspense>
+      )}
       {dialog === 'connect' && (
         <ConfirmDialog titleId="og-idp-connect-title" title={i18n.t('org.security.connectTitle')} error={dialogError}
           cancelLabel={i18n.t('org.security.cancel')} confirmLabel={i18n.t('org.security.save')} busyLabel={i18n.t('org.security.saving')}

@@ -58,7 +58,8 @@ export const AUDIT_LOG_STRINGS: Record<string, Record<string, string>> = {
     "audit.workspace.archived": "Workspace archived",
     "audit.workspace.member_changed": "Member moved to another workspace",
     "audit.sso.config_changed": "Single sign-on settings changed",
-    "audit.sso.login_denied": "Organization sign-in refused — not in the required group"
+    "audit.sso.login_denied": "Organization sign-in refused — not in the required group",
+    "audit.scim.secret_changed": "SCIM secret changed"
   },
   "nl": {
     "org.settings.audit": "Auditlogboek",
@@ -112,7 +113,8 @@ export const AUDIT_LOG_STRINGS: Record<string, Record<string, string>> = {
     "audit.workspace.archived": "Werkruimte gearchiveerd",
     "audit.workspace.member_changed": "Lid verplaatst naar een andere werkruimte",
     "audit.sso.config_changed": "Instellingen voor single sign-on gewijzigd",
-    "audit.sso.login_denied": "Organisatie-aanmelding geweigerd — niet in de vereiste groep"
+    "audit.sso.login_denied": "Organisatie-aanmelding geweigerd — niet in de vereiste groep",
+    "audit.scim.secret_changed": "SCIM-geheim gewijzigd"
   },
   "fr": {
     "org.settings.audit": "Journal d'audit",
@@ -166,7 +168,8 @@ export const AUDIT_LOG_STRINGS: Record<string, Record<string, string>> = {
     "audit.workspace.archived": "Espace de travail archivé",
     "audit.workspace.member_changed": "Membre déplacé vers un autre espace de travail",
     "audit.sso.config_changed": "Paramètres d'authentification unique modifiés",
-    "audit.sso.login_denied": "Connexion d'organisation refusée — hors du groupe requis"
+    "audit.sso.login_denied": "Connexion d'organisation refusée — hors du groupe requis",
+    "audit.scim.secret_changed": "Secret SCIM modifié"
   },
   "es": {
     "org.settings.audit": "Registro de auditoría",
@@ -220,7 +223,8 @@ export const AUDIT_LOG_STRINGS: Record<string, Record<string, string>> = {
     "audit.workspace.archived": "Espacio de trabajo archivado",
     "audit.workspace.member_changed": "Miembro movido a otro espacio de trabajo",
     "audit.sso.config_changed": "Ajustes del inicio de sesión único cambiados",
-    "audit.sso.login_denied": "Inicio de sesión de la organización rechazado — fuera del grupo requerido"
+    "audit.sso.login_denied": "Inicio de sesión de la organización rechazado — fuera del grupo requerido",
+    "audit.scim.secret_changed": "Secreto SCIM cambiado"
   },
   "pt": {
     "org.settings.audit": "Registo de auditoria",
@@ -274,7 +278,8 @@ export const AUDIT_LOG_STRINGS: Record<string, Record<string, string>> = {
     "audit.workspace.archived": "Espaço de trabalho arquivado",
     "audit.workspace.member_changed": "Membro movido para outro espaço de trabalho",
     "audit.sso.config_changed": "Definições do início de sessão único alteradas",
-    "audit.sso.login_denied": "Início de sessão da organização recusado — fora do grupo obrigatório"
+    "audit.sso.login_denied": "Início de sessão da organização recusado — fora do grupo obrigatório",
+    "audit.scim.secret_changed": "Segredo SCIM alterado"
   },
   "it": {
     "org.settings.audit": "Registro di audit",
@@ -328,7 +333,8 @@ export const AUDIT_LOG_STRINGS: Record<string, Record<string, string>> = {
     "audit.workspace.archived": "Spazio di lavoro archiviato",
     "audit.workspace.member_changed": "Membro spostato in un altro spazio di lavoro",
     "audit.sso.config_changed": "Impostazioni del single sign-on modificate",
-    "audit.sso.login_denied": "Accesso dell'organizzazione rifiutato — non nel gruppo richiesto"
+    "audit.sso.login_denied": "Accesso dell'organizzazione rifiutato — non nel gruppo richiesto",
+    "audit.scim.secret_changed": "Segreto SCIM modificato"
   },
   "de": {
     "org.settings.audit": "Auditprotokoll",
@@ -382,7 +388,8 @@ export const AUDIT_LOG_STRINGS: Record<string, Record<string, string>> = {
     "audit.workspace.archived": "Arbeitsbereich archiviert",
     "audit.workspace.member_changed": "Mitglied in einen anderen Arbeitsbereich verschoben",
     "audit.sso.config_changed": "Single-Sign-on-Einstellungen geändert",
-    "audit.sso.login_denied": "Organisationsanmeldung abgelehnt — nicht in der erforderlichen Gruppe"
+    "audit.sso.login_denied": "Organisationsanmeldung abgelehnt — nicht in der erforderlichen Gruppe",
+    "audit.scim.secret_changed": "SCIM-Geheimnis geändert"
   },
   "tr": {
     "org.settings.audit": "Denetim günlüğü",
@@ -436,7 +443,8 @@ export const AUDIT_LOG_STRINGS: Record<string, Record<string, string>> = {
     "audit.workspace.archived": "Çalışma alanı arşivlendi",
     "audit.workspace.member_changed": "Üye başka bir çalışma alanına taşındı",
     "audit.sso.config_changed": "Tek oturum açma ayarları değiştirildi",
-    "audit.sso.login_denied": "Kuruluş oturum açma reddedildi — gerekli grupta değil"
+    "audit.sso.login_denied": "Kuruluş oturum açma reddedildi — gerekli grupta değil",
+    "audit.scim.secret_changed": "SCIM gizli anahtarı değişti"
   }
 }
 
