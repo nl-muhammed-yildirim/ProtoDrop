@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 
 import { API_BASE } from '../../core/config/apiBase'
@@ -84,10 +84,12 @@ interface SsoLinkNoticeProps {
  * Generic copy only (no email, account or identity-provider detail); the person is already signed in and continues from here.
  */
 export function SsoLinkNotice({ result, onContinue }: SsoLinkNoticeProps) {
+  const continueRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => { continueRef.current?.focus() }, []) // The submit button that held focus is gone; keep focus in the page.
   return (
     <div className="au-sso">
       <p className="au-error" role="alert">{i18n.t(ssoLinkFailureKey(result))}</p>
-      <button type="button" className="au-ghost-btn" onClick={onContinue}>{i18n.t('auth.sso.continue')}</button>
+      <button type="button" className="au-ghost-btn" ref={continueRef} onClick={onContinue}>{i18n.t('auth.sso.continue')}</button>
     </div>
   )
 }

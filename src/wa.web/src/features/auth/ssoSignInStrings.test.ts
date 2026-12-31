@@ -66,6 +66,10 @@ describe('US-038-02 SSO sign-in strings quality', () => {
     for (const lng of LOCALES) expect(SSO_SIGN_IN_STRINGS[lng]['auth.sso.continue'], lng).toBeTruthy()
   })
 
+  it('notice aria-label key exists in every locale', () => {
+    for (const lng of LOCALES) expect(SSO_SIGN_IN_STRINGS[lng]['auth.sso.noticeAria'], lng).toBeTruthy()
+  })
+
   it('registers with i18n', () => {
     expect(i18n.getFixedT('nl')('auth.sso.button')).toBe(SSO_SIGN_IN_STRINGS.nl['auth.sso.button'])
   })

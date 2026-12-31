@@ -103,7 +103,7 @@ export function MagicLinkRedeemPage({ token, onSignedIn }: MagicLinkRedeemPagePr
 
   if (notice !== null) {
     return (
-      <section className="au au-state" aria-label={i18n.t('auth.redeem.loadingTitle')}>
+      <section className="au au-state" aria-label={i18n.t('auth.sso.noticeAria')}>
         <div className="au-card">
           <Suspense fallback={null}><SsoLinkNotice result={notice.result} onContinue={() => onSignedIn(notice.profile)} /></Suspense>
         </div>

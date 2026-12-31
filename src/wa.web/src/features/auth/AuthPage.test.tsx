@@ -560,5 +560,42 @@ describe('AuthPage — T-067-01-01 (US-067-01)', () => {
     expect(calls[1]!.credentials).toBeUndefined()
     link.cleanup()
   })
+  describe('password sign-in ssoLink (T-038-02 D-44)', () => {
+    const profile = { userId: 'u1', email: 'a@b.c', displayName: 'A', theme: 'system', planCode: 'free' }
+    const signIn = async (ssoLink: string) => {
+      stubFetch(() => Promise.resolve(new Response(JSON.stringify({ ...profile, ssoLink }), { status: 200 })))
+      const onSignedIn = vi.fn()
+      const r = renderAuth(onSignedIn)
+      setNativeValue(r.host.querySelector('#auth-email') as HTMLInputElement, 'a@b.c')
+      setNativeValue(r.host.querySelector('#auth-password') as HTMLInputElement, 'password123')
+      const btn = r.host.querySelector('.au-continue-btn') as HTMLButtonElement
+      await act(async () => {
+        btn.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      })
+      for (let i = 0; i < 40 && ssoLink !== 'linked' && r.host.querySelector('p.au-error') === null; i++) {
+        await act(async () => { await new Promise((res) => setTimeout(res, 50)) }) // lazy notice chunk
+      }
+      return { ...r, onSignedIn }
+    }
+
+    it('conflict: shows the alert, holds onSignedIn until Continue, focuses Continue', async () => {
+      const { host, onSignedIn, cleanup } = await signIn('conflict')
+      expect(host.querySelector('p.au-error[role="alert"]')).not.toBeNull()
+      expect(host.querySelector('section')?.getAttribute('aria-label')).toBe(i18n.t('auth.sso.noticeAria'))
+      expect(onSignedIn).not.toHaveBeenCalled()
+      const cont = host.querySelector('button') as HTMLButtonElement
+      expect(document.activeElement).toBe(cont)
+      await click(cont)
+      expect(onSignedIn).toHaveBeenCalledTimes(1)
+      cleanup()
+    })
+
+    it('linked: no alert, signs in at once', async () => {
+      const { host, onSignedIn, cleanup } = await signIn('linked')
+      expect(host.querySelector('p.au-error[role="alert"]')).toBeNull()
+      expect(onSignedIn).toHaveBeenCalledTimes(1)
+      cleanup()
+    })
+  })
 })
 

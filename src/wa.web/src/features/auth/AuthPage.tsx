@@ -213,7 +213,7 @@ export function AuthPage({ onSignedIn, onSsoSignedIn }: AuthPageProps) {
 
   if (linkNotice !== null) {
     return (
-      <section className="au" aria-label={i18n.t('auth.linkSent.sectionAria')}>
+      <section className="au" aria-label={i18n.t('auth.sso.noticeAria')}>
         <div className="au-card">
           <Suspense fallback={null}><SsoLinkNotice result={linkNotice.result} onContinue={() => onSignedIn(linkNotice.profile)} /></Suspense>
         </div>

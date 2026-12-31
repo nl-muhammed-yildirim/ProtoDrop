@@ -135,6 +135,12 @@ describe('SsoLinkNotice (T-038-02 D-44 ssoLink)', () => {
     })
   }
 
+  it('focuses the continue button on mount', () => {
+    const { host, cleanup } = mountNotice('conflict')
+    expect(document.activeElement).toBe(host.querySelector('button'))
+    cleanup()
+  })
+
   it('ssoLinkFailure: failure values map, linked/absent/unknown give null (no error panel)', () => {
     for (const v of SSO_LINK_FAILURES) expect(ssoLinkFailure({ ssoLink: v })).toBe(v)
     expect(ssoLinkFailure({ ssoLink: 'linked' })).toBeNull()

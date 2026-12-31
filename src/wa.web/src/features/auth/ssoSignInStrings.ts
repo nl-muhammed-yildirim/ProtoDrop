@@ -22,7 +22,8 @@ export const SSO_SIGN_IN_STRINGS: Record<string, Record<string, string>> = {
     "auth.sso.fixConflict": "We could not connect your work account. Contact your organization admin.",
     "auth.sso.fixExpired": "The work account step took too long. Start the work sign-in again.",
     "auth.sso.continue": "Continue",
-    "auth.sso.retry": "Try again"
+    "auth.sso.retry": "Try again",
+    "auth.sso.noticeAria": "Work sign-in result"
   },
   "nl": {
     "auth.sso.button": "Inloggen met je organisatieaccount",
@@ -40,7 +41,8 @@ export const SSO_SIGN_IN_STRINGS: Record<string, Record<string, string>> = {
     "auth.sso.fixConflict": "We konden je werkaccount niet koppelen. Neem contact op met je organisatiebeheerder.",
     "auth.sso.fixExpired": "De stap voor het werkaccount duurde te lang. Start de werkaanmelding opnieuw.",
     "auth.sso.continue": "Doorgaan",
-    "auth.sso.retry": "Probeer opnieuw"
+    "auth.sso.retry": "Probeer opnieuw",
+    "auth.sso.noticeAria": "Resultaat van werkaanmelding"
   },
   "de": {
     "auth.sso.button": "Mit Ihrem Organisationskonto anmelden",
@@ -58,7 +60,8 @@ export const SSO_SIGN_IN_STRINGS: Record<string, Record<string, string>> = {
     "auth.sso.fixConflict": "Wir konnten Ihr Arbeitskonto nicht verbinden. Wenden Sie sich an Ihren Organisationsadmin.",
     "auth.sso.fixExpired": "Der Schritt für das Arbeitskonto hat zu lange gedauert. Starten Sie die Arbeitsanmeldung erneut.",
     "auth.sso.continue": "Weiter",
-    "auth.sso.retry": "Erneut versuchen"
+    "auth.sso.retry": "Erneut versuchen",
+    "auth.sso.noticeAria": "Ergebnis der Arbeitsanmeldung"
   },
   "fr": {
     "auth.sso.button": "Se connecter avec votre compte d'organisation",
@@ -76,7 +79,8 @@ export const SSO_SIGN_IN_STRINGS: Record<string, Record<string, string>> = {
     "auth.sso.fixConflict": "Nous n'avons pas pu relier votre compte professionnel. Contactez l'administrateur de votre organisation.",
     "auth.sso.fixExpired": "L'étape du compte professionnel a pris trop de temps. Relancez la connexion professionnelle.",
     "auth.sso.continue": "Continuer",
-    "auth.sso.retry": "Réessayer"
+    "auth.sso.retry": "Réessayer",
+    "auth.sso.noticeAria": "Résultat de la connexion professionnelle"
   },
   "es": {
     "auth.sso.button": "Iniciar sesión con tu cuenta de organización",
@@ -94,7 +98,8 @@ export const SSO_SIGN_IN_STRINGS: Record<string, Record<string, string>> = {
     "auth.sso.fixConflict": "No pudimos conectar tu cuenta de trabajo. Contacta con el administrador de tu organización.",
     "auth.sso.fixExpired": "El paso de la cuenta de trabajo tardó demasiado. Inicia de nuevo el acceso de trabajo.",
     "auth.sso.continue": "Continuar",
-    "auth.sso.retry": "Intentar de nuevo"
+    "auth.sso.retry": "Intentar de nuevo",
+    "auth.sso.noticeAria": "Resultado del inicio de sesión de trabajo"
   },
   "it": {
     "auth.sso.button": "Accedi con il tuo account dell'organizzazione",
@@ -112,7 +117,8 @@ export const SSO_SIGN_IN_STRINGS: Record<string, Record<string, string>> = {
     "auth.sso.fixConflict": "Non siamo riusciti a collegare il tuo account di lavoro. Contatta l'amministratore della tua organizzazione.",
     "auth.sso.fixExpired": "Il passaggio dell'account di lavoro ha richiesto troppo tempo. Riavvia l'accesso di lavoro.",
     "auth.sso.continue": "Continua",
-    "auth.sso.retry": "Riprova"
+    "auth.sso.retry": "Riprova",
+    "auth.sso.noticeAria": "Esito dell'accesso di lavoro"
   },
   "pt": {
     "auth.sso.button": "Entrar com a sua conta da organização",
@@ -130,7 +136,8 @@ export const SSO_SIGN_IN_STRINGS: Record<string, Record<string, string>> = {
     "auth.sso.fixConflict": "Não foi possível ligar a sua conta de trabalho. Contacte o administrador da sua organização.",
     "auth.sso.fixExpired": "O passo da conta de trabalho demorou demasiado. Inicie de novo o acesso de trabalho.",
     "auth.sso.continue": "Continuar",
-    "auth.sso.retry": "Tentar novamente"
+    "auth.sso.retry": "Tentar novamente",
+    "auth.sso.noticeAria": "Resultado do início de sessão de trabalho"
   },
   "tr": {
     "auth.sso.button": "Kuruluş hesabınızla oturum açın",
@@ -148,7 +155,8 @@ export const SSO_SIGN_IN_STRINGS: Record<string, Record<string, string>> = {
     "auth.sso.fixConflict": "İş hesabınızı bağlayamadık. Kuruluş yöneticinize başvurun.",
     "auth.sso.fixExpired": "İş hesabı adımı çok uzun sürdü. İş oturumunu yeniden başlatın.",
     "auth.sso.continue": "Devam",
-    "auth.sso.retry": "Tekrar dene"
+    "auth.sso.retry": "Tekrar dene",
+    "auth.sso.noticeAria": "İş hesabı girişi sonucu"
   }
 }
 
