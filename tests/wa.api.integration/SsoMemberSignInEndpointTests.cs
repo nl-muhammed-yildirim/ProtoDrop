@@ -525,6 +525,7 @@ public class SsoMemberSignInEndpointTests : IAsyncLifetime
     {
         await LinkAdaAsync("sub-logout");
         var callback = await SignInAsync("sub-logout", "ada@contoso.com");
+        Assert.Equal(ResultBase + "signed_in", Outcome(callback));
         var sessionHeader = CookieHeader(callback, "wa.session");
         Assert.NotNull(sessionHeader);
 
