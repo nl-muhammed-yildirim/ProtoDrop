@@ -139,6 +139,10 @@ namespace wa.infrastructure.Persistence.Migrations
                     b.Property<bool?>("EmailNotificationsEnabled")
                         .HasColumnType("BIT");
 
+                    b.Property<string>("ExternalId")
+                        .HasMaxLength(256)
+                        .HasColumnType("VARCHAR(256)");
+
                     b.Property<string>("OrgLogoBlobPath")
                         .HasColumnType("VARCHAR(400)");
 
@@ -169,6 +173,9 @@ namespace wa.infrastructure.Persistence.Migrations
                     b.HasIndex("Email")
                         .IsUnique()
                         .HasDatabaseName("UQ_AppUser_Email");
+
+                    b.HasIndex("ExternalId")
+                        .HasDatabaseName("IX_AppUser_Ext");
 
                     b.ToTable("AppUser", (string)null);
                 });

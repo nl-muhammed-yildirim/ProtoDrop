@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 
 import { API_BASE } from '../../core/config/apiBase'
 import type { StoredProfile } from '../../core/auth/session'
@@ -6,6 +6,11 @@ import { writeSession } from '../../core/auth/session'
 import { getTraceParent } from '../../core/traceparent'
 import i18n from '../../core/i18n/init'
 import { MAGIC_LINK_PATH } from './authRoute'
+import { ssoLinkFailure } from './ssoLinkResult'
+import type { SsoLinkFailure } from './ssoLinkResult'
+
+// T-038-02 (D-44): the link-failure copy lives in the lazy SSO chunk (TA-8.4 landing budget).
+const SsoLinkNotice = lazy(() => import('./SsoSignInPanel').then((m) => ({ default: m.SsoLinkNotice })))
 
 interface MagicLinkRedeemPageProps {
   token: string
@@ -15,7 +20,7 @@ interface MagicLinkRedeemPageProps {
 /** Why a redeem failed: the link itself (400 malformed, 410 used/expired/unknown) or anything else (network, 5xx, 429). */
 type RedeemFailure = 'link' | 'error'
 
-type RedeemOutcome = { ok: true; profile: StoredProfile } | { ok: false; message: string; failure: RedeemFailure }
+type RedeemOutcome = { ok: true; profile: StoredProfile; link: SsoLinkFailure | null } | { ok: false; message: string; failure: RedeemFailure }
 
 // Single-use tokens: a second POST would 410 and overwrite the success. React StrictMode double-runs effects in dev,
 // so the request is memoised per token for the page lifetime (one entry per token per load; never re-POSTed).
@@ -30,7 +35,10 @@ async function redeem(token: string): Promise<RedeemOutcome> {
       credentials: 'include',
       body: JSON.stringify({ token }),
     })
-    if (res.ok) return { ok: true, profile: (await res.json()) as StoredProfile }
+    if (res.ok) {
+      const dto = (await res.json()) as StoredProfile
+      return { ok: true, profile: dto, link: ssoLinkFailure(dto) }
+    }
 
     // Non-2xx: Problem+JSON details verbatim (400 malformed, 410 LINK_EXPIRED) — same rule as AuthPage.
     let message = i18n.t('auth.error.generic')
@@ -62,6 +70,7 @@ function redeemOnce(token: string): Promise<RedeemOutcome> {
  * T-067-03-01 (US-067-03): "Signing you in" while redeeming; a failed link offers a new one; the token leaves the address bar on mount (EC-067-3.1).
  */
 export function MagicLinkRedeemPage({ token, onSignedIn }: MagicLinkRedeemPageProps) {
+  const [notice, setNotice] = useState<{ result: SsoLinkFailure; profile: StoredProfile } | null>(null)
   const [failure, setFailure] = useState<{ message: string; kind: RedeemFailure } | null>(null)
 
   useEffect(() => {
@@ -76,7 +85,8 @@ export function MagicLinkRedeemPage({ token, onSignedIn }: MagicLinkRedeemPagePr
         writeSession(r.profile)
         // Replace (not push) the /auth?ml=<token> entry so Back can't land on the consumed link.
         window.history.replaceState(null, '', '/')
-        onSignedIn(r.profile)
+        if (r.link !== null) setNotice({ result: r.link, profile: r.profile }) // D-44: tell why the work account is not connected.
+        else onSignedIn(r.profile)
       } else {
         // Drop the token from the address bar; App's `search` state only refreshes on popstate, so this error UI stays mounted.
         window.history.replaceState(null, '', '/auth')
@@ -89,6 +99,16 @@ export function MagicLinkRedeemPage({ token, onSignedIn }: MagicLinkRedeemPagePr
   const goToAccount = (): void => {
     window.history.pushState('', '', '/account')
     window.dispatchEvent(new PopStateEvent('popstate'))
+  }
+
+  if (notice !== null) {
+    return (
+      <section className="au au-state" aria-label={i18n.t('auth.sso.noticeAria')}>
+        <div className="au-card">
+          <Suspense fallback={null}><SsoLinkNotice result={notice.result} onContinue={() => onSignedIn(notice.profile)} /></Suspense>
+        </div>
+      </section>
+    )
   }
 
   if (failure === null) {

@@ -168,5 +168,9 @@ public enum EventType
     /// US-040-02 (F-ENT-003): an organization invite was issued; payload { orgId, inviteId, token }. 29th member.
     /// </summary>
     [JsonPropertyName("org.member.invited")]
-    OrgMemberInvited
+    OrgMemberInvited,
+
+    /// <summary>US-038-02 (F-ENT-001): a member signed in through SSO; payload { orgSlug, userId, provider, jti }. 30th member.</summary>
+    [JsonPropertyName("sso.login")]
+    SsoLogin
 }

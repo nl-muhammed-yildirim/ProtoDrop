@@ -2,6 +2,7 @@ using MediatR;
 using wa.application.Limits;
 using wa.application.UseCases.Admin; // T-011-01: AdminRolePolicy (gate + role field)
 using wa.application.UseCases.Auth;
+using wa.application.UseCases.Sso;
 using wa.domain.Errors; // T-056-02: /health catch writes through ProblemWriter (closed code list)
 using wa.api.Middleware;
 
@@ -98,6 +99,22 @@ internal static class AuthEndpoints
                     MaxAge = TimeSpan.FromDays(SessionTokenService.LifetimeDays) // frozen 30 d — no magic number
                 });
 
+                // D-44 (US-038-02): a pending SSO link rides on the sign-in; the additive ssoLink key exists only when the cookie was sent.
+                var ssoLink = await ConsumeSsoLinkAsync(httpContext, sender, result.UserId, ct);
+                if (ssoLink is not null)
+                {
+                    return Results.Json(new Dictionary<string, object?>
+                    {
+                        ["userId"] = result.UserId.ToString("n"),
+                        ["email"] = result.Email,
+                        ["displayName"] = result.DisplayName,
+                        ["theme"] = result.Theme,
+                        ["planCode"] = result.PlanCode,
+                        ["sessionToken"] = result.SessionToken,
+                        ["ssoLink"] = ssoLink
+                    }, statusCode: 200);
+                }
+
                 return Results.Json(new
                 {
                     userId = result.UserId.ToString("n"),
@@ -137,6 +154,22 @@ internal static class AuthEndpoints
                 });
 
                 // TA-4.2a: exact wire shape as signup (userId 'n' form, email, displayName, theme, planCode, sessionToken).
+                // D-44 (US-038-02): a pending SSO link rides on the sign-in; the additive ssoLink key exists only when the cookie was sent.
+                var ssoLink = await ConsumeSsoLinkAsync(httpContext, sender, result.UserId, ct);
+                if (ssoLink is not null)
+                {
+                    return Results.Json(new Dictionary<string, object?>
+                    {
+                        ["userId"] = result.UserId.ToString("n"),
+                        ["email"] = result.Email,
+                        ["displayName"] = result.DisplayName,
+                        ["theme"] = result.Theme,
+                        ["planCode"] = result.PlanCode,
+                        ["sessionToken"] = result.SessionToken,
+                        ["ssoLink"] = ssoLink
+                    }, statusCode: 200);
+                }
+
                 return Results.Json(new
                 {
                     userId = result.UserId.ToString("n"),
@@ -266,9 +299,23 @@ internal static class AuthEndpoints
         endpoints.MapPost("/api/v1/auth/logout", (HttpContext ctx) =>
         {
             ctx.Response.Cookies.Delete("wa.session"); // the middleware only refreshes when a token is present; deleting leaves the next request as guest
+            ctx.Response.Cookies.Delete(SsoLinkCookie.CookieName, SsoEndpoints.LinkCookieOptions(null)); // D-44: a pending SSO link ends with the person
             return Results.Ok(); // 200 no body — top bar returns to "Sign in" via the SPA's redirect
         });
 
         return endpoints;
+    }
+
+    /// <summary>
+    /// D-44: when the request carries <c>wa.sso.link</c>, runs <see cref="CompleteSsoLinkCommand"/> for the account that just signed in and deletes the cookie (single use).
+    /// Called only after a successful sign-in, so a failed sign-in leaves the cookie for a retry.
+    /// </summary>
+    /// <returns>The <c>ssoLink</c> wire value, or null when no cookie was sent.</returns>
+    private static async Task<string?> ConsumeSsoLinkAsync(HttpContext httpContext, ISender sender, Guid userId, CancellationToken ct)
+    {
+        var cookie = httpContext.Request.Cookies[SsoLinkCookie.CookieName];
+        if (cookie is null) return null;
+        httpContext.Response.Cookies.Delete(SsoLinkCookie.CookieName, SsoEndpoints.LinkCookieOptions(null));
+        return await sender.Send(new CompleteSsoLinkCommand(userId, cookie), ct);
     }
 }

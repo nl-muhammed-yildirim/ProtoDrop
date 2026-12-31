@@ -171,6 +171,26 @@ A FAIL becomes a fix task, not a waiver.
 
 ---
 
+## E — Enterprise sign-in (F-ENT-001)
+
+### S-ENT.1 Entra member sign-in (US-038-02, T-038-02)
+
+Status: **OPEN** (needs a real Microsoft Entra tenant; the automated tests use an in-process issuer). Preconditions: an org with an Entra config saved in Settings, Security (US-038-01), a tenant user whose email domain is verified, and the local stack up.
+
+1. Open `/account?org=<slug>` signed out. The button "Sign in with your organization account" shows. Open `/account` without `?org=`: no button.
+2. Click the button and sign in at Microsoft as a tenant user with no ProtoDrop account and a verified email domain. You land on My Files, signed in. Sign out and repeat: you sign in directly.
+3. Repeat as a tenant user whose email domain is not verified (no `xms_edov` claim): the page shows "cannot sign in here" and no account is created.
+4. D-44 link with a password: create a ProtoDrop account and confirm its email. Sign in to Microsoft with the same email. The page says to sign in below, in this browser. Sign in with the password. Then use the work-account button: you sign in directly.
+5. D-44 link with an email link: same as step 4, but ask for the email link and open it in the same browser. The next work-account sign-in works directly.
+6. Open the email link from step 5 in a second browser: you are signed in there, nothing is linked, and the work-account button in the first browser still asks for the link step.
+7. Sign in to Microsoft with an email on `Wa:AdminEmails`: "cannot sign in here".
+8. Replay the callback URL after a finished sign-in (browser Back, or paste it again): the page shows the "too long or started twice" message.
+9. Check 375 px and 1280 px, light and dark: the panel and the retry button are readable and tap targets are at least 44 px.
+
+Record PASS/FAIL per step. A FAIL becomes a fix task, not a waiver.
+
+---
+
 ## Runbook per task
 
 1. Find the task's **exit check** in `Milestone-Backlog.md`.

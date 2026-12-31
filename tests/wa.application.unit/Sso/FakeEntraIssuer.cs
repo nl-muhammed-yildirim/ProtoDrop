@@ -45,8 +45,11 @@ public sealed class FakeEntraIssuer : HttpMessageHandler
     /// <param name="issuer">The <c>iss</c>; null = the tenant's issuer.</param>
     /// <param name="expires">Token expiry; null = one hour from now.</param>
     /// <param name="signWithUnknownKey">Sign with a key that is not in the JWKS.</param>
-    public void RegisterCode(string code, string nonce, string codeChallenge, string audience, string? issuer = null, DateTimeOffset? expires = null, bool signWithUnknownKey = false) =>
-        _codes[code] = new Registration(nonce, codeChallenge, audience, issuer, expires, signWithUnknownKey);
+    /// <param name="subject">The <c>sub</c> claim.</param>
+    /// <param name="extraClaims">Further claims (email, given_name, xms_edov, jti, ...); they override the defaults.</param>
+    public void RegisterCode(string code, string nonce, string codeChallenge, string audience, string? issuer = null, DateTimeOffset? expires = null, bool signWithUnknownKey = false,
+        string subject = "subject-1", IReadOnlyDictionary<string, object>? extraClaims = null) =>
+        _codes[code] = new Registration(nonce, codeChallenge, audience, issuer, expires, signWithUnknownKey, subject, extraClaims);
 
     /// <inheritdoc />
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -114,9 +117,16 @@ public sealed class FakeEntraIssuer : HttpMessageHandler
             NotBefore = expires.AddHours(-1),
             IssuedAt = expires.AddHours(-1),
             Expires = expires,
-            Claims = new Dictionary<string, object> { ["nonce"] = reg.Nonce, ["sub"] = "subject-1" },
+            Claims = Claims(reg),
             SigningCredentials = new SigningCredentials(key, SecurityAlgorithms.RsaSha256),
         });
+    }
+
+    private static Dictionary<string, object> Claims(Registration reg)
+    {
+        var claims = new Dictionary<string, object> { ["nonce"] = reg.Nonce, ["sub"] = reg.Subject, ["uti"] = Guid.NewGuid().ToString("n") };
+        foreach (var (k, v) in reg.ExtraClaims ?? new Dictionary<string, object>()) claims[k] = v;
+        return claims;
     }
 
     private static HttpResponseMessage Status(HttpStatusCode code) => new(code) { Content = new StringContent(string.Empty) };
@@ -124,5 +134,5 @@ public sealed class FakeEntraIssuer : HttpMessageHandler
     private static HttpResponseMessage Json(HttpStatusCode code, object body) =>
         new(code) { Content = new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json") };
 
-    private sealed record Registration(string Nonce, string CodeChallenge, string Audience, string? Issuer, DateTimeOffset? Expires, bool UnknownKey);
+    private sealed record Registration(string Nonce, string CodeChallenge, string Audience, string? Issuer, DateTimeOffset? Expires, bool UnknownKey, string Subject, IReadOnlyDictionary<string, object>? ExtraClaims);
 }

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Caching.Memory;
 using wa.application.UseCases.Sso;
 using wa.infrastructure.Sso;
 
@@ -27,11 +28,107 @@ public sealed class EntraOidcClientTests : IDisposable
         _issuer.Dispose();
     }
 
-    private Task<SsoTestOutcome> Redeem(string verifier = Verifier, string nonce = Nonce, HttpClient? http = null) =>
-        (http is null ? _client : new EntraOidcClient(http)).RedeemAsync(Tenant, ClientId, "code-1", "https://api.test/cb", verifier, nonce, CancellationToken.None);
+    private async Task<SsoTestOutcome> Redeem(string verifier = Verifier, string nonce = Nonce, HttpClient? http = null) =>
+        (await RedeemFull(verifier, nonce, http)).Outcome;
 
-    private void Register(string? audience = null, string? issuer = null, DateTimeOffset? expires = null, bool unknownKey = false) =>
-        _issuer.RegisterCode("code-1", Nonce, FakeEntraIssuer.ChallengeOf(Verifier), audience ?? ClientId, issuer, expires, unknownKey);
+    private Task<OidcRedeemResult> RedeemFull(string verifier = Verifier, string nonce = Nonce, HttpClient? http = null, EntraOidcClient? client = null) =>
+        (client ?? (http is null ? _client : new EntraOidcClient(http))).RedeemAsync(Tenant, ClientId, "code-1", "https://api.test/cb", verifier, nonce, CancellationToken.None);
+
+    private void Register(string? audience = null, string? issuer = null, DateTimeOffset? expires = null, bool unknownKey = false, string subject = "subject-1", Dictionary<string, object>? claims = null) =>
+        _issuer.RegisterCode("code-1", Nonce, FakeEntraIssuer.ChallengeOf(Verifier), audience ?? ClientId, issuer, expires, unknownKey, subject, claims);
+
+    [Fact]
+    public async Task Redeem_MapsClaims_ToIdentity()
+    {
+        Register(subject: "sub-9", claims: new() { ["email"] = "Ada@Contoso.com", ["given_name"] = "Ada", ["family_name"] = "Lovelace", ["jti"] = "tok-1", ["xms_edov"] = true });
+
+        var r = await RedeemFull();
+
+        Assert.Equal(SsoTestOutcome.Ok, r.Outcome);
+        Assert.Equal(new OidcIdentity("sub-9", "ada@contoso.com", "Ada", "Lovelace", "tok-1", true), r.Identity);
+    }
+
+    [Fact]
+    public async Task Redeem_EmailFallsBackToPreferredUsername_AndTokenIdToUti()
+    {
+        Register(claims: new() { ["preferred_username"] = "ada@contoso.com", ["uti"] = "uti-1" });
+
+        var r = await RedeemFull();
+
+        Assert.Equal("ada@contoso.com", r.Identity!.Email);
+        Assert.Equal("uti-1", r.Identity.TokenId);
+        Assert.False(r.Identity.EmailDomainVerified);
+    }
+
+    [Fact]
+    public async Task Redeem_PreferredUsernameNotAnAddress_GivesNoEmail()
+    {
+        Register(claims: new() { ["preferred_username"] = "not-an-address" });
+
+        Assert.Null((await RedeemFull()).Identity!.Email);
+    }
+
+    [Fact]
+    public async Task Redeem_EdovAsText_IsTrue()
+    {
+        Register(claims: new() { ["xms_edov"] = "true" });
+
+        Assert.True((await RedeemFull()).Identity!.EmailDomainVerified);
+    }
+
+    [Fact]
+    public async Task Redeem_MissingSub_IsBadToken()
+    {
+        Register(subject: "");
+
+        var r = await RedeemFull();
+
+        Assert.Equal(SsoTestOutcome.BadToken, r.Outcome);
+        Assert.Null(r.Identity);
+    }
+
+    [Fact]
+    public async Task Redeem_WithCache_SecondRedeemDoesNotRefetchDiscoveryOrJwks()
+    {
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        var cached = new EntraOidcClient(_http, null, cache);
+        Register();
+        Assert.Equal(SsoTestOutcome.Ok, (await RedeemFull(client: cached)).Outcome);
+        var afterFirst = _issuer.RequestCount; // discovery + token + jwks
+
+        Assert.Equal(SsoTestOutcome.Ok, (await RedeemFull(client: cached)).Outcome);
+
+        Assert.Equal(afterFirst + 1, _issuer.RequestCount); // only the token call
+    }
+
+    [Fact]
+    public async Task Redeem_WithCache_UnknownKey_RefreshesJwksOnceThenFails()
+    {
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        var cached = new EntraOidcClient(_http, null, cache);
+        Register();
+        await RedeemFull(client: cached);
+        Register(unknownKey: true);
+        var before = _issuer.RequestCount;
+
+        var r = await RedeemFull(client: cached);
+
+        Assert.Equal(SsoTestOutcome.BadToken, r.Outcome);
+        Assert.Equal(before + 2, _issuer.RequestCount); // token call + one forced JWKS refresh
+    }
+
+    [Fact]
+    public async Task Redeem_WithCache_FailedDiscoveryIsNotCached()
+    {
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        var cached = new EntraOidcClient(_http, null, cache);
+        Register();
+        _issuer.UnknownTenant = true;
+        Assert.Equal(SsoTestOutcome.BadToken, (await RedeemFull(client: cached)).Outcome);
+        _issuer.UnknownTenant = false;
+
+        Assert.Equal(SsoTestOutcome.Ok, (await RedeemFull(client: cached)).Outcome);
+    }
 
     [Fact]
     public async Task Discovery_ReturnsAuthorizeEndpoint()

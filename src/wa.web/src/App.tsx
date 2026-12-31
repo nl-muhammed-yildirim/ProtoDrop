@@ -29,7 +29,7 @@ import ProfilePage from './features/profile/ProfilePage'
 import { matchProfilePath, PROFILE_PATH } from './features/profile/profileRoute'
 import { matchPlanPath } from './features/billing/planRoute'
 import FilesPage from './features/files/FilesPage'
-import { matchFilesPath } from './features/files/filesRoute'
+import { FILES_PATH, matchFilesPath } from './features/files/filesRoute'
 import CreateAlbumPage from './features/albums/CreateAlbumPage'
 import AlbumPage from './features/albums/AlbumPage'
 import ContributePage from './features/albums/ContributePage'
@@ -216,6 +216,14 @@ export default function App() {
     window.dispatchEvent(new PopStateEvent('popstate'))
   }, [])
 
+  // US-038-02: a work-account sign-in came back signed in (the wa.session cookie is already set). REPLACE the /account?sso= entry
+  // with My Files so Back never lands on the consumed result, then refresh through popstate.
+  const handleSsoSignedIn = useCallback((p: StoredProfile) => {
+    setSession(p)
+    window.history.replaceState({}, '', FILES_PATH)
+    window.dispatchEvent(new PopStateEvent('popstate'))
+  }, [])
+
   const handleSignOut = () => {
     // T-008-07: POST /auth/logout clears the server-side wa.session cookie (T-008-06, TA-4.2#13).
     // Fire-and-forget with a local fallback — even if the network fails we still clear the client session
@@ -348,7 +356,7 @@ export default function App() {
             // Signed-out guest keeps the sign-in card; /account/profile with no session falls
             // through here too (it still matches ACCOUNT_PATH_RE — order above is what wins).
             // A signed-in /account no longer reaches this branch (T-060-04-01).
-            <AuthPage onSignedIn={handleSignedIn} />
+            <AuthPage onSignedIn={handleSignedIn} onSsoSignedIn={handleSsoSignedIn} />
           ) : collectLinkId !== null ? (
             // US-025-02 (AC-025-2): guest collection page — no session needed.
             <CollectPage linkId={collectLinkId} resubmit={isResubmit(search)} />

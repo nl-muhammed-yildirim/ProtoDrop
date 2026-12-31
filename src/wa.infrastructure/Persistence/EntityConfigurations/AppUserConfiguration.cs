@@ -54,5 +54,9 @@ public sealed class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
             .HasForeignKey(u => u.PrimaryOrgId)
             .HasConstraintName("FK_AppUser_PrimaryOrg")
             .OnDelete(DeleteBehavior.NoAction);
+
+        // F-ENT-001 (US-038-02, D9): the linked IdP identity "{orgId:n}:{subject}". The index is non-unique; LinkAsync guards uniqueness under a lock.
+        b.Property(u => u.ExternalId).HasColumnType("VARCHAR(256)").HasMaxLength(AppUser.ExternalIdMaxLength);
+        b.HasIndex(u => u.ExternalId).HasDatabaseName("IX_AppUser_Ext");
     }
 }

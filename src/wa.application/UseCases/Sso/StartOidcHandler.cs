@@ -8,7 +8,7 @@ using wa.application.UseCases.Organizations;
 namespace wa.application.UseCases.Sso;
 
 /// <summary>
-/// US-038-01 (FR-038-1, D8): builds the authorize redirect for the admin test. <c>state</c>, <c>nonce</c> and the PKCE verifier are 32 random bytes each (Base64Url); the challenge is S256.
+/// US-038-01 (FR-038-1, D8): builds the authorize redirect for the admin test and for the member sign-in (mode absent). <c>state</c>, <c>nonce</c> and the PKCE verifier are 32 random bytes each (Base64Url); the challenge is S256.
 /// </summary>
 /// <param name="members">Reads the caller's role.</param>
 /// <param name="configs">Finds the Entra configuration by slug.</param>
@@ -25,19 +25,34 @@ public sealed class StartOidcHandler(IOrgMemberStore members, IIdpConfigStore co
     private readonly IConfiguration _configuration = configuration;
 
     /// <inheritdoc />
-    /// <exception cref="OrgNotFoundException">The mode is not <c>test</c>, no Entra row exists for the slug, or the caller is not a member.</exception>
+    /// <exception cref="OrgNotFoundException">The mode is neither absent nor <c>test</c>, or (test mode) no Entra row exists for the slug or the caller is not a member.</exception>
     /// <exception cref="OrganizationForbiddenException">The caller is a member without the OrgAdmin role.</exception>
     public async Task<StartOidcResult> Handle(StartOidcCommand request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (!string.Equals(request.Mode, "test", StringComparison.Ordinal)) throw new OrgNotFoundException();
-        var config = await _configs.FindOidcBySlugAsync(request.Slug, cancellationToken) ?? throw new OrgNotFoundException();
-        await OrgAdminAccess.RequireAdminAsync(_members, config.OrgId, request.UserId, cancellationToken);
-
+        var member = request.Mode is null;
+        if (!member && !string.Equals(request.Mode, "test", StringComparison.Ordinal)) throw new OrgNotFoundException();
         var publicBase = SsoConfigUrls.Public(_configuration);
+        var config = await _configs.FindOidcBySlugAsync(request.Slug, cancellationToken);
+        if (member)
+        {
+            // D1: an unknown slug and an org without Entra give the same answer, so the route is not an org-existence oracle.
+            if (config is null) return new StartOidcResult(SsoUrls.SignInUri(publicBase, request.Slug, SsoMemberOutcome.Unavailable), null);
+        }
+        else
+        {
+            if (config is null || request.UserId is not { } adminId) throw new OrgNotFoundException();
+            await OrgAdminAccess.RequireAdminAsync(_members, config.OrgId, adminId, cancellationToken);
+        }
+
         var lookup = await _client.GetAuthorizeEndpointAsync(config.TenantId, cancellationToken);
         if (lookup.Outcome != SsoTestOutcome.Ok || lookup.AuthorizeEndpoint is null)
-            return new StartOidcResult(SsoUrls.ResultUri(publicBase, lookup.Outcome == SsoTestOutcome.Ok ? SsoTestOutcome.BadToken : lookup.Outcome), null);
+        {
+            var failure = lookup.Outcome == SsoTestOutcome.Ok ? SsoTestOutcome.BadToken : lookup.Outcome;
+            return new StartOidcResult(
+                member ? SsoUrls.SignInUri(publicBase, config.Slug, failure == SsoTestOutcome.Upstream ? SsoMemberOutcome.Upstream : SsoMemberOutcome.BadToken) : SsoUrls.ResultUri(publicBase, failure),
+                null);
+        }
 
         var state = RandomToken();
         var nonce = RandomToken();
@@ -45,7 +60,7 @@ public sealed class StartOidcHandler(IOrgMemberStore members, IIdpConfigStore co
         var challenge = Base64Url.EncodeToString(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)));
         var redirectUri = SsoUrls.CallbackUri(SsoConfigUrls.Api(_configuration), config.Slug);
         var exp = _cookie.Time.GetUtcNow().Add(SsoStateCookie.Lifetime).ToUnixTimeSeconds();
-        var value = _cookie.Issue(new SsoStatePayload(1, config.Slug, config.OrgId, request.UserId, "test", state, nonce, verifier, exp));
+        var value = _cookie.Issue(new SsoStatePayload(1, config.Slug, config.OrgId, member ? Guid.Empty : request.UserId!.Value, member ? "member" : "test", state, nonce, verifier, exp));
 
         var query = new (string Key, string Value)[]
         {

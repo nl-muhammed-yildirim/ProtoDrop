@@ -139,7 +139,7 @@ public class WaTelemetryReporterTests
 
         // Closed-set gate: storage_bytes_active stays a metric (same pipeline), not an event.
         Assert.False(TelemetryEvents.IsEvent(TelemetryEvents.StorageBytesActive));
-        Assert.Equal(52, TelemetryEvents.AllNames().Count); // closed-set count — matches wa.domain.unit ConstMembers pin (45 events + 7 metrics)
+        Assert.Equal(54, TelemetryEvents.AllNames().Count); // closed-set count — matches wa.domain.unit ConstMembers pin (47 events + 7 metrics)
     }
 
     [Fact]
@@ -312,7 +312,19 @@ public class WaTelemetryReporterTests
             .OrderBy(s => s, StringComparer.Ordinal)
             .ToArray();
 
-        // EC-012-3: a new string-typed reporter parameter is a potential raw-PII property. Route PII through FileNameSlot/IpSlot (TA-9.4) and update STRING_SLOT_METHODS in scripts/check-telemetry-pii.mjs. AlbumDownload.platform is the closed ios|android|other enum (US-037-03), not PII.
-        Assert.Equal(new[] { "AlbumDownload.platform", "FileNameSlot.fileName", "IpSlot.ip", "LogEvent.eventName", "TransferPageViewed.linkIdHash" }, actual);
+        // EC-012-3: a new string-typed reporter parameter is a potential raw-PII property. Route PII through FileNameSlot/IpSlot (TA-9.4) and update STRING_SLOT_METHODS in scripts/check-telemetry-pii.mjs. SsoLogin/SsoLoginFailed carry the public org slug and a closed reason set (US-038-02), not PII. AlbumDownload.platform is the closed ios|android|other enum (US-037-03), not PII.
+        Assert.Equal(new[] { "AlbumDownload.platform", "FileNameSlot.fileName", "IpSlot.ip", "LogEvent.eventName", "SsoLogin.orgSlug", "SsoLoginFailed.orgSlug", "SsoLoginFailed.reason", "TransferPageViewed.linkIdHash" }, actual);
+    }
+
+    [Fact]
+    public void SsoLogin_AndFailure_RenderNameSlugAndReasonOnly()
+    {
+        var logger = new RecordingLogger();
+        var reporter = new WaTelemetryReporter(logger, Key);
+
+        reporter.SsoLogin("acme");
+        reporter.SsoLoginFailed("acme", "not_entitled");
+
+        Assert.Equal(["sso_login acme", "sso_login_failed acme not_entitled"], logger.Entries.Select(e => e.RenderedText));
     }
 }

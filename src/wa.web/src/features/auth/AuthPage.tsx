@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 
 import { API_BASE } from '../../core/config/apiBase'
@@ -8,9 +8,18 @@ import { getTraceParent } from '../../core/traceparent'
 import { getGuestLimits } from '../../core/upload/planLimits'
 import i18n from '../../core/i18n/init'
 import { RESEND_COOLDOWN_SECONDS } from './resendCooldown'
+import { ssoLinkFailure } from './ssoLinkResult'
+import type { SsoLinkFailure } from './ssoLinkResult'
+
+// US-038-02: the work-account sign-in lives in its own chunk (strings and helpers included), loaded only when the address
+// carries ?org= or ?sso= (TA-8.4 landing budget).
+const SsoSignInPanel = lazy(() => import('./SsoSignInPanel'))
+const SsoLinkNotice = lazy(() => import('./SsoSignInPanel').then((m) => ({ default: m.SsoLinkNotice })))
 
 interface AuthPageProps {
   onSignedIn: (p: StoredProfile) => void
+  /** US-038-02: called after a work-account sign-in came back signed in; only the /account route passes it. */
+  onSsoSignedIn?: (p: StoredProfile) => void
 }
 
 type Tab = 'sign-in' | 'sign-up'
@@ -61,11 +70,13 @@ async function requestLink(flow: LinkFlow, address: string): Promise<string | nu
  * Link flows (magic link, forgot password) → "Link sent to {email}" state with a working resend after the cooldown
  * (AC-067-1.2), form removed entirely. Enter binds to the action next to the focused field (EC-067-1.3).
  */
-export function AuthPage({ onSignedIn }: AuthPageProps) {
+export function AuthPage({ onSignedIn, onSsoSignedIn }: AuthPageProps) {
+  const showSso = new URLSearchParams(window.location.search).has('org') || new URLSearchParams(window.location.search).has('sso')
   const [tab, setTab] = useState<Tab>('sign-in')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [formError, setFormError] = useState<FormError | null>(null) // form-level message (non-2xx details verbatim).
+  const [linkNotice, setLinkNotice] = useState<{ result: SsoLinkFailure; profile: StoredProfile } | null>(null) // D-44: signed in, work account not connected.
   const [phase, setPhase] = useState<Phase>('form')
   const [sentEmail, setSentEmail] = useState('')
   const [sentFlow, setSentFlow] = useState<LinkFlow>('magic-link')
@@ -152,6 +163,8 @@ export function AuthPage({ onSignedIn }: AuthPageProps) {
       if (res.ok) {
         const dto = (await res.json()) as StoredProfile
         writeSession(dto) // client persistence (T-008-03 NOTES).
+        const failure = ssoLinkFailure(dto)
+        if (failure !== null) { setLinkNotice({ result: failure, profile: dto }); return } // D-44: tell why before leaving.
         onSignedIn(dto) // App navigates home via pushState+popstate.
         return
       }
@@ -197,6 +210,16 @@ export function AuthPage({ onSignedIn }: AuthPageProps) {
     <p className="au-error" role="alert" id="auth-form-error">{formError.message}</p>   // T-016-03 (EC-016-4): aria-describedby target for both inputs.
   )
   const describedBy = formError ? 'auth-form-error' : undefined   // T-016-03 (EC-016-4): link the form-level error to both inputs.
+
+  if (linkNotice !== null) {
+    return (
+      <section className="au" aria-label={i18n.t('auth.sso.noticeAria')}>
+        <div className="au-card">
+          <Suspense fallback={null}><SsoLinkNotice result={linkNotice.result} onContinue={() => onSignedIn(linkNotice.profile)} /></Suspense>
+        </div>
+      </section>
+    )
+  }
 
   if (phase === 'link-sent') {
     // "Link sent to {email}" state — form removed entirely (no double-submission possible).
@@ -299,6 +322,7 @@ export function AuthPage({ onSignedIn }: AuthPageProps) {
             {formError?.at === 'password' && errorEl}
           </>
         )}
+        {showSso && <Suspense fallback={null}><SsoSignInPanel onSsoSignedIn={onSsoSignedIn} /></Suspense>}
       </form>
 
       <section className="au-benefits" aria-labelledby="auth-benefits-heading">

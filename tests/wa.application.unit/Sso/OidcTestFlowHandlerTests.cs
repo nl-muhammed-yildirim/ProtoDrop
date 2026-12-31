@@ -27,8 +27,10 @@ public class OidcTestFlowHandlerTests
     private Task<StartOidcResult> Start(string? mode = "test") =>
         new StartOidcHandler(_members, _configs, _client, _cookie, _configuration).Handle(new StartOidcCommand("acme", _userId, mode), CancellationToken.None);
 
-    private Task<string> Complete(string? cookieValue, string? state, Guid? userId, string slug = "acme", string? code = "c", string? error = null) =>
-        new CompleteOidcHandler(_configs, _client, _cookie, _configuration).Handle(new CompleteOidcCommand(slug, userId, cookieValue, code, state, error), CancellationToken.None);
+    // The test flow never reaches the member-only collaborators (accounts, plans, session, events), so they are not wired here; SsoMemberSignInHandlerTests covers them.
+    private async Task<string> Complete(string? cookieValue, string? state, Guid? userId, string slug = "acme", string? code = "c", string? error = null) =>
+        (await new CompleteOidcHandler(_configs, _client, _cookie, _configuration, null!, null!, null!, null!, null!, null!, null!, _time)
+            .Handle(new CompleteOidcCommand(slug, userId, cookieValue, code, state, error), CancellationToken.None)).RedirectUrl;
 
     private static string QueryValue(string url, string key) =>
         Uri.UnescapeDataString(new Uri(url).Query.TrimStart('?').Split('&').Select(p => p.Split('=', 2)).First(p => p[0] == key)[1]);
@@ -53,7 +55,7 @@ public class OidcTestFlowHandlerTests
     }
 
     [Fact]
-    public async Task Start_ModeNotTest_IsNotFound() => await Assert.ThrowsAsync<OrgNotFoundException>(() => Start("member"));
+    public async Task Start_ModeOtherThanTestOrAbsent_IsNotFound() => await Assert.ThrowsAsync<OrgNotFoundException>(() => Start("member"));
 
     [Fact]
     public async Task Start_NoConfig_IsNotFound()
@@ -148,7 +150,7 @@ public class OidcTestFlowHandlerTests
         Assert.EndsWith("outcome=upstream", await Complete(cookie, state, _userId), StringComparison.Ordinal);
     }
 
-    private sealed class FakeConfigs : IIdpConfigStore
+    internal sealed class FakeConfigs : IIdpConfigStore
     {
         public OidcLoginConfig? Config { get; set; } = new(Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"), "acme", "contoso.com", "client-1");
 
@@ -161,22 +163,23 @@ public class OidcTestFlowHandlerTests
         public Task<OidcLoginConfig?> FindOidcBySlugAsync(string slug, CancellationToken ct) => Task.FromResult(slug == "acme" ? Config : null);
     }
 
-    private sealed class FakeClient : IEntraOidcClient
+    internal sealed class FakeClient : IEntraOidcClient
     {
         public OidcAuthorizeLookup Lookup { get; set; } = new(SsoTestOutcome.Ok, "https://idp.test/authorize");
         public SsoTestOutcome Redeem { get; set; } = SsoTestOutcome.Ok;
+        public OidcIdentity? Identity { get; set; }
         public int RedeemCalls { get; private set; }
         public string? RedeemClient { get; private set; }
         public string? RedeemRedirect { get; private set; }
 
         public Task<OidcAuthorizeLookup> GetAuthorizeEndpointAsync(string tenantId, CancellationToken ct) => Task.FromResult(Lookup);
 
-        public Task<SsoTestOutcome> RedeemAsync(string tenantId, string clientId, string code, string redirectUri, string codeVerifier, string expectedNonce, CancellationToken ct)
+        public Task<OidcRedeemResult> RedeemAsync(string tenantId, string clientId, string code, string redirectUri, string codeVerifier, string expectedNonce, CancellationToken ct)
         {
             RedeemCalls++;
             RedeemClient = clientId;
             RedeemRedirect = redirectUri;
-            return Task.FromResult(Redeem);
+            return Task.FromResult(new OidcRedeemResult(Redeem, Redeem == SsoTestOutcome.Ok ? Identity : null));
         }
     }
 }
