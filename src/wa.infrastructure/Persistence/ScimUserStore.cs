@@ -295,9 +295,11 @@ public sealed class ScimUserStore(IDbContextFactory<WaDbContext> factory) : ISci
                 user.SessionsValidAfterUtc = now;
             }
         }
-
-        // T-039-01 fix round 4 (owner decision): a linked account's sessions end too, in this same transaction.
-        else user.SessionsValidAfterUtc = now;
+        else if (member is { LeftAtUtc: null })
+        {
+            // T-039-01 fix round 4 (owner decision): a linked account's sessions end too, in this same transaction (only when this org's membership was still active).
+            user.SessionsValidAfterUtc = now;
+        }
 
         if (member is { LeftAtUtc: null }) member.LeftAtUtc = now;
 
