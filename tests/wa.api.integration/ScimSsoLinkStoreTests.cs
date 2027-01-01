@@ -93,7 +93,7 @@ public class ScimSsoLinkStoreTests : ScimIntegrationBase
     }
 
     [Fact]
-    public async Task Link_InactivePendingResource_IsNotAttached()
+    public async Task Link_InactivePendingResource_IsAttached_ActiveTrueReachesIt()
     {
         var localId = await SeedUserAsync("local@contoso.com", password: "hash");
         var r = await ScimAsync(HttpMethod.Post, "/Users", UserBody("local@contoso.com", active: false));
@@ -103,7 +103,14 @@ public class ScimSsoLinkStoreTests : ScimIntegrationBase
 
         await using var db = Db();
         var row = await db.Set<ScimUser>().SingleAsync();
-        Assert.Null(row.AppUserId);
-        Assert.Equal(ScimOwnership.Pending, row.Ownership);
+        Assert.Equal(localId, row.AppUserId);
+        Assert.Equal(ScimOwnership.Linked, row.Ownership);
+        Assert.False(row.Active);
+        Assert.True(await db.Set<OrgMember>().AnyAsync(m => m.OrganizationId == OrgId && m.AppUserId == localId && m.LeftAtUtc == null)); // membership untouched
+
+        Assert.Equal(System.Net.HttpStatusCode.OK, (await ScimAsync(HttpMethod.Patch, $"/Users/{row.Id}", PatchActive(true))).StatusCode);
+        Assert.Equal(System.Net.HttpStatusCode.OK, (await ScimAsync(HttpMethod.Patch, $"/Users/{row.Id}", PatchActive(false))).StatusCode);
+        await using var after = Db();
+        Assert.NotNull((await after.Set<OrgMember>().SingleAsync(m => m.OrganizationId == OrgId && m.AppUserId == localId)).LeftAtUtc);
     }
 }

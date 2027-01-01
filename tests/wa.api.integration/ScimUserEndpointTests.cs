@@ -1,4 +1,6 @@
 using System.Net;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using wa.domain;
@@ -326,6 +328,83 @@ public class ScimUserEndpointTests : ScimIntegrationBase
         Assert.Equal("uniqueness", json.RootElement.GetProperty("scimType").GetString());
         await using var db = Db();
         Assert.Equal(1, await db.Set<ScimUser>().CountAsync());
+    }
+
+    // A local account pushed before it joined: the resource is pending.
+    private async Task<(Guid ScimId, Guid UserId)> PendingResourceAsync(bool active = true)
+    {
+        var userId = await SeedUserAsync("late@contoso.com", password: "hash");
+        var r = await ScimAsync(HttpMethod.Post, "/Users", UserBody("late@contoso.com", active));
+        Assert.Equal(HttpStatusCode.Created, r.StatusCode);
+        var scimId = Guid.Parse(await IdOf(r));
+        await using var db = Db();
+        Assert.Equal(ScimOwnership.Pending, (await db.Set<ScimUser>().SingleAsync(s => s.Id == scimId)).Ownership);
+        return (scimId, userId);
+    }
+
+    private async Task JoinAsync(Guid userId)
+    {
+        Seed.Set<OrgMember>().Add(new OrgMember { OrganizationId = OrgId, AppUserId = userId, Role = OrgMemberRole.Member, JoinedAtUtc = DateTime.UtcNow });
+        await Seed.SaveChangesAsync();
+    }
+
+    private async Task AssertMembershipEndedAsync(Guid userId)
+    {
+        await using var db = Db();
+        Assert.NotNull((await db.Set<OrgMember>().SingleAsync(m => m.OrganizationId == OrgId && m.AppUserId == userId)).LeftAtUtc);
+        Assert.Null((await db.Set<AppUser>().SingleAsync(u => u.Id == userId)).DeprovisionedAtUtc); // linked rules: the account stays
+    }
+
+    [Fact]
+    public async Task InviteAccept_AttachesPendingResource_PatchThenEndsMembership()
+    {
+        var (scimId, userId) = await PendingResourceAsync();
+        var token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+        Seed.Set<AuthToken>().Add(new AuthToken { Id = Guid.NewGuid(), Email = "late@contoso.com", TokenHash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(token))), Purpose = AuthToken.OrgInvitePurpose, OrganizationId = OrgId, ExpiresAtUtc = DateTime.UtcNow.AddDays(1), CreatedAtUtc = DateTime.UtcNow });
+        await Seed.SaveChangesAsync();
+        var accept = new HttpRequestMessage(HttpMethod.Post, "/api/v1/orgs/invites/accept")
+        {
+            Content = new StringContent(JsonSerializer.Serialize(new { token }), Encoding.UTF8, "application/json")
+        };
+        accept.Headers.Add("Cookie", SessionCookie(userId));
+
+        Assert.Equal(HttpStatusCode.OK, (await Client.SendAsync(accept)).StatusCode);
+
+        await using (var db = Db())
+        {
+            var row = await db.Set<ScimUser>().SingleAsync(s => s.Id == scimId);
+            Assert.Equal(userId, row.AppUserId);
+            Assert.Equal(ScimOwnership.Linked, row.Ownership);
+        }
+
+        Assert.Equal(HttpStatusCode.OK, (await ScimAsync(HttpMethod.Patch, $"/Users/{scimId}", PatchActive(false))).StatusCode);
+        await AssertMembershipEndedAsync(userId);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)] // the resource is already inactive: no stored value changes, the membership still has to end
+    public async Task Patch_ActiveFalse_PendingResourceOfActiveMember_EndsMembership(bool pushedActive)
+    {
+        var (scimId, userId) = await PendingResourceAsync(pushedActive);
+        await JoinAsync(userId);
+
+        Assert.Equal(HttpStatusCode.OK, (await ScimAsync(HttpMethod.Patch, $"/Users/{scimId}", PatchActive(false))).StatusCode);
+
+        await AssertMembershipEndedAsync(userId);
+        await using var db = Db();
+        Assert.Equal(ScimOwnership.Linked, (await db.Set<ScimUser>().SingleAsync(s => s.Id == scimId)).Ownership);
+    }
+
+    [Fact]
+    public async Task Delete_PendingResourceOfActiveMember_EndsMembership()
+    {
+        var (scimId, userId) = await PendingResourceAsync();
+        await JoinAsync(userId);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await ScimAsync(HttpMethod.Delete, $"/Users/{scimId}")).StatusCode);
+
+        await AssertMembershipEndedAsync(userId);
     }
 
     private async Task<(Guid ScimId, Guid TokenId, Guid OtherOrgTokenId)> LinkedMemberWithOpenInviteAsync()

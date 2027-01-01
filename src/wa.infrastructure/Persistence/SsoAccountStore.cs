@@ -59,11 +59,8 @@ public sealed class SsoAccountStore(IDbContextFactory<WaDbContext> factory) : IS
 
         await db.SaveChangesAsync(ct);
 
-        // US-039-01 (D-50 A): a pending SCIM resource for this address now has its account and ends up linked.
-        await db.Database.ExecuteSqlRawAsync(
-            "UPDATE dbo.ScimUser SET AppUserId = {0}, Ownership = {1} WHERE OrganizationId = {2} AND AppUserId IS NULL AND Ownership = {3} AND UserName = {4} AND Active = 1",
-            [userId, ScimOwnership.Linked, orgId, ScimOwnership.Pending, user.Email],
-            ct);
+        // US-039-01 (D-50 A): a pending SCIM resource for this address, active or not, now has its account and ends up linked.
+        await ScimUserStore.AttachPendingAsync(db, orgId, userId, user.Email, ct);
         await tx.CommitAsync(ct);
         return SsoLinkOutcome.Linked;
     }

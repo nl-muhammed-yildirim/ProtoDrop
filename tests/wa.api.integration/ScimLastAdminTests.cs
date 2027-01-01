@@ -54,6 +54,29 @@ public class ScimLastAdminTests : ScimIntegrationBase
         Assert.NotNull((await db.Set<OrgMember>().SingleAsync(m => m.OrganizationId == OrgId && m.AppUserId == userId)).LeftAtUtc);
     }
 
+    [Fact]
+    public async Task Patch_ActiveFalse_BothAdminsAtOnce_OneIs409_OneAdminStays()
+    {
+        var (_, first) = await LinkedAsync("boss@contoso.com", OrgMemberRole.OrgAdmin, retireSeedAdmin: true);
+        var (_, second) = await LinkedAsync("chief@contoso.com", OrgMemberRole.OrgAdmin, retireSeedAdmin: false);
+        await using var holder = Db();
+        await using var tx = await holder.Database.BeginTransactionAsync();
+        // Both requests are held at the admin-row lock, then released together.
+        await holder.Database.ExecuteSqlRawAsync("SELECT 1 FROM [OrgMember] WITH (UPDLOCK, ROWLOCK) WHERE [OrganizationId] = {0} AND [LeftAtUtc] IS NULL", OrgId);
+
+        var a = ScimAsync(HttpMethod.Patch, $"/Users/{first}", PatchActive(false));
+        var b = ScimAsync(HttpMethod.Patch, $"/Users/{second}", PatchActive(false));
+        await Task.Delay(1500);
+        Assert.False(a.IsCompleted);
+        Assert.False(b.IsCompleted);
+        await tx.CommitAsync();
+
+        var statuses = new[] { (await a).StatusCode, (await b).StatusCode };
+        Assert.Equal([HttpStatusCode.OK, HttpStatusCode.Conflict], statuses.Order());
+        await using var db = Db();
+        Assert.Equal(1, await db.Set<OrgMember>().CountAsync(m => m.OrganizationId == OrgId && m.Role == OrgMemberRole.OrgAdmin && m.LeftAtUtc == null));
+    }
+
     private async Task<(Guid UserId, Guid ScimId)> LinkedAsync(string email, byte role, bool retireSeedAdmin)
     {
         var userId = await SeedUserAsync(email, password: "hash");

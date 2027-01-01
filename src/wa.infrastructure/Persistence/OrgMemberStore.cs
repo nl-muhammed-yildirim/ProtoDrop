@@ -176,6 +176,8 @@ public sealed class OrgMemberStore(IDbContextFactory<WaDbContext> factory) : IOr
 
         user.PrimaryOrgId ??= orgId; // first-org-wins (EC-040-1)
         await db.SaveChangesAsync(ct);
+        // US-039-01: a pending SCIM resource for this address now has its member, so later offboarding reaches it.
+        await ScimUserStore.AttachPendingAsync(db, orgId, userId, user.Email, ct);
         await WriteAuditAsync(db, orgId, userId, OrgAuditEntry.MemberJoinedAction, OrgAuditEntry.MemberEntityType, userId, null, null, ct);
         await tx.CommitAsync(ct);
         return new OrgAcceptResult(OrgAcceptOutcome.Joined, orgId);
