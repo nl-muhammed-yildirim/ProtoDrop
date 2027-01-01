@@ -221,6 +221,24 @@ Record PASS/FAIL per step. A FAIL becomes a fix task, not a waiver.
 
 ---
 
+## F — SCIM provisioning (F-ENT-002)
+
+### S-SCIM.1 Real-tenant group sync (US-039-02, T-039-02)
+
+Status: **OPEN** (needs a real Microsoft Entra tenant with SCIM provisioning to this org; the automated tests use scripted SCIM requests). Preconditions: the org has a provisioning secret; the Entra enterprise app points at `/scim/{orgSlug}`; two users provisioned to it; one group assigned to the app.
+
+1. Assign the group to the app and push it. The group appears in the ProvisioningCard groups table with the right member count and no server error.
+2. Add a user to the group in Entra and re-push. The member count goes up by one; a `scim.group_synced` org audit row is written once.
+3. Remove a user from the group. Their sign-in no longer finds the group; the account itself and its sessions are unchanged.
+4. Re-push an unchanged group. No new audit row or event.
+5. Rename the group in Entra. Only an audit row is written; membership unchanged.
+6. Check Entra's "Provision on demand" test and the attribute-mapping page against `/Groups`, `/Schemas`, `/ServiceProviderConfig`, `/ResourceTypes`. Record any Entra error text exactly.
+7. Check the groups table in all 8 locales; light and dark; 375 px and 1280 px; a 256-character group name wraps without horizontal scroll.
+
+Record PASS/FAIL per step. A FAIL becomes a fix task, not a waiver.
+
+---
+
 ## Runbook per task
 
 1. Find the task's **exit check** in `Milestone-Backlog.md`.
