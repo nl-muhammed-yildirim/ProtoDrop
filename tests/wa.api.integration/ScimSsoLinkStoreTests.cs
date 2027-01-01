@@ -294,6 +294,30 @@ public class ScimSsoLinkStoreTests : ScimIntegrationBase
     }
 
     [Fact]
+    public async Task Patch_PendingResourceRenamedConcurrentlyToAMember_IsAttachedOnRetry_AndEndsThatMembership()
+    {
+        var bobId = await SeedUserAsync("bob@contoso.com");
+        var scimId = await CreateAsync("bob@contoso.com"); // not a member: pending
+        var carolId = await SeedUserAsync("carol@contoso.com");
+        await AddMemberAsync(carolId);
+        await using var holder = Db();
+        await using var tx = await holder.Database.BeginTransactionAsync();
+        // The request reads the row as bob, then waits for bob's account lock while the row is renamed to carol.
+        await holder.Database.ExecuteSqlRawAsync("SELECT 1 FROM [AppUser] WITH (UPDLOCK, ROWLOCK) WHERE [Email] = {0} AND [DeletedAtUtc] IS NULL", "bob@contoso.com");
+
+        var request = ScimAsync(HttpMethod.Patch, $"/Users/{scimId}", PatchActive(false));
+        await Task.Delay(1500);
+        Assert.False(request.IsCompleted);
+        await Seed.Set<ScimUser>().Where(s => s.Id == scimId).ExecuteUpdateAsync(s => s.SetProperty(u => u.UserName, "carol@contoso.com"));
+        await tx.CommitAsync();
+
+        Assert.Equal(System.Net.HttpStatusCode.OK, (await request).StatusCode);
+        await AssertMembershipEndedByScimAsync(carolId, scimId);
+        await using var db = Db();
+        Assert.False(await db.Set<OrgMember>().AnyAsync(m => m.OrganizationId == OrgId && m.AppUserId == bobId));
+    }
+
+    [Fact]
     public async Task Accept_InactivePendingResource_EndsTheMembership_AndPublishes()
     {
         var localId = await SeedUserAsync("local@contoso.com", password: "hash");

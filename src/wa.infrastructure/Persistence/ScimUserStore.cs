@@ -187,7 +187,8 @@ public sealed class ScimUserStore(IDbContextFactory<WaDbContext> factory) : ISci
         }
         else if (user.DeletedAtUtc is null && await db.Set<OrgMember>().AnyAsync(m => m.OrganizationId == orgId && m.AppUserId == user.Id && m.LeftAtUtc == null, ct))
         {
-            // (d) an active member of this organization (it consented through an invite): link the resource, touch nothing.
+            // (d) an active member of this organization (it consented through an invite): attach the resource. An inactive resource also ends
+            // the membership in the same transaction; the last active OrgAdmin gets 409 and nothing is written.
             scim.AppUserId = user.Id;
             scim.Ownership = ScimOwnership.Linked;
             // Owner decision: an inactive resource ends the membership at once. The last-admin check throws before anything is written.

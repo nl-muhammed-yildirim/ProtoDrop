@@ -1,7 +1,9 @@
 using System.Text;
+using System.Text.Json;
 using wa.application.Telemetry;
 using wa.application.UseCases.Sso;
 using wa.domain;
+using wa.domain.Scim;
 
 namespace wa.application.unit.Sso;
 
@@ -45,6 +47,11 @@ public class CompleteSsoLinkHandlerTests
         Assert.Equal("linked", await Run(_uid, Cookie()));
 
         Assert.Equal([EventType.ScimUserSynced, EventType.SsoLogin], _events.Published.Select(e => e.Type));
+        var synced = _events.Published.First();
+        Assert.Equal(_orgId.ToString("n"), synced.PartitionKey);
+        var payload = JsonSerializer.SerializeToElement(synced.Payload);
+        Assert.Equal(_accounts.ScimDeactivatedId, payload.GetProperty("userId").GetGuid());
+        Assert.Equal(ScimProtocol.ActionDeactivated, payload.GetProperty("action").GetString());
     }
 
     [Fact]

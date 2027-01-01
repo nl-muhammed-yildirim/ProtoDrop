@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json;
 using Microsoft.Extensions.Configuration;
 using wa.application.Ports;
 using wa.application.Telemetry;
@@ -6,6 +7,7 @@ using wa.application.unit.Organizations;
 using wa.application.UseCases.Auth;
 using wa.application.UseCases.Sso;
 using wa.domain;
+using wa.domain.Scim;
 
 namespace wa.application.unit.Sso;
 
@@ -219,7 +221,11 @@ public class SsoMemberSignInHandlerTests
 
         await Run();
 
-        Assert.Single(_events.Published, e => e.Type == EventType.ScimUserSynced);
+        var e = Assert.Single(_events.Published, e => e.Type == EventType.ScimUserSynced);
+        Assert.Equal(OrgId.ToString("n"), e.PartitionKey);
+        var payload = JsonSerializer.SerializeToElement(e.Payload);
+        Assert.Equal(_accounts.ScimDeactivatedId, payload.GetProperty("userId").GetGuid());
+        Assert.Equal(ScimProtocol.ActionDeactivated, payload.GetProperty("action").GetString());
     }
 
     [Fact]
