@@ -15,7 +15,7 @@ public static class ScimGroupPatchApplier
     /// <param name="current">The stored attributes.</param>
     /// <param name="ops">The operations, in request order.</param>
     /// <returns>The new attributes; <paramref name="current"/> is not changed.</returns>
-    /// <exception cref="ScimRequestException">An operation is not usable (400 <c>invalidValue</c>, <c>noTarget</c> or <c>mutability</c>).</exception>
+    /// <exception cref="ScimRequestException">An operation is not usable (400 <c>invalidValue</c>, <c>noTarget</c>, <c>mutability</c> or <c>invalidFilter</c>).</exception>
     public static ScimGroupWrite Apply(ScimGroupWrite current, IReadOnlyList<ScimPatchOperation> ops)
     {
         ArgumentNullException.ThrowIfNull(current);
@@ -91,7 +91,7 @@ public static class ScimGroupPatchApplier
             default:
                 var raw = StripPrefix(op.Path!.Trim());
                 if (TryReadMemberFilter(raw, out var filtered)) members.Remove(filtered);
-                else if (raw.StartsWith("members[", StringComparison.OrdinalIgnoreCase)) throw new ScimRequestException(400, "invalidFilter", "The members filter is not supported. Use members[value eq \"id\"].");
+                else if (HasMembersFilterPrefix(raw)) throw new ScimRequestException(400, "invalidFilter", "The members filter is not supported. Use members[value eq \"id\"].");
                 break;
         }
     }
@@ -139,6 +139,16 @@ public static class ScimGroupPatchApplier
         Skip(path, ref i);
         if (i != path.Length) return false;
         return Guid.TryParse(text.ToString(), out id) ? true : throw ScimRequestException.InvalidValue("A member value must be an id.");
+    }
+
+    // "members" then optional spaces then "[": the scanner accepts those spaces, so a filter that fails to parse must not fall through as an unknown path.
+    private static bool HasMembersFilterPrefix(string path)
+    {
+        const string head = "members";
+        if (!path.StartsWith(head, StringComparison.OrdinalIgnoreCase)) return false;
+        var i = head.Length;
+        Skip(path, ref i);
+        return i < path.Length && path[i] == '[';
     }
 
     private static void Skip(string s, ref int i)
@@ -206,7 +216,9 @@ public static class ScimGroupPatchApplier
         {
             if (_dirty)
             {
-                _order.RemoveAll(id => !_set.Contains(id));
+                // A member removed and added again sits in the list twice: keep the first entry of each id that is still in the set.
+                var seen = new HashSet<Guid>();
+                _order.RemoveAll(id => !_set.Contains(id) || !seen.Add(id));
                 _dirty = false;
             }
 

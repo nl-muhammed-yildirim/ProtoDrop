@@ -201,13 +201,49 @@ public class ScimGroupEndpointTests : ScimIntegrationBase
     [Fact]
     public async Task Patch_RemoveMemberAfterUserDelete_IsNoOp_NoServerError()
     {
-        // G6, sequential form: the member row is already gone when the PATCH removes it. The exact race (delete between the read and the write) cannot be interleaved deterministically over HTTP; the store uses a set-based delete, which is a no-op for a vanished row.
+        // G6, sequential form: the member row is already gone when the PATCH removes it.
         var a = await CreateAsync("a@contoso.com");
         var b = await CreateAsync("b@contoso.com");
         var g = await CreateGroupAsync("Engineering", [a, b]);
 
         Assert.Equal(HttpStatusCode.NoContent, (await ScimAsync(HttpMethod.Delete, $"/Users/{a}")).StatusCode);
         var r = await ScimAsync(Patch, $"/Groups/{g}", PatchMembers("remove", a));
+
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        Assert.Equal(new HashSet<Guid> { b }, await MembersOf(g));
+    }
+
+    [Fact]
+    public async Task Patch_MemberUserDeletedBetweenReadAndWrite_IsNoOp_NoServerError()
+    {
+        // G6, the race, made deterministic: an open transaction holds an exclusive lock on ScimUser b. The PATCH (replace members with [b] on a group holding a)
+        // reads the member rows, then blocks in the user lock for b. While it waits, user a is deleted, which cascades the member row away. A tracked Remove would then throw.
+        var a = await CreateAsync("a@contoso.com");
+        var b = await CreateAsync("b@contoso.com");
+
+        // The user lock scans ScimUser in key order and holds a read lock on every row it passes. The locked user must sort first (SQL Server guid order), or the scan would lock user a and block its delete too.
+        if (new System.Data.SqlTypes.SqlGuid(b).CompareTo(new System.Data.SqlTypes.SqlGuid(a)) > 0) (a, b) = (b, a);
+        var g = await CreateGroupAsync("Engineering", [a]);
+
+        await using var holder = Db();
+        await using var tx = await holder.Database.BeginTransactionAsync();
+        await holder.Database.ExecuteSqlRawAsync("UPDATE [ScimUser] SET [Id] = [Id] WHERE [Id] = {0}", b);
+
+        var patch = ScimAsync(Patch, $"/Groups/{g}", PatchMembers("replace", b));
+        await using var probe = Db();
+        var deadline = DateTime.UtcNow.AddSeconds(30);
+        while (true)
+        {
+            var blocked = await probe.Database.SqlQueryRaw<int>(
+                "SELECT COUNT(*) AS [Value] FROM sys.dm_exec_requests r CROSS APPLY sys.dm_exec_sql_text(r.sql_handle) t WHERE r.blocking_session_id <> 0 AND t.text LIKE '%REPEATABLEREAD%'").SingleAsync();
+            if (blocked > 0) break;
+            Assert.True(DateTime.UtcNow < deadline, "The PATCH never blocked on the user lock.");
+            await Task.Delay(50);
+        }
+
+        Assert.Equal(HttpStatusCode.NoContent, (await ScimAsync(HttpMethod.Delete, $"/Users/{a}")).StatusCode);
+        await tx.CommitAsync();
+        var r = await patch;
 
         Assert.Equal(HttpStatusCode.OK, r.StatusCode);
         Assert.Equal(new HashSet<Guid> { b }, await MembersOf(g));

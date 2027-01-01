@@ -139,6 +139,38 @@ public class ScimGroupPatchApplierTests
     }
 
     [Fact]
+    public void Remove_FilteredMember_SpaceBeforeBracket_RemovesThatOne() =>
+        Assert.Equal([B], ScimGroupPatchApplier.Apply(Base, [Op("remove", $"members [value eq \"{A}\"]")]).Members);
+
+    [Theory]
+    [InlineData("members [bogus")]
+    [InlineData("members [display eq \"x\"]")]
+    public void Remove_SpacedUnparseableMemberFilter_IsInvalidFilter(string path)
+    {
+        var ex = Assert.Throws<ScimRequestException>(() => ScimGroupPatchApplier.Apply(Base, [Op("remove", path)]));
+
+        Assert.Equal(400, ex.Status);
+        Assert.Equal("invalidFilter", ex.ScimType);
+    }
+
+    [Fact]
+    public void RemoveThenAdd_SameMember_IsNetNoOp_NoDuplicate()
+    {
+        var result = ScimGroupPatchApplier.Apply(Base, [Op("remove", $"members[value eq \"{A}\"]"), Op("add", "members", Members(A))]);
+
+        Assert.Equal(2, result.Members.Count);
+        Assert.Equal(new HashSet<Guid> { A, B }, result.Members.ToHashSet());
+    }
+
+    [Fact]
+    public void AddThenRemove_SameMember_LeavesItAbsent()
+    {
+        var result = ScimGroupPatchApplier.Apply(Base, [Op("add", "members", Members(C)), Op("remove", $"members[value eq \"{C}\"]")]);
+
+        Assert.Equal([A, B], result.Members);
+    }
+
+    [Fact]
     public void CurrentIsNotChanged()
     {
         _ = ScimGroupPatchApplier.Apply(Base, [Op("replace", "members", Members(C))]);
