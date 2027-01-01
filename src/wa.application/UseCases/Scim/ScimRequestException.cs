@@ -31,4 +31,8 @@ public sealed class ScimRequestException : Exception
     /// <summary>The userName is already taken in this organization.</summary>
     /// <returns>A 409 <c>uniqueness</c> exception.</returns>
     public static ScimRequestException Conflict() => new(409, "uniqueness", "A user with this userName already exists.");
+
+    /// <summary>The change would end the membership of the organization's last active admin (owner decision: keep the admin, block the sync).</summary>
+    /// <returns>A 409 exception without a <c>scimType</c>.</returns>
+    public static ScimRequestException LastAdmin() => new(409, null, "The last active administrator of the organization cannot be deactivated.");
 }

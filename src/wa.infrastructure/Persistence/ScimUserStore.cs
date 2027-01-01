@@ -278,7 +278,15 @@ public sealed class ScimUserStore(IDbContextFactory<WaDbContext> factory) : ISci
     private static async Task DeactivateAccountAsync(WaDbContext db, Guid orgId, byte ownership, AppUser user, DateTime now, CancellationToken ct)
     {
         if (ownership == ScimOwnership.Pending) return;
-        var member = await LockMemberAsync(db, orgId, user.Id, ct);
+
+        // Owner decision: keep the last active OrgAdmin. All active admin rows are locked in one statement (so two deactivations serialise
+        // without a lock-order deadlock) and counted inside this transaction, before anything is changed.
+        var admins = await db.Set<OrgMember>()
+            .FromSqlRaw("SELECT * FROM [OrgMember] WITH (UPDLOCK, ROWLOCK) WHERE [OrganizationId] = {0} AND [Role] = {1} AND [LeftAtUtc] IS NULL", orgId, OrgMemberRole.OrgAdmin)
+            .ToListAsync(ct);
+        var member = admins.FirstOrDefault(m => m.AppUserId == user.Id) ?? await LockMemberAsync(db, orgId, user.Id, ct);
+        if (member is { LeftAtUtc: null } && OrgMemberRules.WouldLeaveNoAdmin(admins.Count, member.Role, null)) throw ScimRequestException.LastAdmin();
+
         if (ownership == ScimOwnership.Created)
         {
             if (user.DeprovisionedAtUtc is null)
