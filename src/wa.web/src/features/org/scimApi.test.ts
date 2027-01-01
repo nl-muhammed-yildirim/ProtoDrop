@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { readScim, revokeScimSecret, rotateScimSecret } from './scimApi'
 
 const ORG = 'a'.repeat(32)
-const SCIM = { active: true, previousExpiresAt: '2027-01-01T10:00:00Z', baseUrl: 'https://api.test/scim/acme', lastSyncAt: null, lastRejectedAt: '2026-12-31T09:00:00Z', stale: false, provisionedUsers: 0 }
+const SCIM = { active: true, previousExpiresAt: '2027-01-01T10:00:00Z', baseUrl: 'https://api.test/scim/acme', lastSyncAt: null, lastRejectedAt: '2026-12-31T09:00:00Z', stale: false, provisionedUsers: 0, provisionedGroups: 0, groups: [] }
 
 afterEach(() => { vi.unstubAllGlobals() })
 
@@ -27,6 +27,13 @@ describe('readScim', () => {
     expect(readScim({ active: true })).toBeNull()
   })
 
+  it('reads provisionedGroups and keeps only well-formed group rows', () => {
+    const raw = { ...SCIM, provisionedGroups: 2, groups: [{ name: 'Eng', memberCount: 3 }, { name: 5, memberCount: 1 }, { name: 'Bad', memberCount: -1 }, null, { name: 'Ops', memberCount: 0 }] }
+    expect(readScim(raw)?.provisionedGroups).toBe(2)
+    expect(readScim(raw)?.groups).toEqual([{ name: 'Eng', memberCount: 3 }, { name: 'Ops', memberCount: 0 }])
+    expect(readScim({ ...SCIM, provisionedGroups: -1, groups: 'x' })).toMatchObject({ provisionedGroups: 0, groups: [] })
+  })
+
   it('reads provisionedUsers and ignores a negative or non-integer value', () => {
     expect(readScim({ ...SCIM, provisionedUsers: 12 })?.provisionedUsers).toBe(12)
     expect(readScim({ ...SCIM, provisionedUsers: -1 })?.provisionedUsers).toBe(0)
@@ -34,7 +41,7 @@ describe('readScim', () => {
   })
 
   it('treats absent optional fields as null and stale as false', () => {
-    expect(readScim({ active: false, baseUrl: 'u' })).toEqual({ active: false, previousExpiresAt: null, baseUrl: 'u', lastSyncAt: null, lastRejectedAt: null, stale: false, provisionedUsers: 0 })
+    expect(readScim({ active: false, baseUrl: 'u' })).toEqual({ active: false, previousExpiresAt: null, baseUrl: 'u', lastSyncAt: null, lastRejectedAt: null, stale: false, provisionedUsers: 0, provisionedGroups: 0, groups: [] })
   })
 })
 

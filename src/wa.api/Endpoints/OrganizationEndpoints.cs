@@ -268,7 +268,9 @@ internal static class OrganizationEndpoints
         lastSyncAt = s.LastSyncAtUtc is { } l ? EndpointFormatting.AsUtc(l) : (DateTime?)null,
         lastRejectedAt = s.LastRejectedAtUtc is { } r ? EndpointFormatting.AsUtc(r) : (DateTime?)null,
         stale = s.Stale,
-        provisionedUsers = s.ProvisionedUsers
+        provisionedUsers = s.ProvisionedUsers,
+        provisionedGroups = s.ProvisionedGroups,
+        groups = (s.Groups ?? []).Select(x => new { name = x.Name, memberCount = x.MemberCount })
     };
 
     /// <summary>The wire shape of one identity-provider configuration, shared by the read (#73) and save (#46) routes.</summary>

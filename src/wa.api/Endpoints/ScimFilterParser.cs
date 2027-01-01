@@ -3,7 +3,7 @@ using wa.application.UseCases.Scim;
 
 namespace wa.api.Endpoints;
 
-/// <summary>US-039-01 (D3): hand-written scanner for the only filter forms ProtoDrop supports, <c>userName eq "x"</c> and <c>externalId eq "x"</c>. It uses no regular expression on user input.</summary>
+/// <summary>US-039-01 (D3), US-039-02 (G10): hand-written scanner for the only filter forms ProtoDrop supports, <c>userName eq "x"</c> or <c>displayName eq "x"</c>, and <c>externalId eq "x"</c>. It uses no regular expression on user input.</summary>
 internal static class ScimFilterParser
 {
     /// <summary>Parses a <c>filter</c> query value.</summary>
@@ -13,6 +13,27 @@ internal static class ScimFilterParser
     public static bool TryParse(string? filter, out ScimUserFilter? parsed)
     {
         parsed = null;
+        if (!TryScan(filter, "userName", "externalId", out var scanned)) return false;
+        if (scanned is { } s) parsed = new ScimUserFilter(s.Second, s.Value);
+        return true;
+    }
+
+    /// <summary>Parses a group <c>filter</c> query value: <c>displayName eq "x"</c> or <c>externalId eq "x"</c>.</summary>
+    /// <param name="filter">The raw value; null or empty means no filter.</param>
+    /// <param name="parsed">The filter, or null when none was sent.</param>
+    /// <returns>False when the text is anything but an empty value or a supported filter (the endpoint answers 400 <c>invalidFilter</c>).</returns>
+    public static bool TryParseGroup(string? filter, out ScimGroupFilter? parsed)
+    {
+        parsed = null;
+        if (!TryScan(filter, "displayName", "externalId", out var scanned)) return false;
+        if (scanned is { } s) parsed = new ScimGroupFilter(s.Second, s.Value);
+        return true;
+    }
+
+    // Scans <first|second> eq "value". Null result with a true return means no filter was sent.
+    private static bool TryScan(string? filter, string first, string second, out (bool Second, string Value)? parsed)
+    {
+        parsed = null;
         if (string.IsNullOrWhiteSpace(filter)) return true;
         var i = 0;
         SkipSpaces(filter, ref i);
@@ -20,8 +41,8 @@ internal static class ScimFilterParser
         while (i < filter.Length && char.IsAsciiLetter(filter[i])) i++;
         var attr = filter[attrStart..i];
         bool byExternal;
-        if (string.Equals(attr, "userName", StringComparison.OrdinalIgnoreCase)) byExternal = false;
-        else if (string.Equals(attr, "externalId", StringComparison.OrdinalIgnoreCase)) byExternal = true;
+        if (string.Equals(attr, first, StringComparison.OrdinalIgnoreCase)) byExternal = false;
+        else if (string.Equals(attr, second, StringComparison.OrdinalIgnoreCase)) byExternal = true;
         else return false;
 
         var spaces = i;
@@ -52,7 +73,7 @@ internal static class ScimFilterParser
 
         SkipSpaces(filter, ref i);
         if (i != filter.Length) return false;
-        parsed = new ScimUserFilter(byExternal, value.ToString());
+        parsed = (byExternal, value.ToString());
         return true;
     }
 

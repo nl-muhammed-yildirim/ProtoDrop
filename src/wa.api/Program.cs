@@ -50,7 +50,7 @@ app.MapAlbumEndpoints();
 app.MapDocumentEndpoints();
 app.MapOrganizationEndpoints();
 app.MapSsoEndpoints();
-app.MapScimEndpoints(); // US-039-01 (TA-4.2 #48): SCIM Users
+app.MapScimEndpoints(); // US-039-01 (TA-4.2 #48): SCIM Users, Groups, discovery
 app.Run();
 
 /// <summary>Empty partial class so WebApplicationFactory&lt;Program&gt; can resolve the entry point.</summary>

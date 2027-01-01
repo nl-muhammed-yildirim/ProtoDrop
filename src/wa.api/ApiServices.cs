@@ -73,6 +73,7 @@ public static class ApiServices
         services.AddSingleton<wa.application.UseCases.Organizations.IIdpConfigStore>(sp => new wa.infrastructure.Persistence.IdpConfigStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>())); // US-038-01
         services.AddSingleton<wa.application.UseCases.Organizations.IScimSecretStore>(sp => new wa.infrastructure.Persistence.ScimSecretStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>())); // US-039-03
         services.AddSingleton<wa.application.UseCases.Scim.IScimUserStore>(sp => new wa.infrastructure.Persistence.ScimUserStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>())); // US-039-01
+        services.AddSingleton<wa.application.UseCases.Scim.IScimGroupStore>(sp => new wa.infrastructure.Persistence.ScimGroupStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>())); // US-039-02
         // US-039-03 (EC-039-3): the rejected-time write runs off the response path; API host only.
         services.AddSingleton<wa.infrastructure.Persistence.ScimRejectionRecorder>();
         services.AddSingleton<wa.application.UseCases.Organizations.IScimRejectionRecorder>(sp => sp.GetRequiredService<wa.infrastructure.Persistence.ScimRejectionRecorder>());

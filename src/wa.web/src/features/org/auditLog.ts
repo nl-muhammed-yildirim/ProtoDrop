@@ -24,6 +24,7 @@ export const AUDIT_ACTIONS = [
   'sso.login_denied',
   'scim.secret_changed',
   'scim.user_synced',
+  'scim.group_synced',
 ] as const
 
 /** The entity types of the audit rows (OrgAuditEntry), with the label key of each. */
@@ -35,6 +36,7 @@ export const AUDIT_ENTITY_TYPES: { value: string; labelKey: string }[] = [
   { value: 'idp_config', labelKey: 'org.audit.entityIdpConfig' },
   { value: 'sso', labelKey: 'org.audit.entitySso' },
   { value: 'scim_user', labelKey: 'org.audit.entityScimUser' },
+  { value: 'scim_group', labelKey: 'org.audit.entityScimGroup' },
 ]
 
 /** Mirrors OrgAuditEntry.ExportMaxRows in wa.domain (FR-040-7). Shown in the too-large advice; the server is the authority. */

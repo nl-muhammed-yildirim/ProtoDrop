@@ -142,6 +142,27 @@ export default function ProvisioningCard({ orgId, scim, onChanged, onSessionExpi
         </p>
       )}
       {active && scim.provisionedUsers > 0 && <p className="og-ws-sent" data-testid="og-scim-users">{i18n.t('org.provisioning.users', { count: scim.provisionedUsers })}</p>}
+      {active && scim.provisionedGroups > 0 && (
+        <details className="og-scim-groups" data-testid="og-scim-groups">
+          <summary className="og-scim-groups-toggle">{i18n.t('org.provisioning.groups', { count: scim.provisionedGroups })}</summary>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">{i18n.t('org.provisioning.groupName')}</th>
+                <th scope="col">{i18n.t('org.provisioning.groupMembers')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {scim.groups.map((g) => (
+                <tr key={g.name} data-testid="og-scim-group-row">
+                  <td>{g.name}</td>
+                  <td>{g.memberCount}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </details>
+      )}
       {rejectedNewer && <p className="pf-error" role="alert" data-testid="og-scim-rejected">{i18n.t('org.provisioning.rejectedHint')}</p>}
       {error !== null && <p className="pf-error" role={toastRole('error')}>{error}</p>}
       <div className="og-audit-actions">

@@ -9,6 +9,8 @@ namespace wa.application.UseCases.Organizations;
 /// <param name="LastSyncAtUtc">UTC instant of the last successful sync, or null.</param>
 /// <param name="LastRejectedAtUtc">UTC instant of the last request refused for its secret, or null.</param>
 /// <param name="ProvisionedUsers">Count of active SCIM-provisioned users of the organization (US-039-01); filled by <c>GetAsync</c> only.</param>
+/// <param name="ProvisionedGroups">Count of SCIM groups of the organization (US-039-02); filled by <c>GetAsync</c> only.</param>
+/// <param name="Groups">The groups by name, capped at the protocol maximum (US-039-02); filled by <c>GetAsync</c> only.</param>
 public sealed record ScimSecretState(
     Guid OrgId,
     string Slug,
@@ -17,4 +19,6 @@ public sealed record ScimSecretState(
     DateTime? PreviousExpiresAtUtc,
     DateTime? LastSyncAtUtc,
     DateTime? LastRejectedAtUtc,
-    int ProvisionedUsers = 0);
+    int ProvisionedUsers = 0,
+    int ProvisionedGroups = 0,
+    IReadOnlyList<ScimGroupSummary>? Groups = null);

@@ -176,5 +176,9 @@ public enum EventType
 
     /// <summary>US-039-01 (F-ENT-002): a SCIM user resource changed; payload { orgId, userId, action }. 31st member.</summary>
     [JsonPropertyName("scim.user_synced")]
-    ScimUserSynced
+    ScimUserSynced,
+
+    /// <summary>US-039-02 (F-ENT-002): a SCIM group was created or deleted, or its member set changed; payload { orgId, groupId }. 32nd member.</summary>
+    [JsonPropertyName("scim.group_synced")]
+    ScimGroupSynced
 }
