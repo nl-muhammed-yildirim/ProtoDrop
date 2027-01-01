@@ -1,5 +1,9 @@
+using System.Security.Cryptography;
+using System.Text;
+using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using wa.application.UseCases.Organizations;
 using wa.application.UseCases.Sso;
 using wa.domain;
 using wa.domain.Scim;
@@ -83,7 +87,7 @@ public class ScimSsoLinkStoreTests : ScimIntegrationBase
             Assert.Null(pending.AppUserId);
         }
 
-        Assert.Equal(SsoLinkOutcome.Linked, await Store.LinkAsync(localId, OrgId, ExternalId("sub-local"), DateTime.UtcNow, CancellationToken.None));
+        Assert.Equal(SsoLinkOutcome.Linked, (await Store.LinkAsync(localId, OrgId, ExternalId("sub-local"), DateTime.UtcNow, CancellationToken.None)).Outcome);
 
         await using var db = Db();
         var row = await db.Set<ScimUser>().SingleAsync(s => s.Id == scimId);
@@ -92,25 +96,161 @@ public class ScimSsoLinkStoreTests : ScimIntegrationBase
         Assert.True(await db.Set<OrgMember>().AnyAsync(m => m.OrganizationId == OrgId && m.AppUserId == localId && m.LeftAtUtc == null));
     }
 
-    [Fact]
-    public async Task Link_InactivePendingResource_IsAttached_ActiveTrueReachesIt()
+    private async Task<Guid> CreateInactiveAsync(string email)
     {
-        var localId = await SeedUserAsync("local@contoso.com", password: "hash");
-        var r = await ScimAsync(HttpMethod.Post, "/Users", UserBody("local@contoso.com", active: false));
+        var r = await ScimAsync(HttpMethod.Post, "/Users", UserBody(email, active: false));
         Assert.Equal(System.Net.HttpStatusCode.Created, r.StatusCode);
+        return Guid.Parse(await IdOf(r));
+    }
 
-        Assert.Equal(SsoLinkOutcome.Linked, await Store.LinkAsync(localId, OrgId, ExternalId("sub-local"), DateTime.UtcNow, CancellationToken.None));
+    private async Task AddMemberAsync(Guid userId, byte role = OrgMemberRole.Member, DateTime? leftAtUtc = null)
+    {
+        Seed.Set<OrgMember>().Add(new OrgMember { OrganizationId = OrgId, AppUserId = userId, Role = role, JoinedAtUtc = DateTime.UtcNow, LeftAtUtc = leftAtUtc });
+        await Seed.SaveChangesAsync();
+    }
 
+    private async Task AcceptInviteAsync(Guid userId, string email)
+    {
+        var token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+        Seed.Set<AuthToken>().Add(new AuthToken
+        {
+            Id = Guid.NewGuid(),
+            Email = email,
+            TokenHash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(token))),
+            Purpose = AuthToken.OrgInvitePurpose,
+            OrganizationId = OrgId,
+            ExpiresAtUtc = DateTime.UtcNow.AddDays(3),
+            CreatedAtUtc = DateTime.UtcNow
+        });
+        await Seed.SaveChangesAsync();
+        using var scope = Host.Services.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<ISender>().Send(new AcceptOrgInviteCommand(userId, token));
+    }
+
+    private async Task AssertMembershipEndedByScimAsync(Guid userId, Guid scimId)
+    {
         await using var db = Db();
-        var row = await db.Set<ScimUser>().SingleAsync();
-        Assert.Equal(localId, row.AppUserId);
+        var row = await db.Set<ScimUser>().SingleAsync(s => s.Id == scimId);
+        Assert.Equal(userId, row.AppUserId);
         Assert.Equal(ScimOwnership.Linked, row.Ownership);
         Assert.False(row.Active);
-        Assert.True(await db.Set<OrgMember>().AnyAsync(m => m.OrganizationId == OrgId && m.AppUserId == localId && m.LeftAtUtc == null)); // membership untouched
+        Assert.NotNull((await db.Set<OrgMember>().SingleAsync(m => m.OrganizationId == OrgId && m.AppUserId == userId)).LeftAtUtc);
+        Assert.Null((await db.Set<AppUser>().SingleAsync(u => u.Id == userId)).DeprovisionedAtUtc); // linked accounts keep their sessions
+        Assert.True(await db.Set<OrgAuditEntry>().AnyAsync(a => a.OrganizationId == OrgId && a.EntityId == scimId
+            && a.Action == OrgAuditEntry.ScimUserSyncedAction && a.DetailsJson!.Contains(ScimProtocol.ActionDeactivated)));
+    }
 
-        Assert.Equal(System.Net.HttpStatusCode.OK, (await ScimAsync(HttpMethod.Patch, $"/Users/{row.Id}", PatchActive(true))).StatusCode);
-        Assert.Equal(System.Net.HttpStatusCode.OK, (await ScimAsync(HttpMethod.Patch, $"/Users/{row.Id}", PatchActive(false))).StatusCode);
-        await using var after = Db();
-        Assert.NotNull((await after.Set<OrgMember>().SingleAsync(m => m.OrganizationId == OrgId && m.AppUserId == localId)).LeftAtUtc);
+    [Fact]
+    public async Task Link_InactivePendingResource_IsAttached_AndEndsTheMembership()
+    {
+        var localId = await SeedUserAsync("local@contoso.com", password: "hash");
+        var scimId = await CreateInactiveAsync("local@contoso.com");
+
+        var result = await Store.LinkAsync(localId, OrgId, ExternalId("sub-local"), DateTime.UtcNow, CancellationToken.None);
+
+        Assert.Equal(SsoLinkOutcome.Linked, result.Outcome);
+        Assert.Equal(scimId, result.ScimDeactivatedId);
+        await AssertMembershipEndedByScimAsync(localId, scimId);
+
+        Assert.Equal(System.Net.HttpStatusCode.OK, (await ScimAsync(HttpMethod.Patch, $"/Users/{scimId}", PatchActive(true))).StatusCode);
+        await using var db = Db();
+        Assert.Null((await db.Set<OrgMember>().SingleAsync(m => m.OrganizationId == OrgId && m.AppUserId == localId)).LeftAtUtc);
+    }
+
+    [Fact]
+    public async Task Link_LastActiveAdmin_KeepsMembership_RowStaysPending()
+    {
+        var localId = await SeedUserAsync("local@contoso.com", password: "hash");
+        var scimId = await CreateInactiveAsync("local@contoso.com");
+        await AddMemberAsync(localId, OrgMemberRole.OrgAdmin);
+        await Seed.Set<OrgMember>().Where(m => m.OrganizationId == OrgId && m.AppUserId == AdminId).ExecuteUpdateAsync(s => s.SetProperty(m => m.LeftAtUtc, DateTime.UtcNow));
+
+        var result = await Store.LinkAsync(localId, OrgId, ExternalId("sub-local"), DateTime.UtcNow, CancellationToken.None);
+
+        Assert.Equal(SsoLinkOutcome.Linked, result.Outcome);
+        Assert.Null(result.ScimDeactivatedId);
+        await using var db = Db();
+        Assert.Null((await db.Set<OrgMember>().SingleAsync(m => m.OrganizationId == OrgId && m.AppUserId == localId)).LeftAtUtc);
+        var row = await db.Set<ScimUser>().SingleAsync(s => s.Id == scimId);
+        Assert.Null(row.AppUserId);
+        Assert.Equal(ScimOwnership.Pending, row.Ownership);
+    }
+
+    [Fact]
+    public async Task Accept_InactivePendingResource_EndsTheMembership_AndPublishes()
+    {
+        var localId = await SeedUserAsync("local@contoso.com", password: "hash");
+        var scimId = await CreateInactiveAsync("local@contoso.com");
+        Host.Publisher.Published.Clear();
+
+        await AcceptInviteAsync(localId, "local@contoso.com");
+
+        await AssertMembershipEndedByScimAsync(localId, scimId);
+        Assert.Single(Host.Publisher.Published, e => e.Type == EventType.ScimUserSynced);
+    }
+
+    [Fact]
+    public async Task Accept_ReinviteOfLinkedInactiveResource_EndsTheMembershipAgain()
+    {
+        var localId = await SeedUserAsync("local@contoso.com", password: "hash");
+        await AddMemberAsync(localId);
+        var scimId = await CreateAsync("local@contoso.com");
+        Assert.Equal(System.Net.HttpStatusCode.OK, (await ScimAsync(HttpMethod.Patch, $"/Users/{scimId}", PatchActive(false))).StatusCode);
+        Host.Publisher.Published.Clear();
+
+        await AcceptInviteAsync(localId, "local@contoso.com");
+
+        await AssertMembershipEndedByScimAsync(localId, scimId);
+        Assert.Single(Host.Publisher.Published, e => e.Type == EventType.ScimUserSynced);
+    }
+
+    [Fact]
+    public async Task Put_RenamesPendingResourceToAMember_AndDeactivates_EndsThatMembership()
+    {
+        await SeedUserAsync("bob@contoso.com");
+        var scimId = await CreateAsync("bob@contoso.com"); // not a member: pending
+        var aliceId = await SeedUserAsync("alice@contoso.com");
+        await AddMemberAsync(aliceId);
+
+        var r = await ScimAsync(HttpMethod.Put, $"/Users/{scimId}", UserBody("alice@contoso.com", active: false));
+
+        Assert.Equal(System.Net.HttpStatusCode.OK, r.StatusCode);
+        await AssertMembershipEndedByScimAsync(aliceId, scimId);
+    }
+
+    [Fact]
+    public async Task DepartedMember_IsNotAttached()
+    {
+        var localId = await SeedUserAsync("local@contoso.com");
+        await AddMemberAsync(localId, leftAtUtc: DateTime.UtcNow);
+        var scimId = await CreateAsync("local@contoso.com");
+
+        Assert.Equal(System.Net.HttpStatusCode.OK, (await ScimAsync(HttpMethod.Patch, $"/Users/{scimId}", PatchActive(false))).StatusCode);
+
+        await using var db = Db();
+        var row = await db.Set<ScimUser>().SingleAsync(s => s.Id == scimId);
+        Assert.Null(row.AppUserId);
+        Assert.Equal(ScimOwnership.Pending, row.Ownership);
+    }
+
+    [Fact]
+    public async Task AccountAlreadyUsedByAnotherResource_IsNotAttached()
+    {
+        var aliceId = await SeedUserAsync("alice@contoso.com");
+        await AddMemberAsync(aliceId);
+        var first = await CreateAsync("alice@contoso.com"); // linked
+        var renamed = await ScimAsync(HttpMethod.Put, $"/Users/{first}", UserBody("alice2@contoso.com"));
+        Assert.Equal(System.Net.HttpStatusCode.OK, renamed.StatusCode);
+        await SeedUserAsync("bob@contoso.com");
+        var second = await CreateAsync("bob@contoso.com"); // pending
+
+        var r = await ScimAsync(HttpMethod.Put, $"/Users/{second}", UserBody("alice@contoso.com", active: false));
+
+        Assert.Equal(System.Net.HttpStatusCode.OK, r.StatusCode);
+        await using var db = Db();
+        var row = await db.Set<ScimUser>().SingleAsync(s => s.Id == second);
+        Assert.Null(row.AppUserId);
+        Assert.Equal(ScimOwnership.Pending, row.Ownership);
+        Assert.Null((await db.Set<OrgMember>().SingleAsync(m => m.OrganizationId == OrgId && m.AppUserId == aliceId)).LeftAtUtc);
     }
 }

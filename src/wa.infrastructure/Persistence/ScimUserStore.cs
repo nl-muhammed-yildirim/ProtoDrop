@@ -20,6 +20,12 @@ public sealed class ScimUserStore(IDbContextFactory<WaDbContext> factory) : ISci
         "INSERT INTO dbo.OrgAuditEntry (OrganizationId, ActorAppUserId, ActorEmail, Action, EntityType, EntityId, IpHash, AtUtc, DetailsJson) " +
         "VALUES (@org, NULL, @email, @action, @etype, @eid, NULL, SYSUTCDATETIME(), @details)";
 
+    private const string AttachSql =
+        "UPDATE dbo.ScimUser WITH (UPDLOCK, ROWLOCK) SET AppUserId = {0}, Ownership = {1} " +
+        "WHERE OrganizationId = {2} AND AppUserId IS NULL AND Ownership = {3} " +
+        "AND EXISTS (SELECT 1 FROM dbo.OrgMember m WHERE m.OrganizationId = {2} AND m.AppUserId = {0} AND m.LeftAtUtc IS NULL) " +
+        "AND NOT EXISTS (SELECT 1 FROM dbo.ScimUser o WHERE o.OrganizationId = {2} AND o.AppUserId = {0}) ";
+
     private readonly IDbContextFactory<WaDbContext> _factory = factory;
 
     /// <inheritdoc />
@@ -205,11 +211,11 @@ public sealed class ScimUserStore(IDbContextFactory<WaDbContext> factory) : ISci
         var now = request.NowUtc;
         await using var db = await _factory.CreateDbContextAsync(ct);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        var locked = await LockAsync(db, orgId, request.Id, ct);
+        var locked = await LockAsync(db, orgId, request.Id, ct, stored => request.Apply(WriteOf(stored)).UserName);
         if (locked is null) return new ScimUpdateResult(null, false, null);
 
         var (su, user, attached) = locked.Value;
-        var cur = new ScimUserWrite(su.UserName, su.ExternalId, su.DisplayName, su.GivenName, su.FamilyName, su.WorkEmail, su.Active);
+        var cur = WriteOf(su);
         var next = request.Apply(cur);
         next.EnsureValid();
         // A resource attached by this request that stays inactive still has to end the membership, even when no stored value changes.
@@ -252,41 +258,84 @@ public sealed class ScimUserStore(IDbContextFactory<WaDbContext> factory) : ISci
     /// account is an active member of the organization. Neither the account nor the membership is changed. The caller holds the AppUser row
     /// lock inside its own transaction (D13: AppUser first, then ScimUser).
     /// </summary>
+    private static Task<int> AttachPendingAsync(WaDbContext db, Guid orgId, Guid userId, string email, CancellationToken ct) =>
+        db.Database.ExecuteSqlRawAsync(AttachSql + "AND UserName = {4}", [userId, ScimOwnership.Linked, orgId, ScimOwnership.Pending, email], ct);
+
+    // Same rule for one known resource: used when the request renames it, so the stored userName does not yet hold the address.
+    private static Task<int> AttachRowAsync(WaDbContext db, Guid orgId, Guid userId, Guid scimId, CancellationToken ct) =>
+        db.Database.ExecuteSqlRawAsync(AttachSql + "AND Id = {4}", [userId, ScimOwnership.Linked, orgId, ScimOwnership.Pending, scimId], ct);
+
+    /// <summary>
+    /// Owner decision: an inactive SCIM resource whose account joins or re-joins the organization ends that membership at once. Attaches a
+    /// pending resource first, then runs the deactivate path and writes the <c>scim.user_synced</c> audit row (<c>deactivated</c>). The caller
+    /// holds the AppUser row lock inside its own transaction (D13) and has saved the membership. The last active OrgAdmin is kept.
+    /// </summary>
     /// <param name="db">Context with the caller's open transaction.</param>
-    /// <param name="orgId">Organization that owns the resource.</param>
-    /// <param name="userId">Account to attach.</param>
-    /// <param name="email">Address of that account.</param>
+    /// <param name="orgId">Organization that was joined.</param>
+    /// <param name="user">Tracked, locked account.</param>
+    /// <param name="nowUtc">Time of the change.</param>
     /// <param name="ct">Cancellation token.</param>
-    /// <returns>The number of resources attached (0 or 1).</returns>
-    internal static Task<int> AttachPendingAsync(WaDbContext db, Guid orgId, Guid userId, string email, CancellationToken ct) =>
-        db.Database.ExecuteSqlRawAsync(
-            "UPDATE dbo.ScimUser WITH (UPDLOCK, ROWLOCK) SET AppUserId = {0}, Ownership = {1} " +
-            "WHERE OrganizationId = {2} AND AppUserId IS NULL AND Ownership = {3} AND UserName = {4} " +
-            "AND EXISTS (SELECT 1 FROM dbo.OrgMember m WHERE m.OrganizationId = {2} AND m.AppUserId = {0} AND m.LeftAtUtc IS NULL) " +
-            "AND NOT EXISTS (SELECT 1 FROM dbo.ScimUser o WHERE o.OrganizationId = {2} AND o.AppUserId = {0})",
-            [userId, ScimOwnership.Linked, orgId, ScimOwnership.Pending, email],
-            ct);
+    /// <returns>The id of the resource whose deactivation ended the membership; null when nothing was ended.</returns>
+    internal static async Task<Guid?> ApplyToJoinedMemberAsync(WaDbContext db, Guid orgId, AppUser user, DateTime nowUtc, CancellationToken ct)
+    {
+        var attached = await AttachPendingAsync(db, orgId, user.Id, user.Email, ct);
+        var su = await db.Set<ScimUser>()
+            .FromSqlRaw("SELECT * FROM [ScimUser] WITH (UPDLOCK, ROWLOCK) WHERE [OrganizationId] = {0} AND [AppUserId] = {1}", orgId, user.Id)
+            .FirstOrDefaultAsync(ct);
+        if (su is null || su.Active) return null;
+        if (!await db.Set<OrgMember>().AnyAsync(m => m.OrganizationId == orgId && m.AppUserId == user.Id && m.LeftAtUtc == null, ct)) return null;
+
+        try
+        {
+            await DeactivateAccountAsync(db, orgId, su.Ownership, user, nowUtc, ct);
+        }
+        catch (ScimRequestException)
+        {
+            // Last active OrgAdmin: the sign-in goes through. A resource attached here goes back to pending, so the next SCIM write reports the refusal.
+            if (attached > 0)
+            {
+                su.AppUserId = null;
+                su.Ownership = ScimOwnership.Pending;
+                await db.SaveChangesAsync(ct);
+            }
+
+            return null;
+        }
+
+        await db.SaveChangesAsync(ct);
+        var slug = await db.Set<Organization>().AsNoTracking().Where(o => o.Id == orgId).Select(o => o.Slug).FirstAsync(ct);
+        await WriteAuditAsync(db, orgId, slug, su.Id, ScimProtocol.ActionDeactivated, ct);
+        return su.Id;
+    }
+
+    private static ScimUserWrite WriteOf(ScimUser s) =>
+        new(s.UserName, s.ExternalId, s.DisplayName, s.GivenName, s.FamilyName, s.WorkEmail, s.Active);
 
     // D13: read the resource without a lock to learn its account, lock the AppUser row, then lock the ScimUser row and take ownership and
     // account from that second read. When the account changed in between, start again once. The resource is always scoped by the organization.
     // A pending resource is first attached when its person is already an active member, so the caller's decision sees the linked row.
-    private static async Task<(ScimUser Scim, AppUser? User, bool Attached)?> LockAsync(WaDbContext db, Guid orgId, Guid id, CancellationToken ct)
+    // An update passes incomingUserName: the address the resource will have after the request is tried first, then the stored one.
+    private static async Task<(ScimUser Scim, AppUser? User, bool Attached)?> LockAsync(WaDbContext db, Guid orgId, Guid id, CancellationToken ct, Func<ScimUser, string>? incomingUserName = null)
     {
-        var row = await db.Set<ScimUser>().AsNoTracking().Where(s => s.OrganizationId == orgId && s.Id == id).Select(s => new { s.AppUserId, s.Ownership, s.UserName }).FirstOrDefaultAsync(ct);
+        var row = await db.Set<ScimUser>().AsNoTracking().FirstOrDefaultAsync(s => s.OrganizationId == orgId && s.Id == id, ct);
         if (row is null) return null;
 
         var accountId = row.AppUserId;
         var attached = false;
         if (accountId is null && row.Ownership == ScimOwnership.Pending)
         {
-            var email = row.UserName.Trim().ToLowerInvariant();
-            var account = await db.Set<AppUser>()
-                .FromSqlRaw("SELECT * FROM [AppUser] WITH (UPDLOCK, ROWLOCK) WHERE [Email] = {0} AND [DeletedAtUtc] IS NULL", email)
-                .FirstOrDefaultAsync(ct);
-            if (account is not null && await AttachPendingAsync(db, orgId, account.Id, account.Email, ct) > 0)
+            string[] names = incomingUserName is null ? [row.UserName] : [incomingUserName(row), row.UserName];
+            foreach (var email in names.Select(n => n.Trim().ToLowerInvariant()).Distinct())
             {
-                accountId = account.Id;
-                attached = true;
+                var account = await db.Set<AppUser>()
+                    .FromSqlRaw("SELECT * FROM [AppUser] WITH (UPDLOCK, ROWLOCK) WHERE [Email] = {0} AND [DeletedAtUtc] IS NULL", email)
+                    .FirstOrDefaultAsync(ct);
+                if (account is not null && await AttachRowAsync(db, orgId, account.Id, id, ct) > 0)
+                {
+                    accountId = account.Id;
+                    attached = true;
+                    break;
+                }
             }
         }
 

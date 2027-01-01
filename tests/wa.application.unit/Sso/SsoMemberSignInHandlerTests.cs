@@ -479,6 +479,7 @@ public class SsoMemberSignInHandlerTests
         public bool CreateResult { get; set; } = true;
         public SsoLinkOutcome LinkResult { get; set; } = SsoLinkOutcome.Linked;
         public bool ScimLinkResult { get; set; } = true;
+        public Guid? ScimDeactivatedId { get; set; }
         public (Guid UserId, string Ext)? ScimLinked { get; private set; }
 
         public Task<bool> LinkScimProvisionedAsync(Guid userId, Guid orgId, string externalId, DateTime nowUtc, CancellationToken ct)
@@ -489,10 +490,10 @@ public class SsoMemberSignInHandlerTests
 
         public Task<AppUser?> FindByExternalIdAsync(string externalId, CancellationToken ct) => Task.FromResult(ByExternalId?.ExternalId == externalId ? ByExternalId : null);
 
-        public Task<SsoLinkOutcome> LinkAsync(Guid userId, Guid orgId, string externalId, DateTime nowUtc, CancellationToken ct)
+        public Task<SsoLinkResult> LinkAsync(Guid userId, Guid orgId, string externalId, DateTime nowUtc, CancellationToken ct)
         {
             if (LinkResult == SsoLinkOutcome.Linked) Linked = (userId, externalId);
-            return Task.FromResult(LinkResult);
+            return Task.FromResult(new SsoLinkResult(LinkResult, ScimDeactivatedId));
         }
 
         public Task<bool> CreateJitAsync(AppUser user, Guid orgId, DateTime nowUtc, CancellationToken ct)

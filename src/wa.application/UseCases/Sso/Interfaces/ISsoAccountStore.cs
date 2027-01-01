@@ -20,8 +20,8 @@ public interface ISsoAccountStore
     /// <param name="externalId">The external id, <c>{orgId:n}:{subject}</c>.</param>
     /// <param name="nowUtc">Time stamped on a new OrgMember row.</param>
     /// <param name="ct">Token that cancels the operation.</param>
-    /// <returns>The outcome.</returns>
-    Task<SsoLinkOutcome> LinkAsync(Guid userId, Guid orgId, string externalId, DateTime nowUtc, CancellationToken ct);
+    /// <returns>The outcome, with the SCIM resource that ended the membership when there is one.</returns>
+    Task<SsoLinkResult> LinkAsync(Guid userId, Guid orgId, string externalId, DateTime nowUtc, CancellationToken ct);
 
     /// <summary>
     /// Creates a confirmed account without a password, with <c>PrimaryOrgId</c> and the OrgMember row (role Member), in one transaction (FR-038-2 JIT).

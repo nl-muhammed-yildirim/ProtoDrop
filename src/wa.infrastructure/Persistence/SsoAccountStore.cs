@@ -24,7 +24,7 @@ public sealed class SsoAccountStore(IDbContextFactory<WaDbContext> factory) : IS
 
     /// <inheritdoc />
     /// <remarks>The account row is read under UPDLOCK, ROWLOCK; the duplicate check reads the external-id key range under UPDLOCK, HOLDLOCK, so two accounts can never take the same id.</remarks>
-    public async Task<SsoLinkOutcome> LinkAsync(Guid userId, Guid orgId, string externalId, DateTime nowUtc, CancellationToken ct)
+    public async Task<SsoLinkResult> LinkAsync(Guid userId, Guid orgId, string externalId, DateTime nowUtc, CancellationToken ct)
     {
         await using var db = await _factory.CreateDbContextAsync(ct);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
@@ -32,16 +32,16 @@ public sealed class SsoAccountStore(IDbContextFactory<WaDbContext> factory) : IS
         var user = await db.Set<AppUser>()
             .FromSqlRaw("SELECT * FROM [AppUser] WITH (UPDLOCK, ROWLOCK) WHERE [Id] = {0} AND [DeletedAtUtc] IS NULL", userId)
             .FirstOrDefaultAsync(ct);
-        if (user is null) return SsoLinkOutcome.NotFound;
-        if (!user.EmailConfirmed) return SsoLinkOutcome.Unconfirmed;
+        if (user is null) return new SsoLinkResult(SsoLinkOutcome.NotFound);
+        if (!user.EmailConfirmed) return new SsoLinkResult(SsoLinkOutcome.Unconfirmed);
         if (user.ExternalId is not null)
-            return string.Equals(user.ExternalId, externalId, StringComparison.Ordinal) ? SsoLinkOutcome.AlreadyLinked : SsoLinkOutcome.Conflict;
+            return new SsoLinkResult(string.Equals(user.ExternalId, externalId, StringComparison.Ordinal) ? SsoLinkOutcome.AlreadyLinked : SsoLinkOutcome.Conflict);
 
         var taken = await db.Set<AppUser>()
             .FromSqlRaw("SELECT * FROM [AppUser] WITH (UPDLOCK, HOLDLOCK) WHERE [ExternalId] = {0} AND [Id] <> {1}", externalId, userId)
             .AsNoTracking()
             .AnyAsync(ct);
-        if (taken) return SsoLinkOutcome.Conflict;
+        if (taken) return new SsoLinkResult(SsoLinkOutcome.Conflict);
 
         user.ExternalId = externalId;
         user.PrimaryOrgId ??= orgId; // first-org-wins (EC-040-1)
@@ -60,9 +60,10 @@ public sealed class SsoAccountStore(IDbContextFactory<WaDbContext> factory) : IS
         await db.SaveChangesAsync(ct);
 
         // US-039-01 (D-50 A): a pending SCIM resource for this address, active or not, now has its account and ends up linked.
-        await ScimUserStore.AttachPendingAsync(db, orgId, userId, user.Email, ct);
+        // An inactive one ends the membership now.
+        var scimDeactivated = await ScimUserStore.ApplyToJoinedMemberAsync(db, orgId, user, nowUtc, ct);
         await tx.CommitAsync(ct);
-        return SsoLinkOutcome.Linked;
+        return new SsoLinkResult(SsoLinkOutcome.Linked, scimDeactivated);
     }
 
     /// <inheritdoc />

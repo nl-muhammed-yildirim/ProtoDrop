@@ -38,6 +38,16 @@ public class CompleteSsoLinkHandlerTests
     }
 
     [Fact]
+    public async Task Linked_ScimDeactivatedOnJoin_PublishesScimUserSynced_AndSsoLogin()
+    {
+        _accounts.ScimDeactivatedId = Guid.NewGuid();
+
+        Assert.Equal("linked", await Run(_uid, Cookie()));
+
+        Assert.Equal([EventType.ScimUserSynced, EventType.SsoLogin], _events.Published.Select(e => e.Type));
+    }
+
+    [Fact]
     public async Task OtherAccount_LinksNothing()
     {
         Assert.Equal("other_account", await Run(Guid.NewGuid(), Cookie()));

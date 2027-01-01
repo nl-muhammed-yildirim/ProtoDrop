@@ -14,6 +14,7 @@ internal sealed class StubMemberStore : IOrgMemberStore
     public OrgInviteBatch? Batch { get; private set; }
     public OrgAcceptOutcome AcceptOutcome { get; set; } = OrgAcceptOutcome.Joined;
     public Guid AcceptOrgId { get; set; } = Guid.NewGuid();
+    public Guid? AcceptScimDeactivatedId { get; set; }
     public string? AcceptHash { get; private set; }
     public OrgMemberOutcome UpdateOutcome { get; set; } = OrgMemberOutcome.Done;
     public byte? UpdatedRole { get; private set; }
@@ -43,7 +44,7 @@ internal sealed class StubMemberStore : IOrgMemberStore
     public Task<OrgAcceptResult> AcceptAsync(Guid userId, string tokenHash, DateTime nowUtc, CancellationToken ct)
     {
         AcceptHash = tokenHash;
-        return Task.FromResult(new OrgAcceptResult(AcceptOutcome, AcceptOrgId));
+        return Task.FromResult(new OrgAcceptResult(AcceptOutcome, AcceptOrgId, AcceptScimDeactivatedId));
     }
 
     public Task<OrgMemberOutcome> UpdateRoleAsync(Guid orgId, Guid actorId, Guid targetId, byte role, string? ipHash, CancellationToken ct)

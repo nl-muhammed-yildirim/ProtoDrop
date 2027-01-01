@@ -95,7 +95,8 @@ public enum OrgAcceptOutcome
 /// <summary>Result of <see cref="IOrgMemberStore.AcceptAsync"/>.</summary>
 /// <param name="Outcome">What happened.</param>
 /// <param name="OrgId">The organization of the invite; empty when <see cref="OrgAcceptOutcome.NotFound"/>.</param>
-public sealed record OrgAcceptResult(OrgAcceptOutcome Outcome, Guid OrgId);
+/// <param name="ScimDeactivatedId">The inactive SCIM resource that ended the membership in the same transaction; null when none did.</param>
+public sealed record OrgAcceptResult(OrgAcceptOutcome Outcome, Guid OrgId, Guid? ScimDeactivatedId = null);
 
 /// <summary>Outcome of a role change or removal.</summary>
 public enum OrgMemberOutcome
