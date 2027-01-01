@@ -48,6 +48,25 @@ public class ScimSessionDeprovisionTests : ScimIntegrationBase
     }
 
     [Fact]
+    public async Task Patch_ActiveFalse_Repeated_LeavesSessionEpochUnchanged()
+    {
+        var userId = await SeedUserAsync("repeat@contoso.com", password: "hash");
+        Seed.Set<OrgMember>().Add(new OrgMember { OrganizationId = OrgId, AppUserId = userId, Role = OrgMemberRole.Member, JoinedAtUtc = DateTime.UtcNow });
+        await Seed.SaveChangesAsync();
+        var scimId = await CreateAsync("repeat@contoso.com");
+        var first = await ScimAsync(HttpMethod.Patch, $"/Users/{scimId}", PatchActive(false));
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        DateTime? epoch;
+        await using (var db = Db()) epoch = (await db.Set<AppUser>().SingleAsync(u => u.Id == userId)).SessionsValidAfterUtc;
+        Assert.NotNull(epoch);
+
+        var second = await ScimAsync(HttpMethod.Patch, $"/Users/{scimId}", PatchActive(false));
+
+        Assert.Equal(first.StatusCode, second.StatusCode);
+        await using (var db = Db()) Assert.Equal(epoch, (await db.Set<AppUser>().SingleAsync(u => u.Id == userId)).SessionsValidAfterUtc);
+    }
+
+    [Fact]
     public async Task DeprovisionedRow_WithUnchangedEpoch_SessionIsStillRefused_RaceWindow()
     {
         // A session minted after the deprovision read but before its commit carries an issue time past any epoch the deprovision sets:
