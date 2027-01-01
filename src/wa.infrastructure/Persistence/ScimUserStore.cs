@@ -120,6 +120,9 @@ public sealed class ScimUserStore(IDbContextFactory<WaDbContext> factory) : ISci
             .FromSqlRaw("SELECT * FROM [AppUser] WITH (UPDLOCK, ROWLOCK) WHERE [Email] = {0}", email)
             .FirstOrDefaultAsync(ct);
 
+        // A userName rename leaves the account behind under its old email: a second resource for the same account in this organization is a uniqueness conflict.
+        if (user is not null && await db.Set<ScimUser>().AnyAsync(s => s.OrganizationId == orgId && s.AppUserId == user.Id, ct)) throw ScimRequestException.Conflict();
+
         var scim = new ScimUser
         {
             Id = Guid.NewGuid(),
@@ -286,6 +289,12 @@ public sealed class ScimUserStore(IDbContextFactory<WaDbContext> factory) : ISci
         }
 
         if (member is { LeftAtUtc: null }) member.LeftAtUtc = now;
+
+        // Open invites for this address end in the same transaction (as OrgMemberStore.RemoveAsync does).
+        var open = await db.Set<AuthToken>()
+            .Where(t => t.Purpose == AuthToken.OrgInvitePurpose && t.OrganizationId == orgId && t.Email == user.Email && t.RedeemedAtUtc == null)
+            .ToListAsync(ct);
+        foreach (var token in open) token.RedeemedAtUtc = now;
         var prefix = orgId.ToString("n") + ":";
         if (user.ExternalId is not null && user.ExternalId.StartsWith(prefix, StringComparison.Ordinal)) user.ExternalId = null;
     }
@@ -319,7 +328,7 @@ public sealed class ScimUserStore(IDbContextFactory<WaDbContext> factory) : ISci
     }
 
     private static string DisplayNameOf(ScimUserWrite w, string email) =>
-        DisplayNameOfOrNull(w) ?? Clip(email[..email.IndexOf('@', StringComparison.Ordinal)]);
+        DisplayNameOfOrNull(w) ?? Clip(email.Split('@')[0]);
 
     // AppUser.DisplayName is NVARCHAR(100), the same width UpdateProfileHandler enforces.
     private static string Clip(string s) => s.Length > 100 ? s[..100] : s;

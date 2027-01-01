@@ -11,6 +11,7 @@ using Testcontainers.Azurite;
 using wa.application.Ports;
 using wa.application.UseCases.Organizations;
 using wa.domain;
+using wa.domain.Scim;
 using wa.domain.Errors;
 using wa.infrastructure.Persistence;
 
@@ -174,6 +175,28 @@ public class OrgMemberEndpointTests : IAsyncLifetime
         Assert.True(invite.GetProperty("expiresAt").GetDateTimeOffset() > DateTimeOffset.UtcNow.AddDays(6));
         Assert.NotEqual(JsonValueKind.Null, items[3].GetProperty("leftAt").ValueKind);
         Assert.DoesNotContain(items, i => i.GetProperty("email").GetString() is "old@x.com" or "used@x.com");
+    }
+
+    [Fact]
+    public async Task ListMembers_ProvisionedFlag_TrueOnlyForScimLinkedMembership() // US-039-01
+    {
+        _db.Set<ScimUser>().Add(new ScimUser
+        {
+            Id = Guid.NewGuid(),
+            OrganizationId = _orgId,
+            UserName = "orgm-member@x.com",
+            Active = true,
+            AppUserId = _memberId,
+            Ownership = ScimOwnership.Linked,
+            CreatedAtUtc = DateTime.UtcNow,
+            UpdatedAtUtc = DateTime.UtcNow
+        });
+        await _db.SaveChangesAsync();
+
+        var items = (await JsonOf(await ListMembers(_adminId))).GetProperty("items").EnumerateArray().ToList();
+
+        Assert.False(items.Single(i => i.GetProperty("email").GetString() == "orgm-admin@x.com").GetProperty("provisioned").GetBoolean());
+        Assert.True(items.Single(i => i.GetProperty("email").GetString() == "orgm-member@x.com").GetProperty("provisioned").GetBoolean());
     }
 
     [Fact]

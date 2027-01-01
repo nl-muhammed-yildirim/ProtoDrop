@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using wa.domain;
 using wa.domain.Scim;
+using wa.domain.ValueObjects;
 
 namespace wa.api.integration;
 
@@ -251,5 +252,120 @@ public class ScimUserEndpointTests : ScimIntegrationBase
         Assert.Equal("Ada L.", json.RootElement.GetProperty("displayName").GetString());
         await using var db = Db();
         Assert.Equal("Ada L.", (await db.Set<AppUser>().SingleAsync(u => u.Email == "ada@contoso.com")).DisplayName);
+    }
+
+    [Fact]
+    public async Task Post_UserNameNotAnEmail_Is400InvalidValue_NoAccountCreated()
+    {
+        var r = await ScimAsync(HttpMethod.Post, "/Users", UserBody("jdoe"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
+        using var json = await JsonOf(r);
+        Assert.Equal("invalidValue", json.RootElement.GetProperty("scimType").GetString());
+        await using var db = Db();
+        Assert.Equal(0, await db.Set<ScimUser>().CountAsync());
+        Assert.False(await db.Set<AppUser>().AnyAsync(u => u.Email == "jdoe"));
+    }
+
+    [Fact]
+    public async Task Put_UserNameToNonEmail_Is400InvalidValue_ResourceUnchanged()
+    {
+        var id = await CreateAsync("ada@contoso.com");
+
+        var r = await ScimAsync(HttpMethod.Put, $"/Users/{id}", UserBody("jdoe"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
+        await using var db = Db();
+        Assert.Equal("ada@contoso.com", (await db.Set<ScimUser>().SingleAsync(s => s.Id == id)).UserName);
+    }
+
+    [Fact]
+    public async Task Delete_AfterDeactivate_KeepsTransfersAsOwnerAttributedHistory() // AC-039-2
+    {
+        var id = await CreateAsync("ada@contoso.com");
+        Guid accountId;
+        await using (var read = Db()) accountId = (await read.Set<AppUser>().SingleAsync(u => u.Email == "ada@contoso.com")).Id;
+        var transferId = Guid.NewGuid();
+        Seed.Set<Transfer>().Add(new Transfer
+        {
+            Id = transferId,
+            LinkId = LinkId.Mint().Value,
+            Status = 1,
+            OwnerAppUserId = accountId,
+            SenderName = "Ada",
+            TotalBytes = 512,
+            FileCount = 1,
+            MaxDownloads = 1,
+            ExpiresAtUtc = DateTime.UtcNow.AddDays(3),
+            CreatedAtUtc = DateTime.UtcNow
+        });
+        await Seed.SaveChangesAsync();
+
+        Assert.Equal(HttpStatusCode.OK, (await ScimAsync(HttpMethod.Patch, $"/Users/{id}", PatchActive(false))).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await ScimAsync(HttpMethod.Delete, $"/Users/{id}")).StatusCode);
+
+        await using var db = Db();
+        var transfer = await db.Set<Transfer>().AsNoTracking().SingleAsync(t => t.Id == transferId);
+        Assert.Equal(accountId, transfer.OwnerAppUserId);
+        Assert.Equal(1, transfer.Status);
+        Assert.Null((await db.Set<AppUser>().SingleAsync(u => u.Id == accountId)).DeletedAtUtc);
+        Assert.Equal(0, await db.Set<Erasure>().CountAsync());
+    }
+
+    [Fact]
+    public async Task Post_OldEmailAfterUserNameRename_Is409_NoSecondResourceForTheAccount()
+    {
+        var id = await CreateAsync("ada@contoso.com");
+        var rename = """{"schemas":["urn:ietf:params:scim:api:messages:2.0:PatchOp"],"Operations":[{"op":"replace","path":"userName","value":"ada.l@contoso.com"}]}""";
+        Assert.Equal(HttpStatusCode.OK, (await ScimAsync(HttpMethod.Patch, $"/Users/{id}", rename)).StatusCode);
+
+        var r = await ScimAsync(HttpMethod.Post, "/Users", UserBody("ada@contoso.com"));
+
+        Assert.Equal(HttpStatusCode.Conflict, r.StatusCode);
+        using var json = await JsonOf(r);
+        Assert.Equal("uniqueness", json.RootElement.GetProperty("scimType").GetString());
+        await using var db = Db();
+        Assert.Equal(1, await db.Set<ScimUser>().CountAsync());
+    }
+
+    private async Task<(Guid ScimId, Guid TokenId)> LinkedMemberWithOpenInviteAsync()
+    {
+        var memberId = await SeedUserAsync("member@contoso.com", password: "hash");
+        Seed.Set<OrgMember>().Add(new OrgMember { OrganizationId = OrgId, AppUserId = memberId, Role = OrgMemberRole.Member, JoinedAtUtc = DateTime.UtcNow });
+        var token = new AuthToken
+        {
+            Id = Guid.NewGuid(),
+            Email = "member@contoso.com",
+            TokenHash = Guid.NewGuid().ToString("N"),
+            Purpose = AuthToken.OrgInvitePurpose,
+            OrganizationId = OrgId,
+            ExpiresAtUtc = DateTime.UtcNow.AddDays(3),
+            CreatedAtUtc = DateTime.UtcNow
+        };
+        Seed.Set<AuthToken>().Add(token);
+        await Seed.SaveChangesAsync();
+        return (await CreateAsync("member@contoso.com"), token.Id);
+    }
+
+    [Fact]
+    public async Task Patch_DeactivateLinkedMember_BurnsOpenInvitesOfThatAddress()
+    {
+        var (scimId, tokenId) = await LinkedMemberWithOpenInviteAsync();
+
+        Assert.Equal(HttpStatusCode.OK, (await ScimAsync(HttpMethod.Patch, $"/Users/{scimId}", PatchActive(false))).StatusCode);
+
+        await using var db = Db();
+        Assert.NotNull((await db.Set<AuthToken>().SingleAsync(t => t.Id == tokenId)).RedeemedAtUtc);
+    }
+
+    [Fact]
+    public async Task Delete_LinkedMember_BurnsOpenInvitesOfThatAddress()
+    {
+        var (scimId, tokenId) = await LinkedMemberWithOpenInviteAsync();
+
+        Assert.Equal(HttpStatusCode.NoContent, (await ScimAsync(HttpMethod.Delete, $"/Users/{scimId}")).StatusCode);
+
+        await using var db = Db();
+        Assert.NotNull((await db.Set<AuthToken>().SingleAsync(t => t.Id == tokenId)).RedeemedAtUtc);
     }
 }

@@ -1,3 +1,4 @@
+using System.Net.Mail;
 using wa.domain.Scim;
 
 namespace wa.application.UseCases.Scim;
@@ -18,10 +19,24 @@ public sealed record ScimUserWrite(string UserName, string? ExternalId, string? 
     {
         if (string.IsNullOrWhiteSpace(UserName)) throw ScimRequestException.InvalidValue("userName is required.");
         if (UserName.Length > ScimUser.UserNameMaxLength) throw ScimRequestException.InvalidValue("userName is too long.");
+        if (!IsEmail(UserName.Trim())) throw ScimRequestException.InvalidValue("userName must be an email address.");
         if (ExternalId is { Length: > ScimUser.ExternalIdMaxLength }) throw ScimRequestException.InvalidValue("externalId is too long.");
         if (DisplayName is { Length: > ScimUser.DisplayNameMaxLength }) throw ScimRequestException.InvalidValue("displayName is too long.");
         if (GivenName is { Length: > ScimUser.NamePartMaxLength }) throw ScimRequestException.InvalidValue("name.givenName is too long.");
         if (FamilyName is { Length: > ScimUser.NamePartMaxLength }) throw ScimRequestException.InvalidValue("name.familyName is too long.");
         if (WorkEmail is { Length: > ScimUser.UserNameMaxLength }) throw ScimRequestException.InvalidValue("emails value is too long.");
+    }
+
+    // Same rule as signup (MailAddress parses), plus: the parsed address must equal the input, so "Name <a@b.c>" is no sign-in email.
+    private static bool IsEmail(string email)
+    {
+        try
+        {
+            return string.Equals(new MailAddress(email).Address, email, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
     }
 }

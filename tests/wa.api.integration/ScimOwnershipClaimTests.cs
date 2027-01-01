@@ -72,12 +72,13 @@ public class ScimOwnershipClaimTests : ScimIntegrationBase
         var (_, userId) = await ProvisionAsync();
         await using var holder = Db();
         await using var tx = await holder.Database.BeginTransactionAsync();
+        // The holder takes only an update lock: plain reads still pass, so the redeem gets past its unlocked pre-check and waits at the lock-time guard in ConfirmEmailAndClearPasswordAsync.
         await holder.Database.ExecuteSqlRawAsync("SELECT 1 FROM [AppUser] WITH (UPDLOCK, ROWLOCK) WHERE [Id] = {0}", userId);
-        await holder.Database.ExecuteSqlRawAsync("UPDATE [AppUser] SET DeprovisionedAtUtc = SYSUTCDATETIME() WHERE [Id] = {0}", userId);
 
         var redeem = RedeemAsync();
         await Task.Delay(1500);
-        Assert.False(redeem.IsCompleted); // the claim waits on the AppUser lock
+        Assert.False(redeem.IsCompleted); // the claim waits on the AppUser update lock
+        await holder.Database.ExecuteSqlRawAsync("UPDATE [AppUser] SET DeprovisionedAtUtc = SYSUTCDATETIME() WHERE [Id] = {0}", userId);
         await tx.CommitAsync();
 
         await AssertLinkExpiredAsync(await redeem);
@@ -111,13 +112,14 @@ public class ScimOwnershipClaimTests : ScimIntegrationBase
         var (scimId, userId) = await ProvisionAsync();
         await using var holder = Db();
         await using var tx = await holder.Database.BeginTransactionAsync();
+        // Update lock only: the PATCH reads its resource, then waits for the AppUser lock; it must take ownership from the row it reads after the wait (D13).
         await holder.Database.ExecuteSqlRawAsync("SELECT 1 FROM [AppUser] WITH (UPDLOCK, ROWLOCK) WHERE [Id] = {0}", userId);
-        await holder.Database.ExecuteSqlRawAsync("UPDATE [AppUser] SET EmailConfirmed = 1, ProvisioningSource = NULL WHERE [Id] = {0}", userId);
-        await holder.Database.ExecuteSqlRawAsync("UPDATE [ScimUser] SET Ownership = {0} WHERE [AppUserId] = {1}", ScimOwnership.Linked, userId);
 
         var patch = ScimAsync(HttpMethod.Patch, $"/Users/{scimId}", PatchActive(false));
         await Task.Delay(1500);
         Assert.False(patch.IsCompleted);
+        await holder.Database.ExecuteSqlRawAsync("UPDATE [AppUser] SET EmailConfirmed = 1, ProvisioningSource = NULL WHERE [Id] = {0}", userId);
+        await holder.Database.ExecuteSqlRawAsync("UPDATE [ScimUser] SET Ownership = {0} WHERE [AppUserId] = {1}", ScimOwnership.Linked, userId);
         await tx.CommitAsync();
 
         Assert.Equal(HttpStatusCode.OK, (await patch).StatusCode);

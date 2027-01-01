@@ -53,6 +53,29 @@ public class ScimUserHandlerTests
     public async Task Create_BlankUserName_IsInvalidValue() =>
         Assert.Equal("invalidValue", (await Assert.ThrowsAsync<ScimRequestException>(() => Create(Write(" ")))).ScimType);
 
+    [Theory]
+    [InlineData("jdoe")]
+    [InlineData("Ada <ada@contoso.com>")]
+    [InlineData("@contoso.com")]
+    public async Task Create_UserNameNotAnEmail_IsInvalidValue_NoEvent(string name)
+    {
+        var ex = await Assert.ThrowsAsync<ScimRequestException>(() => Create(Write(name)));
+
+        Assert.Equal("invalidValue", ex.ScimType);
+        Assert.Empty(_events.Published);
+    }
+
+    [Fact]
+    public async Task Patch_UserNameToNonEmail_IsInvalidValue()
+    {
+        var r = await Create(Write());
+        var op = new ScimPatchOperation("replace", "userName", System.Text.Json.JsonDocument.Parse("\"jdoe\"").RootElement.Clone());
+
+        var ex = await Assert.ThrowsAsync<ScimRequestException>(() => Patch(r.Id, op));
+
+        Assert.Equal("invalidValue", ex.ScimType);
+    }
+
     [Fact]
     public async Task Patch_Deactivate_ThenReactivate_EmitTheRightActions()
     {
