@@ -558,7 +558,7 @@ public class SsoMemberSignInEndpointTests : IAsyncLifetime
             return await _client!.SendAsync(request);
         }
 
-        var user = await Scim(HttpMethod.Post, "/Users", """{"schemas":["urn:ietf:params:scim:schemas:core:2.0:User"],"userName":"member@contoso.com","active":true}""");
+        var user = await Scim(HttpMethod.Post, "/Users", """{"schemas":["urn:ietf:params:scim:schemas:core:2.0:User"],"userName":"ada@contoso.com","active":true}""");
         Assert.Equal(HttpStatusCode.Created, user.StatusCode);
         var userId = JsonDocument.Parse(await user.Content.ReadAsStringAsync()).RootElement.GetProperty("id").GetString()!;
         var group = await Scim(HttpMethod.Post, "/Groups", $$"""{"schemas":["urn:ietf:params:scim:schemas:core:2.0:Group"],"displayName":"Engineering","members":[{"value":"{{userId}}"}]}""");

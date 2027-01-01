@@ -183,31 +183,121 @@ public class ScimGroupEndpointTests : ScimIntegrationBase
     }
 
     [Fact]
-    public async Task UserDelete_CascadesMemberRows_GroupSurvives()
+    public async Task UserDelete_ViaScim_CascadesMemberRows_GroupSurvives()
     {
         var a = await CreateAsync("a@contoso.com");
-        var g = await CreateGroupAsync("Engineering", [a]);
-        await using (var db = Db())
-            await db.Set<ScimUser>().Where(u => u.Id == a).ExecuteDeleteAsync();
+        var b = await CreateAsync("b@contoso.com");
+        var g = await CreateGroupAsync("Engineering", [a, b]);
 
-        Assert.Empty(await MembersOf(g));
+        Assert.Equal(HttpStatusCode.NoContent, (await ScimAsync(HttpMethod.Delete, $"/Users/{a}")).StatusCode);
+
+        Assert.Equal(new HashSet<Guid> { b }, await MembersOf(g));
         await using var check = Db();
+        Assert.False(await check.Set<ScimUser>().AnyAsync(u => u.Id == a));
         Assert.True(await check.Set<ScimGroup>().AnyAsync(x => x.Id == g));
+        Assert.Equal(HttpStatusCode.OK, (await ScimAsync(HttpMethod.Get, $"/Groups/{g}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Patch_RemoveMemberAfterUserDelete_IsNoOp_NoServerError()
+    {
+        // G6, sequential form: the member row is already gone when the PATCH removes it. The exact race (delete between the read and the write) cannot be interleaved deterministically over HTTP; the store uses a set-based delete, which is a no-op for a vanished row.
+        var a = await CreateAsync("a@contoso.com");
+        var b = await CreateAsync("b@contoso.com");
+        var g = await CreateGroupAsync("Engineering", [a, b]);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await ScimAsync(HttpMethod.Delete, $"/Users/{a}")).StatusCode);
+        var r = await ScimAsync(Patch, $"/Groups/{g}", PatchMembers("remove", a));
+
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        Assert.Equal(new HashSet<Guid> { b }, await MembersOf(g));
+    }
+
+    [Fact]
+    public async Task Patch_PathLessAdd_KeepsExistingMembers()
+    {
+        var a = await CreateAsync("a@contoso.com");
+        var b = await CreateAsync("b@contoso.com");
+        var g = await CreateGroupAsync("Engineering", [a]);
+        var body = PatchOps($$$"""{"op":"add","value":{"members":[{"value":"{{{b}}}"}]}}""");
+
+        Assert.Equal(HttpStatusCode.OK, (await ScimAsync(Patch, $"/Groups/{g}", body)).StatusCode);
+
+        Assert.Equal(new HashSet<Guid> { a, b }, await MembersOf(g));
     }
 
     [Fact]
     public async Task MemberRemoval_GrantsNothing_LastAdminKeepsMembership()
     {
+        var admin = await CreateAsync("scim-admin@x.com");
         var a = await CreateAsync("a@contoso.com");
-        var g = await CreateGroupAsync("Engineering", [a]);
+        var g = await CreateGroupAsync("Engineering", [admin, a]);
+        await using var pre = Db();
+        var membersBefore = JsonSerializer.Serialize(await pre.Set<OrgMember>().AsNoTracking().OrderBy(m => m.AppUserId).ToListAsync());
+        var usersBefore = JsonSerializer.Serialize(await pre.Set<AppUser>().AsNoTracking().OrderBy(u => u.Id).ToListAsync());
+        var tokensBefore = await pre.Set<AuthToken>().CountAsync();
 
-        var r = await ScimAsync(Patch, $"/Groups/{g}", PatchMembers("remove", a));
+        var r = await ScimAsync(Patch, $"/Groups/{g}", PatchMembers("remove", admin, a));
 
         Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        Assert.Empty(await MembersOf(g));
         await using var db = Db();
+        Assert.Equal(membersBefore, JsonSerializer.Serialize(await db.Set<OrgMember>().AsNoTracking().OrderBy(m => m.AppUserId).ToListAsync()));
+        Assert.Equal(usersBefore, JsonSerializer.Serialize(await db.Set<AppUser>().AsNoTracking().OrderBy(u => u.Id).ToListAsync()));
+        Assert.Equal(tokensBefore, await db.Set<AuthToken>().CountAsync());
         Assert.Null((await db.Set<OrgMember>().SingleAsync(m => m.OrganizationId == OrgId && m.AppUserId == AdminId)).LeftAtUtc);
-        Assert.Null((await db.Set<OrgMember>().SingleAsync(m => m.OrganizationId == OrgId && m.AppUserId == (db.Set<ScimUser>().Where(u => u.Id == a).Select(u => u.AppUserId).First()))).LeftAtUtc);
-        Assert.True((await db.Set<ScimUser>().SingleAsync(u => u.Id == a)).Active);
+        Assert.True((await db.Set<ScimUser>().SingleAsync(u => u.Id == admin)).Active);
+    }
+
+    [Fact]
+    public async Task Put_OnGroupPath_IsScim404()
+    {
+        var g = await CreateGroupAsync("Engineering");
+
+        var r = await ScimAsync(HttpMethod.Put, $"/Groups/{g}", GroupBody("Renamed"));
+
+        Assert.Equal(HttpStatusCode.NotFound, r.StatusCode);
+        using var json = await JsonOf(r);
+        Assert.Equal("noTarget", json.RootElement.GetProperty("scimType").GetString());
+        await using var db = Db();
+        Assert.Equal("Engineering", (await db.Set<ScimGroup>().SingleAsync(x => x.Id == g)).Name);
+    }
+
+    [Fact]
+    public async Task OtherOrgSecret_CannotPatchOrDeleteGroup_NothingWritten()
+    {
+        var a = await CreateAsync("a@contoso.com");
+        var g = await CreateGroupAsync("Engineering", [a]);
+        var events = GroupEvents();
+        var audits = await GroupAudits();
+
+        var patch = await ScimAsync(Patch, $"/Groups/{g}", PatchOps("""{"op":"replace","path":"displayName","value":"Hijacked"}"""), OtherSecret, "other-scim");
+        var delete = await ScimAsync(HttpMethod.Delete, $"/Groups/{g}", null, OtherSecret, "other-scim");
+
+        Assert.Equal(HttpStatusCode.NotFound, patch.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, delete.StatusCode);
+        await using var db = Db();
+        Assert.Equal("Engineering", (await db.Set<ScimGroup>().SingleAsync(x => x.Id == g)).Name);
+        Assert.Equal(new HashSet<Guid> { a }, await MembersOf(g));
+        Assert.Equal(events, GroupEvents());
+        Assert.Equal(audits, await GroupAudits());
+    }
+
+    [Fact]
+    public async Task Post_ForeignOrgMember_Is400InvalidValue_NothingWritten()
+    {
+        var foreign = await CreateAsync("f@contoso.com", OtherSecret, "other-scim");
+        var events = GroupEvents();
+
+        var r = await ScimAsync(HttpMethod.Post, "/Groups", GroupBody("Engineering", foreign));
+
+        Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
+        using var json = await JsonOf(r);
+        Assert.Equal("invalidValue", json.RootElement.GetProperty("scimType").GetString());
+        await using var db = Db();
+        Assert.False(await db.Set<ScimGroup>().AnyAsync(x => x.OrganizationId == OrgId));
+        Assert.Equal(0, await GroupAudits());
+        Assert.Equal(events, GroupEvents());
     }
 
     [Fact]

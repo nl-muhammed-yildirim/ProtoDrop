@@ -135,7 +135,14 @@ public sealed class ScimGroupStore(IDbContextFactory<WaDbContext> factory) : ISc
         var added = newSet.Where(u => !oldSet.Contains(u)).ToList();
         if (added.Count > 0) await LockUsersAsync(db, request.OrgId, added, ct);
 
-        foreach (var row in memberRows.Where(m => !newSet.Contains(m.ScimUserId))) db.Set<ScimGroupMember>().Remove(row);
+        // A concurrent user delete cascades the member row away; a set-based delete is then a no-op (G6), where a tracked Remove would throw.
+        var removed = memberRows.Where(m => !newSet.Contains(m.ScimUserId)).Select(m => m.ScimUserId).ToList();
+        if (removed.Count > 0)
+        {
+            var json = JsonSerializer.Serialize(removed.Select(i => i.ToString("D")));
+            await db.Database.ExecuteSqlRawAsync(
+                "DELETE FROM [ScimGroupMember] WHERE [ScimGroupId] = {0} AND [ScimUserId] IN (SELECT CONVERT(uniqueidentifier, [value]) FROM OPENJSON({1}))", [id, json], ct);
+        }
         foreach (var userId in added) db.Set<ScimGroupMember>().Add(new ScimGroupMember { ScimGroupId = id, ScimUserId = userId });
         group.Name = name;
         group.ExternalId = next.ExternalId;

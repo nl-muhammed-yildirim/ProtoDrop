@@ -28,6 +28,7 @@ internal static class ScimGroupJson
         }
 
         var members = new List<Guid>();
+        var seen = new HashSet<Guid>();
         if (root.TryGetProperty("members", out var arr) && arr.ValueKind != JsonValueKind.Null)
         {
             if (arr.ValueKind != JsonValueKind.Array) { error = "members must be an array."; return false; }
@@ -39,7 +40,7 @@ internal static class ScimGroupJson
                     return false;
                 }
 
-                if (!members.Contains(id)) members.Add(id);
+                if (seen.Add(id)) members.Add(id);
             }
         }
 

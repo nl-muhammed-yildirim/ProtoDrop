@@ -22,7 +22,7 @@ public static class ScimGroupPatchApplier
         ArgumentNullException.ThrowIfNull(ops);
         var name = current.DisplayName;
         var external = current.ExternalId;
-        var members = new List<Guid>(current.Members);
+        var members = new MemberSet(current.Members);
 
         foreach (var op in ops)
         {
@@ -34,22 +34,22 @@ public static class ScimGroupPatchApplier
             }
 
             if (op.Value is null) throw ScimRequestException.InvalidValue("The operation needs a value.");
-            if (op.Path is null) ApplyObject(op.Value.Value, ref name, ref external, members);
+            if (op.Path is null) ApplyObject(op.Op, op.Value.Value, ref name, ref external, members);
             else Set(op.Op, Normalize(op.Path), op.Value.Value, ref name, ref external, members);
         }
 
-        var result = new ScimGroupWrite(name, external, members);
+        var result = new ScimGroupWrite(name, external, members.ToList());
         result.EnsureValid();
         return result;
     }
 
-    private static void ApplyObject(JsonElement value, ref string name, ref string? external, List<Guid> members)
+    private static void ApplyObject(string op, JsonElement value, ref string name, ref string? external, MemberSet members)
     {
         if (value.ValueKind != JsonValueKind.Object) throw ScimRequestException.InvalidValue("A path-less operation needs an object value.");
-        foreach (var p in value.EnumerateObject()) Set("replace", Normalize(p.Name), p.Value, ref name, ref external, members);
+        foreach (var p in value.EnumerateObject()) Set(op, Normalize(p.Name), p.Value, ref name, ref external, members);
     }
 
-    private static void Set(string op, string path, JsonElement value, ref string name, ref string? external, List<Guid> members)
+    private static void Set(string op, string path, JsonElement value, ref string name, ref string? external, MemberSet members)
     {
         switch (path)
         {
@@ -67,15 +67,14 @@ public static class ScimGroupPatchApplier
             case "members":
                 var ids = ReadMembers(value);
                 if (op == "replace") members.Clear();
-                foreach (var id in ids)
-                    if (!members.Contains(id)) members.Add(id);
+                foreach (var id in ids) members.Add(id);
                 break;
             default:
                 break; // D5: unknown paths are ignored, the request still succeeds.
         }
     }
 
-    private static void Remove(ScimPatchOperation op, ref string? external, List<Guid> members)
+    private static void Remove(ScimPatchOperation op, ref string? external, MemberSet members)
     {
         var path = Normalize(op.Path!);
         switch (path)
@@ -90,7 +89,9 @@ public static class ScimGroupPatchApplier
                 else foreach (var id in ReadMembers(op.Value.Value)) members.Remove(id);
                 break;
             default:
-                if (TryReadMemberFilter(op.Path!.Trim(), out var filtered)) members.Remove(filtered);
+                var raw = StripPrefix(op.Path!.Trim());
+                if (TryReadMemberFilter(raw, out var filtered)) members.Remove(filtered);
+                else if (raw.StartsWith("members[", StringComparison.OrdinalIgnoreCase)) throw new ScimRequestException(400, "invalidFilter", "The members filter is not supported. Use members[value eq \"id\"].");
                 break;
         }
     }
@@ -164,11 +165,52 @@ public static class ScimGroupPatchApplier
         return Guid.TryParse(v.GetString(), out var id) ? id : throw ScimRequestException.InvalidValue("A member value must be an id.");
     }
 
-    private static string Normalize(string path)
+    private static string StripPrefix(string path)
     {
-        var p = path.Trim();
         var prefix = ScimProtocol.GroupSchema + ":";
-        if (p.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) p = p[prefix.Length..];
-        return p.ToLowerInvariant();
+        return path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ? path[prefix.Length..] : path;
+    }
+
+    private static string Normalize(string path) => StripPrefix(path.Trim()).ToLowerInvariant();
+
+    // Ordered member ids with O(1) membership tests. A removal only clears the set; the list is compacted once, in ToList.
+    private sealed class MemberSet
+    {
+        private readonly List<Guid> _order = [];
+        private readonly HashSet<Guid> _set = [];
+        private bool _dirty;
+
+        public MemberSet(IEnumerable<Guid> ids)
+        {
+            foreach (var id in ids) Add(id);
+        }
+
+        public void Add(Guid id)
+        {
+            if (_set.Add(id)) _order.Add(id);
+        }
+
+        public void Remove(Guid id)
+        {
+            if (_set.Remove(id)) _dirty = true;
+        }
+
+        public void Clear()
+        {
+            _set.Clear();
+            _order.Clear();
+            _dirty = false;
+        }
+
+        public List<Guid> ToList()
+        {
+            if (_dirty)
+            {
+                _order.RemoveAll(id => !_set.Contains(id));
+                _dirty = false;
+            }
+
+            return [.. _order];
+        }
     }
 }

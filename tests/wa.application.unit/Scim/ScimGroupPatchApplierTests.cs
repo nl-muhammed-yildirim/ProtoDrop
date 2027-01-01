@@ -107,6 +107,38 @@ public class ScimGroupPatchApplierTests
         Assert.Equal("invalidValue", Assert.Throws<ScimRequestException>(() => ScimGroupPatchApplier.Apply(Base, [Op("replace", "displayName", "\" \"")])).ScimType);
 
     [Fact]
+    public void Add_PathLess_Members_UnionsWithExisting()
+    {
+        var w = ScimGroupPatchApplier.Apply(Base, [Op("add", null, $"{{\"members\":{Members(B, C)}}}")]);
+
+        Assert.Equal([A, B, C], w.Members);
+    }
+
+    [Fact]
+    public void Replace_PathLess_Members_Replaces() =>
+        Assert.Equal([C], ScimGroupPatchApplier.Apply(Base, [Op("replace", null, $"{{\"members\":{Members(C)}}}")]).Members);
+
+    [Fact]
+    public void Add_PathLess_DisplayName_SetsName() =>
+        Assert.Equal("Ops", ScimGroupPatchApplier.Apply(Base, [Op("add", null, "{\"displayName\":\"Ops\"}")]).DisplayName);
+
+    [Fact]
+    public void Remove_FilteredMember_WithSchemaPrefix_RemovesThatOne() =>
+        Assert.Equal([B], ScimGroupPatchApplier.Apply(Base, [Op("remove", $"urn:ietf:params:scim:schemas:core:2.0:Group:members[value eq \"{A}\"]")]).Members);
+
+    [Theory]
+    [InlineData("members[display eq \"x\"]")]
+    [InlineData("members[value eq")]
+    [InlineData("members[value ne \"00000000-0000-0000-0000-000000000001\"]")]
+    public void Remove_UnparseableMemberFilter_IsInvalidFilter(string path)
+    {
+        var ex = Assert.Throws<ScimRequestException>(() => ScimGroupPatchApplier.Apply(Base, [Op("remove", path)]));
+
+        Assert.Equal(400, ex.Status);
+        Assert.Equal("invalidFilter", ex.ScimType);
+    }
+
+    [Fact]
     public void CurrentIsNotChanged()
     {
         _ = ScimGroupPatchApplier.Apply(Base, [Op("replace", "members", Members(C))]);
