@@ -4,7 +4,7 @@ using wa.domain;
 
 namespace wa.api.integration;
 
-/// <summary>US-039-01 (fix round 4): after a SCIM deprovision commits, no session of that account is accepted, including one minted in the race window.</summary>
+/// <summary>US-039-01: deprovisioned (Created) accounts have every session ended, including one minted in the race window; linked accounts keep sessions and lose only membership; repeat deactivate is idempotent.</summary>
 public class ScimSessionDeprovisionTests : ScimIntegrationBase
 {
     private Task<HttpResponseMessage> MeAsync(Guid userId)

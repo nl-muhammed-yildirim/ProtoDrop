@@ -92,7 +92,7 @@ public sealed class AppUserStore(IDbContextFactory<WaDbContext> factory) : IAppU
             .FirstOrDefaultAsync(ct);
         if (row is null) return null;
 
-        // T-039-01 fix round 4: a SCIM-deprovisioned account accepts no session at all, including one minted in the window between a
+        // Far-future sentinel applies only to deprovisioned accounts (DeprovisionedAtUtc set): a SCIM-deprovisioned account accepts no session at all, including one minted in the window between a
         // sign-in's read and a deprovision commit. An epoch in the far future revokes every token through the one existing rule, in the same read.
         return row.DeprovisionedAtUtc is not null ? DateTime.MaxValue : row.SessionsValidAfterUtc;
     }
