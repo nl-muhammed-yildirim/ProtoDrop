@@ -26,6 +26,8 @@ export interface MemberRow {
   expiresAt: string | null
   /** #52 workspaceId; null = General (FR-043-2). */
   workspaceId: string | null
+  /** True when the identity provider (SCIM) manages this member: shows a chip. */
+  provisioned: boolean
 }
 
 interface OrgMembersTableProps {
@@ -192,6 +194,7 @@ export default function OrgMembersTable({ orgId, rows, onRowsChange, onSessionEx
                 </td>
                 <td>
                   <span className={chip.cls}>{i18n.t(chip.key)}</span>
+                  {r.provisioned && <span className="chip" data-testid="og-member-provisioned">{i18n.t('org.members.provisioned')}</span>}
                   {r.status === 'invited' && r.expiresAt !== null && <div className="og-members-note">{i18n.t('org.members.expires', { date: dateOrDash(r.expiresAt) })}</div>}
                 </td>
                 <td>{dateOrDash(r.joinedAt)}</td>

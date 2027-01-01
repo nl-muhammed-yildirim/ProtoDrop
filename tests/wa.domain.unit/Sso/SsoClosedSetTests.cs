@@ -12,7 +12,7 @@ public class SsoClosedSetTests
         Assert.Equal("\"sso.login\"", JsonSerializer.Serialize(EventType.SsoLogin));
 
     [Fact]
-    public void SsoLogin_IsTheThirtiethMember() => Assert.Equal(30, Enum.GetValues<EventType>().Length);
+    public void SsoLogin_IsTheThirtiethMember() => Assert.Equal(EventType.SsoLogin, Enum.GetValues<EventType>()[29]);
 
     [Fact]
     public void Telemetry_Values()

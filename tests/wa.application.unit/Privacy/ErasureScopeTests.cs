@@ -74,5 +74,5 @@ public class ErasureScopeTests
     }
 
     [Fact]
-    public void ClosedList_HasTwentySevenColumns() => Assert.Equal(27, ErasureScope.AllColumns.Count);
+    public void ClosedList_HasThirtyThreeColumns() => Assert.Equal(33, ErasureScope.AllColumns.Count);
 }

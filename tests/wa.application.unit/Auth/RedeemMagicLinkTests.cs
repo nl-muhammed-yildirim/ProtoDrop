@@ -184,6 +184,21 @@ public class RedeemMagicLinkTests
         Assert.Empty(_users.ConfirmedAndWiped);
     }
 
+    [Fact]
+    public async Task Redeem_DeprovisionedAccount_ThrowsLinkExpired_NoSession_NoConfirm()
+    {
+        var user = SeedRealAppUser(Guid.NewGuid(), _plans.Plan.Id);
+        user.DeprovisionedAtUtc = new DateTime(2027, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        _users.ExistingUser = user;
+        SeedLiveToken("real@example.com");
+
+        await Assert.ThrowsAsync<LinkExpiredException>(async () =>
+            await _handler.Handle(new RedeemMagicLinkCommand(_tokens.Raw!), CancellationToken.None));
+
+        Assert.DoesNotContain(_telemetryLogger.Entries, e => e.RenderedText == TelemetryEvents.LoginSuccess);
+        Assert.Empty(_users.ConfirmedAndWiped);
+    }
+
     // ---- AC-008-2: magic link clicked twice → second click invalid (token single-use) ----
 
     [Fact]

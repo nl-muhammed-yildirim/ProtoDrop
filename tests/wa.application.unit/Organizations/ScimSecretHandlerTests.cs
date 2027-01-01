@@ -183,6 +183,16 @@ public class ScimSecretHandlerTests
     }
 
     [Fact]
+    public void Status_CarriesProvisionedUserCount()
+    {
+        var now = T0.UtcDateTime;
+        var state = new ScimSecretState(_orgId, "acme", new byte[32], null, null, now, null, 7);
+
+        Assert.Equal(7, ScimStatusFactory.From(state, "u", now).ProvisionedUsers);
+        Assert.Equal(0, ScimStatusFactory.From(null, "u", now).ProvisionedUsers);
+    }
+
+    [Fact]
     public async Task ReportSyncAge_EmitsMetricPerActiveOrg()
     {
         await Rotate();

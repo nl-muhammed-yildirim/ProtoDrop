@@ -117,6 +117,9 @@ public static class TelemetryEvents
     /// <summary>Event <c>scim_sync_failed</c> (US-039-03, F-ENT-002): a SCIM request failed; server-emitted with properties orgSlug and reason (closed set).</summary>
     public const string ScimSyncFailed = "scim_sync_failed";
 
+    /// <summary>Event <c>scim_sync</c> (US-039-01, F-ENT-002): a SCIM write succeeded; server-emitted with properties orgSlug and durationMs.</summary>
+    public const string ScimSync = "scim_sync";
+
     // ---- Metrics (TA-10.2 line 818) — same pipeline, no separate metrics SDK ----
 
     /// <summary>Metric <c>upload.success_rate</c>: share of successful uploads, evaluated over a 5-minute window.</summary>
@@ -142,7 +145,7 @@ public static class TelemetryEvents
         DownloadStarted, DownloadCompleted, ZipGenerated, ZipFailed, EmailSent, EmailFailed, UserCreated, LoginSuccess,
         LoginFailed, AccountDeleted, PlanChanged, TranslationMissing, AdminAction, DlqCount,
         EmailTemplateFallback, TemplateRenderError, BrandingLogoMissing,
-        AdImpression, AdError, CollectionCreated, CollectionSubmitted, CollectionStatusChanged, AlbumCreated, AlbumUnlockFailed, AlbumUploaded, AlbumItemViewed, AlbumShared, AlbumOpened, AlbumDownload, DocumentSent, SignStateViewed, SignatureCreated, DocumentDeclined, DocumentVoided, DocumentFinalGenerated, OrgCreated, OrgInviteExpired, OrgAuditExport, SsoLogin, SsoLoginFailed, ScimSyncFailed
+        AdImpression, AdError, CollectionCreated, CollectionSubmitted, CollectionStatusChanged, AlbumCreated, AlbumUnlockFailed, AlbumUploaded, AlbumItemViewed, AlbumShared, AlbumOpened, AlbumDownload, DocumentSent, SignStateViewed, SignatureCreated, DocumentDeclined, DocumentVoided, DocumentFinalGenerated, OrgCreated, OrgInviteExpired, OrgAuditExport, SsoLogin, SsoLoginFailed, ScimSyncFailed, ScimSync
     ];
 
     private static readonly string[] Metrics =

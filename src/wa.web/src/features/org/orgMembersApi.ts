@@ -28,6 +28,8 @@ export interface OrgMemberItem {
   leftAt: string | null
   expiresAt: string | null
   workspaceId: string | null
+  /** True when the identity provider (SCIM) manages this member. */
+  provisioned: boolean
 }
 
 export type MembersOutcome =
@@ -122,7 +124,8 @@ function readMember(item: unknown): OrgMemberItem | null {
     joinedAt: joinedAt ?? null,
     leftAt: leftAt ?? null,
     expiresAt: expiresAt ?? null,
-    workspaceId: workspaceId ?? null
+    workspaceId: workspaceId ?? null,
+    provisioned: o.provisioned === true
   }
 }
 

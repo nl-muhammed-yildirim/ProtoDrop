@@ -29,6 +29,8 @@ export const PROVISIONING_STRINGS: Record<string, Record<string, string>> = {
     "org.provisioning.lastSync": "Last sync {{date}}",
     "org.provisioning.lastSyncNever": "Last sync never",
     "org.provisioning.stale": "last sync {{days}} d ago",
+    "org.provisioning.users_one": "{{count}} provisioned user",
+    "org.provisioning.users_other": "{{count}} provisioned users",
     "org.provisioning.rejectedHint": "Your identity provider's last request was refused. Rotate your SCIM secret and update it there."
   },
   "nl": {
@@ -55,6 +57,8 @@ export const PROVISIONING_STRINGS: Record<string, Record<string, string>> = {
     "org.provisioning.lastSync": "Laatste synchronisatie {{date}}",
     "org.provisioning.lastSyncNever": "Nog nooit gesynchroniseerd",
     "org.provisioning.stale": "laatste synchronisatie {{days}} d geleden",
+    "org.provisioning.users_one": "{{count}} geprovisioneerde gebruiker",
+    "org.provisioning.users_other": "{{count}} geprovisioneerde gebruikers",
     "org.provisioning.rejectedHint": "Het laatste verzoek van je identiteitsprovider is geweigerd. Vervang je SCIM-geheim en werk het daar bij."
   },
   "fr": {
@@ -81,6 +85,8 @@ export const PROVISIONING_STRINGS: Record<string, Record<string, string>> = {
     "org.provisioning.lastSync": "Dernière synchronisation {{date}}",
     "org.provisioning.lastSyncNever": "Jamais synchronisé",
     "org.provisioning.stale": "dernière synchronisation il y a {{days}} j",
+    "org.provisioning.users_one": "{{count}} utilisateur provisionné",
+    "org.provisioning.users_other": "{{count}} utilisateurs provisionnés",
     "org.provisioning.rejectedHint": "La dernière requête de votre fournisseur d'identité a été refusée. Renouvelez votre secret SCIM et mettez-le à jour là-bas."
   },
   "es": {
@@ -107,6 +113,8 @@ export const PROVISIONING_STRINGS: Record<string, Record<string, string>> = {
     "org.provisioning.lastSync": "Última sincronización {{date}}",
     "org.provisioning.lastSyncNever": "Nunca sincronizado",
     "org.provisioning.stale": "última sincronización hace {{days}} d",
+    "org.provisioning.users_one": "{{count}} usuario aprovisionado",
+    "org.provisioning.users_other": "{{count}} usuarios aprovisionados",
     "org.provisioning.rejectedHint": "Se rechazó la última solicitud de tu proveedor de identidad. Rota tu secreto SCIM y actualízalo allí."
   },
   "pt": {
@@ -133,6 +141,8 @@ export const PROVISIONING_STRINGS: Record<string, Record<string, string>> = {
     "org.provisioning.lastSync": "Última sincronização {{date}}",
     "org.provisioning.lastSyncNever": "Nunca sincronizado",
     "org.provisioning.stale": "última sincronização há {{days}} d",
+    "org.provisioning.users_one": "{{count}} utilizador provisionado",
+    "org.provisioning.users_other": "{{count}} utilizadores provisionados",
     "org.provisioning.rejectedHint": "O último pedido do seu provedor de identidade foi recusado. Renove o segredo SCIM e atualize-o lá."
   },
   "it": {
@@ -159,6 +169,8 @@ export const PROVISIONING_STRINGS: Record<string, Record<string, string>> = {
     "org.provisioning.lastSync": "Ultima sincronizzazione {{date}}",
     "org.provisioning.lastSyncNever": "Mai sincronizzato",
     "org.provisioning.stale": "ultima sincronizzazione {{days}} g fa",
+    "org.provisioning.users_one": "{{count}} utente provisionato",
+    "org.provisioning.users_other": "{{count}} utenti provisionati",
     "org.provisioning.rejectedHint": "L'ultima richiesta del tuo provider di identità è stata rifiutata. Ruota il segreto SCIM e aggiornalo lì."
   },
   "de": {
@@ -185,6 +197,8 @@ export const PROVISIONING_STRINGS: Record<string, Record<string, string>> = {
     "org.provisioning.lastSync": "Letzte Synchronisierung {{date}}",
     "org.provisioning.lastSyncNever": "Noch nie synchronisiert",
     "org.provisioning.stale": "letzte Synchronisierung vor {{days}} T.",
+    "org.provisioning.users_one": "{{count}} bereitgestellter Nutzer",
+    "org.provisioning.users_other": "{{count}} bereitgestellte Nutzer",
     "org.provisioning.rejectedHint": "Die letzte Anfrage Ihres Identitätsanbieters wurde abgelehnt. Erneuern Sie Ihr SCIM-Geheimnis und aktualisieren Sie es dort."
   },
   "tr": {
@@ -211,6 +225,8 @@ export const PROVISIONING_STRINGS: Record<string, Record<string, string>> = {
     "org.provisioning.lastSync": "Son eşitleme {{date}}",
     "org.provisioning.lastSyncNever": "Hiç eşitlenmedi",
     "org.provisioning.stale": "son eşitleme {{days}} gün önce",
+    "org.provisioning.users_one": "{{count}} sağlanan kullanıcı",
+    "org.provisioning.users_other": "{{count}} sağlanan kullanıcı",
     "org.provisioning.rejectedHint": "Kimlik sağlayıcınızın son isteği reddedildi. SCIM gizli anahtarınızı yenileyin ve orada güncelleyin."
   }
 }

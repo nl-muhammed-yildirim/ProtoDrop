@@ -32,4 +32,18 @@ public interface ISsoAccountStore
     /// <param name="ct">Token that cancels the operation.</param>
     /// <returns>True when the account was created; false when the email is already taken (a race), in which case nothing is written.</returns>
     Task<bool> CreateJitAsync(AppUser user, Guid orgId, DateTime nowUtc, CancellationToken ct);
+
+    /// <summary>
+    /// US-039-01 (D-51): links the external id to an account that this organization's SCIM created, without the D-44 step, and marks its email confirmed. One transaction; the account row is locked first, then the SCIM resource (D13).
+    /// </summary>
+    /// <param name="userId">The SCIM-created account.</param>
+    /// <param name="orgId">The organization.</param>
+    /// <param name="externalId">The external id, <c>{orgId:n}:{subject}</c>.</param>
+    /// <param name="nowUtc">Time stamped on the SCIM resource.</param>
+    /// <param name="ct">Token that cancels the operation.</param>
+    /// <returns>
+    /// True when the account is live, created by this organization's SCIM, has no external id, has an active SCIM resource of this organization with ownership Created and the external id is free;
+    /// false in every other case, and then nothing is written.
+    /// </returns>
+    Task<bool> LinkScimProvisionedAsync(Guid userId, Guid orgId, string externalId, DateTime nowUtc, CancellationToken ct);
 }

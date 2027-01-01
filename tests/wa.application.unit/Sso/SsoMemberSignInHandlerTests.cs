@@ -331,6 +331,68 @@ public class SsoMemberSignInHandlerTests
         Assert.Null(_accounts.Linked);
     }
 
+    private AppUser ScimUser(Guid? org = null)
+    {
+        var u = User();
+        u.EmailConfirmed = false;
+        u.ProvisioningSource = wa.domain.Scim.ProvisioningSource.Scim;
+        u.PrimaryOrgId = org ?? OrgId;
+        return u;
+    }
+
+    [Fact]
+    public async Task ScimCreated_VerifiedDomain_SignsInWithoutLinkCookie()
+    {
+        _users.ByEmail = ScimUser();
+        _client.Identity = _client.Identity! with { EmailDomainVerified = true };
+
+        var r = await Run();
+
+        Assert.EndsWith("sso=signed_in", r.RedirectUrl, StringComparison.Ordinal);
+        Assert.NotNull(r.SessionToken);
+        Assert.Null(r.LinkCookieValue);
+        Assert.Equal((_users.ByEmail!.Id, ExternalId), _accounts.ScimLinked);
+    }
+
+    [Fact]
+    public async Task ScimCreated_UnverifiedDomain_NeedsLinkCookie()
+    {
+        _users.ByEmail = ScimUser();
+
+        var r = await Run();
+
+        Assert.EndsWith("sso=link_required", r.RedirectUrl, StringComparison.Ordinal);
+        Assert.Null(r.SessionToken);
+        Assert.Null(_accounts.ScimLinked);
+    }
+
+    [Fact]
+    public async Task ScimCreated_OfAnotherOrg_NeedsLinkCookie()
+    {
+        _users.ByEmail = ScimUser(Guid.NewGuid());
+        _client.Identity = _client.Identity! with { EmailDomainVerified = true };
+
+        var r = await Run();
+
+        Assert.EndsWith("sso=link_required", r.RedirectUrl, StringComparison.Ordinal);
+        Assert.Null(_accounts.ScimLinked);
+    }
+
+    [Fact]
+    public async Task Deprovisioned_IsNotEntitled()
+    {
+        var u = ScimUser();
+        u.DeprovisionedAtUtc = DateTime.UtcNow;
+        _users.ByEmail = u;
+        _client.Identity = _client.Identity! with { EmailDomainVerified = true };
+
+        var r = await Run();
+
+        Assert.EndsWith("sso=not_entitled", r.RedirectUrl, StringComparison.Ordinal);
+        Assert.Null(r.SessionToken);
+        Assert.Null(_accounts.ScimLinked);
+    }
+
     private const string Group = "ProtoDrop-Users";
 
     private void Require(params string[] groups)
@@ -416,6 +478,14 @@ public class SsoMemberSignInHandlerTests
         public (Guid UserId, string Ext)? Linked { get; set; }
         public bool CreateResult { get; set; } = true;
         public SsoLinkOutcome LinkResult { get; set; } = SsoLinkOutcome.Linked;
+        public bool ScimLinkResult { get; set; } = true;
+        public (Guid UserId, string Ext)? ScimLinked { get; private set; }
+
+        public Task<bool> LinkScimProvisionedAsync(Guid userId, Guid orgId, string externalId, DateTime nowUtc, CancellationToken ct)
+        {
+            if (ScimLinkResult) ScimLinked = (userId, externalId);
+            return Task.FromResult(ScimLinkResult);
+        }
 
         public Task<AppUser?> FindByExternalIdAsync(string externalId, CancellationToken ct) => Task.FromResult(ByExternalId?.ExternalId == externalId ? ByExternalId : null);
 

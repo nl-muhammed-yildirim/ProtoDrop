@@ -11,6 +11,8 @@ export interface ScimState {
   lastRejectedAt: string | null
   /** True when the secret is active and the last sync is older than 7 days (computed by the server). */
   stale: boolean
+  /** Accounts the identity provider created and keeps (active SCIM users with an account); 0 when the server sends none. */
+  provisionedUsers: number
 }
 
 type Failure = { kind: 'forbidden' } | { kind: 'notFound' } | { kind: 'sessionExpired' } | { kind: 'failed' }
@@ -32,6 +34,7 @@ export function readScim(raw: unknown): ScimState | null {
     lastSyncAt: str(o.lastSyncAt),
     lastRejectedAt: str(o.lastRejectedAt),
     stale: o.stale === true,
+    provisionedUsers: typeof o.provisionedUsers === 'number' && Number.isInteger(o.provisionedUsers) && o.provisionedUsers > 0 ? o.provisionedUsers : 0,
   }
 }
 

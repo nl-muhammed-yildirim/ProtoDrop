@@ -7,4 +7,5 @@ namespace wa.application.UseCases.Organizations;
 /// <param name="LastSyncAtUtc">UTC instant of the last successful sync, or null.</param>
 /// <param name="LastRejectedAtUtc">UTC instant of the last request refused for its secret, or null.</param>
 /// <param name="Stale">True when the secret is active and the last sync is older than seven days.</param>
-public sealed record ScimStatus(bool Active, DateTime? PreviousExpiresAtUtc, string BaseUrl, DateTime? LastSyncAtUtc, DateTime? LastRejectedAtUtc, bool Stale);
+/// <param name="ProvisionedUsers">Count of active SCIM-provisioned users of the organization (US-039-01).</param>
+public sealed record ScimStatus(bool Active, DateTime? PreviousExpiresAtUtc, string BaseUrl, DateTime? LastSyncAtUtc, DateTime? LastRejectedAtUtc, bool Stale, int ProvisionedUsers = 0);

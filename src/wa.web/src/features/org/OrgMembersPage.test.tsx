@@ -36,10 +36,10 @@ function stub(route: Route): void {
 }
 
 const MEMBERS = [
-  { userId: 'u1', inviteId: null, name: 'Ann', email: 'ann@x.nl', role: 'orgAdmin', status: 'active', joinedAt: '2026-11-01T00:00:00Z', leftAt: null, expiresAt: null, workspaceId: null },
-  { userId: 'u2', inviteId: null, name: 'Bea', email: 'bea@x.nl', role: 'member', status: 'active', joinedAt: '2026-12-01T00:00:00Z', leftAt: null, expiresAt: null, workspaceId: null },
-  { userId: null, inviteId: 'i9', name: null, email: 'cid@x.nl', role: null, status: 'invited', joinedAt: null, leftAt: null, expiresAt: '2099-01-01T00:00:00Z', workspaceId: null },
-  { userId: 'u4', inviteId: null, name: 'Dan', email: 'dan@x.nl', role: 'member', status: 'left', joinedAt: '2026-10-01T00:00:00Z', leftAt: '2026-12-02T00:00:00Z', expiresAt: null, workspaceId: null },
+  { userId: 'u1', inviteId: null, name: 'Ann', email: 'ann@x.nl', role: 'orgAdmin', status: 'active', joinedAt: '2026-11-01T00:00:00Z', leftAt: null, expiresAt: null, workspaceId: null, provisioned: false },
+  { userId: 'u2', inviteId: null, name: 'Bea', email: 'bea@x.nl', role: 'member', status: 'active', joinedAt: '2026-12-01T00:00:00Z', leftAt: null, expiresAt: null, workspaceId: null, provisioned: false },
+  { userId: null, inviteId: 'i9', name: null, email: 'cid@x.nl', role: null, status: 'invited', joinedAt: null, leftAt: null, expiresAt: '2099-01-01T00:00:00Z', workspaceId: null, provisioned: false },
+  { userId: 'u4', inviteId: null, name: 'Dan', email: 'dan@x.nl', role: 'member', status: 'left', joinedAt: '2026-10-01T00:00:00Z', leftAt: '2026-12-02T00:00:00Z', expiresAt: null, workspaceId: null, provisioned: false },
 ]
 
 /** Routes GET /members to `items`, the rest to `other`. */

@@ -8,6 +8,7 @@ namespace wa.application.UseCases.Organizations;
 /// <param name="PreviousExpiresAtUtc">UTC instant the previous secret stops working, or null.</param>
 /// <param name="LastSyncAtUtc">UTC instant of the last successful sync, or null.</param>
 /// <param name="LastRejectedAtUtc">UTC instant of the last request refused for its secret, or null.</param>
+/// <param name="ProvisionedUsers">Count of active SCIM-provisioned users of the organization (US-039-01); filled by <c>GetAsync</c> only.</param>
 public sealed record ScimSecretState(
     Guid OrgId,
     string Slug,
@@ -15,4 +16,5 @@ public sealed record ScimSecretState(
     byte[]? PreviousHash,
     DateTime? PreviousExpiresAtUtc,
     DateTime? LastSyncAtUtc,
-    DateTime? LastRejectedAtUtc);
+    DateTime? LastRejectedAtUtc,
+    int ProvisionedUsers = 0);

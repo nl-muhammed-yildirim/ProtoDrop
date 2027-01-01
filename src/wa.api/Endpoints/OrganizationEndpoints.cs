@@ -86,7 +86,8 @@ internal static class OrganizationEndpoints
                         joinedAt = i.JoinedAtUtc is { } j ? EndpointFormatting.AsUtc(j) : (DateTime?)null,
                         leftAt = i.LeftAtUtc is { } l ? EndpointFormatting.AsUtc(l) : (DateTime?)null,
                         expiresAt = i.ExpiresAtUtc is { } e ? EndpointFormatting.AsUtc(e) : (DateTime?)null,
-                        workspaceId = i.WorkspaceId?.ToString("n")
+                        workspaceId = i.WorkspaceId?.ToString("n"),
+                        provisioned = i.Provisioned
                     })
                 });
             }));
@@ -266,7 +267,8 @@ internal static class OrganizationEndpoints
         baseUrl = s.BaseUrl,
         lastSyncAt = s.LastSyncAtUtc is { } l ? EndpointFormatting.AsUtc(l) : (DateTime?)null,
         lastRejectedAt = s.LastRejectedAtUtc is { } r ? EndpointFormatting.AsUtc(r) : (DateTime?)null,
-        stale = s.Stale
+        stale = s.Stale,
+        provisionedUsers = s.ProvisionedUsers
     };
 
     /// <summary>The wire shape of one identity-provider configuration, shared by the read (#73) and save (#46) routes.</summary>

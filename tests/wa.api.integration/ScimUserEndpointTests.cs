@@ -1,0 +1,255 @@
+using System.Net;
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using wa.domain;
+using wa.domain.Scim;
+
+namespace wa.api.integration;
+
+/// <summary>US-039-01 (AC-039-1, AC-039-2, AC-039-5, EC-039-1, EC-039-2, EC-039-4): the SCIM Users routes over a real host, SQL and bearer filter.</summary>
+public class ScimUserEndpointTests : ScimIntegrationBase
+{
+    [Fact]
+    public async Task Post_NewUser_Creates201_AccountMemberEventAndSyncStamp()
+    {
+        var r = await ScimAsync(HttpMethod.Post, "/Users", UserBody("Ada@Contoso.com"));
+
+        Assert.Equal(HttpStatusCode.Created, r.StatusCode);
+        Assert.Equal("application/scim+json", r.Content.Headers.ContentType!.MediaType);
+        Assert.NotNull(r.Headers.Location);
+        using var json = await JsonOf(r);
+        Assert.Equal(UserSchema, json.RootElement.GetProperty("schemas")[0].GetString());
+        Assert.Equal("Ada@Contoso.com", json.RootElement.GetProperty("userName").GetString());
+        Assert.True(json.RootElement.GetProperty("active").GetBoolean());
+
+        await using var db = Db();
+        var user = await db.Set<AppUser>().SingleAsync(u => u.Email == "ada@contoso.com");
+        Assert.Equal(ProvisioningSource.Scim, user.ProvisioningSource);
+        Assert.False(user.EmailConfirmed);
+        Assert.Null(user.PasswordHash);
+        Assert.Null(user.DeprovisionedAtUtc);
+        Assert.Null((await db.Set<OrgMember>().SingleAsync(m => m.OrganizationId == OrgId && m.AppUserId == user.Id)).LeftAtUtc);
+        Assert.Equal(ScimOwnership.Created, (await db.Set<ScimUser>().SingleAsync(s => s.OrganizationId == OrgId)).Ownership);
+        Assert.Single(Host.Publisher.Published, e => e.Type == EventType.ScimUserSynced);
+        Assert.NotNull((await db.Set<Organization>().SingleAsync(o => o.Id == OrgId)).ScimLastSyncAtUtc);
+        Assert.NotEqual(0, await db.Set<OrgAuditEntry>().CountAsync(a => a.OrganizationId == OrgId && a.Action == OrgAuditEntry.ScimUserSyncedAction && a.ActorEmail == "scim:acme-scim"));
+    }
+
+    [Fact]
+    public async Task Post_SameUserNameOtherCase_Is409Uniqueness_NoSecondEvent()
+    {
+        await CreateAsync("ada@contoso.com");
+        var events = Host.Publisher.Published.Count;
+
+        var r = await ScimAsync(HttpMethod.Post, "/Users", UserBody("ADA@contoso.com"));
+
+        Assert.Equal(HttpStatusCode.Conflict, r.StatusCode);
+        using var json = await JsonOf(r);
+        Assert.Equal("uniqueness", json.RootElement.GetProperty("scimType").GetString());
+        Assert.Equal(events, Host.Publisher.Published.Count);
+    }
+
+    [Fact]
+    public async Task Post_MissingUserName_Is400InvalidValue_NothingCreated()
+    {
+        var r = await ScimAsync(HttpMethod.Post, "/Users", $$"""{"schemas":["{{UserSchema}}"],"displayName":"x"}""");
+
+        Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
+        using var json = await JsonOf(r);
+        Assert.Equal("invalidValue", json.RootElement.GetProperty("scimType").GetString());
+        await using var db = Db();
+        Assert.Equal(0, await db.Set<ScimUser>().CountAsync());
+    }
+
+    [Fact]
+    public async Task Post_BrokenJson_Is400InvalidSyntax()
+    {
+        var r = await ScimAsync(HttpMethod.Post, "/Users", "{not json");
+
+        Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
+        using var json = await JsonOf(r);
+        Assert.Equal("invalidSyntax", json.RootElement.GetProperty("scimType").GetString());
+    }
+
+    [Fact]
+    public async Task List_PagesFiltersAndEmptyResult()
+    {
+        foreach (var n in new[] { "a@contoso.com", "b@contoso.com", "c@contoso.com" }) await CreateAsync(n);
+
+        using (var page1 = await JsonOf(await ScimAsync(HttpMethod.Get, "/Users?count=2")))
+        {
+            Assert.Equal(3, page1.RootElement.GetProperty("totalResults").GetInt32());
+            Assert.Equal(2, page1.RootElement.GetProperty("Resources").GetArrayLength());
+        }
+
+        using (var page2 = await JsonOf(await ScimAsync(HttpMethod.Get, "/Users?startIndex=3&count=2")))
+            Assert.Single(page2.RootElement.GetProperty("Resources").EnumerateArray());
+
+        using (var hit = await JsonOf(await ScimAsync(HttpMethod.Get, "/Users?filter=" + Uri.EscapeDataString("userName eq \"B@contoso.com\""))))
+            Assert.Equal(1, hit.RootElement.GetProperty("totalResults").GetInt32());
+
+        var none = await ScimAsync(HttpMethod.Get, "/Users?filter=" + Uri.EscapeDataString("userName eq \"nobody@contoso.com\""));
+        Assert.Equal(HttpStatusCode.OK, none.StatusCode);
+        using (var noneJson = await JsonOf(none))
+            Assert.Equal(0, noneJson.RootElement.GetProperty("Resources").GetArrayLength());
+
+        var bad = await ScimAsync(HttpMethod.Get, "/Users?filter=" + Uri.EscapeDataString("displayName co \"x\""));
+        Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
+        using var badJson = await JsonOf(bad);
+        Assert.Equal("invalidFilter", badJson.RootElement.GetProperty("scimType").GetString());
+    }
+
+    [Fact]
+    public async Task Patch_ActiveFalse_Deprovisions_GetStillReturnsUser()
+    {
+        var id = await CreateAsync("ada@contoso.com");
+
+        var r = await ScimAsync(HttpMethod.Patch, $"/Users/{id}", PatchActive(false));
+
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        await using var db = Db();
+        var user = await db.Set<AppUser>().SingleAsync(u => u.Email == "ada@contoso.com");
+        Assert.NotNull(user.DeprovisionedAtUtc);
+        Assert.Null(user.DeletedAtUtc);
+        Assert.NotNull(user.SessionsValidAfterUtc);
+        Assert.NotNull((await db.Set<OrgMember>().SingleAsync(m => m.AppUserId == user.Id && m.OrganizationId == OrgId)).LeftAtUtc);
+        using var get = await JsonOf(await ScimAsync(HttpMethod.Get, $"/Users/{id}"));
+        Assert.False(get.RootElement.GetProperty("active").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Patch_NoChange_EmitsNoSecondEvent()
+    {
+        var id = await CreateAsync("ada@contoso.com");
+        var events = Host.Publisher.Published.Count;
+
+        Assert.Equal(HttpStatusCode.OK, (await ScimAsync(HttpMethod.Patch, $"/Users/{id}", PatchActive(true))).StatusCode);
+
+        Assert.Equal(events, Host.Publisher.Published.Count);
+    }
+
+    [Fact]
+    public async Task Delete_Is204_ThenGet404_AndPostRevivesSameAccount()
+    {
+        var id = await CreateAsync("ada@contoso.com");
+        await using var before = Db();
+        var accountId = (await before.Set<AppUser>().SingleAsync(u => u.Email == "ada@contoso.com")).Id;
+
+        Assert.Equal(HttpStatusCode.NoContent, (await ScimAsync(HttpMethod.Delete, $"/Users/{id}")).StatusCode);
+        var gone = await ScimAsync(HttpMethod.Get, $"/Users/{id}");
+        Assert.Equal(HttpStatusCode.NotFound, gone.StatusCode);
+        using (var json = await JsonOf(gone))
+            Assert.Equal("noTarget", json.RootElement.GetProperty("scimType").GetString());
+
+        await CreateAsync("ada@contoso.com");
+
+        await using var db = Db();
+        var user = await db.Set<AppUser>().SingleAsync(u => u.Email == "ada@contoso.com");
+        Assert.Equal(accountId, user.Id);
+        Assert.Null(user.DeletedAtUtc);
+        Assert.Null(user.DeprovisionedAtUtc);
+        Assert.Null((await db.Set<OrgMember>().SingleAsync(m => m.AppUserId == accountId && m.OrganizationId == OrgId)).LeftAtUtc);
+        Assert.Equal(0, await db.Set<Erasure>().CountAsync());
+    }
+
+    [Fact]
+    public async Task Post_ExistingLocalAccount_SameShape_AccountUntouched_PatchDoesNotDeprovision()
+    {
+        var localId = await SeedUserAsync("local@contoso.com", password: "hash");
+        var r = await ScimAsync(HttpMethod.Post, "/Users", UserBody("local@contoso.com", displayName: "Someone Else"));
+        Assert.Equal(HttpStatusCode.Created, r.StatusCode);
+        var id = await IdOf(r);
+
+        await using (var db = Db())
+        {
+            var user = await db.Set<AppUser>().SingleAsync(u => u.Id == localId);
+            Assert.Equal("Org User", user.DisplayName);
+            Assert.Equal("hash", user.PasswordHash);
+            Assert.Null(user.ExternalId);
+            Assert.Null(user.ProvisioningSource);
+            Assert.False(await db.Set<OrgMember>().AnyAsync(m => m.AppUserId == localId && m.OrganizationId == OrgId));
+            Assert.Equal(ScimOwnership.Pending, (await db.Set<ScimUser>().SingleAsync()).Ownership);
+        }
+
+        Assert.Equal(HttpStatusCode.OK, (await ScimAsync(HttpMethod.Patch, $"/Users/{id}", PatchActive(false))).StatusCode);
+
+        await using var after = Db();
+        Assert.Null((await after.Set<AppUser>().SingleAsync(u => u.Id == localId)).DeprovisionedAtUtc);
+    }
+
+    [Fact]
+    public async Task Post_ActiveMemberOfOrg_IsLinked_PatchEndsOnlyMembership()
+    {
+        var memberId = await SeedUserAsync("member@contoso.com", password: "hash");
+        Seed.Set<OrgMember>().Add(new OrgMember { OrganizationId = OrgId, AppUserId = memberId, Role = OrgMemberRole.Member, JoinedAtUtc = DateTime.UtcNow });
+        await Seed.SaveChangesAsync();
+        var id = await CreateAsync("member@contoso.com");
+
+        await using (var db = Db())
+            Assert.Equal(ScimOwnership.Linked, (await db.Set<ScimUser>().SingleAsync()).Ownership);
+
+        Assert.Equal(HttpStatusCode.OK, (await ScimAsync(HttpMethod.Patch, $"/Users/{id}", PatchActive(false))).StatusCode);
+
+        await using var after = Db();
+        var user = await after.Set<AppUser>().SingleAsync(u => u.Id == memberId);
+        Assert.Null(user.DeprovisionedAtUtc);
+        Assert.Null(user.SessionsValidAfterUtc);
+        Assert.NotNull((await after.Set<OrgMember>().SingleAsync(m => m.AppUserId == memberId && m.OrganizationId == OrgId)).LeftAtUtc);
+    }
+
+    [Fact]
+    public async Task Post_ErasedAccount_IsPending_NotRevived()
+    {
+        var erasedId = await SeedUserAsync("gone@contoso.com");
+        await Seed.Set<AppUser>().Where(u => u.Id == erasedId).ExecuteUpdateAsync(s => s.SetProperty(u => u.DeletedAtUtc, DateTime.UtcNow));
+
+        var r = await ScimAsync(HttpMethod.Post, "/Users", UserBody("gone@contoso.com"));
+
+        Assert.Equal(HttpStatusCode.Created, r.StatusCode);
+        await using var db = Db();
+        Assert.Equal(ScimOwnership.Pending, (await db.Set<ScimUser>().SingleAsync()).Ownership);
+        var user = await db.Set<AppUser>().SingleAsync(u => u.Id == erasedId);
+        Assert.NotNull(user.DeletedAtUtc);
+        Assert.False(await db.Set<OrgMember>().AnyAsync(m => m.AppUserId == erasedId && m.OrganizationId == OrgId));
+    }
+
+    [Fact]
+    public async Task TwoOrgs_SameEmail_SeparateRows_AndCrossOrgAccessIsRefused()
+    {
+        var idA = await CreateAsync("ada@contoso.com");
+        var idB = await CreateAsync("ada@contoso.com", OtherSecret, "other-scim");
+
+        await using (var db = Db())
+            Assert.Equal(2, await db.Set<ScimUser>().CountAsync(s => s.UserName == "ada@contoso.com"));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await ScimAsync(HttpMethod.Get, "/Users", secret: OtherSecret)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await ScimAsync(HttpMethod.Get, $"/Users/{idA}", secret: OtherSecret, slug: "other-scim")).StatusCode);
+        using var list = await JsonOf(await ScimAsync(HttpMethod.Get, "/Users", secret: OtherSecret, slug: "other-scim"));
+        Assert.DoesNotContain(list.RootElement.GetProperty("Resources").EnumerateArray(), x => x.GetProperty("id").GetString() == idA.ToString());
+        Assert.Contains(list.RootElement.GetProperty("Resources").EnumerateArray(), x => x.GetProperty("id").GetString() == idB.ToString());
+    }
+
+    [Fact]
+    public async Task NonGuidId_Is404WithScimBody()
+    {
+        var r = await ScimAsync(HttpMethod.Get, "/Users/not-a-guid");
+
+        Assert.Equal(HttpStatusCode.NotFound, r.StatusCode);
+        using var json = await JsonOf(r);
+        Assert.Equal("urn:ietf:params:scim:api:messages:2.0:Error", json.RootElement.GetProperty("schemas")[0].GetString());
+    }
+
+    [Fact]
+    public async Task Put_ReplacesFields()
+    {
+        var id = await CreateAsync("ada@contoso.com");
+
+        var r = await ScimAsync(HttpMethod.Put, $"/Users/{id}", UserBody("ada@contoso.com", displayName: "Ada L."));
+
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        using var json = await JsonOf(r);
+        Assert.Equal("Ada L.", json.RootElement.GetProperty("displayName").GetString());
+        await using var db = Db();
+        Assert.Equal("Ada L.", (await db.Set<AppUser>().SingleAsync(u => u.Email == "ada@contoso.com")).DisplayName);
+    }
+}

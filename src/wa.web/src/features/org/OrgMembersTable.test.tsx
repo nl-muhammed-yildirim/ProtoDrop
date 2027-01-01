@@ -11,10 +11,10 @@ import type { MemberRow } from './OrgMembersTable'
 
 const ORG = 'a'.repeat(32)
 const ROWS: MemberRow[] = [
-  { key: 'self', userId: 'u1', self: true, name: 'Ann', email: 'ann@x.nl', role: 'orgAdmin', status: 'active', joinedAt: null, lastActiveAt: null, expiresAt: null, workspaceId: null },
-  { key: 'u2', userId: 'u2', self: false, name: 'Bea', email: 'bea@x.nl', role: 'member', status: 'active', joinedAt: '2026-12-01T00:00:00Z', lastActiveAt: null, expiresAt: null, workspaceId: null },
-  { key: 'i1', userId: null, self: false, name: null, email: 'cy@x.nl', role: null, status: 'invited', joinedAt: null, lastActiveAt: null, expiresAt: '2027-01-05T00:00:00Z', workspaceId: null },
-  { key: 'i2', userId: null, self: false, name: null, email: 'di@x.nl', role: null, status: 'expired', joinedAt: null, lastActiveAt: null, expiresAt: '2026-12-01T00:00:00Z', workspaceId: null },
+  { key: 'self', userId: 'u1', self: true, name: 'Ann', email: 'ann@x.nl', role: 'orgAdmin', status: 'active', joinedAt: null, lastActiveAt: null, expiresAt: null, workspaceId: null, provisioned: false },
+  { key: 'u2', userId: 'u2', self: false, name: 'Bea', email: 'bea@x.nl', role: 'member', status: 'active', joinedAt: '2026-12-01T00:00:00Z', lastActiveAt: null, expiresAt: null, workspaceId: null, provisioned: true },
+  { key: 'i1', userId: null, self: false, name: null, email: 'cy@x.nl', role: null, status: 'invited', joinedAt: null, lastActiveAt: null, expiresAt: '2027-01-05T00:00:00Z', workspaceId: null, provisioned: false },
+  { key: 'i2', userId: null, self: false, name: null, email: 'di@x.nl', role: null, status: 'expired', joinedAt: null, lastActiveAt: null, expiresAt: '2026-12-01T00:00:00Z', workspaceId: null, provisioned: false },
 ]
 
 interface Call { url: string; method: string; body: string | undefined }
@@ -136,6 +136,14 @@ describe('OrgMembersTable (T-040-02-02)', () => {
       await flush()
       expect(dialog.querySelector('[role="alert"]')?.textContent).toBe('Make someone else an admin first.')
       expect(row(host, 'bea@x.nl').querySelector('.chip')?.textContent).toBe('Active')
+    } finally { cleanup() }
+  })
+
+  it('a SCIM-provisioned member shows the provisioned chip; others do not', () => {
+    const { host, cleanup } = render()
+    try {
+      expect(row(host, 'bea@x.nl').querySelector('[data-testid="og-member-provisioned"]')?.textContent).toBe('Provisioned')
+      expect(row(host, 'ann@x.nl').querySelector('[data-testid="og-member-provisioned"]')).toBeNull()
     } finally { cleanup() }
   })
 

@@ -125,7 +125,7 @@ public sealed class CompleteOidcHandler(
         var linked = await _accounts.FindByExternalIdAsync(externalId, ct);
         if (linked is not null)
         {
-            if (linked.DeletedAtUtc is not null) return Fail(publicBase, slug, slug, SsoMemberOutcome.NotEntitled);
+            if (linked.DeletedAtUtc is not null || linked.DeprovisionedAtUtc is not null) return Fail(publicBase, slug, slug, SsoMemberOutcome.NotEntitled);
             return await SignInAsync(publicBase, config, linked.Id, identity.TokenId, now, ct);
         }
 
@@ -133,7 +133,7 @@ public sealed class CompleteOidcHandler(
 
         // D5 case 3/4: an account with this email exists. D-44: no link and no session until it proves itself.
         var existing = await _users.FindByEmailAsync(identity.Email, ct);
-        if (existing is not null) return LinkRequiredOrRefused(publicBase, config, existing, externalId);
+        if (existing is not null) return await LinkRequiredOrRefusedAsync(publicBase, config, existing, identity, externalId, now, ct);
 
         // D5 case 5 / D8: JIT only for a tenant-verified domain and never for a platform admin or operator address.
         if (!identity.EmailDomainVerified || IsPlatformAddress(identity.Email)) return Fail(publicBase, slug, slug, SsoMemberOutcome.NotEntitled);
@@ -151,12 +151,13 @@ public sealed class CompleteOidcHandler(
             CreatedAtUtc = now,
             PrimaryOrgId = config.OrgId,
             ExternalId = externalId,
+            ProvisioningSource = wa.domain.Scim.ProvisioningSource.SsoJit,
         };
         if (!await _accounts.CreateJitAsync(user, config.OrgId, now, ct))
         {
             // Lost a race on the email: the winner is an existing account now.
             var winner = await _users.FindByEmailAsync(identity.Email, ct);
-            return winner is null ? Fail(publicBase, slug, slug, SsoMemberOutcome.NotEntitled) : LinkRequiredOrRefused(publicBase, config, winner, externalId);
+            return winner is null ? Fail(publicBase, slug, slug, SsoMemberOutcome.NotEntitled) : await LinkRequiredOrRefusedAsync(publicBase, config, winner, identity, externalId, now, ct);
         }
 
         _telemetry.LogEvent(TelemetryEvents.UserCreated);
@@ -169,10 +170,17 @@ public sealed class CompleteOidcHandler(
         return new CompleteOidcResult(SsoUrls.SignInUri(publicBase, config.Slug, SsoMemberOutcome.SignedIn), _minter.Mint(userId), null);
     }
 
-    private CompleteOidcResult LinkRequiredOrRefused(string publicBase, OidcLoginConfig config, AppUser existing, string externalId)
+    private async Task<CompleteOidcResult> LinkRequiredOrRefusedAsync(string publicBase, OidcLoginConfig config, AppUser existing, OidcIdentity identity, string externalId, DateTime now, CancellationToken ct)
     {
-        if (existing.DeletedAtUtc is not null) return Fail(publicBase, config.Slug, config.Slug, SsoMemberOutcome.NotEntitled);
+        if (existing.DeletedAtUtc is not null || existing.DeprovisionedAtUtc is not null) return Fail(publicBase, config.Slug, config.Slug, SsoMemberOutcome.NotEntitled);
         if (existing.ExternalId is not null) return Fail(publicBase, config.Slug, config.Slug, SsoMemberOutcome.LinkConflict);
+
+        // US-039-01 (D-51 A): an account this organization's SCIM created links on its first SSO sign-in when the tenant verified the domain.
+        if (existing.ProvisioningSource == wa.domain.Scim.ProvisioningSource.Scim && existing.PrimaryOrgId == config.OrgId
+            && identity.EmailDomainVerified && !IsPlatformAddress(existing.Email)
+            && await _accounts.LinkScimProvisionedAsync(existing.Id, config.OrgId, externalId, now, ct))
+            return await SignInAsync(publicBase, config, existing.Id, identity.TokenId, now, ct);
+
         var exp = _linkCookie.Time.GetUtcNow().Add(SsoLinkCookie.Lifetime).ToUnixTimeSeconds();
         var value = _linkCookie.Issue(new SsoLinkPayload(1, existing.Id, config.OrgId, config.Slug, externalId, exp));
         return new CompleteOidcResult(SsoUrls.SignInUri(publicBase, config.Slug, SsoMemberOutcome.LinkRequired), null, value);

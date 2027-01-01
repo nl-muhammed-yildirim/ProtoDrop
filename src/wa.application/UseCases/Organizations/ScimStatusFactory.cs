@@ -15,6 +15,6 @@ public static class ScimStatusFactory
         var active = state?.CurrentHash is not null;
         var previous = active && state!.PreviousHash is not null && state.PreviousExpiresAtUtc > nowUtc ? state.PreviousExpiresAtUtc : null;
         var stale = active && state!.LastSyncAtUtc is { } sync && nowUtc - sync > ScimSecret.StaleAfter;
-        return new ScimStatus(active, previous, baseUrl, state?.LastSyncAtUtc, state?.LastRejectedAtUtc, stale);
+        return new ScimStatus(active, previous, baseUrl, state?.LastSyncAtUtc, state?.LastRejectedAtUtc, stale, state?.ProvisionedUsers ?? 0);
     }
 }

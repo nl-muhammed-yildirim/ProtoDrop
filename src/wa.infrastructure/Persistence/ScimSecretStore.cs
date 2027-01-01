@@ -26,7 +26,9 @@ public sealed class ScimSecretStore(IDbContextFactory<WaDbContext> factory) : IS
     {
         await using var db = await _factory.CreateDbContextAsync(ct);
         var o = await db.Set<Organization>().AsNoTracking().Where(x => x.Id == orgId).FirstOrDefaultAsync(ct);
-        return o is null ? null : ToState(o);
+        if (o is null) return null;
+        var provisioned = await db.Set<wa.domain.Scim.ScimUser>().CountAsync(u => u.OrganizationId == orgId && u.Active && u.AppUserId != null, ct);
+        return ToState(o) with { ProvisionedUsers = provisioned };
     }
 
     /// <inheritdoc />

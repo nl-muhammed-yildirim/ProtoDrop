@@ -72,6 +72,7 @@ public static class ApiServices
         services.AddSingleton<wa.application.UseCases.Organizations.IOrgAuditStore>(sp => new wa.infrastructure.Persistence.OrgAuditStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>())); // US-040-03
         services.AddSingleton<wa.application.UseCases.Organizations.IIdpConfigStore>(sp => new wa.infrastructure.Persistence.IdpConfigStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>())); // US-038-01
         services.AddSingleton<wa.application.UseCases.Organizations.IScimSecretStore>(sp => new wa.infrastructure.Persistence.ScimSecretStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>())); // US-039-03
+        services.AddSingleton<wa.application.UseCases.Scim.IScimUserStore>(sp => new wa.infrastructure.Persistence.ScimUserStore(sp.GetRequiredService<IDbContextFactory<WaDbContext>>())); // US-039-01
         // US-039-03 (EC-039-3): the rejected-time write runs off the response path; API host only.
         services.AddSingleton<wa.infrastructure.Persistence.ScimRejectionRecorder>();
         services.AddSingleton<wa.application.UseCases.Organizations.IScimRejectionRecorder>(sp => sp.GetRequiredService<wa.infrastructure.Persistence.ScimRejectionRecorder>());
@@ -191,10 +192,13 @@ public static class ApiServices
         // TA-9.5 / D-37 value: the contribution draft is outside the /api/v1/public/* WAF rule, so it has its own (10/min per IP); finalize is not matched.
         var contributionDraftRule = new RateLimitRule { Endpoint = "*:/api/v1/albums/*/contributions/draft", Period = "1m", Limit = 10 };
         contributionDraftRule.QuotaExceededResponse = new QuotaExceededResponse { StatusCode = 429, ContentType = "application/json", Content = "" };
+        // TA-9.5 / D-54: SCIM provisioning, 3,000/min per IP (Entra gallery needs 25 req/s per tenant; tenants share egress IPs)
+        var scimRule = new RateLimitRule { Endpoint = "*:/scim/*", Period = "1m", Limit = 3000 };
+        scimRule.QuotaExceededResponse = new QuotaExceededResponse { StatusCode = 429, ContentType = "application/json", Content = "" };
         services.Configure<IpRateLimitOptions>(opts =>
         {
             opts.EnableEndpointRateLimiting = true; // required — without it GeneralRules only match Endpoint == "*" (Core/RateLimitProcessor.cs)
-            opts.GeneralRules = [authRule, submissionDraftRule, contributionDraftRule];
+            opts.GeneralRules = [authRule, submissionDraftRule, contributionDraftRule, scimRule];
             // The library sets Retry-After only AFTER our hook returns (RateLimitMiddleware.Invoke → ReturnQuotaExceededResponse), but Kestrel flushes headers with the first body byte — so we set it here, before WriteCompleteAsync commits headers (same formula the library uses: Extensions.RetryAfterFrom).
             opts.RequestBlockedBehaviorAsync = async (context, _, counter, rule) =>
             {

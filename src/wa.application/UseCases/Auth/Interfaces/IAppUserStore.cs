@@ -43,13 +43,13 @@ public interface IAppUserStore
 
     /// <summary>
     /// CHORE-staging-blockers: a magic-link redeem proves ownership of the email, so mark it confirmed, discard the password set while it was unverified
-    /// (an attacker may have pre-registered the address) and move the session epoch to <paramref name="nowUtc"/> so every session minted before this point dies, all in one UPDATE.
-    /// A soft-deleted or unknown id is left alone.
+    /// (an attacker may have pre-registered the address) and move the session epoch to <paramref name="nowUtc"/> so every session minted before this point dies, all in one transaction.
+    /// A soft-deleted, deprovisioned (US-039-01) or unknown id is left alone. For an unconfirmed account that a SCIM provisioning created, the same transaction ends the organization's SCIM ownership (D-55): the source is cleared and its SCIM resources become linked.
     /// </summary>
     /// <param name="userId">Id of the user whose email was just proven.</param>
     /// <param name="nowUtc">The instant stored as the new session epoch.</param>
     /// <param name="ct">Token that cancels the operation.</param>
-    /// <returns><see langword="true"/> when a live row was updated; <see langword="false"/> when the account is gone or soft-deleted.</returns>
+    /// <returns><see langword="true"/> when a live row was updated; <see langword="false"/> when the account is gone, soft-deleted or deprovisioned.</returns>
     Task<bool> ConfirmEmailAndClearPasswordAsync(Guid userId, DateTime nowUtc, CancellationToken ct);
 
     /// <summary>

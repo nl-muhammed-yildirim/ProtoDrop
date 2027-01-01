@@ -172,5 +172,9 @@ public enum EventType
 
     /// <summary>US-038-02 (F-ENT-001): a member signed in through SSO; payload { orgSlug, userId, provider, jti }. 30th member.</summary>
     [JsonPropertyName("sso.login")]
-    SsoLogin
+    SsoLogin,
+
+    /// <summary>US-039-01 (F-ENT-002): a SCIM user resource changed; payload { orgId, userId, action }. 31st member.</summary>
+    [JsonPropertyName("scim.user_synced")]
+    ScimUserSynced
 }

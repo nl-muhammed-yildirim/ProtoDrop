@@ -153,6 +153,11 @@ public sealed class WaTelemetryReporter(ILogger<WaTelemetryReporter> logger, byt
     /// <param name="reason">One of <c>unauthorized | bad_body | upstream</c>.</param>
     public void ScimSyncFailed(string orgSlug, string reason) => _logger.LogInformation("scim_sync_failed {orgSlug} {reason}", orgSlug, reason);
 
+    /// <summary>US-039-01: a SCIM write succeeded (TA-10.2 <c>scim_sync</c>).</summary>
+    /// <param name="orgSlug">Slug of the organization.</param>
+    /// <param name="durationMs">Request duration in milliseconds.</param>
+    public void ScimSync(string orgSlug, long durationMs) => _logger.LogInformation("scim_sync {orgSlug} {durationMs}", orgSlug, durationMs);
+
     /// <summary>US-039-03: seconds since the last successful SCIM sync of an organization (TA-10.2 metric <c>scim.last_sync_age_seconds</c>).</summary>
     /// <param name="orgSlug">Slug of the organization.</param>
     /// <param name="seconds">Age in seconds.</param>

@@ -10,7 +10,7 @@ import type { ScimState } from './scimApi'
 ;(globalThis as unknown as Record<string, boolean>).IS_REACT_ACT_ENVIRONMENT = true
 
 const ORG = 'a'.repeat(32)
-const BASE: ScimState = { active: true, previousExpiresAt: null, baseUrl: 'https://api.test/scim/acme', lastSyncAt: null, lastRejectedAt: null, stale: false }
+const BASE: ScimState = { active: true, previousExpiresAt: null, baseUrl: 'https://api.test/scim/acme', lastSyncAt: null, lastRejectedAt: null, stale: false, provisionedUsers: 0 }
 const SECRET = 'scim_' + 'a1'.repeat(32)
 
 let calls: { url: string; method: string }[] = []
@@ -79,6 +79,18 @@ describe('ProvisioningCard', () => {
     expect(q(host, 'og-scim-status')?.textContent).toBe('1 active, 1 rotating (expires in 5 h)')
     expect(q(host, 'og-scim-revoke-old')).not.toBeNull()
     cleanup()
+  })
+
+  it('shows the provisioned user count only when there is one', () => {
+    const { host, cleanup } = render({ ...BASE, provisionedUsers: 3 })
+    expect(q(host, 'og-scim-users')?.textContent).toBe('3 provisioned users')
+    cleanup()
+    const one = render({ ...BASE, provisionedUsers: 1 })
+    expect(q(one.host, 'og-scim-users')?.textContent).toBe('1 provisioned user')
+    one.cleanup()
+    const none = render(BASE)
+    expect(q(none.host, 'og-scim-users')).toBeNull()
+    none.cleanup()
   })
 
   it('shows the stale chip and the rejected hint only when due', () => {

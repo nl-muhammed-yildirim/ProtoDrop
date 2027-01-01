@@ -87,8 +87,8 @@ public sealed class RedeemMagicLinkHandler(
         }
         else
         {
-            // CHORE-staging-blockers: a soft-deleted account is never signed in — same shape as an expired link (no-leak), like login/signup.
-            if (existingUser.DeletedAtUtc is not null)
+            // CHORE-staging-blockers / US-039-01: a soft-deleted or SCIM-deprovisioned account is never signed in — same shape as an expired link (no-leak), like login/signup.
+            if (existingUser.DeletedAtUtc is not null || existingUser.DeprovisionedAtUtc is not null)
                 throw LinkExpiredException.ForLinkExpired();
 
             // US-038-04 (FR-038-5): redeem proves the mailbox, so the D-44 first link stays possible. Before the confirm step: a blocked member leaves no side effect but the burned token.
@@ -103,7 +103,7 @@ public sealed class RedeemMagicLinkHandler(
             // by someone else with a password they chose, so confirm it and discard that unverified password (the owner sets a new one via forgot-password).
             if (!existingUser.EmailConfirmed)
             {
-                // One UPDATE: confirm + wipe the password + move the session epoch (kills sessions minted at the pre-registration). 0 rows = deleted in between, so no session.
+                // One transaction: confirm + wipe the password + move the session epoch (kills sessions minted at the pre-registration) + end SCIM ownership (D-55). False = deleted or deprovisioned in between, so no session.
                 if (!await _users.ConfirmEmailAndClearPasswordAsync(existingUser.Id, _timeProvider.GetUtcNow().UtcDateTime, cancellationToken))
                     throw LinkExpiredException.ForLinkExpired();
                 existingUser.EmailConfirmed = true;

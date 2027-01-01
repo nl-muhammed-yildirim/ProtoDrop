@@ -58,5 +58,9 @@ public sealed class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
         // F-ENT-001 (US-038-02, D9): the linked IdP identity "{orgId:n}:{subject}". The index is non-unique; LinkAsync guards uniqueness under a lock.
         b.Property(u => u.ExternalId).HasColumnType("VARCHAR(256)").HasMaxLength(AppUser.ExternalIdMaxLength);
         b.HasIndex(u => u.ExternalId).HasDatabaseName("IX_AppUser_Ext");
+
+        // F-ENT-002 (US-039-01): who created the account, and whether its creating org's SCIM deprovisioned it.
+        b.Property(u => u.ProvisioningSource).HasColumnType("TINYINT").HasComment("NULL local, 1 sso-jit, 2 scim");
+        b.Property(u => u.DeprovisionedAtUtc).HasColumnType("datetime2");
     }
 }

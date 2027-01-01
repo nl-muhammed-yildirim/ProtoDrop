@@ -80,6 +80,12 @@ public class OrgAuditEntry
     /// <summary>Action of the row written when an admin generates, rotates or revokes the SCIM secret (US-039-03). The details never hold the secret or its hash.</summary>
     public const string ScimSecretChangedAction = "scim.secret_changed";
 
+    /// <summary>Action of the row written when a SCIM request changes a user resource (US-039-01).</summary>
+    public const string ScimUserSyncedAction = "scim.user_synced";
+
+    /// <summary>Entity type of a SCIM user resource row; the entity id is the SCIM resource id (US-039-01).</summary>
+    public const string ScimUserEntityType = "scim_user";
+
     /// <summary>Page size of the audit query (TA-4.1.4 pin).</summary>
     public const int PageSize = 25;
 
