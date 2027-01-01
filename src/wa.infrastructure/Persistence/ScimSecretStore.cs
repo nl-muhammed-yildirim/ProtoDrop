@@ -28,7 +28,14 @@ public sealed class ScimSecretStore(IDbContextFactory<WaDbContext> factory) : IS
         var o = await db.Set<Organization>().AsNoTracking().Where(x => x.Id == orgId).FirstOrDefaultAsync(ct);
         if (o is null) return null;
         var provisioned = await db.Set<wa.domain.Scim.ScimUser>().CountAsync(u => u.OrganizationId == orgId && u.Active && u.AppUserId != null, ct);
-        return ToState(o) with { ProvisionedUsers = provisioned };
+        var groupCount = await db.Set<wa.domain.Scim.ScimGroup>().CountAsync(g => g.OrganizationId == orgId, ct);
+        var groups = await db.Set<wa.domain.Scim.ScimGroup>().AsNoTracking()
+            .Where(g => g.OrganizationId == orgId)
+            .OrderBy(g => g.Name)
+            .Take(wa.domain.Scim.ScimProtocol.MaxCount)
+            .Select(g => new ScimGroupSummary(g.Name, db.Set<wa.domain.Scim.ScimGroupMember>().Count(m => m.ScimGroupId == g.Id)))
+            .ToListAsync(ct);
+        return ToState(o) with { ProvisionedUsers = provisioned, ProvisionedGroups = groupCount, Groups = groups };
     }
 
     /// <inheritdoc />

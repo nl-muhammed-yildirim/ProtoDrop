@@ -91,6 +91,7 @@ public class EmailAudienceClassificationTests
         [EventType.OrgMemberInvited] = Recipient, // US-040-02: invite email to the invitee
         [EventType.SsoLogin] = None, // US-038-02: audit/telemetry only, no email
         [EventType.ScimUserSynced] = None, // US-039-01: audit/telemetry only, no email
+        [EventType.ScimGroupSynced] = None, // US-039-02: audit/telemetry only, no email
         [EventType.DocumentVoided] = None, // US-030-04: no email — pending links show the voided state
     };
 

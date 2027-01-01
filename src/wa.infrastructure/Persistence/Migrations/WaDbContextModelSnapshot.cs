@@ -1530,6 +1530,55 @@ namespace wa.infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("wa.domain.Scim.ScimGroup", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ExternalId")
+                        .HasColumnType("NVARCHAR(256)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("NVARCHAR(256)");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id")
+                        .HasName("PK_ScimGroup");
+
+                    b.HasIndex("OrganizationId", "Name")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_ScimGroup_Org_Name");
+
+                    b.ToTable("ScimGroup", (string)null);
+                });
+
+            modelBuilder.Entity("wa.domain.Scim.ScimGroupMember", b =>
+                {
+                    b.Property<Guid>("ScimGroupId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ScimUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("ScimGroupId", "ScimUserId")
+                        .HasName("PK_ScimGroupMember");
+
+                    b.HasIndex("ScimUserId")
+                        .HasDatabaseName("IX_ScimGroupMember_ScimUserId");
+
+                    b.ToTable("ScimGroupMember", (string)null);
+                });
+
             modelBuilder.Entity("wa.domain.Scim.ScimUser", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2037,6 +2086,33 @@ namespace wa.infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired()
                         .HasConstraintName("FK_Org_Plan");
+                });
+
+            modelBuilder.Entity("wa.domain.Scim.ScimGroup", b =>
+                {
+                    b.HasOne("wa.domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_SG_Org");
+                });
+
+            modelBuilder.Entity("wa.domain.Scim.ScimGroupMember", b =>
+                {
+                    b.HasOne("wa.domain.Scim.ScimGroup", null)
+                        .WithMany()
+                        .HasForeignKey("ScimGroupId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("FK_SGM_SG");
+
+                    b.HasOne("wa.domain.Scim.ScimUser", null)
+                        .WithMany()
+                        .HasForeignKey("ScimUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("FK_SGM_ScimUser");
                 });
 
             modelBuilder.Entity("wa.domain.Scim.ScimUser", b =>

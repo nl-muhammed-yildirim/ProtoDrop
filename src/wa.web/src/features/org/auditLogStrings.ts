@@ -34,6 +34,7 @@ export const AUDIT_LOG_STRINGS: Record<string, Record<string, string>> = {
     "org.audit.entityIdpConfig": "Single sign-on",
     "org.audit.entitySso": "Organization sign-in",
     "org.audit.entityScimUser": "SCIM user",
+    "org.audit.entityScimGroup": "SCIM group",
     "org.audit.empty": "No activity yet",
     "org.audit.noMatch": "No activity matches these filters.",
     "org.audit.loading": "Loading…",
@@ -61,7 +62,8 @@ export const AUDIT_LOG_STRINGS: Record<string, Record<string, string>> = {
     "audit.sso.config_changed": "Single sign-on settings changed",
     "audit.sso.login_denied": "Organization sign-in refused — not in the required group",
     "audit.scim.secret_changed": "SCIM secret changed",
-    "audit.scim.user_synced": "SCIM user synced"
+    "audit.scim.user_synced": "SCIM user synced",
+    "audit.scim.group_synced": "SCIM group synced"
   },
   "nl": {
     "org.settings.audit": "Auditlogboek",
@@ -91,6 +93,7 @@ export const AUDIT_LOG_STRINGS: Record<string, Record<string, string>> = {
     "org.audit.entityIdpConfig": "Eenmalige aanmelding",
     "org.audit.entitySso": "Organisatie-aanmelding",
     "org.audit.entityScimUser": "SCIM-gebruiker",
+    "org.audit.entityScimGroup": "SCIM-groep",
     "org.audit.empty": "Nog geen activiteit",
     "org.audit.noMatch": "Geen activiteit komt overeen met deze filters.",
     "org.audit.loading": "Laden…",
@@ -118,7 +121,8 @@ export const AUDIT_LOG_STRINGS: Record<string, Record<string, string>> = {
     "audit.sso.config_changed": "Instellingen voor single sign-on gewijzigd",
     "audit.sso.login_denied": "Organisatie-aanmelding geweigerd — niet in de vereiste groep",
     "audit.scim.secret_changed": "SCIM-geheim gewijzigd",
-    "audit.scim.user_synced": "SCIM-gebruiker gesynchroniseerd"
+    "audit.scim.user_synced": "SCIM-gebruiker gesynchroniseerd",
+    "audit.scim.group_synced": "SCIM-groep gesynchroniseerd"
   },
   "fr": {
     "org.settings.audit": "Journal d'audit",
@@ -148,6 +152,7 @@ export const AUDIT_LOG_STRINGS: Record<string, Record<string, string>> = {
     "org.audit.entityIdpConfig": "Authentification unique",
     "org.audit.entitySso": "Connexion d'organisation",
     "org.audit.entityScimUser": "Utilisateur SCIM",
+    "org.audit.entityScimGroup": "Groupe SCIM",
     "org.audit.empty": "Aucune activité pour le moment",
     "org.audit.noMatch": "Aucune activité ne correspond à ces filtres.",
     "org.audit.loading": "Chargement…",
@@ -175,7 +180,8 @@ export const AUDIT_LOG_STRINGS: Record<string, Record<string, string>> = {
     "audit.sso.config_changed": "Paramètres d'authentification unique modifiés",
     "audit.sso.login_denied": "Connexion d'organisation refusée — hors du groupe requis",
     "audit.scim.secret_changed": "Secret SCIM modifié",
-    "audit.scim.user_synced": "Utilisateur SCIM synchronisé"
+    "audit.scim.user_synced": "Utilisateur SCIM synchronisé",
+    "audit.scim.group_synced": "Groupe SCIM synchronisé"
   },
   "es": {
     "org.settings.audit": "Registro de auditoría",
@@ -205,6 +211,7 @@ export const AUDIT_LOG_STRINGS: Record<string, Record<string, string>> = {
     "org.audit.entityIdpConfig": "Inicio de sesión único",
     "org.audit.entitySso": "Inicio de sesión de la organización",
     "org.audit.entityScimUser": "Usuario SCIM",
+    "org.audit.entityScimGroup": "Grupo SCIM",
     "org.audit.empty": "Aún no hay actividad",
     "org.audit.noMatch": "Ninguna actividad coincide con estos filtros.",
     "org.audit.loading": "Cargando…",
@@ -232,7 +239,8 @@ export const AUDIT_LOG_STRINGS: Record<string, Record<string, string>> = {
     "audit.sso.config_changed": "Ajustes del inicio de sesión único cambiados",
     "audit.sso.login_denied": "Inicio de sesión de la organización rechazado — fuera del grupo requerido",
     "audit.scim.secret_changed": "Secreto SCIM cambiado",
-    "audit.scim.user_synced": "Usuario SCIM sincronizado"
+    "audit.scim.user_synced": "Usuario SCIM sincronizado",
+    "audit.scim.group_synced": "Grupo SCIM sincronizado"
   },
   "pt": {
     "org.settings.audit": "Registo de auditoria",
@@ -262,6 +270,7 @@ export const AUDIT_LOG_STRINGS: Record<string, Record<string, string>> = {
     "org.audit.entityIdpConfig": "Início de sessão único",
     "org.audit.entitySso": "Início de sessão da organização",
     "org.audit.entityScimUser": "Utilizador SCIM",
+    "org.audit.entityScimGroup": "Grupo SCIM",
     "org.audit.empty": "Ainda sem atividade",
     "org.audit.noMatch": "Nenhuma atividade corresponde a estes filtros.",
     "org.audit.loading": "A carregar…",
@@ -289,7 +298,8 @@ export const AUDIT_LOG_STRINGS: Record<string, Record<string, string>> = {
     "audit.sso.config_changed": "Definições do início de sessão único alteradas",
     "audit.sso.login_denied": "Início de sessão da organização recusado — fora do grupo obrigatório",
     "audit.scim.secret_changed": "Segredo SCIM alterado",
-    "audit.scim.user_synced": "Utilizador SCIM sincronizado"
+    "audit.scim.user_synced": "Utilizador SCIM sincronizado",
+    "audit.scim.group_synced": "Grupo SCIM sincronizado"
   },
   "it": {
     "org.settings.audit": "Registro di audit",
@@ -319,6 +329,7 @@ export const AUDIT_LOG_STRINGS: Record<string, Record<string, string>> = {
     "org.audit.entityIdpConfig": "Accesso singolo",
     "org.audit.entitySso": "Accesso dell'organizzazione",
     "org.audit.entityScimUser": "Utente SCIM",
+    "org.audit.entityScimGroup": "Gruppo SCIM",
     "org.audit.empty": "Ancora nessuna attività",
     "org.audit.noMatch": "Nessuna attività corrisponde a questi filtri.",
     "org.audit.loading": "Caricamento…",
@@ -346,7 +357,8 @@ export const AUDIT_LOG_STRINGS: Record<string, Record<string, string>> = {
     "audit.sso.config_changed": "Impostazioni del single sign-on modificate",
     "audit.sso.login_denied": "Accesso dell'organizzazione rifiutato — non nel gruppo richiesto",
     "audit.scim.secret_changed": "Segreto SCIM modificato",
-    "audit.scim.user_synced": "Utente SCIM sincronizzato"
+    "audit.scim.user_synced": "Utente SCIM sincronizzato",
+    "audit.scim.group_synced": "Gruppo SCIM sincronizzato"
   },
   "de": {
     "org.settings.audit": "Auditprotokoll",
@@ -376,6 +388,7 @@ export const AUDIT_LOG_STRINGS: Record<string, Record<string, string>> = {
     "org.audit.entityIdpConfig": "Single Sign-on",
     "org.audit.entitySso": "Organisationsanmeldung",
     "org.audit.entityScimUser": "SCIM-Nutzer",
+    "org.audit.entityScimGroup": "SCIM-Gruppe",
     "org.audit.empty": "Noch keine Aktivität",
     "org.audit.noMatch": "Keine Aktivität passt zu diesen Filtern.",
     "org.audit.loading": "Wird geladen…",
@@ -403,7 +416,8 @@ export const AUDIT_LOG_STRINGS: Record<string, Record<string, string>> = {
     "audit.sso.config_changed": "Single-Sign-on-Einstellungen geändert",
     "audit.sso.login_denied": "Organisationsanmeldung abgelehnt — nicht in der erforderlichen Gruppe",
     "audit.scim.secret_changed": "SCIM-Geheimnis geändert",
-    "audit.scim.user_synced": "SCIM-Nutzer synchronisiert"
+    "audit.scim.user_synced": "SCIM-Nutzer synchronisiert",
+    "audit.scim.group_synced": "SCIM-Gruppe synchronisiert"
   },
   "tr": {
     "org.settings.audit": "Denetim günlüğü",
@@ -433,6 +447,7 @@ export const AUDIT_LOG_STRINGS: Record<string, Record<string, string>> = {
     "org.audit.entityIdpConfig": "Tek oturum açma",
     "org.audit.entitySso": "Kuruluş oturum açma",
     "org.audit.entityScimUser": "SCIM kullanıcısı",
+    "org.audit.entityScimGroup": "SCIM grubu",
     "org.audit.empty": "Henüz etkinlik yok",
     "org.audit.noMatch": "Bu filtrelerle eşleşen etkinlik yok.",
     "org.audit.loading": "Yükleniyor…",
@@ -460,7 +475,8 @@ export const AUDIT_LOG_STRINGS: Record<string, Record<string, string>> = {
     "audit.sso.config_changed": "Tek oturum açma ayarları değiştirildi",
     "audit.sso.login_denied": "Kuruluş oturum açma reddedildi — gerekli grupta değil",
     "audit.scim.secret_changed": "SCIM gizli anahtarı değişti",
-    "audit.scim.user_synced": "SCIM kullanıcısı eşitlendi"
+    "audit.scim.user_synced": "SCIM kullanıcısı eşitlendi",
+    "audit.scim.group_synced": "SCIM grubu eşitlendi"
   }
 }
 

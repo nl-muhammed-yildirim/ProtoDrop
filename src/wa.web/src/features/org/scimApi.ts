@@ -13,11 +13,32 @@ export interface ScimState {
   stale: boolean
   /** Accounts the identity provider created and keeps (active SCIM users with an account); 0 when the server sends none. */
   provisionedUsers: number
+  /** Groups the identity provider pushed (read-only view); 0 when the server sends none. */
+  provisionedGroups: number
+  groups: ScimGroupRow[]
+}
+
+export interface ScimGroupRow {
+  name: string
+  memberCount: number
 }
 
 type Failure = { kind: 'forbidden' } | { kind: 'notFound' } | { kind: 'sessionExpired' } | { kind: 'failed' }
 export type RotateScimOutcome = { kind: 'ok'; secret: string } | Failure
 export type RevokeScimOutcome = { kind: 'ok' } | Failure
+
+const count = (v: unknown): number => (typeof v === 'number' && Number.isInteger(v) && v > 0 ? v : 0)
+
+function readGroups(v: unknown): ScimGroupRow[] {
+  if (!Array.isArray(v)) return []
+  const rows: ScimGroupRow[] = []
+  for (const g of v) {
+    if (typeof g !== 'object' || g === null) continue
+    const r = g as Record<string, unknown>
+    if (typeof r.name === 'string' && typeof r.memberCount === 'number' && Number.isInteger(r.memberCount) && r.memberCount >= 0) rows.push({ name: r.name, memberCount: r.memberCount })
+  }
+  return rows
+}
 
 const str = (v: unknown): string | null => (typeof v === 'string' ? v : null)
 
@@ -34,7 +55,9 @@ export function readScim(raw: unknown): ScimState | null {
     lastSyncAt: str(o.lastSyncAt),
     lastRejectedAt: str(o.lastRejectedAt),
     stale: o.stale === true,
-    provisionedUsers: typeof o.provisionedUsers === 'number' && Number.isInteger(o.provisionedUsers) && o.provisionedUsers > 0 ? o.provisionedUsers : 0,
+    provisionedUsers: count(o.provisionedUsers),
+    provisionedGroups: count(o.provisionedGroups),
+    groups: readGroups(o.groups),
   }
 }
 

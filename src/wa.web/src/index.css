@@ -4492,6 +4492,29 @@ html.al-no-pull body {
   color: var(--fg-muted);
 }
 
+.og-scim-groups {
+  font-size: var(--fs-small);
+  color: var(--fg-muted);
+}
+
+.og-scim-groups-toggle {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.og-scim-groups table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.og-scim-groups th,
+.og-scim-groups td {
+  padding: 4px 8px;
+  text-align: left;
+}
+
 .og-ws-form {
   display: flex;
   flex-wrap: wrap;

@@ -10,13 +10,13 @@ using wa.domain.Scim;
 namespace wa.api.Endpoints;
 
 /// <summary>
-/// US-039-01 (F-ENT-002, FR-039-3 to FR-039-8): the SCIM 2.0 User routes <c>/scim/{orgSlug}/Users</c> (TA-4.2 #48). The bearer filter
+/// US-039-01 and US-039-02 (F-ENT-002, FR-039-1 to FR-039-8): the SCIM 2.0 User and Group routes <c>/scim/{orgSlug}/Users</c>, <c>/Groups</c> and the discovery routes (TA-4.2 #48). The bearer filter
 /// (US-039-03) authenticates every call and stores the organization id; each handler reads only that id, so one organization never reaches
 /// another's resources. Errors use the RFC 7644 shape (<see cref="ScimErrorWriter"/>), never Problem+JSON.
 /// </summary>
 internal static partial class ScimEndpoints
 {
-    /// <summary>Maps the SCIM User routes.</summary>
+    /// <summary>Maps the SCIM User and Group routes, the discovery routes and the catch-all 404.</summary>
     /// <param name="endpoints">The endpoint route builder.</param>
     /// <returns>The same <paramref name="endpoints"/>, so calls can be chained.</returns>
     public static IEndpointRouteBuilder MapScimEndpoints(this IEndpointRouteBuilder endpoints)
@@ -72,6 +72,72 @@ internal static partial class ScimEndpoints
             await sender.Send(new ScimDeleteUserCommand(orgId, slug, ParseId(id)), ctx.RequestAborted);
             return Results.NoContent();
         }));
+
+        g.MapPost("/Groups", (HttpContext ctx, ISender sender) => RunAsync(ctx, write: true, async (orgId, slug) =>
+        {
+            var root = await ReadBodyAsync(ctx);
+            if (!ScimGroupJson.TryReadGroup(root, out var write, out var error)) throw ScimRequestException.InvalidValue(error);
+            var created = await sender.Send(new ScimUpsertGroupCommand(orgId, slug, null, write, null), ctx.RequestAborted);
+            var location = GroupLocationOf(ctx, slug, created.Id);
+            ctx.Response.Headers.Location = location;
+            return Json(StatusCodes.Status201Created, ScimGroupJson.Write(created, location, id => LocationOf(ctx, slug, id)));
+        }));
+
+        g.MapGet("/Groups", (HttpContext ctx, ISender sender) => RunAsync(ctx, write: false, async (orgId, slug) =>
+        {
+            var q = ctx.Request.Query;
+            if (!ScimFilterParser.TryParseGroup(q["filter"].ToString(), out var filter)) throw new ScimRequestException(400, "invalidFilter", "Only displayName eq \"x\" and externalId eq \"x\" filters are supported.");
+            var start = ReadInt(q["startIndex"].ToString(), ScimProtocol.DefaultStartIndex);
+            var count = ReadInt(q["count"].ToString(), ScimProtocol.DefaultCount);
+            var page = await sender.Send(new ScimListGroupsQuery(orgId, filter, start, count, WithMembers(ctx)), ctx.RequestAborted);
+            return Json(StatusCodes.Status200OK, ScimGroupJson.List(page, id => GroupLocationOf(ctx, slug, id), id => LocationOf(ctx, slug, id)));
+        }));
+
+        g.MapGet("/Groups/{id}", (string id, HttpContext ctx, ISender sender) => RunAsync(ctx, write: false, async (orgId, slug) =>
+        {
+            var group = await sender.Send(new ScimGetGroupQuery(orgId, ParseId(id), WithMembers(ctx)), ctx.RequestAborted);
+            return Json(StatusCodes.Status200OK, ScimGroupJson.Write(group, GroupLocationOf(ctx, slug, group.Id), uid => LocationOf(ctx, slug, uid)));
+        }));
+
+        g.MapPatch("/Groups/{id}", (string id, HttpContext ctx, ISender sender) => RunAsync(ctx, write: true, async (orgId, slug) =>
+        {
+            var guid = ParseId(id);
+            var root = await ReadBodyAsync(ctx);
+            if (!ScimUserJson.TryReadPatch(root, out var ops, out var error)) throw ScimRequestException.InvalidValue(error);
+            var group = await sender.Send(new ScimUpsertGroupCommand(orgId, slug, guid, null, ops), ctx.RequestAborted);
+            return Json(StatusCodes.Status200OK, ScimGroupJson.Write(group, GroupLocationOf(ctx, slug, group.Id), uid => LocationOf(ctx, slug, uid)));
+        }));
+
+        g.MapDelete("/Groups/{id}", (string id, HttpContext ctx, ISender sender) => RunAsync(ctx, write: true, async (orgId, slug) =>
+        {
+            await sender.Send(new ScimDeleteGroupCommand(orgId, slug, ParseId(id)), ctx.RequestAborted);
+            return Results.NoContent();
+        }));
+
+        // G8: discovery documents, behind the bearer so that no organization slug can be probed.
+        g.MapGet("/ServiceProviderConfig", (HttpContext ctx, CancellationToken _) => RunAsync(ctx, write: false, (_, slug) =>
+            Task.FromResult(Json(StatusCodes.Status200OK, ScimDiscoveryJson.ServiceProviderConfig(BaseUrl(ctx, slug) + "/ServiceProviderConfig")))));
+
+        g.MapGet("/ResourceTypes", (HttpContext ctx, CancellationToken _) => RunAsync(ctx, write: false, (_, slug) =>
+            Task.FromResult(Json(StatusCodes.Status200OK, ScimDiscoveryJson.List(ScimDiscoveryJson.ResourceTypes(BaseUrl(ctx, slug)))))));
+
+        g.MapGet("/ResourceTypes/{name}", (string name, HttpContext ctx) => RunAsync(ctx, write: false, (_, slug) =>
+        {
+            var found = ScimDiscoveryJson.ResourceTypes(BaseUrl(ctx, slug)).FirstOrDefault(r => string.Equals((string?)r["name"], name, StringComparison.OrdinalIgnoreCase));
+            return Task.FromResult(found is null ? throw ScimRequestException.NotFound() : Json(StatusCodes.Status200OK, found));
+        }));
+
+        g.MapGet("/Schemas", (HttpContext ctx, CancellationToken _) => RunAsync(ctx, write: false, (_, slug) =>
+            Task.FromResult(Json(StatusCodes.Status200OK, ScimDiscoveryJson.List(ScimDiscoveryJson.Schemas(BaseUrl(ctx, slug)))))));
+
+        g.MapGet("/Schemas/{schemaId}", (string schemaId, HttpContext ctx) => RunAsync(ctx, write: false, (_, slug) =>
+        {
+            var found = ScimDiscoveryJson.Schemas(BaseUrl(ctx, slug)).FirstOrDefault(r => string.Equals((string?)r["id"], schemaId, StringComparison.OrdinalIgnoreCase));
+            return Task.FromResult(found is null ? throw ScimRequestException.NotFound() : Json(StatusCodes.Status200OK, found));
+        }));
+
+        // G9: any other path or method under the SCIM base answers a SCIM 404 (the global error middleware would write an empty body).
+        g.Map("/{**rest}", (HttpContext ctx, CancellationToken _) => RunAsync(ctx, write: false, (_, _) => throw ScimRequestException.NotFound()));
 
         return endpoints;
     }
@@ -150,12 +216,20 @@ internal static partial class ScimEndpoints
         return int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : throw ScimRequestException.InvalidValue("startIndex and count must be whole numbers.");
     }
 
-    private static string LocationOf(HttpContext ctx, string slug, Guid id)
+    private static string BaseUrl(HttpContext ctx, string slug)
     {
         var configured = ctx.RequestServices.GetRequiredService<IConfiguration>()["Wa:Url:Api"]?.TrimEnd('/');
         var baseUrl = string.IsNullOrEmpty(configured) ? $"{ctx.Request.Scheme}://{ctx.Request.Host}" : configured;
-        return $"{baseUrl}/scim/{slug}/Users/{id:D}";
+        return $"{baseUrl}/scim/{slug}";
     }
+
+    private static string LocationOf(HttpContext ctx, string slug, Guid id) => $"{BaseUrl(ctx, slug)}/Users/{id:D}";
+
+    private static string GroupLocationOf(HttpContext ctx, string slug, Guid id) => $"{BaseUrl(ctx, slug)}/Groups/{id:D}";
+
+    // excludedAttributes is a comma list, case-insensitive; only "members" has an effect.
+    private static bool WithMembers(HttpContext ctx) =>
+        !ctx.Request.Query["excludedAttributes"].ToString().Split(',', StringSplitOptions.TrimEntries).Contains("members", StringComparer.OrdinalIgnoreCase);
 
     private static IResult Json(int status, object body) => Results.Json(body, contentType: ScimErrorWriter.ContentType, statusCode: status);
 

@@ -10,7 +10,7 @@ import type { ScimState } from './scimApi'
 ;(globalThis as unknown as Record<string, boolean>).IS_REACT_ACT_ENVIRONMENT = true
 
 const ORG = 'a'.repeat(32)
-const BASE: ScimState = { active: true, previousExpiresAt: null, baseUrl: 'https://api.test/scim/acme', lastSyncAt: null, lastRejectedAt: null, stale: false, provisionedUsers: 0 }
+const BASE: ScimState = { active: true, previousExpiresAt: null, baseUrl: 'https://api.test/scim/acme', lastSyncAt: null, lastRejectedAt: null, stale: false, provisionedUsers: 0, provisionedGroups: 0, groups: [] }
 const SECRET = 'scim_' + 'a1'.repeat(32)
 
 let calls: { url: string; method: string }[] = []
@@ -79,6 +79,22 @@ describe('ProvisioningCard', () => {
     expect(q(host, 'og-scim-status')?.textContent).toBe('1 active, 1 rotating (expires in 5 h)')
     expect(q(host, 'og-scim-revoke-old')).not.toBeNull()
     cleanup()
+  })
+
+  it('lists the provisioned groups read-only, with a plural summary, only when there are some', () => {
+    const { host, cleanup } = render({ ...BASE, provisionedGroups: 2, groups: [{ name: 'Engineering', memberCount: 3 }, { name: 'Ops', memberCount: 0 }] })
+    expect(q(host, 'og-scim-groups')?.querySelector('summary')?.textContent).toBe('2 provisioned groups')
+    const rows = host.querySelectorAll('[data-testid="og-scim-group-row"]')
+    expect(rows).toHaveLength(2)
+    expect(rows[0].textContent).toBe('Engineering3')
+    expect(host.querySelector('[data-testid="og-scim-groups"] button, [data-testid="og-scim-groups"] input')).toBeNull()
+    cleanup()
+    const one = render({ ...BASE, provisionedGroups: 1, groups: [{ name: 'Engineering', memberCount: 1 }] })
+    expect(q(one.host, 'og-scim-groups')?.querySelector('summary')?.textContent).toBe('1 provisioned group')
+    one.cleanup()
+    const none = render(BASE)
+    expect(q(none.host, 'og-scim-groups')).toBeNull()
+    none.cleanup()
   })
 
   it('shows the provisioned user count only when there is one', () => {

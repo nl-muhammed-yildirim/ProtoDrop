@@ -188,6 +188,38 @@ public abstract class ScimIntegrationBase : IAsyncLifetime
         return Guid.Parse(await IdOf(r));
     }
 
+    protected const string GroupSchema = "urn:ietf:params:scim:schemas:core:2.0:Group";
+
+    /// <summary>The SCIM create body of a group (US-039-02).</summary>
+    protected static string GroupBody(string name, params Guid[] members) =>
+        JsonSerializer.Serialize(new Dictionary<string, object?>
+        {
+            ["schemas"] = new[] { GroupSchema },
+            ["displayName"] = name,
+            ["externalId"] = "g-" + name,
+            ["members"] = members.Select(m => new { value = m.ToString("D") }).ToArray(),
+        });
+
+    /// <summary>A PATCH body with one member operation (<c>add</c>, <c>replace</c> or <c>remove</c>) over the given ids.</summary>
+    protected static string PatchMembers(string op, params Guid[] ids) =>
+        JsonSerializer.Serialize(new Dictionary<string, object?>
+        {
+            ["schemas"] = new[] { "urn:ietf:params:scim:api:messages:2.0:PatchOp" },
+            ["Operations"] = new[] { new Dictionary<string, object?> { ["op"] = op, ["path"] = "members", ["value"] = ids.Select(i => new { value = i.ToString("D") }).ToArray() } },
+        });
+
+    /// <summary>A PATCH body from raw operation JSON objects.</summary>
+    protected static string PatchOps(params string[] operations) =>
+        "{\"schemas\":[\"urn:ietf:params:scim:api:messages:2.0:PatchOp\"],\"Operations\":[" + string.Join(",", operations) + "]}";
+
+    /// <summary>POSTs a group and returns its SCIM id.</summary>
+    protected async Task<Guid> CreateGroupAsync(string name, Guid[]? members = null, string? secret = null, string slug = "acme-scim")
+    {
+        var r = await ScimAsync(HttpMethod.Post, "/Groups", GroupBody(name, members ?? []), secret, slug);
+        Assert.Equal(HttpStatusCode.Created, r.StatusCode);
+        return Guid.Parse(await IdOf(r));
+    }
+
     protected static async Task<string> IdOf(HttpResponseMessage r)
     {
         using var json = JsonDocument.Parse(await r.Content.ReadAsStringAsync());

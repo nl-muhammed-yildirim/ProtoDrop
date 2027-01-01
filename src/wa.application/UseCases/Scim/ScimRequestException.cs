@@ -35,4 +35,12 @@ public sealed class ScimRequestException : Exception
     /// <summary>The change would end the membership of the organization's last active admin (owner decision: keep the admin, block the sync).</summary>
     /// <returns>A 409 exception without a <c>scimType</c>.</returns>
     public static ScimRequestException LastAdmin() => new(409, null, "The last active administrator of the organization cannot be deactivated.");
+
+    /// <summary>The group displayName is already taken in this organization (US-039-02).</summary>
+    /// <returns>A 409 <c>uniqueness</c> exception.</returns>
+    public static ScimRequestException GroupConflict() => new(409, "uniqueness", "A group with this displayName already exists.");
+
+    /// <summary>A member id is unknown, or belongs to another organization. One text for both, so nothing leaks across organizations (US-039-02).</summary>
+    /// <returns>A 400 <c>invalidValue</c> exception.</returns>
+    public static ScimRequestException UnknownMember() => new(400, "invalidValue", "A member is not a user of this organization.");
 }

@@ -543,6 +543,42 @@ public class SsoMemberSignInEndpointTests : IAsyncLifetime
         Assert.Contains("expires=Thu, 01 Jan 1970", CookieHeader(logout, SsoLinkCookie.CookieName) ?? "", StringComparison.OrdinalIgnoreCase);
     }
 
+    // US-039-02 AC-039-4: the sign-in reads the live IdP claim, so a SCIM group change shows in the claim the IdP sends next, with no sign-in code change.
+    [Fact]
+    public async Task ScimGroup_MemberRemoved_SignInGoesFromSignedInToNotInGroup_GroupStoresTheChange()
+    {
+        string secret;
+        using (var scope = _factory!.Services.CreateScope())
+            secret = (await scope.ServiceProvider.GetRequiredService<MediatR.ISender>().Send(new wa.application.UseCases.Organizations.RotateScimSecretCommand(_orgId, _adminId, null))).Secret;
+        async Task<HttpResponseMessage> Scim(HttpMethod method, string path, string? body = null)
+        {
+            var request = new HttpRequestMessage(method, $"/scim/acme-sso{path}");
+            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", secret);
+            if (body is not null) request.Content = new StringContent(body, Encoding.UTF8, "application/scim+json");
+            return await _client!.SendAsync(request);
+        }
+
+        var user = await Scim(HttpMethod.Post, "/Users", """{"schemas":["urn:ietf:params:scim:schemas:core:2.0:User"],"userName":"member@contoso.com","active":true}""");
+        Assert.Equal(HttpStatusCode.Created, user.StatusCode);
+        var userId = JsonDocument.Parse(await user.Content.ReadAsStringAsync()).RootElement.GetProperty("id").GetString()!;
+        var group = await Scim(HttpMethod.Post, "/Groups", $$"""{"schemas":["urn:ietf:params:scim:schemas:core:2.0:Group"],"displayName":"Engineering","members":[{"value":"{{userId}}"}]}""");
+        Assert.Equal(HttpStatusCode.Created, group.StatusCode);
+        var groupId = JsonDocument.Parse(await group.Content.ReadAsStringAsync()).RootElement.GetProperty("id").GetString()!;
+        await LinkAdaAsync("sub-scim-grp");
+
+        var first = await SignInAsync("sub-scim-grp", "ada@contoso.com", groups: ["Engineering"], requiredGroup: "engineering");
+        Assert.Equal(ResultBase + "signed_in", Outcome(first));
+
+        var patch = await Scim(new HttpMethod("PATCH"), $"/Groups/{groupId}", $$"""{"schemas":["urn:ietf:params:scim:api:messages:2.0:PatchOp"],"Operations":[{"op":"remove","path":"members","value":[{"value":"{{userId}}"}]}]}""");
+        Assert.Equal(HttpStatusCode.OK, patch.StatusCode);
+        var stored = await Scim(HttpMethod.Get, $"/Groups/{groupId}");
+        Assert.False(JsonDocument.Parse(await stored.Content.ReadAsStringAsync()).RootElement.TryGetProperty("members", out var left) && left.GetArrayLength() > 0);
+
+        var second = await SignInAsync("sub-scim-grp", "ada@contoso.com", code: "code-2", groups: ["g-other"], requiredGroup: "engineering");
+        Assert.Equal(ResultBase + "not_in_group", Outcome(second));
+        Assert.Null(CookieHeader(second, "wa.session"));
+    }
+
     private sealed class RecordingPublisher : IEventPublisher
     {
         public List<EventEnvelope> Published { get; } = [];
