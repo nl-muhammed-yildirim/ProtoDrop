@@ -274,7 +274,7 @@ public sealed class ScimUserStore(IDbContextFactory<WaDbContext> factory) : ISci
             .FromSqlRaw("SELECT * FROM [OrgMember] WITH (UPDLOCK, ROWLOCK) WHERE [OrganizationId] = {0} AND [AppUserId] = {1}", orgId, userId)
             .FirstOrDefaultAsync(ct);
 
-    // D-52 A: Created = full deprovision and session end; Linked = only this organization's membership and SSO link end. Idempotent.
+    // D-52 A: Created (deprovisioned) = full deprovision and session end; Linked/confirmed = only this organization's membership and SSO link end, sessions stay (owner decision). Idempotent.
     private static async Task DeactivateAccountAsync(WaDbContext db, Guid orgId, byte ownership, AppUser user, DateTime now, CancellationToken ct)
     {
         if (ownership == ScimOwnership.Pending) return;
@@ -294,11 +294,6 @@ public sealed class ScimUserStore(IDbContextFactory<WaDbContext> factory) : ISci
                 user.DeprovisionedAtUtc = now;
                 user.SessionsValidAfterUtc = now;
             }
-        }
-        else if (member is { LeftAtUtc: null })
-        {
-            // T-039-01 fix round 4 (owner decision): a linked account's sessions end too, in this same transaction (only when this org's membership was still active).
-            user.SessionsValidAfterUtc = now;
         }
 
         if (member is { LeftAtUtc: null }) member.LeftAtUtc = now;

@@ -29,7 +29,7 @@ public class ScimSessionDeprovisionTests : ScimIntegrationBase
     }
 
     [Fact]
-    public async Task Patch_ActiveFalse_LinkedNonAdmin_SessionIsRefusedAfterwards_OthersUnaffected()
+    public async Task Patch_ActiveFalse_LinkedNonAdmin_SessionStays_MembershipEnds()
     {
         var userId = await SeedUserAsync("linked@contoso.com", password: "hash");
         var bystander = await SeedUserAsync("bystander@contoso.com", password: "hash");
@@ -42,7 +42,12 @@ public class ScimSessionDeprovisionTests : ScimIntegrationBase
         var r = await ScimAsync(HttpMethod.Patch, $"/Users/{scimId}", PatchActive(false));
 
         Assert.Equal(HttpStatusCode.OK, r.StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await MeAsync(userId)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await MeAsync(userId)).StatusCode);
+        await using (var db = Db())
+        {
+            Assert.Null((await db.Set<AppUser>().SingleAsync(u => u.Id == userId)).SessionsValidAfterUtc);
+            Assert.NotNull((await db.Set<OrgMember>().SingleAsync(m => m.AppUserId == userId && m.OrganizationId == OrgId)).LeftAtUtc);
+        }
         Assert.Equal(HttpStatusCode.OK, (await MeAsync(bystander)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await MeAsync(AdminId)).StatusCode);
     }
@@ -50,10 +55,9 @@ public class ScimSessionDeprovisionTests : ScimIntegrationBase
     [Fact]
     public async Task Patch_ActiveFalse_Repeated_LeavesSessionEpochUnchanged()
     {
-        var userId = await SeedUserAsync("repeat@contoso.com", password: "hash");
-        Seed.Set<OrgMember>().Add(new OrgMember { OrganizationId = OrgId, AppUserId = userId, Role = OrgMemberRole.Member, JoinedAtUtc = DateTime.UtcNow });
-        await Seed.SaveChangesAsync();
         var scimId = await CreateAsync("repeat@contoso.com");
+        Guid userId;
+        await using (var db0 = Db()) userId = (await db0.Set<AppUser>().SingleAsync(u => u.Email == "repeat@contoso.com")).Id;
         var first = await ScimAsync(HttpMethod.Patch, $"/Users/{scimId}", PatchActive(false));
         Assert.Equal(HttpStatusCode.OK, first.StatusCode);
         DateTime? epoch;
