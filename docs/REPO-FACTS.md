@@ -14,7 +14,7 @@
 `ACTIVE_TRANSFERS_EXCEEDED`, `FLAG_INVALID`, `FLAG_UNKNOWN`, `FEATURE_DISABLED`, `EXPORT_IN_FLIGHT`,
 `LOGO_TOO_LARGE`, `LOGO_TYPE_INVALID`, `SCHEDULE_OUT_OF_WINDOW`, `Q_TOO_LONG`, `COLLECTION_FULL`, `SIGNATURE_TOO_LARGE`, `SIGN_STATE_CHANGED`, `ORG_SLUG_TAKEN` (US-040-01), `INVITE_REDEEMED`, `SELF_INVITE`, `ORG_LAST_ADMIN` (T-040-02), `AUDIT_EXPORT_TOO_LARGE`, `WORKSPACE_NAME_TAKEN`, `WORKSPACE_DISABLED`, `RESIDENCY_IMMUTABLE` (T-040-01-04), `SSO_ENFORCED` (T-038-04), `SCIM_UNAUTHORIZED` (T-039-03), `INTERNAL`.
 
-### Telemetry (`src/wa.domain/Telemetry/TelemetryEvents.cs`) — **48 events + 8 metrics = 56 names** (TA-10.2, "names are code")
+### Telemetry (`src/wa.domain/Telemetry/TelemetryEvents.cs`) — **57 names** (TA-10.2, incl. `scim_sync` from T-039-01, "names are code")
 Events: `upload_started`, `upload_completed`, `upload_failed`, `transfer_page_viewed`,
 `transfer_not_found`, `password_correct`, `password_wrong`, `download_started`,
 `download_completed`, `zip_generated`, `zip_failed`, `email_sent`, `email_failed`,
@@ -24,8 +24,8 @@ Events: `upload_started`, `upload_completed`, `upload_failed`, `transfer_page_vi
 Metrics: `upload.success_rate`, `link_to_download_seconds`, `expiry_job_lag_seconds`,
 `email_failures_1h`, `active_transfers`, `storage_bytes_active`, `api.requests{status}`, `scim.last_sync_age_seconds`.
 
-### Event types (`src/wa.domain/EventType.cs`) — **24 members** (TA-5.3 wire names)
-transfer.created, transfer.expired, transfer.deleted, email.sent, email.failed, download.completed, zip.generated, user.created, account.deleted, plan.changed, admin.action, auth.magic_link_requested, billing.email_requested, collection.created, collection.entry.created (US-026-01), collection.entry.status_changed (US-027-03), collection.status_changed (US-028-01), album.created (US-034-01), album.contributor_invited and album.item_added (US-036-01), album.status_changed (US-036-04), album.invited (US-035-01), org.created (US-040-01), org.member.invited (T-040-02). Unbackticked on purpose: verify_plan.py checks backticked dotted names against TelemetryEvents.
+### Event types (`src/wa.domain/EventType.cs`) — **31 members** (TA-5.3 wire names)
+transfer.created, transfer.expired, transfer.deleted, email.sent, email.failed, download.completed, zip.generated, user.created, account.deleted, plan.changed, admin.action, auth.magic_link_requested, billing.email_requested, collection.created, collection.entry.created (US-026-01), collection.entry.status_changed (US-027-03), collection.status_changed (US-028-01), album.created (US-034-01), album.contributor_invited and album.item_added (US-036-01), album.status_changed (US-036-04), album.invited (US-035-01), org.created (US-040-01), org.member.invited (T-040-02), scim.user_synced (T-039-01). Unbackticked on purpose: verify_plan.py checks backticked dotted names against TelemetryEvents.
 
 ### PII closed list (`src/wa.domain/Privacy/ErasureScope.cs`) — **21 columns** (T-069; +2 `CollectionEntry.SenderName/SenderEmail`, US-026-01; +4 Retained org columns, US-040-01: `Organization.Name`, `OrgMember.InvitedByEmail`, `OrgAuditEntry.ActorEmail/DetailsJson`)
 `ErasureScope.AllColumns` = every `[Pii]` column (3 AccountSoftDelete, 2 TransferHardDelete, 12 Retained); `[NotPii]` only on `DownloadEvent.IpHash` and `Plan.Name`. Tests in `tests/wa.application.unit/Privacy/` pin the count and the two-way sync. Event payload keys allowed to carry a raw address (R8, `scripts/check-telemetry-pii.mjs`): **5** — `emails`, `senderEmail`, `email`, `to`, `actor`.
