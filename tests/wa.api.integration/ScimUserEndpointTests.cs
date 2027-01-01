@@ -328,7 +328,7 @@ public class ScimUserEndpointTests : ScimIntegrationBase
         Assert.Equal(1, await db.Set<ScimUser>().CountAsync());
     }
 
-    private async Task<(Guid ScimId, Guid TokenId)> LinkedMemberWithOpenInviteAsync()
+    private async Task<(Guid ScimId, Guid TokenId, Guid OtherOrgTokenId)> LinkedMemberWithOpenInviteAsync()
     {
         var memberId = await SeedUserAsync("member@contoso.com", password: "hash");
         Seed.Set<OrgMember>().Add(new OrgMember { OrganizationId = OrgId, AppUserId = memberId, Role = OrgMemberRole.Member, JoinedAtUtc = DateTime.UtcNow });
@@ -342,30 +342,66 @@ public class ScimUserEndpointTests : ScimIntegrationBase
             ExpiresAtUtc = DateTime.UtcNow.AddDays(3),
             CreatedAtUtc = DateTime.UtcNow
         };
-        Seed.Set<AuthToken>().Add(token);
+        var otherOrgToken = new AuthToken
+        {
+            Id = Guid.NewGuid(),
+            Email = "member@contoso.com",
+            TokenHash = Guid.NewGuid().ToString("N"),
+            Purpose = AuthToken.OrgInvitePurpose,
+            OrganizationId = OtherOrgId,
+            ExpiresAtUtc = DateTime.UtcNow.AddDays(3),
+            CreatedAtUtc = DateTime.UtcNow
+        };
+        Seed.Set<AuthToken>().AddRange(token, otherOrgToken);
         await Seed.SaveChangesAsync();
-        return (await CreateAsync("member@contoso.com"), token.Id);
+        return (await CreateAsync("member@contoso.com"), token.Id, otherOrgToken.Id);
     }
 
     [Fact]
     public async Task Patch_DeactivateLinkedMember_BurnsOpenInvitesOfThatAddress()
     {
-        var (scimId, tokenId) = await LinkedMemberWithOpenInviteAsync();
+        var (scimId, tokenId, otherOrgTokenId) = await LinkedMemberWithOpenInviteAsync();
 
         Assert.Equal(HttpStatusCode.OK, (await ScimAsync(HttpMethod.Patch, $"/Users/{scimId}", PatchActive(false))).StatusCode);
 
         await using var db = Db();
         Assert.NotNull((await db.Set<AuthToken>().SingleAsync(t => t.Id == tokenId)).RedeemedAtUtc);
+        Assert.Null((await db.Set<AuthToken>().SingleAsync(t => t.Id == otherOrgTokenId)).RedeemedAtUtc);
     }
 
     [Fact]
     public async Task Delete_LinkedMember_BurnsOpenInvitesOfThatAddress()
     {
-        var (scimId, tokenId) = await LinkedMemberWithOpenInviteAsync();
+        var (scimId, tokenId, otherOrgTokenId) = await LinkedMemberWithOpenInviteAsync();
 
         Assert.Equal(HttpStatusCode.NoContent, (await ScimAsync(HttpMethod.Delete, $"/Users/{scimId}")).StatusCode);
 
         await using var db = Db();
         Assert.NotNull((await db.Set<AuthToken>().SingleAsync(t => t.Id == tokenId)).RedeemedAtUtc);
+        Assert.Null((await db.Set<AuthToken>().SingleAsync(t => t.Id == otherOrgTokenId)).RedeemedAtUtc);
+    }
+
+    [Fact]
+    public async Task Post_UserNameOfAccountScimLinkedInOtherOrg_Is201_RenameConflictIsSameOrgOnly()
+    {
+        var accountId = await SeedUserAsync("shared@contoso.com", password: "hash");
+        Seed.Set<ScimUser>().Add(new ScimUser
+        {
+            Id = Guid.NewGuid(),
+            OrganizationId = OtherOrgId,
+            UserName = "renamed-away@contoso.com",
+            Active = true,
+            AppUserId = accountId,
+            Ownership = ScimOwnership.Linked,
+            CreatedAtUtc = DateTime.UtcNow,
+            UpdatedAtUtc = DateTime.UtcNow
+        });
+        await Seed.SaveChangesAsync();
+
+        var r = await ScimAsync(HttpMethod.Post, "/Users", UserBody("shared@contoso.com"));
+
+        Assert.Equal(HttpStatusCode.Created, r.StatusCode);
+        await using var db = Db();
+        Assert.Equal(1, await db.Set<ScimUser>().CountAsync(s => s.OrganizationId == OrgId && s.UserName == "shared@contoso.com"));
     }
 }
