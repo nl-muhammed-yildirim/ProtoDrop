@@ -296,6 +296,9 @@ public sealed class ScimUserStore(IDbContextFactory<WaDbContext> factory) : ISci
             }
         }
 
+        // T-039-01 fix round 4 (owner decision): a linked account's sessions end too, in this same transaction.
+        else user.SessionsValidAfterUtc = now;
+
         if (member is { LeftAtUtc: null }) member.LeftAtUtc = now;
 
         // Open invites for this address end in the same transaction (as OrgMemberStore.RemoveAsync does).

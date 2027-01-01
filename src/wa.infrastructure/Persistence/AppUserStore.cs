@@ -87,7 +87,14 @@ public sealed class AppUserStore(IDbContextFactory<WaDbContext> factory) : IAppU
     public async Task<DateTime?> GetSessionsValidAfterUtcAsync(Guid userId, CancellationToken ct)
     {
         await using var db = await _factory.CreateDbContextAsync(ct);
-        return await db.Set<AppUser>().AsNoTracking().Where(u => u.Id == userId).Select(u => u.SessionsValidAfterUtc).FirstOrDefaultAsync(ct);
+        var row = await db.Set<AppUser>().AsNoTracking().Where(u => u.Id == userId)
+            .Select(u => new { u.SessionsValidAfterUtc, u.DeprovisionedAtUtc, u.DeletedAtUtc })
+            .FirstOrDefaultAsync(ct);
+        if (row is null) return null;
+
+        // T-039-01 fix round 4: a SCIM-deprovisioned or soft-deleted account accepts no session at all, including one minted in the window between a
+        // sign-in's read and a deprovision commit. An epoch in the far future revokes every token through the one existing rule, in the same read.
+        return row.DeprovisionedAtUtc is not null || row.DeletedAtUtc is not null ? DateTime.MaxValue : row.SessionsValidAfterUtc;
     }
 
     /// <inheritdoc />

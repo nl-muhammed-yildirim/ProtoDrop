@@ -101,7 +101,7 @@ public class ScimOwnershipClaimTests : ScimIntegrationBase
         await using var db = Db();
         var user = await db.Set<AppUser>().SingleAsync(u => u.Id == userId);
         Assert.Null(user.DeprovisionedAtUtc);
-        Assert.Equal(epoch, user.SessionsValidAfterUtc);
+        Assert.True(user.SessionsValidAfterUtc > epoch); // a linked deactivation ends the account's sessions (fix round 4)
         Assert.Equal("Ada Lovelace", user.DisplayName); // a claimed account keeps its own name
         Assert.NotNull((await db.Set<OrgMember>().SingleAsync(m => m.AppUserId == userId && m.OrganizationId == OrgId)).LeftAtUtc);
     }
@@ -125,7 +125,7 @@ public class ScimOwnershipClaimTests : ScimIntegrationBase
         Assert.Equal(HttpStatusCode.OK, (await patch).StatusCode);
         var (user, _) = await ReadAsync(userId);
         Assert.Null(user.DeprovisionedAtUtc);
-        Assert.Null(user.SessionsValidAfterUtc);
+        Assert.NotNull(user.SessionsValidAfterUtc); // a linked deactivation ends the account's sessions (fix round 4)
     }
 
     [Fact]
@@ -162,7 +162,7 @@ public class ScimOwnershipClaimTests : ScimIntegrationBase
         Assert.Equal(HttpStatusCode.OK, (await ScimAsync(HttpMethod.Patch, $"/Users/{newId}", PatchActive(false))).StatusCode);
         var (user, _) = await ReadAsync(userId);
         Assert.Null(user.DeprovisionedAtUtc);
-        Assert.Equal(epoch, user.SessionsValidAfterUtc);
+        Assert.True(user.SessionsValidAfterUtc > epoch); // a linked deactivation ends the account's sessions (fix round 4)
     }
 
     [Fact]

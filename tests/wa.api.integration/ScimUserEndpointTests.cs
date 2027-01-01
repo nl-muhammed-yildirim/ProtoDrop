@@ -194,7 +194,7 @@ public class ScimUserEndpointTests : ScimIntegrationBase
         await using var after = Db();
         var user = await after.Set<AppUser>().SingleAsync(u => u.Id == memberId);
         Assert.Null(user.DeprovisionedAtUtc);
-        Assert.Null(user.SessionsValidAfterUtc);
+        Assert.NotNull(user.SessionsValidAfterUtc); // a linked deactivation ends the account's sessions (fix round 4)
         Assert.NotNull((await after.Set<OrgMember>().SingleAsync(m => m.AppUserId == memberId && m.OrganizationId == OrgId)).LeftAtUtc);
     }
 

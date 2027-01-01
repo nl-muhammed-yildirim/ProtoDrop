@@ -57,6 +57,6 @@ public interface IAppUserStore
     /// </summary>
     /// <param name="userId">Id of the session user.</param>
     /// <param name="ct">Token that cancels the operation.</param>
-    /// <returns>The epoch, or <see langword="null"/> when none was ever set or the id is unknown.</returns>
+    /// <returns>The epoch, or <see langword="null"/> when none was ever set or the id is unknown. A SCIM-deprovisioned or soft-deleted account yields <see cref="DateTime.MaxValue"/>, so every token for it is revoked.</returns>
     Task<DateTime?> GetSessionsValidAfterUtcAsync(Guid userId, CancellationToken ct);
 }
