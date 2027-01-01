@@ -23,7 +23,8 @@
 
 - **Update (PUT/PATCH):** name / display name / email / active — full replace or per-field ops (FR-039-4).
 - **Re-hire:** same email re-pushed after a delete → the soft-deleted row is **revived**, not duplicated (FR-039-8).
-- **Collision with a local user:** same email already exists locally → never a twin; how the link happens is pending owner decision D-50 (plan T-039-01 recommends: no change to the account until its holder links through D-44 "link after sign-in").
+- **Collision with a local user:** same email already exists locally → never a twin; decided by owner 2027-01-01 (D-50 option A, plan T-039-01): no change to the account until its holder links through D-44 "link after sign-in".
+- **Claimed by the mailbox owner (D-55, owner 2027-01-01):** a SCIM-created account confirmed through its owner's own magic link leaves the org's SCIM control; later SCIM deactivate/delete only ends the membership and this org's SSO link. Confirmation through the SSO auto-link does not count. A deprovisioned account cannot redeem a magic link.
 
 ## Acceptance criteria
 
@@ -53,7 +54,7 @@ And the member's transfers keep working as owner-attributed history
 ## Technical notes
 
 - Endpoints 48 (SCIM base); `ScimCreateUserCommand` / `ScimUpdateUserCommand` / `ScimDeleteUserCommand`.
-- ~~`ExternalId = "{orgId}:{externalId-or-scim:uuid}"` — same key shape as SSO JIT~~ — not possible: the SSO key uses the OIDC subject, which SCIM never receives. SCIM keeps its own per-org resource (pending owner decision D-49, plan T-039-01).
+- ~~`ExternalId = "{orgId}:{externalId-or-scim:uuid}"` — same key shape as SSO JIT~~ — not possible: the SSO key uses the OIDC subject, which SCIM never receives. SCIM keeps its own per-org resource (D-49 option A, decided by owner 2027-01-01, plan T-039-01).
 - Telemetry: `scim_sync` (counts, duration); alert: `scim.last_sync_age_seconds > 7d` on a SCIM-enabled org (US-039-03 owns the flag).
 
 ## Links
