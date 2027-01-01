@@ -212,6 +212,17 @@ public class SsoMemberSignInHandlerTests
     }
 
     [Fact]
+    public async Task Jit_WithInactiveScimResource_PublishesUserSynced()
+    {
+        _client.Identity = _client.Identity! with { EmailDomainVerified = true };
+        _accounts.ScimDeactivatedId = Guid.NewGuid();
+
+        await Run();
+
+        Assert.Single(_events.Published, e => e.Type == EventType.ScimUserSynced);
+    }
+
+    [Fact]
     public async Task Jit_WithoutNames_UsesEmailLocalPart()
     {
         _client.Identity = _client.Identity! with { EmailDomainVerified = true, GivenName = null, FamilyName = null };
@@ -496,10 +507,10 @@ public class SsoMemberSignInHandlerTests
             return Task.FromResult(new SsoLinkResult(LinkResult, ScimDeactivatedId));
         }
 
-        public Task<bool> CreateJitAsync(AppUser user, Guid orgId, DateTime nowUtc, CancellationToken ct)
+        public Task<SsoJitResult> CreateJitAsync(AppUser user, Guid orgId, DateTime nowUtc, CancellationToken ct)
         {
             if (CreateResult) Created = user;
-            return Task.FromResult(CreateResult);
+            return Task.FromResult(new SsoJitResult(CreateResult, CreateResult ? ScimDeactivatedId : null));
         }
     }
 

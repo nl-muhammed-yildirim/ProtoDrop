@@ -190,6 +190,8 @@ public sealed class ScimUserStore(IDbContextFactory<WaDbContext> factory) : ISci
             // (d) an active member of this organization (it consented through an invite): link the resource, touch nothing.
             scim.AppUserId = user.Id;
             scim.Ownership = ScimOwnership.Linked;
+            // Owner decision: an inactive resource ends the membership at once. The last-admin check throws before anything is written.
+            if (!w.Active) await DeactivateAccountAsync(db, orgId, scim.Ownership, user, now, ct);
         }
         else
         {
@@ -218,9 +220,11 @@ public sealed class ScimUserStore(IDbContextFactory<WaDbContext> factory) : ISci
         var cur = WriteOf(su);
         var next = request.Apply(cur);
         next.EnsureValid();
-        // A resource attached by this request that stays inactive still has to end the membership, even when no stored value changes.
-        var endAttached = attached && !next.Active;
-        if (next == cur && !endAttached)
+        // A resource that stays inactive while its account is still a member (attached by this request, or left over) has to end the membership,
+        // even when no stored value changes.
+        var stillMember = !next.Active && su.Ownership != ScimOwnership.Pending && user is { DeletedAtUtc: null }
+            && await db.Set<OrgMember>().AnyAsync(m => m.OrganizationId == orgId && m.AppUserId == user.Id && m.LeftAtUtc == null, ct);
+        if (next == cur && !stillMember)
         {
             if (attached) await tx.CommitAsync(ct);
             return new ScimUpdateResult(ToResource(su), false, null);
@@ -230,7 +234,7 @@ public sealed class ScimUserStore(IDbContextFactory<WaDbContext> factory) : ISci
             && await db.Set<ScimUser>().AnyAsync(s => s.OrganizationId == orgId && s.Id != su.Id && s.UserName == next.UserName, ct))
             throw ScimRequestException.Conflict();
 
-        var deactivate = !next.Active && (cur.Active || attached);
+        var deactivate = !next.Active && (cur.Active || stillMember);
         var action = deactivate ? ScimProtocol.ActionDeactivated : cur.Active == next.Active ? ScimProtocol.ActionUpdated : ScimProtocol.ActionReactivated;
         if (user is { DeletedAtUtc: null } && su.Ownership != ScimOwnership.Pending)
         {
@@ -262,8 +266,9 @@ public sealed class ScimUserStore(IDbContextFactory<WaDbContext> factory) : ISci
         db.Database.ExecuteSqlRawAsync(AttachSql + "AND UserName = {4}", [userId, ScimOwnership.Linked, orgId, ScimOwnership.Pending, email], ct);
 
     // Same rule for one known resource: used when the request renames it, so the stored userName does not yet hold the address.
-    private static Task<int> AttachRowAsync(WaDbContext db, Guid orgId, Guid userId, Guid scimId, CancellationToken ct) =>
-        db.Database.ExecuteSqlRawAsync(AttachSql + "AND Id = {4}", [userId, ScimOwnership.Linked, orgId, ScimOwnership.Pending, scimId], ct);
+    // The userName the caller read is part of the condition: a concurrent rename must not link the renamed row to the old address's account.
+    private static Task<int> AttachRowAsync(WaDbContext db, Guid orgId, Guid userId, Guid scimId, string expectedUserName, CancellationToken ct) =>
+        db.Database.ExecuteSqlRawAsync(AttachSql + "AND Id = {4} AND UserName = {5}", [userId, ScimOwnership.Linked, orgId, ScimOwnership.Pending, scimId, expectedUserName], ct);
 
     /// <summary>
     /// Owner decision: an inactive SCIM resource whose account joins or re-joins the organization ends that membership at once. Attaches a
@@ -283,7 +288,13 @@ public sealed class ScimUserStore(IDbContextFactory<WaDbContext> factory) : ISci
             .FromSqlRaw("SELECT * FROM [ScimUser] WITH (UPDLOCK, ROWLOCK) WHERE [OrganizationId] = {0} AND [AppUserId] = {1}", orgId, user.Id)
             .FirstOrDefaultAsync(ct);
         if (su is null || su.Active) return null;
-        if (!await db.Set<OrgMember>().AnyAsync(m => m.OrganizationId == orgId && m.AppUserId == user.Id && m.LeftAtUtc == null, ct)) return null;
+        if (!await db.Set<OrgMember>().AnyAsync(m => m.OrganizationId == orgId && m.AppUserId == user.Id && m.LeftAtUtc == null, ct))
+        {
+            // An offboarded person linked SSO again: the organization's external id does not come back.
+            ClearExternalId(orgId, user);
+            await db.SaveChangesAsync(ct);
+            return null;
+        }
 
         try
         {
@@ -322,7 +333,7 @@ public sealed class ScimUserStore(IDbContextFactory<WaDbContext> factory) : ISci
 
         var accountId = row.AppUserId;
         var attached = false;
-        if (accountId is null && row.Ownership == ScimOwnership.Pending)
+        for (var attempt = 0; attempt < 2 && accountId is null && row.Ownership == ScimOwnership.Pending; attempt++)
         {
             string[] names = incomingUserName is null ? [row.UserName] : [incomingUserName(row), row.UserName];
             foreach (var email in names.Select(n => n.Trim().ToLowerInvariant()).Distinct())
@@ -330,13 +341,23 @@ public sealed class ScimUserStore(IDbContextFactory<WaDbContext> factory) : ISci
                 var account = await db.Set<AppUser>()
                     .FromSqlRaw("SELECT * FROM [AppUser] WITH (UPDLOCK, ROWLOCK) WHERE [Email] = {0} AND [DeletedAtUtc] IS NULL", email)
                     .FirstOrDefaultAsync(ct);
-                if (account is not null && await AttachRowAsync(db, orgId, account.Id, id, ct) > 0)
+                if (account is not null && await AttachRowAsync(db, orgId, account.Id, id, row.UserName, ct) > 0)
                 {
                     accountId = account.Id;
                     attached = true;
                     break;
                 }
             }
+
+            if (attached) break;
+
+            // Nothing attached. When a concurrent rename changed the userName, try once more with the stored one. No lock on this read:
+            // D13 takes the AppUser row first, and the UPDATE above re-checks the userName atomically.
+            var fresh = await db.Set<ScimUser>().AsNoTracking().FirstOrDefaultAsync(s => s.OrganizationId == orgId && s.Id == id, ct);
+            if (fresh is null) return null;
+            if (string.Equals(fresh.UserName, row.UserName, StringComparison.Ordinal)) break;
+            row = fresh;
+            accountId = row.AppUserId;
         }
 
         for (var pass = 0; ; pass++)
@@ -395,8 +416,13 @@ public sealed class ScimUserStore(IDbContextFactory<WaDbContext> factory) : ISci
             .Where(t => t.Purpose == AuthToken.OrgInvitePurpose && t.OrganizationId == orgId && t.Email == user.Email && t.RedeemedAtUtc == null)
             .ToListAsync(ct);
         foreach (var token in open) token.RedeemedAtUtc = now;
-        var prefix = orgId.ToString("n") + ":";
-        if (user.ExternalId is not null && user.ExternalId.StartsWith(prefix, StringComparison.Ordinal)) user.ExternalId = null;
+        ClearExternalId(orgId, user);
+    }
+
+    // The SSO link of this organization ("{orgId:n}:{subject}") ends with the offboarding; another organization's link stays.
+    private static void ClearExternalId(Guid orgId, AppUser user)
+    {
+        if (user.ExternalId?.StartsWith(orgId.ToString("n") + ":", StringComparison.Ordinal) == true) user.ExternalId = null;
     }
 
     private static async Task ReactivateAccountAsync(WaDbContext db, Guid orgId, byte ownership, AppUser user, DateTime now, CancellationToken ct)

@@ -97,10 +97,11 @@ public sealed class SsoAccountStore(IDbContextFactory<WaDbContext> factory) : IS
     }
 
     /// <inheritdoc />
-    public async Task<bool> CreateJitAsync(AppUser user, Guid orgId, DateTime nowUtc, CancellationToken ct)
+    public async Task<SsoJitResult> CreateJitAsync(AppUser user, Guid orgId, DateTime nowUtc, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(user);
         await using var db = await _factory.CreateDbContextAsync(ct);
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
         db.Set<AppUser>().Add(user);
         db.Set<OrgMember>().Add(new OrgMember
         {
@@ -112,11 +113,15 @@ public sealed class SsoAccountStore(IDbContextFactory<WaDbContext> factory) : IS
         try
         {
             await db.SaveChangesAsync(ct); // one transaction: the account and its membership, or neither
-            return true;
         }
         catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 2627 or 2601 })
         {
-            return false; // UQ_AppUser_Email: another request created the account first
+            return new SsoJitResult(false); // UQ_AppUser_Email: another request created the account first
         }
+
+        // US-039-01: a pending SCIM resource for this address now has its account. An inactive one ends the membership now.
+        var scimDeactivated = await ScimUserStore.ApplyToJoinedMemberAsync(db, orgId, user, nowUtc, ct);
+        await tx.CommitAsync(ct);
+        return new SsoJitResult(true, scimDeactivated);
     }
 }

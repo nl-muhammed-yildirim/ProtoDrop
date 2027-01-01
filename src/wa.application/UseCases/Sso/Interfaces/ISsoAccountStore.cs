@@ -25,13 +25,14 @@ public interface ISsoAccountStore
 
     /// <summary>
     /// Creates a confirmed account without a password, with <c>PrimaryOrgId</c> and the OrgMember row (role Member), in one transaction (FR-038-2 JIT).
+    /// A pending SCIM resource of this organization for the address is attached in the same transaction; an inactive one ends the new membership.
     /// </summary>
     /// <param name="user">The new account; <c>EmailConfirmed</c> is true and <c>PasswordHash</c> null.</param>
     /// <param name="orgId">The organization.</param>
     /// <param name="nowUtc">Time stamped on the OrgMember row.</param>
     /// <param name="ct">Token that cancels the operation.</param>
-    /// <returns>True when the account was created; false when the email is already taken (a race), in which case nothing is written.</returns>
-    Task<bool> CreateJitAsync(AppUser user, Guid orgId, DateTime nowUtc, CancellationToken ct);
+    /// <returns>Whether the account was created (false when the email is already taken, a race, and then nothing is written), with the SCIM resource that ended the membership when there is one.</returns>
+    Task<SsoJitResult> CreateJitAsync(AppUser user, Guid orgId, DateTime nowUtc, CancellationToken ct);
 
     /// <summary>
     /// US-039-01 (D-51): links the external id to an account that this organization's SCIM created, without the D-44 step, and marks its email confirmed. One transaction; the account row is locked first, then the SCIM resource (D13).

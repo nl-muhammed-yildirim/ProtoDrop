@@ -6,7 +6,9 @@ using wa.application.Ports;
 using wa.application.Telemetry;
 using wa.application.UseCases.Auth;
 using wa.application.UseCases.Organizations;
+using wa.application.UseCases.Scim;
 using wa.domain;
+using wa.domain.Scim;
 using wa.domain.Telemetry;
 
 namespace wa.application.UseCases.Sso;
@@ -26,7 +28,7 @@ namespace wa.application.UseCases.Sso;
 /// <param name="plans">Reads the default plan for a JIT account.</param>
 /// <param name="linkCookie">Signs the pending-link cookie.</param>
 /// <param name="minter">Mints the session token.</param>
-/// <param name="events">Publishes <c>sso.login</c>.</param>
+/// <param name="events">Publishes <c>sso.login</c>, and <c>scim.user_synced</c> when an inactive SCIM resource ended a JIT membership.</param>
 /// <param name="telemetry">Closed-set telemetry exit.</param>
 /// <param name="time">Clock source.</param>
 public sealed class CompleteOidcHandler(
@@ -153,7 +155,8 @@ public sealed class CompleteOidcHandler(
             ExternalId = externalId,
             ProvisioningSource = wa.domain.Scim.ProvisioningSource.SsoJit,
         };
-        if (!await _accounts.CreateJitAsync(user, config.OrgId, now, ct))
+        var jit = await _accounts.CreateJitAsync(user, config.OrgId, now, ct);
+        if (!jit.Created)
         {
             // Lost a race on the email: the winner is an existing account now.
             var winner = await _users.FindByEmailAsync(identity.Email, ct);
@@ -161,6 +164,8 @@ public sealed class CompleteOidcHandler(
         }
 
         _telemetry.LogEvent(TelemetryEvents.UserCreated);
+        if (jit.ScimDeactivatedId is { } scimId)
+            await ScimUserSyncedEmitter.EmitAsync(_events, now, config.OrgId, scimId, ScimProtocol.ActionDeactivated, ct);
         return await SignInAsync(publicBase, config, user.Id, identity.TokenId, now, ct);
     }
 
