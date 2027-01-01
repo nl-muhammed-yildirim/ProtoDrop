@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Testcontainers.Azurite;
 using wa.application.UseCases.Organizations;
 using wa.domain;
+using wa.domain.Scim;
 using wa.infrastructure.Persistence;
 
 namespace wa.api.integration;
@@ -212,6 +213,20 @@ public class ScimSecretEndpointTests : IAsyncLifetime
         Assert.Null(org.ScimLastSyncAtUtc);
         Assert.Null(org.ScimLastRejectedAtUtc);
         Assert.Empty(await store.ListSyncAgesAsync(CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Status_ProvisionedUsers_CountsOnlyActiveResourcesWithAnAccount() // US-039-01
+    {
+        await Post(_adminId);
+        Assert.Equal(0, (await ScimOf(_adminId)).GetProperty("provisionedUsers").GetInt32());
+        _db.Set<ScimUser>().AddRange(
+            new ScimUser { Id = Guid.NewGuid(), OrganizationId = _orgId, UserName = "a@x.com", Active = true, AppUserId = _memberId, Ownership = ScimOwnership.Created, CreatedAtUtc = DateTime.UtcNow, UpdatedAtUtc = DateTime.UtcNow },
+            new ScimUser { Id = Guid.NewGuid(), OrganizationId = _orgId, UserName = "b@x.com", Active = false, AppUserId = _adminId, Ownership = ScimOwnership.Created, CreatedAtUtc = DateTime.UtcNow, UpdatedAtUtc = DateTime.UtcNow },
+            new ScimUser { Id = Guid.NewGuid(), OrganizationId = _orgId, UserName = "c@x.com", Active = true, AppUserId = null, Ownership = ScimOwnership.Pending, CreatedAtUtc = DateTime.UtcNow, UpdatedAtUtc = DateTime.UtcNow });
+        await _db.SaveChangesAsync();
+
+        Assert.Equal(1, (await ScimOf(_adminId)).GetProperty("provisionedUsers").GetInt32());
     }
 
     [Fact]

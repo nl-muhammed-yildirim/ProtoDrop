@@ -9,10 +9,11 @@ namespace wa.application.unit.Organizations;
 public class AcceptOrgInviteHandlerTests
 {
     private readonly StubMemberStore _store = new();
+    private readonly CapturingPublisher _events = new();
     private readonly string _token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
 
     private Task<AcceptOrgInviteResult> Run(string? token) =>
-        new AcceptOrgInviteHandler(_store, TimeProvider.System).Handle(new AcceptOrgInviteCommand(Guid.NewGuid(), token), CancellationToken.None);
+        new AcceptOrgInviteHandler(_store, _events, TimeProvider.System).Handle(new AcceptOrgInviteCommand(Guid.NewGuid(), token), CancellationToken.None);
 
     [Fact]
     public async Task Joined_ReturnsOrgAndMemberRole_AndLooksUpTheHash()
@@ -22,6 +23,18 @@ public class AcceptOrgInviteHandlerTests
         Assert.Equal(_store.AcceptOrgId, result.OrgId);
         Assert.Equal("member", result.Role);
         Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(_token))), _store.AcceptHash);
+    }
+
+    [Fact]
+    public async Task ScimDeactivatedOnJoin_PublishesScimUserSynced()
+    {
+        _store.AcceptScimDeactivatedId = Guid.NewGuid();
+
+        await Run(_token);
+
+        var e = Assert.Single(_events.Published);
+        Assert.Equal(wa.domain.EventType.ScimUserSynced, e.Type);
+        Assert.Equal(_store.AcceptOrgId.ToString("n"), e.PartitionKey);
     }
 
     [Theory]

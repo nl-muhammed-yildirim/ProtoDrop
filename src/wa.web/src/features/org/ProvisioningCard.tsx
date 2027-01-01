@@ -141,6 +141,7 @@ export default function ProvisioningCard({ orgId, scim, onChanged, onSessionExpi
           {scim.lastSyncAt === null ? i18n.t('org.provisioning.lastSyncNever') : i18n.t('org.provisioning.lastSync', { date: formatDate(scim.lastSyncAt) })}
         </p>
       )}
+      {active && scim.provisionedUsers > 0 && <p className="og-ws-sent" data-testid="og-scim-users">{i18n.t('org.provisioning.users', { count: scim.provisionedUsers })}</p>}
       {rejectedNewer && <p className="pf-error" role="alert" data-testid="og-scim-rejected">{i18n.t('org.provisioning.rejectedHint')}</p>}
       {error !== null && <p className="pf-error" role={toastRole('error')}>{error}</p>}
       <div className="og-audit-actions">

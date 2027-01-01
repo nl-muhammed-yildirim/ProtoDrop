@@ -38,13 +38,23 @@ public sealed class OrgMemberStore(IDbContextFactory<WaDbContext> factory) : IOr
         var members = await (from m in db.Set<OrgMember>().AsNoTracking()
                              where m.OrganizationId == orgId
                              join u in db.Set<AppUser>().AsNoTracking() on m.AppUserId equals u.Id
-                             select new { m.AppUserId, u.DisplayName, u.Email, m.Role, m.JoinedAtUtc, m.LeftAtUtc, m.WorkspaceId }).ToListAsync(ct);
+                             select new
+                             {
+                                 m.AppUserId,
+                                 u.DisplayName,
+                                 u.Email,
+                                 m.Role,
+                                 m.JoinedAtUtc,
+                                 m.LeftAtUtc,
+                                 m.WorkspaceId,
+                                 Provisioned = db.Set<wa.domain.Scim.ScimUser>().Any(s => s.OrganizationId == orgId && s.AppUserId == m.AppUserId)
+                             }).ToListAsync(ct);
         var invites = await db.Set<AuthToken>().AsNoTracking()
             .Where(t => t.Purpose == AuthToken.OrgInvitePurpose && t.OrganizationId == orgId && t.RedeemedAtUtc == null && t.ExpiresAtUtc > nowUtc)
             .Select(t => new { t.Id, t.Email, t.ExpiresAtUtc }).ToListAsync(ct);
 
         var rows = members.Select(m => new OrgMemberListItem(m.AppUserId, null, m.DisplayName, m.Email, m.Role,
-            m.LeftAtUtc == null ? OrgMemberListStatus.Active : OrgMemberListStatus.Left, m.JoinedAtUtc, m.LeftAtUtc, null, m.WorkspaceId)).ToList();
+            m.LeftAtUtc == null ? OrgMemberListStatus.Active : OrgMemberListStatus.Left, m.JoinedAtUtc, m.LeftAtUtc, null, m.WorkspaceId, m.Provisioned)).ToList();
         rows.AddRange(invites.Select(i => new OrgMemberListItem(null, i.Id, null, i.Email, null, OrgMemberListStatus.Invited, null, null, i.ExpiresAtUtc, null)));
         return rows;
     }
@@ -167,8 +177,10 @@ public sealed class OrgMemberStore(IDbContextFactory<WaDbContext> factory) : IOr
         user.PrimaryOrgId ??= orgId; // first-org-wins (EC-040-1)
         await db.SaveChangesAsync(ct);
         await WriteAuditAsync(db, orgId, userId, OrgAuditEntry.MemberJoinedAction, OrgAuditEntry.MemberEntityType, userId, null, null, ct);
+        // US-039-01: a pending SCIM resource for this address now has its member, so later offboarding reaches it. An inactive one ends the membership now.
+        var scimDeactivated = await ScimUserStore.ApplyToJoinedMemberAsync(db, orgId, user, nowUtc, ct);
         await tx.CommitAsync(ct);
-        return new OrgAcceptResult(OrgAcceptOutcome.Joined, orgId);
+        return new OrgAcceptResult(OrgAcceptOutcome.Joined, orgId, scimDeactivated);
     }
 
     /// <inheritdoc />

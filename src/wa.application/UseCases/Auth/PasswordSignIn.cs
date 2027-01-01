@@ -18,14 +18,14 @@ internal static class PasswordSignIn
 
     /// <summary>
     /// Decides whether the given password signs the account in: PBKDF2-SHA256 via <see cref="PasswordHasher{TUser}"/>, keyed by <c>userId.ToString("n")</c>.
-    /// A soft-deleted account and a magic-link-only account (no hash) are never accepted.
+    /// A soft-deleted account, an account deprovisioned by SCIM (US-039-01) and a magic-link-only account (no hash) are never accepted.
     /// </summary>
     /// <param name="user">Account found by email.</param>
     /// <param name="password">Plain-text password from the request.</param>
     /// <returns><see langword="true"/> when the password verifies for a live account; <see langword="false"/> for a soft-deleted account, an account without a password hash or a wrong password.</returns>
     internal static bool Accepts(AppUser user, string password)
     {
-        if (user.DeletedAtUtc is not null || user.PasswordHash is null)
+        if (user.DeletedAtUtc is not null || user.DeprovisionedAtUtc is not null || user.PasswordHash is null)
             return false;
 
         var result = new PasswordHasher<string>().VerifyHashedPassword(user.Id.ToString("n"), user.PasswordHash, password);

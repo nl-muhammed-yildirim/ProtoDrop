@@ -11,6 +11,7 @@ namespace wa.application.UseCases.Organizations;
 /// <param name="LeftAtUtc">When the member left; <see langword="null"/> unless the status is left.</param>
 /// <param name="ExpiresAtUtc">When the invite ends; <see langword="null"/> on a member.</param>
 /// <param name="WorkspaceId">The member's workspace; <see langword="null"/> means General or an invite.</param>
+/// <param name="Provisioned">True when an identity provider's SCIM resource of this organization points at the member (US-039-01).</param>
 public sealed record OrgMemberListItem(
     Guid? UserId,
     Guid? InviteId,
@@ -21,4 +22,5 @@ public sealed record OrgMemberListItem(
     DateTime? JoinedAtUtc,
     DateTime? LeftAtUtc,
     DateTime? ExpiresAtUtc,
-    Guid? WorkspaceId);
+    Guid? WorkspaceId,
+    bool Provisioned = false);

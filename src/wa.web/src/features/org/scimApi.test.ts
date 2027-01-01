@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { readScim, revokeScimSecret, rotateScimSecret } from './scimApi'
 
 const ORG = 'a'.repeat(32)
-const SCIM = { active: true, previousExpiresAt: '2027-01-01T10:00:00Z', baseUrl: 'https://api.test/scim/acme', lastSyncAt: null, lastRejectedAt: '2026-12-31T09:00:00Z', stale: false }
+const SCIM = { active: true, previousExpiresAt: '2027-01-01T10:00:00Z', baseUrl: 'https://api.test/scim/acme', lastSyncAt: null, lastRejectedAt: '2026-12-31T09:00:00Z', stale: false, provisionedUsers: 0 }
 
 afterEach(() => { vi.unstubAllGlobals() })
 
@@ -27,8 +27,14 @@ describe('readScim', () => {
     expect(readScim({ active: true })).toBeNull()
   })
 
+  it('reads provisionedUsers and ignores a negative or non-integer value', () => {
+    expect(readScim({ ...SCIM, provisionedUsers: 12 })?.provisionedUsers).toBe(12)
+    expect(readScim({ ...SCIM, provisionedUsers: -1 })?.provisionedUsers).toBe(0)
+    expect(readScim({ ...SCIM, provisionedUsers: 1.5 })?.provisionedUsers).toBe(0)
+  })
+
   it('treats absent optional fields as null and stale as false', () => {
-    expect(readScim({ active: false, baseUrl: 'u' })).toEqual({ active: false, previousExpiresAt: null, baseUrl: 'u', lastSyncAt: null, lastRejectedAt: null, stale: false })
+    expect(readScim({ active: false, baseUrl: 'u' })).toEqual({ active: false, previousExpiresAt: null, baseUrl: 'u', lastSyncAt: null, lastRejectedAt: null, stale: false, provisionedUsers: 0 })
   })
 })
 

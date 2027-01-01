@@ -1,3 +1,5 @@
+using wa.domain.Scim;
+
 namespace wa.domain.Privacy;
 
 /// <summary>
@@ -10,7 +12,7 @@ public static class ErasureScope
     private const string OrgRetained = "org data outlives a member's account; org deletion and audit scrub are later F-ENT-003 tasks";
     private const string ExpiryDelete = "row removed by f-delete-transfers (ExpiryDeletionStore.DeleteTransfersAsync)";
 
-    /// <summary>All 27 raw-PII columns with their erasure disposition as implemented today.</summary>
+    /// <summary>All 33 raw-PII columns with their erasure disposition as implemented today.</summary>
     public static IReadOnlyList<ErasureColumn> AllColumns { get; } =
     [
         new(typeof(AppUser), nameof(AppUser.Email), ErasureDisposition.AccountSoftDelete, SoftDelete),
@@ -40,5 +42,11 @@ public static class ErasureScope
         new(typeof(OrgMember), nameof(OrgMember.InvitedByEmail), ErasureDisposition.Retained, OrgRetained),
         new(typeof(OrgAuditEntry), nameof(OrgAuditEntry.ActorEmail), ErasureDisposition.Retained, OrgRetained),
         new(typeof(OrgAuditEntry), nameof(OrgAuditEntry.DetailsJson), ErasureDisposition.Retained, OrgRetained),
+        new(typeof(ScimUser), nameof(ScimUser.UserName), ErasureDisposition.Retained, OrgRetained),
+        new(typeof(ScimUser), nameof(ScimUser.ExternalId), ErasureDisposition.Retained, OrgRetained),
+        new(typeof(ScimUser), nameof(ScimUser.DisplayName), ErasureDisposition.Retained, OrgRetained),
+        new(typeof(ScimUser), nameof(ScimUser.GivenName), ErasureDisposition.Retained, OrgRetained),
+        new(typeof(ScimUser), nameof(ScimUser.FamilyName), ErasureDisposition.Retained, OrgRetained),
+        new(typeof(ScimUser), nameof(ScimUser.WorkEmail), ErasureDisposition.Retained, OrgRetained),
     ];
 }

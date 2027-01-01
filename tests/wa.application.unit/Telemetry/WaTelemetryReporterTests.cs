@@ -139,7 +139,7 @@ public class WaTelemetryReporterTests
 
         // Closed-set gate: storage_bytes_active stays a metric (same pipeline), not an event.
         Assert.False(TelemetryEvents.IsEvent(TelemetryEvents.StorageBytesActive));
-        Assert.Equal(56, TelemetryEvents.AllNames().Count); // closed-set count — matches wa.domain.unit ConstMembers pin (48 events + 8 metrics)
+        Assert.Equal(57, TelemetryEvents.AllNames().Count); // closed-set count — matches wa.domain.unit ConstMembers pin (49 events + 8 metrics)
     }
 
     [Fact]
@@ -313,7 +313,7 @@ public class WaTelemetryReporterTests
             .ToArray();
 
         // EC-012-3: a new string-typed reporter parameter is a potential raw-PII property. Route PII through FileNameSlot/IpSlot (TA-9.4) and update STRING_SLOT_METHODS in scripts/check-telemetry-pii.mjs. SsoLogin/SsoLoginFailed carry the public org slug and a closed reason set (US-038-02), not PII. AlbumDownload.platform is the closed ios|android|other enum (US-037-03), not PII.
-        Assert.Equal(new[] { "AlbumDownload.platform", "FileNameSlot.fileName", "IpSlot.ip", "LogEvent.eventName", "ScimLastSyncAgeSeconds.orgSlug", "ScimSyncFailed.orgSlug", "ScimSyncFailed.reason", "SsoLogin.orgSlug", "SsoLoginFailed.orgSlug", "SsoLoginFailed.reason", "TransferPageViewed.linkIdHash" }, actual);
+        Assert.Equal(new[] { "AlbumDownload.platform", "FileNameSlot.fileName", "IpSlot.ip", "LogEvent.eventName", "ScimLastSyncAgeSeconds.orgSlug", "ScimSync.orgSlug", "ScimSyncFailed.orgSlug", "ScimSyncFailed.reason", "SsoLogin.orgSlug", "SsoLoginFailed.orgSlug", "SsoLoginFailed.reason", "TransferPageViewed.linkIdHash" }, actual);
     }
 
     [Fact]
@@ -326,5 +326,16 @@ public class WaTelemetryReporterTests
         reporter.SsoLoginFailed("acme", "not_entitled");
 
         Assert.Equal(["sso_login acme", "sso_login_failed acme not_entitled"], logger.Entries.Select(e => e.RenderedText));
+    }
+
+    [Fact]
+    public void ScimSync_RendersSlugAndDuration()
+    {
+        var logger = new RecordingLogger();
+        var reporter = new WaTelemetryReporter(logger, Key);
+
+        reporter.ScimSync("acme", 42);
+
+        Assert.Equal(["scim_sync acme 42"], logger.Entries.Select(e => e.RenderedText));
     }
 }

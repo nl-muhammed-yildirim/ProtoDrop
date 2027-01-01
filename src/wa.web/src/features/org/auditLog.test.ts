@@ -56,6 +56,12 @@ describe('labels', () => {
     expect(actionLabel('org.created', null)).toBe('Organization created')
   })
 
+  it('scim.user_synced is a known action with the scim_user entity type', () => {
+    expect(AUDIT_ACTIONS).toContain('scim.user_synced')
+    expect(actionLabel('scim.user_synced', null)).toBe('SCIM user synced')
+    expect(entityLabel('scim_user')).toBe('SCIM user')
+  })
+
   it('org.updated is a known action and is labelled in en and de', async () => {
     expect(AUDIT_ACTIONS).toContain('org.updated')
     expect(actionLabel('org.updated', null)).toBe('Organization updated')

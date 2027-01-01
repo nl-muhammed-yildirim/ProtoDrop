@@ -123,6 +123,9 @@ namespace wa.infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("DeletedAtUtc")
                         .HasColumnType("datetime2");
 
+                    b.Property<DateTime?>("DeprovisionedAtUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("DisplayName")
                         .IsRequired()
                         .HasColumnType("NVARCHAR(100)");
@@ -157,6 +160,10 @@ namespace wa.infrastructure.Persistence.Migrations
 
                     b.Property<Guid?>("PrimaryOrgId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte?>("ProvisioningSource")
+                        .HasColumnType("TINYINT")
+                        .HasComment("NULL local, 1 sso-jit, 2 scim");
 
                     b.Property<DateTime?>("SessionsValidAfterUtc")
                         .HasColumnType("datetime2");
@@ -1523,6 +1530,66 @@ namespace wa.infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("wa.domain.Scim.ScimUser", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid?>("AppUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DisplayName")
+                        .HasColumnType("NVARCHAR(256)");
+
+                    b.Property<string>("ExternalId")
+                        .HasColumnType("NVARCHAR(256)");
+
+                    b.Property<string>("FamilyName")
+                        .HasColumnType("NVARCHAR(128)");
+
+                    b.Property<string>("GivenName")
+                        .HasColumnType("NVARCHAR(128)");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte>("Ownership")
+                        .HasColumnType("TINYINT")
+                        .HasComment("1 created, 2 pending, 3 linked");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UserName")
+                        .IsRequired()
+                        .HasColumnType("VARCHAR(320)");
+
+                    b.Property<string>("WorkEmail")
+                        .HasColumnType("VARCHAR(320)");
+
+                    b.HasKey("Id")
+                        .HasName("PK_ScimUser");
+
+                    b.HasIndex("AppUserId")
+                        .HasDatabaseName("IX_ScimUser_User");
+
+                    b.HasIndex("OrganizationId", "ExternalId")
+                        .HasDatabaseName("IX_ScimUser_Org_Ext");
+
+                    b.HasIndex("OrganizationId", "UserName")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_ScimUser_Org_UserName");
+
+                    b.ToTable("ScimUser", (string)null);
+                });
+
             modelBuilder.Entity("wa.domain.Signature", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1970,6 +2037,22 @@ namespace wa.infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired()
                         .HasConstraintName("FK_Org_Plan");
+                });
+
+            modelBuilder.Entity("wa.domain.Scim.ScimUser", b =>
+                {
+                    b.HasOne("wa.domain.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("AppUserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("FK_SU_User");
+
+                    b.HasOne("wa.domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_SU_Org");
                 });
 
             modelBuilder.Entity("wa.domain.Signature", b =>

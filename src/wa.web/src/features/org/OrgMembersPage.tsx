@@ -34,7 +34,7 @@ function toRow(item: OrgMemberItem, selfId: string): MemberRow {
   return {
     key: item.userId ?? `invite-${item.inviteId ?? ''}`, userId: item.userId, self: item.userId === selfId, name: item.name, email: item.email,
     role: item.role, status: expired ? 'expired' : item.status, joinedAt: item.joinedAt, lastActiveAt: null, expiresAt: item.expiresAt,
-    workspaceId: item.workspaceId,
+    workspaceId: item.workspaceId, provisioned: item.provisioned,
   }
 }
 

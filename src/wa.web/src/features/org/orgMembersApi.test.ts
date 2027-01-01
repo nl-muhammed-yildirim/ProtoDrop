@@ -128,8 +128,8 @@ describe('acceptInvite', () => {
 })
 
 describe('listMembers (GET /members)', () => {
-  const member = { userId: 'u1', inviteId: null, name: 'Ann', email: 'ann@x.nl', role: 'orgAdmin', status: 'active', joinedAt: '2026-11-01T00:00:00Z', leftAt: null, expiresAt: null, workspaceId: null }
-  const invite = { userId: null, inviteId: 'i1', name: null, email: 'cid@x.nl', role: null, status: 'invited', joinedAt: null, leftAt: null, expiresAt: '2099-01-01T00:00:00Z', workspaceId: null }
+  const member = { userId: 'u1', inviteId: null, name: 'Ann', email: 'ann@x.nl', role: 'orgAdmin', status: 'active', joinedAt: '2026-11-01T00:00:00Z', leftAt: null, expiresAt: null, workspaceId: null, provisioned: true }
+  const invite = { userId: null, inviteId: 'i1', name: null, email: 'cid@x.nl', role: null, status: 'invited', joinedAt: null, leftAt: null, expiresAt: '2099-01-01T00:00:00Z', workspaceId: null, provisioned: false }
 
   it('200 maps a member and an invite; GET with the cookie and traceparent', async () => {
     stub(200, { items: [member, invite] })

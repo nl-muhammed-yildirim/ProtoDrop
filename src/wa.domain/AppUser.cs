@@ -48,6 +48,12 @@ public class AppUser
     /// <summary>F-ENT-001: the VARCHAR width of <see cref="ExternalId"/>.</summary>
     public const int ExternalIdMaxLength = 256;
 
+    /// <summary>F-ENT-002: how the account was created; null local, 1 SSO JIT, 2 SCIM (<see cref="wa.domain.Scim.ProvisioningSource"/>).</summary>
+    public byte? ProvisioningSource { get; set; }
+
+    /// <summary>F-ENT-002: set when the SCIM of the organization that created the account deprovisioned it; every sign-in path refuses such an account.</summary>
+    public DateTime? DeprovisionedAtUtc { get; set; }
+
     /// <summary>F-XCT-003 FR-046-1: owner notification emails. Null = never touched = on; false = off; true = explicitly on.</summary>
     public bool? EmailNotificationsEnabled { get; set; }
 

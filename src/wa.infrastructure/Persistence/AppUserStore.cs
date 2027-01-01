@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using wa.application.UseCases.Auth;
 using wa.domain;
+using wa.domain.Scim;
 
 namespace wa.infrastructure.Persistence;
 
@@ -58,20 +59,42 @@ public sealed class AppUserStore(IDbContextFactory<WaDbContext> factory) : IAppU
     public async Task<bool> ConfirmEmailAndClearPasswordAsync(Guid userId, DateTime nowUtc, CancellationToken ct)
     {
         await using var db = await _factory.CreateDbContextAsync(ct);
-        var updated = await db.Set<AppUser>()
-            .Where(u => u.Id == userId && u.DeletedAtUtc == null)
-            .ExecuteUpdateAsync(s => s
-                .SetProperty(u => u.EmailConfirmed, true)
-                .SetProperty(u => u.PasswordHash, (string?)null)
-                .SetProperty(u => u.SessionsValidAfterUtc, (DateTime?)nowUtc), ct);
-        return updated > 0;
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var user = await db.Set<AppUser>()
+            .FromSqlRaw("SELECT * FROM [AppUser] WITH (UPDLOCK, ROWLOCK) WHERE [Id] = {0} AND [DeletedAtUtc] IS NULL AND [DeprovisionedAtUtc] IS NULL", userId)
+            .FirstOrDefaultAsync(ct);
+        if (user is null) return false;
+
+        // D-55: only the step that moves EmailConfirmed from false to true claims a SCIM-created account (D12: the source goes back to NULL).
+        var claim = !user.EmailConfirmed && user.ProvisioningSource == ProvisioningSource.Scim;
+        user.EmailConfirmed = true;
+        user.PasswordHash = null;
+        user.SessionsValidAfterUtc = nowUtc;
+        if (claim) user.ProvisioningSource = null;
+        await db.SaveChangesAsync(ct);
+        if (claim)
+        {
+            await db.Set<ScimUser>()
+                .Where(s => s.AppUserId == userId && s.Ownership == ScimOwnership.Created)
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.Ownership, ScimOwnership.Linked).SetProperty(x => x.UpdatedAtUtc, nowUtc), ct);
+        }
+
+        await tx.CommitAsync(ct);
+        return true;
     }
 
     /// <inheritdoc />
     public async Task<DateTime?> GetSessionsValidAfterUtcAsync(Guid userId, CancellationToken ct)
     {
         await using var db = await _factory.CreateDbContextAsync(ct);
-        return await db.Set<AppUser>().AsNoTracking().Where(u => u.Id == userId).Select(u => u.SessionsValidAfterUtc).FirstOrDefaultAsync(ct);
+        var row = await db.Set<AppUser>().AsNoTracking().Where(u => u.Id == userId)
+            .Select(u => new { u.SessionsValidAfterUtc, u.DeprovisionedAtUtc })
+            .FirstOrDefaultAsync(ct);
+        if (row is null) return null;
+
+        // Far-future sentinel applies only to deprovisioned accounts (DeprovisionedAtUtc set): a SCIM-deprovisioned account accepts no session at all, including one minted in the window between a
+        // sign-in's read and a deprovision commit. An epoch in the far future revokes every token through the one existing rule, in the same read.
+        return row.DeprovisionedAtUtc is not null ? DateTime.MaxValue : row.SessionsValidAfterUtc;
     }
 
     /// <inheritdoc />
